@@ -7,10 +7,10 @@ import { states, tables, type State } from './data.ts';
 const settings = {
   rules: {
     type: 'list',
-    item: 'Purge',
+    item: 'Rule',
     titleKey: 'name',
-    label: 'Purges',
-    section: 'Purges',
+    label: 'Rules',
+    section: 'Rules',
     max: 50,
     fields: {
       enabled: ruleSwitch,
@@ -110,8 +110,8 @@ const module = defineModule({
   settings,
   check({ rules }) {
     rules.forEach(({ channels, when, every, unit }, i) => {
-      if (!channels.length) throw new FormError(`Purge ${i + 1}: Pick at least one channel.`);
-      if (when !== 'count' && lengthOf(every, unit) > 365 * LENGTHS.days) throw new FormError(`Purge ${i + 1}: Time can be at most 365 days.`);
+      if (!channels.length) throw new FormError(`Rule ${i + 1}: Pick at least one channel.`);
+      if (when !== 'count' && lengthOf(every, unit) > 365 * LENGTHS.days) throw new FormError(`Rule ${i + 1}: Time can be at most 365 days.`);
     });
   },
   async saved({ settings, store, enabled }, guild) {
