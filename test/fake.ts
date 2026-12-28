@@ -90,7 +90,7 @@ export async function website() {
     if (!String(url).startsWith('http://discord.fake/')) return realFetch(url, init);
     if (String(url).endsWith('/oauth2/token')) return Response.json({ access_token: init.body.get('code') });
     const id = init.headers.authorization.slice(7);
-    return String(url).endsWith('/guilds')
+    return String(url).includes('/guilds?')
       ? Response.json([
           { id: '1', name: 'Test Server', icon: null, owner: false, permissions: id === '102' ? '0' : '8' },
           { id: '2', name: 'Elsewhere', icon: null, owner: true, permissions: '0' },

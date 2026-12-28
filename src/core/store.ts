@@ -4,7 +4,7 @@ import type { GuildMember } from 'discord.js';
 import { moveStaff } from './staff.ts';
 import type { AnyModule, Field, Fields } from './module.ts';
 
-export type Value = string | number | boolean | null | string[] | Settings[];
+export type Value = string | number | boolean | null | string[] | [number, number][] | Settings[];
 
 export interface Settings {
   [key: string]: Value;
@@ -18,7 +18,7 @@ export interface ModuleState {
 export type Store = ReturnType<typeof openStore>;
 
 const emptyValue = (field: Field): Value =>
-  'default' in field ? field.default : ['roles', 'channels', 'members', 'list'].includes(field.type) ? [] : null;
+  'default' in field ? field.default : ['roles', 'channels', 'members', 'list', 'curve'].includes(field.type) ? [] : null;
 
 /** Puts defaults under saved settings, so a setting added later works for servers that saved before it existed. */
 export function withDefaults(fields: Fields, saved: Settings = {}): Settings {
@@ -90,7 +90,8 @@ export function openStore(path: string, modules: AnyModule[], secret = '') {
       user_name    TEXT,
       channel_name TEXT
     );
-    CREATE INDEX IF NOT EXISTS log_entry_guild ON log_entry (guild_id, id)`);
+    CREATE INDEX IF NOT EXISTS log_entry_guild ON log_entry (guild_id, id);
+    CREATE INDEX IF NOT EXISTS log_entry_at ON log_entry (guild_id, at)`);
   // The first version had no levels, the next no text.
   const columns = db.prepare('PRAGMA table_info(log_entry)').all().map((column) => column.name);
   if (!columns.includes('text')) db.exec('ALTER TABLE log_entry ADD COLUMN text BLOB');

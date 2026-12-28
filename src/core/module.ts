@@ -25,6 +25,8 @@ export type Field = {
   half?: true;
   /** Another name for it while a choice around the list it is in has one of these values. */
   relabel?: { parent: string; is: string[]; label: string };
+  /** The setting next to it that the website draws this one as a part of, instead of on a row of its own. */
+  partOf?: string;
   /** Starts a new tab on the website. */
   tab?: string;
   /** Starts a new titled group on the website. */
@@ -56,7 +58,11 @@ export type Field = {
   | { type: 'color'; default: string }
   // Empty for none.
   | { type: 'emoji'; default: string }
-  | { type: 'choice'; default: string; options: { value: string; label: string }[] }
+  // cards: the website shows each choice as a rank card in that style, with the colors in cardColor and cardAccent next to it.
+  | { type: 'choice'; default: string; options: { value: string; label: string }[]; cards?: true }
+  // Points of a curve drawn by hand, each a level and the XP it takes. Empty until someone draws one.
+  // The website's editor also works with curve, levelXp, xp and cooldown next to it.
+  | { type: 'curve' }
   // Unless optional, a module can't be turned on until its channel is picked.
   | { type: 'channel'; optional?: boolean; category?: boolean }
   // voice: voice channels can be picked too.
@@ -85,6 +91,7 @@ interface ValueOf {
   color: string;
   emoji: string;
   choice: string;
+  curve: [level: number, xp: number][];
   channel: string | null;
   channels: string[];
   members: string[];
@@ -116,7 +123,7 @@ type GuildEvents = {
     : E]: ClientEvents[E];
 };
 
-/** How a module looks on the website, where every module is a key on a keyboard. Without one it gets a plain key with its first letter. */
+/** How a module looks on the website. Its filled icon is in web/icons.js. Without one there, the website draws the symbol from here. */
 export interface Look {
   /** Its color, from 0 to 360 around the color wheel, or gray without one. The website picks the brightness, so that any two go together. */
   hue?: number;
@@ -194,6 +201,8 @@ export interface Module<S extends Fields> {
     focus?: number,
     /** The tab that is open on the website. */
     tab?: string,
+    /** Whom the example is about, for modules that know more about a member than the name: someone with a long name, or someone new. */
+    as?: 'long' | 'new',
   ): Promise<{ label: string; channel: string | null; message: MessageCreateOptions; reactions?: string[] }[]>;
   /** Runs every few seconds, for work that has to survive a restart. */
   tick?(client: Client<true>, store: Store): Promise<unknown>;

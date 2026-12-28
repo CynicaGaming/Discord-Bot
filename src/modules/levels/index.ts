@@ -1,4 +1,5 @@
 import { GatewayIntentBits, type GuildMember } from 'discord.js';
+import { FormError } from '../../core/form.ts';
 import { placeOf } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
 import { leaderboard, leaderboardData, rankCard, rankData, showRank } from './command.ts';
@@ -27,6 +28,11 @@ const module = defineModule({
   permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ManageRoles'],
   tables,
   settings,
+  // Servers from before there were styles keep the card they know.
+  upgrade: (saved) => ('cardStyle' in saved ? saved : { ...saved, cardStyle: 'classic' }),
+  check({ curve, curvePoints }) {
+    if (curve === 'custom' && curvePoints.length < 2) throw new FormError('XP Curve needs at least two points.');
+  },
   noTest: true,
   facts: factsOf,
   commands: [
@@ -58,13 +64,15 @@ const module = defineModule({
     await payVoice(client, store, (guildId) => store.get(guildId, module));
   },
 
-  /** An example: this admin, halfway through level 5. */
-  async messages(desk, member) {
+  /** An example: this admin, halfway through level 5. Someone with a long name is further, and someone new has just begun. */
+  async messages(desk, member, _focus, _tab, as) {
     const { settings } = desk;
-    const xp = Math.round((xpFor(settings, 5) + xpFor(settings, 6)) / 2);
-    const card = { label: 'Rank Card', channel: '', message: { files: [await rankCard(desk, member, xp, 1)] } };
+    const [level, rank, part] = { usual: [5, 1, 0.5], long: [27, 4, 0.8], new: [1, 212, 0.1] }[as ?? 'usual'];
+    const from = xpFor(settings, level);
+    const xp = Math.round(from + (xpFor(settings, level + 1) - from) * part);
+    const card = { label: 'Rank Card', channel: '', message: { files: [await rankCard(desk, member, xp, rank)] } };
     if (settings.destination === 'off') return [card];
-    const facts = { level: '5', xp: xp.toLocaleString('en-US'), rank: '1' };
+    const facts = { level: String(level), xp: xp.toLocaleString('en-US'), rank: String(rank) };
     return [{ label: 'Level-Up Message', channel: '', message: levelUpMessage(settings, member, facts) }, card];
   },
 });

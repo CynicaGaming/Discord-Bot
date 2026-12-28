@@ -7,6 +7,7 @@ import { modules } from '../../core/modules.ts';
 import { withDefaults } from '../../core/store.ts';
 import { fakeServer, feature, openStore, run, website } from '../../../test/fake.ts';
 import { leaderboard } from './command.ts';
+import { drawRank, STYLES } from './card.ts';
 import { levelAt, xpFor } from './curve.ts';
 import { levels } from './data.ts';
 import { giveRewards, isDue, payVoice } from './earn.ts';
@@ -45,6 +46,25 @@ test('both curves agree with themselves', () => {
   }
   assert.deepEqual([1, 2, 10].map((l) => xpFor({ curve: 'linear', levelXp: 100 }, l)), [100, 200, 1000]);
   assert.deepEqual([1, 2, 10].map((l) => xpFor({ curve: 'exponential', levelXp: 100 }, l)), [100, 210, 1594]);
+});
+
+test('every rank card can be drawn, for any name and level', async () => {
+  const seen = new Set<string>();
+  for (const { value: style } of STYLES) {
+    for (const [name, level] of [['Alex', 5], ['𝕸oonlit Wanderer Of The Seven Tides 🌊', 1_234_567], ['', 0]] as const) {
+      const png = await drawRank({ style, avatar: null, background: null, backgroundColor: '#1f3a47', accent: '#f2b84b', name, level, rank: 9999, done: level && 5, needed: 10 });
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1000, 280]);
+      seen.add(png.toString('base64'));
+    }
+  }
+  assert.equal(seen.size, STYLES.length * 3);
+});
+
+test('servers from before there were styles keep their card', () => {
+  const store = openStore();
+  store.save('1', { id: 'levels' }, { enabled: true, settings: { cardColor: '#000000' } });
+  assert.equal(store.get('1', feature('levels')).settings.cardStyle, 'classic');
+  assert.equal(store.get('2', feature('levels')).settings.cardStyle, 'tide');
 });
 
 test('one message per cooldown counts, and bots and ignored places do not', async () => {
@@ -175,6 +195,15 @@ test('the website saves levels and previews them', async () => {
   assert.match((await save({ destination: 'channel' })).error, /Channel must be picked/);
   assert.match((await save({ rewards: [{ level: 5, roles: ['13'] }] })).error, /Reward 1: .*Moderator Powers/);
   assert.equal((await save({ rewards: [{ level: 5, roles: ['11'] }] })).error, undefined);
+  const own = (curvePoints: any) => save({ curve: 'custom', curvePoints });
+  assert.match((await own([])).error, /XP Curve needs at least two points/);
+  for (const points of [[[2, 10], [5, 20]], [[1, 10], [1, 20]], [[1, 10]]]) assert.match((await own(points)).error, /must start at level 1 and go up/);
+  for (const points of [[[1, 0], [5, 20]], [[1, 1.5], [5, 20]], [[1, 10], [5, 'x']], 'x', Array.from({ length: 10 }, (_, i) => [i + 1, 5])]) assert.match((await own(points)).error, /can have at most 9 points/);
+  assert.deepEqual((await own([[1, 10], [5, 20]])).settings.curvePoints, [[1, 10], [5, 20]]);
+  const look = async (more = {}) => (await (await call(admin, 'POST', 'servers/1/modules/levels/preview', { settings: withDefaults(fields, { message: '{username} {level}' }), ...more })).json()) as any;
+  assert.equal((await look())[0].content, 'user101 5');
+  assert.match((await look({ as: 'long' }))[0].content, /^Moonlit .* 27$/);
+  assert.equal((await look({ as: 'new' }))[0].content, 'zed 1');
   const preview = (await (await call(admin, 'POST', 'servers/1/modules/levels/preview', { settings: withDefaults(fields, {}) })).json()) as any;
   assert.match(preview[0].content, /reached level 5/);
   assert.match(preview[1].image, /^data:image\/png/);

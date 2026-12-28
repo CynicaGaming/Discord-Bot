@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import {
@@ -21,7 +22,7 @@ import { isTaken, syncCommands } from './commands.ts';
 import { dashboard, hasAccess, isAdmin, isShared, theme } from './dashboard.ts';
 import { deliver } from './deliver.ts';
 import { FormError, readSettings, spaced } from './form.ts';
-import { log, logFailure, readLog } from './log.ts';
+import { countLog, findInLog, lastChange, log, logFailure, readLog } from './log.ts';
 import type { AnyModule, Field, Fields } from './module.ts';
 import { modules } from './modules.ts';
 import { outranks, roleProblem } from './roles.ts';
@@ -35,7 +36,7 @@ const MAX_PER_MINUTE = 120;
 interface Session {
   user: { id: string; name: string; avatar: string | null };
   /** The user's servers, as Discord said at login. Only for the list: access is checked live. */
-  guilds: { id: string; name: string; icon: string | null; admin: boolean }[];
+  guilds: { id: string; name: string; icon: string | null; owner: boolean; admin: boolean; members: number | null }[];
   expires: number;
   minute: number;
   requests: number;
@@ -55,6 +56,7 @@ const types: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.woff2': 'font/woff2',
   '.json': 'application/json',
+  '.svg': 'image/svg+xml',
 };
 const webFolder = new URL('../../web/', import.meta.url);
 /** Everything in web/ that a browser can use, read once at startup. */
@@ -190,7 +192,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     // The access token is used for these two requests and then forgotten.
     const authorization = `Bearer ${((await tokenResponse.json()) as { access_token: string }).access_token}`;
     const [user, guilds] = await Promise.all(
-      ['/users/@me', '/users/@me/guilds'].map(async (path) => {
+      ['/users/@me', '/users/@me/guilds?with_counts=true'].map(async (path) => {
         const response = await fetch(api + path, { signal, headers: { authorization } });
         if (!response.ok) throw new Error(`Discord answered ${response.status} for ${path}`);
         return (await response.json()) as any;
@@ -206,6 +208,8 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
         id: g.id,
         name: g.name,
         icon: g.icon,
+        owner: !!g.owner,
+        members: g.approximate_member_count ?? null,
         admin: g.owner || !!(BigInt(g.permissions) & PermissionFlagsBits.Administrator),
       })),
       expires: now + SESSION_MS,
@@ -236,6 +240,33 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       throw new HttpError(404, "That server doesn't have the bot, or you don't have access to its dashboard.");
     }
     return member;
+  }
+
+  /** Members who are online, by server. Asked for again after five minutes. */
+  const online = new Map<string, { at: number; count: Promise<number | null> }>();
+  function countOnline(guild: Guild) {
+    const known = online.get(guild.id);
+    if (known && Date.now() - known.at < 5 * 60_000) return known.count;
+    // The list of servers is there without the number too, so it never waits long.
+    const count = Promise.race([(async () => (await guild.fetch()).approximatePresenceCount ?? null)().catch(() => null), sleep(2000, null, { ref: false })]);
+    online.set(guild.id, { at: Date.now(), count });
+    return count;
+  }
+
+  /** What the list of servers says about one that has the bot. */
+  async function sumUp(member: GuildMember) {
+    const { guild } = member;
+    const on = modules.filter((m) => store.get(guild.id, m).enabled);
+    const limping = on.find((m) => guild.members.me!.permissions.missing(m.permissions ?? []).length);
+    return {
+      members: guild.memberCount,
+      online: await countOnline(guild),
+      role: guild.ownerId === member.id ? 'Owner' : isAdmin(member) ? 'Administrator' : 'Dashboard Access',
+      on: on.map((m) => m.id),
+      problem: limping ? `${limping.name} is missing permissions` : null,
+      // Only administrators may read the logs.
+      last: isAdmin(member) ? lastChange(store, guild.id) : null,
+    };
   }
 
   /** What this person can open. Someone who was let in must not be able to let in others. */
@@ -307,11 +338,12 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   }
 
   /** Turns a message into something the website can draw. Files become data URLs. */
-  function describeMessage({ label, message, reactions = [] }: { label: string; message: MessageCreateOptions; reactions?: string[] }) {
+  function describeMessage({ label, channel, message, reactions = [] }: { label: string; channel: string | null; message: MessageCreateOptions; reactions?: string[] }) {
     const image = (message.files ?? []).find((f) => f instanceof AttachmentBuilder)?.attachment as Buffer | undefined;
     const embed = message.embeds?.[0];
     return {
       label,
+      channel,
       content: message.content ?? '',
       embed: embed && 'toJSON' in embed ? embed.toJSON() : null,
       buttons: describeButtons(message),
@@ -333,8 +365,16 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     });
   }
 
-  /** What is open on the website: the position of a list entry, and the tab. */
-  const view = ({ focus, tab }: Record<string, unknown>) => [Number.isInteger(focus) ? (focus as number) : undefined, typeof tab === 'string' ? tab : undefined] as const;
+  /** What is open on the website: the position of a list entry, the tab, and whom the example is about. */
+  const view = ({ focus, tab, as }: Record<string, unknown>) =>
+    [Number.isInteger(focus) ? (focus as number) : undefined, typeof tab === 'string' ? tab : undefined, as === 'long' || as === 'new' ? as : undefined] as const;
+
+  /** The same member under another name, to see how a message holds up with it. */
+  function renamed(member: GuildMember, name: string): GuildMember {
+    const as = { displayName: { value: name }, displayAvatarURL: { value: () => client.user.displayAvatarURL({ size: 256, extension: 'png' }) } };
+    return Object.create(member, { ...as, user: { value: Object.create(member.user, { ...as, username: { value: name }, globalName: { value: name } }) } });
+  }
+  const STAND_INS = { long: 'Moonlit Wanderer Of The Tides', new: 'zed' };
 
   /** The website crops and converts uploads itself, so anything but a PNG of the exact size was tampered with. */
   function checkPng(png: Buffer, field: Extract<Field, { type: 'image' }>) {
@@ -362,13 +402,15 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       return res.writeHead(204, { ...headers, 'Set-Cookie': cookie('session', '', 0) }).end();
     }
     if (route === 'GET me') {
-      const allowed = await Promise.all(
-        session.guilds.map(async ({ id, admin }) => admin || (client.guilds.cache.has(id) && isShared(store, id) && requireAccess(id, session.user.id).then(() => true, () => false))),
+      const guilds = await Promise.all(
+        session.guilds.map(async ({ id, name, icon, owner, admin, members }) => {
+          const hasBot = client.guilds.cache.has(id);
+          const member = hasBot && (admin || isShared(store, id)) ? await requireAccess(id, session.user.id).catch(() => null) : null;
+          if (!admin && !member) return [];
+          return [{ id, name, icon, hasBot, invite: invite(id), members, role: owner ? 'Owner' : 'Administrator', ...(member && (await sumUp(member))) }];
+        }),
       );
-      const guilds = session.guilds
-        .filter((_, i) => allowed[i])
-        .map(({ id, name, icon }) => ({ id, name, icon, hasBot: client.guilds.cache.has(id), invite: invite(id) }));
-      return json(res, 200, { user: session.user, guilds });
+      return json(res, 200, { user: session.user, guilds: guilds.flat() });
     }
     if (root !== 'servers' || !guildId) throw new HttpError(404, 'Not found.');
 
@@ -377,13 +419,20 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     if (req.method === 'GET' && what === 'log') {
       if (!isAdmin(member)) throw new HttpError(404, 'Not found.');
       const { searchParams: q } = url;
+      const search = q.get('q')?.trim().slice(0, 100) ?? '';
+      const list = (name: string) => q.get(name)?.split(',').filter(Boolean).slice(0, 100) ?? [];
+      if (moduleId === 'days') return json(res, 200, countLog(store, guildId, list('at').map(Number).filter(Number.isFinite)));
+      if (moduleId === 'people') return json(res, 200, search ? findInLog(store, guildId, search) : []);
       const page = readLog(store, guildId, {
-        moduleId: q.get('module') ?? '',
-        search: q.get('q')?.trim().slice(0, 100) ?? '',
-        level: Number(q.get('level')) || 0,
+        modules: list('module'),
+        levels: list('level').map(Number),
+        users: list('member'),
+        days: Number(q.get('days')) || Infinity,
+        search,
         sort: q.get('sort') ?? 'time',
         ascending: q.get('order') === 'asc',
         skip: Number(q.get('skip')) || 0,
+        take: Number(q.get('take')) || 50,
         upTo: Number(q.get('upto')) || 0,
         names: Object.fromEntries([...modules, dashboard].map((m) => [m.id, m.name])),
       });
@@ -429,12 +478,13 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     if (req.method === 'POST' && action === 'preview' && module.messages) {
       const { settings: draft, ...shown } = await readJson(req);
       const settings = readSettings(module, draft, { member, before, store, enabled: false, isTaken });
-      const messages = await module.messages({ settings, store }, member, ...view(shown));
+      const [focus, tab, as] = view(shown);
+      const messages = await module.messages({ settings, store }, as ? renamed(member, STAND_INS[as]) : member, focus, tab, as);
       return json(res, 200, messages.map(describeMessage));
     }
     if (req.method === 'POST' && action === 'test' && module.messages && !module.noTest) {
       // The same ones as in the preview.
-      const messages = await module.messages({ settings: before.settings, store }, member, ...view(await readJson(req)));
+      const messages = await module.messages({ settings: before.settings, store }, member, ...view({ ...(await readJson(req)), as: null }));
       for (const { label, channel, message } of messages) {
         await deliver(member.guild, member.user, channel, message).catch(() => {
           throw new FormError(`Discord didn't accept the ${label} message. Check the bot's permissions${channel === null ? ' and your privacy settings' : ''}.`);

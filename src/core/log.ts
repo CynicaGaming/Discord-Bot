@@ -121,41 +121,77 @@ export function logFailure(store: Store, guild: Guild, moduleId: string, error: 
   log(store, guild, moduleId, { title: 'Something Went Wrong', level: 'error', action, ...more });
 }
 
-const PAGE = 50;
+/** The most entries that can be asked for at once. */
+const MOST = 100;
 
 /** What the page can be sorted by. Entries without a member or channel come last either way. */
 const SORTS: Record<string, (direction: string) => string> = {
   time: (d) => `id ${d}`,
   level: (d) => `level ${d}`,
   // By the name people see, which isn't always like the id.
-  module: (d) => `COALESCE(json_extract(?8, '$.' || module_id), module_id) COLLATE NOCASE ${d}`,
+  module: (d) => `COALESCE(json_extract(?9, '$.' || module_id), module_id) COLLATE NOCASE ${d}`,
   member: (d) => `user_name IS NULL, user_name COLLATE NOCASE ${d}`,
   channel: (d) => `channel_name IS NULL, channel_name COLLATE NOCASE ${d}`,
 };
 
+const oldest = (store: Store, guildId: string, days = Infinity) => Date.now() - Math.min(days, settingsOf(store, guildId).logDays) * DAY;
+const pattern = (search: string) => `%${search.replace(/[\\%_]/g, '\\$&')}%`;
+
 /**
- * One page of entries. For the next page, pass how many are shown as `skip`, and the `upTo` of the first one: entries
- * that came in since would push others onto a page that was already read.
+ * Some of the entries that fit. Lists that are empty leave nothing out, and `users` are ids. The first answer also says
+ * how many there are in `total`. For more, pass where to go on as `skip`, and the `upTo` of the first answer: entries that
+ * came in since would push others to a place that was already read.
  */
 export function readLog(
   store: Store,
   guildId: string,
-  { moduleId = '', search = '', level = 0, sort = 'time', ascending = false, skip = 0, upTo = 0, names = {} as Record<string, string> },
+  { modules = [] as string[], levels = [] as number[], users = [] as string[], days = Infinity, search = '', sort = 'time', ascending = false, skip = 0, take = 50, upTo = 0, names = {} as Record<string, string> },
 ) {
   const { db } = store;
-  const like = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
   const last = upTo || (db.prepare('SELECT MAX(id) AS id FROM log_entry WHERE guild_id = ?').get(guildId)!.id as number | null) || 0;
   const order = (SORTS[sort] ?? SORTS.time)(ascending ? 'ASC' : 'DESC');
-  const rows = db
+  const found = `
+    FROM log_entry
+    WHERE guild_id = ?1 AND at > ?2 AND id <= ?4
+      AND (?3 = '[]' OR module_id IN (SELECT value FROM json_each(?3)))
+      AND (?7 = '[]' OR level IN (SELECT value FROM json_each(?7)))
+      AND (?8 = '[]' OR user_id IN (SELECT value FROM json_each(?8)))
+      AND (?5 = '%%' OR title LIKE ?5 ESCAPE '\\' OR action LIKE ?5 ESCAPE '\\' OR user_name LIKE ?5 ESCAPE '\\' OR user_id = ?6 OR channel_name LIKE ?5 ESCAPE '\\'
+        OR (text IS NOT NULL AND unseal(text) LIKE ?5 ESCAPE '\\'))
+      -- Every parameter has to be used, whatever the order.
+      AND ?9 IS NOT NULL`;
+  const what = [guildId, oldest(store, guildId, days), JSON.stringify(modules), last, pattern(search), search, JSON.stringify(levels), JSON.stringify(users), JSON.stringify(names)] as const;
+  const entries = db
     .prepare(
-      `SELECT id, at, level, module_id AS moduleId, title, action, user_id AS userId, user_name AS userName, channel_name AS channel, unseal(text) AS text FROM log_entry
-       WHERE guild_id = ?1 AND at > ?2 AND id <= ?4 AND (?3 = '' OR module_id = ?3) AND (?7 = 0 OR level = ?7)
-         AND (title LIKE ?5 ESCAPE '\\' OR action LIKE ?5 ESCAPE '\\' OR user_name LIKE ?5 ESCAPE '\\' OR user_id = ?6 OR channel_name LIKE ?5 ESCAPE '\\'
-           OR (?5 <> '%%' AND text IS NOT NULL AND unseal(text) LIKE ?5 ESCAPE '\\'))
-         -- Every parameter has to be used, whatever the order.
-         AND ?8 IS NOT NULL
-       ORDER BY ${order}, id DESC LIMIT ${PAGE + 1} OFFSET ?9`,
+      `SELECT id, at, level, module_id AS moduleId, title, action, user_id AS userId, user_name AS userName, channel_name AS channel, unseal(text) AS text
+       ${found} ORDER BY ${order}, id DESC LIMIT ?10 OFFSET ?11`,
     )
-    .all(guildId, Date.now() - settingsOf(store, guildId).logDays * DAY, moduleId, last, like, search, level, JSON.stringify(names), Math.max(0, Math.trunc(skip)));
-  return { entries: rows.slice(0, PAGE), more: rows.length > PAGE, upTo: last };
+    .all(...what, Math.min(MOST, Math.max(1, Math.trunc(take))), Math.max(0, Math.trunc(skip)));
+  return { entries, total: upTo ? null : (db.prepare(`SELECT COUNT(*) AS n ${found}`).get(...what)!.n as number), upTo: last };
 }
+
+/** How much happened between each of these times and the next. Whoever asks decides when a day starts. */
+export function countLog(store: Store, guildId: string, times: number[]) {
+  const count = store.db.prepare('SELECT COUNT(*) AS n FROM log_entry WHERE guild_id = ? AND at >= ? AND at < ?');
+  const first = oldest(store, guildId);
+  return times.slice(1).map((end, i) => count.get(guildId, Math.max(first, times[i]), end)!.n as number);
+}
+
+/** People in the log whose name has this in it, also those who left. */
+export const findInLog = (store: Store, guildId: string, search: string) =>
+  store.db
+    .prepare(
+      `SELECT user_id AS id, user_name AS name, MAX(id) AS last FROM log_entry
+       WHERE guild_id = ? AND at > ? AND user_id IS NOT NULL AND user_name LIKE ? ESCAPE '\\' GROUP BY user_id ORDER BY last DESC LIMIT 6`,
+    )
+    .all(guildId, oldest(store, guildId), pattern(search))
+    .map(({ id, name }) => ({ id: id as string, name: name as string }));
+
+/** What someone last changed on the website, or null. */
+export const lastChange = (store: Store, guildId: string) =>
+  (store.db
+    .prepare(
+      `SELECT at, title, module_id AS moduleId, user_id AS userId, user_name AS userName FROM log_entry
+       WHERE guild_id = ? AND at > ? AND title IN ('Settings Changed', 'Turned On', 'Turned Off') ORDER BY id DESC LIMIT 1`,
+    )
+    .get(guildId, oldest(store, guildId)) as { at: number; title: string; moduleId: string; userId: string | null; userName: string | null } | undefined) ?? null;

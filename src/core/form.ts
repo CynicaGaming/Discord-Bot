@@ -11,6 +11,8 @@ export class FormError extends Error {}
 const POSTING: PermissionsString[] = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles'];
 /** A list of ids longer than this isn't something a person picked. */
 const MAX_IDS = 1000;
+/** What a curve can have: as many points as are still easy to grab, up to the highest level that a reward can have. */
+const CURVE = { points: 9, level: 1000, xp: 1_000_000_000 };
 
 type Raw = Record<string, unknown>;
 
@@ -94,6 +96,12 @@ export function readSettings(
       case 'choice':
         if (!field.options.some((o) => o.value === value)) throw invalid('must be one of the choices');
         return value as string;
+      case 'curve': {
+        const isPoint = (p: unknown): p is [number, number] => Array.isArray(p) && p.length === 2 && p.every(Number.isInteger) && p[0] >= 1 && p[0] <= CURVE.level && p[1] >= 1 && p[1] <= CURVE.xp;
+        if (!Array.isArray(value) || value.length > CURVE.points || !value.every(isPoint)) throw invalid(`can have at most ${CURVE.points} points, each with a level up to ${CURVE.level} and its XP`);
+        if (value.length && (value.length < 2 || value[0][0] !== 1 || value.some(([level], i) => i > 0 && level <= value[i - 1][0]))) throw invalid('must start at level 1 and go up');
+        return value;
+      }
       case 'button':
         return null;
       case 'image':

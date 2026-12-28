@@ -1,6 +1,6 @@
 import type { Fields, Values } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
-import { CARD } from './card.ts';
+import { CARD, STYLES } from './card.ts';
 
 const placeholders = {
   User: {
@@ -39,15 +39,17 @@ export const settings = {
   },
   curve: {
     type: 'choice',
-    label: 'XP Curve',
-    help: 'Linear: every level takes the same XP. Exponential: each level takes 10% more than the one before. Changing this moves everyone to the level their XP is worth.',
+    label: 'Kind Of Curve',
+    partOf: 'curvePoints',
     default: 'exponential',
     options: [
-      { value: 'linear', label: 'Linear' },
-      { value: 'exponential', label: 'Exponential' },
+      { value: 'linear', label: 'Even' },
+      { value: 'exponential', label: 'Steeper' },
+      { value: 'custom', label: 'My Own' },
     ],
   },
-  levelXp: { type: 'number', label: 'XP For Level 1', default: 100, min: 10, max: 100_000, unit: 'XP' },
+  levelXp: { type: 'number', label: 'XP For Level 1', partOf: 'curvePoints', default: 100, min: 10, max: 100_000, unit: 'XP' },
+  curvePoints: { type: 'curve', label: 'XP Curve', help: 'How much XP each level takes. Changing this moves everyone to the level their XP is worth.' },
 
   voice: { type: 'toggle', header: true, label: 'Voice XP', section: 'Voice XP', default: false },
   voiceXp: {
@@ -91,6 +93,7 @@ export const settings = {
   replace: { type: 'toggle', label: 'Only Keep Highest Reward', help: 'Takes away the roles of earlier rewards when a member reaches a later one.', default: false },
 
   cardImage: { type: 'image', label: 'Background Image', tab: 'Rank Card', section: 'Rank Card', ...CARD },
+  cardStyle: { type: 'choice', cards: true, label: 'Style', default: 'tide', options: STYLES },
   cardColor: { type: 'color', label: 'Background Color', default: '#1f3a47' },
   cardAccent: { type: 'color', label: 'Accent', default: '#f2b84b' },
 } as const satisfies Fields;

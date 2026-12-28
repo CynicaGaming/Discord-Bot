@@ -22,7 +22,7 @@ function setup(more: any = {}) {
     editedTimestamp: Date.now(), url: 'https://discord.com/x', attachments: new Collection(), mentions: { users: new Collection(), roles: new Collection(), everyone: false }, ...extra,
   });
   const audit = (action: A, more: any) => fire('guildAuditLogEntryCreate', { action, executorId: '101', targetId: '102', changes: [], reason: null, extra: null, target: null, ...more }, guild);
-  const all = () => readLog(store, '1', { moduleId: 'activity' }).entries as any[];
+  const all = () => readLog(store, '1', { modules: ['activity'] }).entries as any[];
   return { guild, members, store, fire, message, audit, all, last: () => all()[0], posted: guild.channels.cache.get('22').sent };
 }
 

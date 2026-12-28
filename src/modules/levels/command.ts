@@ -31,6 +31,7 @@ export async function rankCard({ settings, store }: Desk, member: GuildMember, x
   const level = levelAt(settings, xp);
   const from = xpFor(settings, level);
   const png = await drawRank({
+    style: settings.cardStyle,
     avatar: await fetchAvatar(member.user),
     background: store.image(member.guild.id, settings.cardImage) ?? null,
     backgroundColor: settings.cardColor,
