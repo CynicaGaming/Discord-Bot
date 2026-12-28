@@ -139,12 +139,12 @@ test("Discord's audit log is told in words", async () => {
   assert.equal(await say(A.HomeSettingsUpdate, {}), null);
 });
 
-test('joining and switching voice channels is logged, but not muting', async () => {
-  const t = setup({ voiceJoined: true, voiceSwitched: true });
+test('joining a voice channel is logged, wherever someone comes from, but not muting', async () => {
+  const t = setup({ voiceJoined: true, voiceLeft: true });
   const state = (channelId: string | null) => ({ guild: t.guild, member: t.members[102], channelId });
   await t.fire('voiceStateUpdate', state(null), state('21'));
   await t.fire('voiceStateUpdate', state('21'), state('22'));
-  assert.partialDeepStrictEqual(t.last(), { title: 'User Switched Channels', action: 'From #channel21', channel: 'channel22' });
+  assert.deepEqual(t.all().map((e) => [e.title, e.action, e.channel]), [['User Joined Voice', '', 'channel22'], ['User Joined Voice', '', 'channel21']]);
   await t.fire('voiceStateUpdate', state('22'), state('22'));
   assert.equal(t.all().length, 2);
   assert.equal(t.posted.length, 2);
@@ -153,7 +153,7 @@ test('joining and switching voice channels is logged, but not muting', async () 
 test('someone a moderator moved or disconnected is named, once', async (context) => {
   context.after(() => (patience.ms = 0));
   patience.ms = 40;
-  const t = setup({ voiceSwitched: true, voiceLeft: true });
+  const t = setup({ voiceJoined: true, voiceLeft: true });
   const move = (id: string, from: string, to: string | null) => t.fire('voiceStateUpdate', { channelId: from }, { guild: t.guild, member: t.members[id], channelId: to });
   const moderator = (action: A, count: number, channel?: string) => t.audit(action, { targetId: null, extra: { count, ...(channel && { channel: { id: channel } }) } });
   const seen = () => t.all().map((e) => [e.title, e.userId, e.action, e.channel]).slice(0, -count);
@@ -163,7 +163,7 @@ test('someone a moderator moved or disconnected is named, once', async (context)
   count = t.all().length;
   // The other way around, and with someone who switches by themselves elsewhere.
   await Promise.all([moderator(A.MemberDisconnect, 1), move('102', '22', null), move('100', '21', '22')]);
-  assert.deepEqual(seen().sort(), [['User Disconnected', '102', 'By @user101', 'channel22'], ['User Switched Channels', '100', 'From #channel21', 'channel22']]);
+  assert.deepEqual(seen().sort(), [['User Disconnected', '102', 'By @user101', 'channel22'], ['User Joined Voice', '100', '', 'channel22']]);
   count = t.all().length;
   await Promise.all([move('102', '21', null), move('100', '21', null), moderator(A.MemberDisconnect, 1)]);
   assert.deepEqual(seen().map(([title, who]) => [title, who]).sort(), [['User Disconnected', null], ['User Left Voice', '100'], ['User Left Voice', '102']], 'either could be the one');

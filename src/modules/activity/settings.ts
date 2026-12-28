@@ -62,7 +62,6 @@ export const settings = {
 
   voiceJoined: { ...event('User Joined Voice', 'Someone comes into a voice channel.', false), tab: 'Voice', section: 'Voice' },
   voiceLeft: event('User Left Voice', 'Someone leaves a voice channel.', false),
-  voiceSwitched: event('User Switched Channels', 'Someone goes from one voice channel to another.', false),
   moved: { ...event('User Moved', 'A moderator puts someone in another voice channel.'), section: 'By Moderators' },
   disconnected: event('User Disconnected', 'A moderator removes someone from voice.'),
   muted: event('User Muted', 'A moderator mutes or unmutes someone for the server.'),
@@ -87,7 +86,7 @@ const SPLIT: Record<string, EventKey[]> = {
   invites: ['inviteAdded', 'inviteDeleted'],
   threads: ['threadAdded', 'threadDeleted', 'threadModified'],
   events: ['eventAdded', 'eventDeleted', 'eventModified'],
-  voice: ['voiceJoined', 'voiceLeft', 'voiceSwitched'],
+  voice: ['voiceJoined', 'voiceLeft'],
   voiceModeration: ['moved', 'disconnected', 'muted', 'deafened'],
 };
 

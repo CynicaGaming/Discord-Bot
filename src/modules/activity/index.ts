@@ -46,9 +46,9 @@ function deletion(message: Message | PartialMessage, flag: boolean): Pick<Entry,
 
 function voiceChange(before: VoiceState, now: VoiceState): (Pick<Entry, 'title' | 'action' | 'channelId'> & { key: EventKey }) | null {
   if (before.channelId === now.channelId) return null;
-  if (!before.channelId) return { key: 'voiceJoined', title: 'User Joined Voice', channelId: now.channelId! };
-  if (!now.channelId) return { key: 'voiceLeft', title: 'User Left Voice', channelId: before.channelId };
-  return { key: 'voiceSwitched', title: 'User Switched Channels', action: `From <#${before.channelId}>`, channelId: now.channelId };
+  if (!now.channelId) return { key: 'voiceLeft', title: 'User Left Voice', channelId: before.channelId! };
+  // Coming from another channel makes no difference.
+  return { key: 'voiceJoined', title: 'User Joined Voice', channelId: now.channelId };
 }
 
 /** Who just left a voice channel, and where to. Discord says that a moderator moved or disconnected someone, but not whom. */
