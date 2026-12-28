@@ -20,8 +20,8 @@ export default defineModule({
   permissions: ['ManageRoles'],
   tables,
   settings: {
-    roles: { type: 'roles', give: true, label: 'Roles', section: 'Members' },
-    botRoles: { type: 'roles', give: true, label: 'Roles', section: 'Bots' },
+    roles: { type: 'roles', give: true, label: 'Roles', tab: 'Members', section: 'Members' },
+    botRoles: { type: 'roles', give: true, label: 'Roles', tab: 'Bots', section: 'Bots' },
   },
   events: {
     async guildMemberAdd({ settings, store }, member) {
