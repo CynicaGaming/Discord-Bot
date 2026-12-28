@@ -60,6 +60,11 @@ export function openStore(path: string, modules: AnyModule[]) {
       channel_name TEXT
     );
     CREATE INDEX IF NOT EXISTS log_entry_guild ON log_entry (guild_id, id)`);
+  // The first version had no levels.
+  if (!db.prepare('PRAGMA table_info(log_entry)').all().some((column) => column.name === 'level')) {
+    db.exec("ALTER TABLE log_entry ADD COLUMN level INTEGER NOT NULL DEFAULT 1; UPDATE log_entry SET level = 3 WHERE title = 'Something Went Wrong'");
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS log_entry_level ON log_entry (guild_id, level, id)');
   for (const module of modules) if (module.tables) db.exec(module.tables);
   const select = db.prepare('SELECT enabled, settings FROM module_state WHERE guild_id = ? AND module_id = ?');
   const upsert = db.prepare('INSERT OR REPLACE INTO module_state VALUES (?, ?, ?, ?)');

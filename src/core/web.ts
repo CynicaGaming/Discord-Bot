@@ -361,7 +361,13 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     if (req.method === 'GET' && what === 'log') {
       if (!isAdmin(member)) throw new HttpError(404, 'Not found.');
       const { searchParams: q } = url;
-      const { entries, more } = readLog(store, guildId, { moduleId: q.get('module') ?? '', search: q.get('q')?.trim().slice(0, 100) ?? '', before: Number(q.get('before')) || 0 });
+      const { entries, more } = readLog(store, guildId, {
+        moduleId: q.get('module') ?? '',
+        search: q.get('q')?.trim().slice(0, 100) ?? '',
+        level: Number(q.get('level')) || 0,
+        bySeverity: q.get('sort') === 'severity',
+        after: Number(q.get('after')) || 0,
+      });
       return json(res, 200, { entries, more });
     }
     if (req.method === 'GET' && !moduleId) return json(res, 200, describeGuild(member));

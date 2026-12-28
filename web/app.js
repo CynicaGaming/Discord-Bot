@@ -40,6 +40,8 @@ function frame(...content) {
           { className: 'account' },
           picture('avatars', me.user),
           h('span', {}, me.user.name),
+          // Each server has logs of its own, for administrators only.
+          server?.modules.some((m) => m.alwaysOn) && h('a', { href: `#${server.id}/logs`, className: 'quiet', 'aria-current': location.hash === `#${server.id}/logs` && 'page' }, 'Logs'),
           h('button', { className: 'quiet', onclick: logOut }, 'Log Out'),
         ),
     ),
@@ -154,7 +156,7 @@ const stateOf = ({ enabled, alwaysOn }) => !alwaysOn && h('span', { className: e
 
 /** The server and its features. `current` is the open one, whose `state` changes when it's saved. */
 function sidebar(current, state) {
-  // Only administrators get the dashboard's own settings, and the logs.
+  // Only administrators get the dashboard's own settings.
   const settingsPage = server.modules.find((m) => m.alwaysOn);
   return h(
     'nav',
@@ -176,12 +178,11 @@ function sidebar(current, state) {
         m === current ? state : stateOf(m),
       ),
     ),
-    settingsPage && h('a', { href: `#${server.id}/logs`, className: 'module apart', 'aria-current': current === 'logs' && 'page' }, 'Logs'),
   );
 }
 
 function logsPage() {
-  frame(h('div', { className: 'editor' }, sidebar('logs'), drawLogs(server)));
+  frame(h('div', { className: 'editor' }, sidebar(), drawLogs(server)));
   // frame() goes back to the bot's own colors when no settings are open.
   applyTheme(server.theme);
   document.title = `Logs in ${server.name}`;

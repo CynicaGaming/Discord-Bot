@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { log, logFailure, readLog } from '../src/core/log.ts';
 import { modules } from '../src/core/modules.ts';
+import { openStore as open } from '../src/core/store.ts';
 import { fakeServer, openStore, website } from './fake.ts';
 
 test('an entry is kept by name and posted, but what someone wrote is not kept', () => {
@@ -23,7 +28,7 @@ test('entries are found, turned page by page, and forgotten in time', () => {
   for (let i = 1; i <= 60; i++) log(store, guild, i % 2 ? 'levels' : 'tickets', { title: `Thing ${i}`, action: i === 7 ? '100% done' : '' });
   const first = readLog(store, '1', {});
   assert.deepEqual([first.entries.length, first.more, first.entries[0].title], [50, true, 'Thing 60']);
-  const rest = readLog(store, '1', { before: first.entries.at(-1)!.id as number });
+  const rest = readLog(store, '1', { after: first.entries.at(-1)!.id as number });
   assert.deepEqual([rest.entries.length, rest.more], [10, false]);
   assert.equal(readLog(store, '1', { moduleId: 'levels' }).entries.length, 30);
   assert.deepEqual(readLog(store, '1', { search: '0%' }).entries.map((e) => e.title), ['Thing 7'], 'signs mean themselves');
@@ -31,6 +36,32 @@ test('entries are found, turned page by page, and forgotten in time', () => {
   assert.equal(readLog(store, '1', { search: 'Thing 7' }).entries.length, 0);
   for (let i = 61; i <= 200; i++) log(store, guild, 'levels', { title: 'x' });
   assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM log_entry').get()!.n, 190);
+});
+
+test('entries can be sorted by how serious they are, across pages', () => {
+  const { guild } = fakeServer();
+  const store = openStore();
+  const levels = ['info', 'warning', 'error', 'fatal'] as const;
+  for (let i = 0; i < 80; i++) log(store, guild, 'levels', { title: `${i}`, level: levels[i % 4] });
+  const first = readLog(store, '1', { bySeverity: true });
+  const second = readLog(store, '1', { bySeverity: true, after: first.entries.at(-1)!.id as number });
+  const all = [...first.entries, ...second.entries] as { level: number; id: number }[];
+  assert.equal(new Set(all.map((e) => e.id)).size, 80);
+  assert.deepEqual(all, all.toSorted((a, b) => b.level - a.level || b.id - a.id));
+  assert.deepEqual(new Set(readLog(store, '1', { level: 3 }).entries.map((e) => e.level)), new Set([3]));
+});
+
+test('a log from before there were levels is brought along', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'log-')), 'bot.db');
+  const old = new DatabaseSync(file);
+  old.exec("CREATE TABLE log_entry (id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, at INTEGER NOT NULL, module_id TEXT NOT NULL, title TEXT NOT NULL, action TEXT NOT NULL, user_id TEXT, user_name TEXT, channel_name TEXT)");
+  for (const title of ['Level Up', 'Something Went Wrong']) old.prepare("INSERT INTO log_entry (guild_id, at, module_id, title, action) VALUES ('1', ?, 'levels', ?, '')").run(Date.now(), title);
+  old.close();
+  for (let start = 0; start < 2; start++) {
+    const store = open(file, modules);
+    assert.deepEqual(readLog(store, '1', {}).entries.map((e) => e.level), [3, 1]);
+    store.close();
+  }
 });
 
 test('the same failure is not repeated', (t) => {

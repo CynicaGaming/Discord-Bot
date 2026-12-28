@@ -3,8 +3,8 @@ import { Client, Events, Partials } from 'discord.js';
 import { syncCommands } from './core/commands.ts';
 import { usableIntents } from './core/intents.ts';
 import { handleInteraction } from './core/interactions.ts';
-import { logFailure } from './core/log.ts';
-import { modules } from './core/modules.ts';
+import { log, logFailure } from './core/log.ts';
+import { broken, modules } from './core/modules.ts';
 import { openStore } from './core/store.ts';
 import { createWeb } from './core/web.ts';
 
@@ -51,6 +51,9 @@ client.once(Events.ClientReady, async (ready) => {
   await ready.application.commands.set([]).catch(console.error);
   // shortcut: one request per server at startup, skip unchanged servers once there are hundreds.
   for (const guild of ready.guilds.cache.values()) await syncCommands(guild, store).catch(console.error);
+  for (const { id } of broken) {
+    for (const guild of ready.guilds.cache.values()) log(store, guild, id, { title: "Feature Couldn't Start", level: 'fatal', action: 'It is off until the bot is fixed' });
+  }
 
   for (;;) {
     for (const module of modules) await module.tick?.(ready, store).catch(console.error);

@@ -48,7 +48,11 @@ export async function judge({ settings, store }: Desk, message: Message, isEdit 
   }
 }
 
-const did = (done: (string | null)[]) => done.filter(Boolean).join(', ') || 'None';
+/** What was done, and how serious that is: worst if it didn't work. */
+function outcome(done: (string | null)[]) {
+  const action = done.filter(Boolean).join(', ') || 'None';
+  return { action, level: /Couldn't/.test(action) ? 'error' : 'warning' } as const;
+}
 
 async function enforce({ settings, store }: Desk, rule: Rule, member: GuildMember, message: Message, caught: Pick<Seen, 'id' | 'channelId'>[], now: number) {
   const { guild } = member;
@@ -66,7 +70,7 @@ async function enforce({ settings, store }: Desk, rule: Rule, member: GuildMembe
     strikes(store).clear(guild.id, member.id, rule.id);
     done.push(rule.punish === 'warn' ? await warn(rule, member, message.channelId) : await punish(rule, member));
   }
-  log(store, guild, 'automod', { title: rule.name, action: did(done), who: member, channelId: message.channelId, text: textOf(message) }, settings.log);
+  log(store, guild, 'automod', { title: rule.name, ...outcome(done), who: member, channelId: message.channelId, text: textOf(message) }, settings.log);
 }
 
 function breaks(rule: JoinRule, { user, displayName }: GuildMember, now: number) {
@@ -112,7 +116,7 @@ export default defineModule({
       const rule = settings.joinRules.find((r) => r.enabled && breaks(r, member, Date.now()));
       if (!rule) return;
       await tell(rule, member);
-      log(store, member.guild, 'automod', { title: rule.name, action: did([await punish(rule, member)]), who: member }, settings.log);
+      log(store, member.guild, 'automod', { title: rule.name, ...outcome([await punish(rule, member)]), who: member }, settings.log);
     },
   },
   async tick() {

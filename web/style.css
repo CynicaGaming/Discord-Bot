@@ -113,7 +113,7 @@ button { cursor: pointer; }
 .landing .message { font-size: 1.25rem; }
 
 /* Servers */
-.servers { max-width: 720px; margin: auto; padding: 3rem 1.5rem; display: grid; gap: 1.5rem; justify-items: start; }
+.servers { max-width: 720px; margin: auto; padding: 3rem 1.5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; justify-items: start; }
 .servers ul { width: 100%; }
 .servers li + li { border-top: 1px solid var(--line); }
 .servers li a { display: flex; align-items: center; gap: 1rem; padding: 0.875rem 0; text-decoration: none; }
@@ -133,7 +133,8 @@ a.server:hover .gear, .server[aria-current] .gear { background: var(--text); }
 .module { justify-content: space-between; padding: 0.625rem 0.75rem; border-radius: 6px; color: var(--soft); }
 .module:hover { color: var(--text); }
 .server[aria-current], .module[aria-current] { background: var(--raised); color: var(--text); font-weight: 650; }
-.module.apart { margin-top: 0.75rem; }
+a.quiet { text-decoration: none; }
+.quiet[aria-current] { color: var(--text); font-weight: 650; }
 .state { font-size: 0.875rem; font-weight: 400; color: var(--soft); }
 .state.on { color: var(--good); }
 
@@ -146,7 +147,13 @@ a.server:hover .gear, .server[aria-current] .gear { background: var(--text); }
 .logs th, .logs td { padding: 0.625rem 1rem 0.625rem 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
 .logs th, .logs .at { color: var(--soft); font-weight: 400; font-size: 0.875rem; }
 .logs .at { white-space: nowrap; }
-.logs .what { width: 45%; }
+.logs .what { width: 40%; }
+.level { display: inline-flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
+.level::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: #7d98a4; }
+.level-2::before { background: #e8a317; }
+.level-3::before { background: #e5533d; }
+.level-4 { font-weight: 650; }
+.level-4::before { border-radius: 2px; background: #c0182b; }
 .logs strong { display: block; font-weight: 600; }
 .logs .what span { color: var(--soft); }
 .logs + p, .logs ~ .button { margin-top: 1.25rem; }
@@ -337,6 +344,8 @@ aside { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow
 }
 @media (max-width: 760px) {
   .keys { display: none; }
+  .log-tools > * { flex: 1 1 40%; }
+  .log-tools input { flex-basis: 100%; }
   .top { flex-wrap: wrap; row-gap: 0.75rem; padding-block: 0.875rem; }
   .find { order: 1; flex: 1 0 100%; margin: 0; }
   .editor:has(> .wide) { grid-template-columns: minmax(0, 1fr); }
