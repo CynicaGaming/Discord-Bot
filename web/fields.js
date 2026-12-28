@@ -38,10 +38,12 @@ export function drawForm(fields, values, changed, context, parent = {}) {
     tab = field.tab ?? tab;
     if (field.section || !sections.length) sections.push({ title: field.section, rows: [], tab });
     if (field.header) {
+      sections.at(-1).key = key;
       sections.at(-1).toggle = h('input', { type: 'checkbox', role: 'switch', checked: values[key], onchange: (e) => set(e.target.checked) });
       continue;
     }
     const row = drawField(key, field, values[key], set, context, values);
+    row.dataset.setting = key;
     rows.push({ field, row });
     const { rows: drawn } = sections.at(-1);
     if (!field.half) drawn.push(row);
@@ -49,11 +51,12 @@ export function drawForm(fields, values, changed, context, parent = {}) {
     else drawn.push(h('div', { className: 'halves' }, row));
   }
   update();
-  return sections.map(({ title, rows, toggle, tab }) => {
+  return sections.map(({ title, rows, toggle, tab, key }) => {
     const section = toggle
       ? h('fieldset', { 'aria-label': title }, h('label', { className: 'switch section' }, h('span', {}, title), toggle), rows)
       : h('fieldset', {}, title && h('legend', {}, title), rows);
     if (tab) section.dataset.tab = tab;
+    if (key) section.dataset.setting = key;
     return section;
   });
 }
@@ -282,17 +285,22 @@ function drag(event, from, move) {
   follow();
 }
 
+/** What an entry of a list is called: whatever its title field says, or its number. */
+export function entryTitle(field, item, index, server) {
+  const { titleKey, prefix = '' } = field;
+  const title = item[titleKey];
+  const { options, type } = field.fields[titleKey];
+  const given = type === 'roles' ? title.map((id) => server.roles.find((r) => r.id === id)?.name ?? 'Deleted Role').join(', ')
+    : options ? options.find((o) => o.value === title)?.label
+    : title && `${prefix}${String(title).slice(0, 80)}`;
+  return given || `${field.item} ${index + 1}`;
+}
+
 /** Entries that open and close, each with a form of its own. */
 function listEditor(field, items, set, context, parent) {
   const box = h('div', { className: 'items' });
-  const { titleKey } = field;
   const switchKey = Object.keys(field.fields).find((key) => field.fields[key].entry);
-  const titleOf = (item, index) => {
-    const title = item[titleKey];
-    const { options, type } = field.fields[titleKey];
-    if (type === 'roles' && title.length) return title.map((id) => context.server.roles.find((r) => r.id === id)?.name ?? 'Deleted Role').join(', ');
-    return (options ? options.find((o) => o.value === title)?.label : type !== 'roles' && title && `${field.prefix ?? ''}${String(title).slice(0, 80)}`) || `${field.item} ${index + 1}`;
-  };
+  const titleOf = (item, index) => entryTitle(field, item, index, context.server);
   // The preview follows the entry being edited, for lists of the feature itself.
   const look = (item) => {
     if (parent !== context.root) return;

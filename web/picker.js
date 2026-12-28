@@ -7,6 +7,7 @@ let count = 0;
 
 /**
  * options: [{ value, label, group, color, problem }]. One with a problem is shown with it, but can't be picked.
+ * One that is quiet only shows up in a search.
  * One with a code shows that at the end, and its detail below the label.
  * Instead of options, a long or remote list gives search(text), and names(values) for what is already picked. Both may
  * be async.
@@ -103,12 +104,14 @@ export function picker({ id, options = [], search, names, values, single = false
   }
 
   function filter(wanted) {
+    const words = wanted.split(/\s+/);
     const rank = (option) => {
       const label = option.label.toLowerCase().replace(/^[{#@]+/, '');
-      return label.startsWith(wanted) ? 0 : label.includes(wanted) || option.code?.toLowerCase().includes(wanted) || option.detail?.toLowerCase().includes(wanted) ? 1 : 2;
+      return label.startsWith(wanted) ? 0 : label.includes(wanted) ? 1 : words.every((word) => about(option).includes(word)) ? 2 : 3;
     };
+    const about = ({ label, detail = '', code = '' }) => `${label} ${detail} ${code}`.toLowerCase();
     // Without a search, everything keeps its order in Discord. With one, names that start with it come first.
-    const found = options.filter((o) => !values.includes(o.value) && rank(o) < 2);
+    const found = options.filter((o) => !values.includes(o.value) && (wanted ? rank(o) < 3 : !o.quiet));
     return wanted ? found.sort((a, b) => rank(a) - rank(b)) : found;
   }
 

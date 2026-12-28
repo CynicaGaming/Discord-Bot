@@ -2,6 +2,7 @@ import { drawForm } from './fields.js';
 import { api, h, say } from './lib.js';
 import { drawLogs } from './logs.js';
 import { drawMessage } from './message.js';
+import { isShortcut, openPalette, reveal, SHORTCUT } from './palette.js';
 import { applyTheme } from './theme.js';
 
 const app = document.getElementById('app');
@@ -35,6 +36,7 @@ function frame(...content) {
         h(
           'div',
           { className: 'account' },
+          h('button', { type: 'button', className: 'find', 'aria-keyshortcuts': 'Control+K Meta+K', onclick: search }, 'Search', h('kbd', {}, SHORTCUT)),
           picture('avatars', me.user),
           h('span', {}, me.user.name),
           h('button', { className: 'quiet', onclick: logOut }, 'Log Out'),
@@ -50,6 +52,46 @@ async function logOut() {
   location.hash = '';
   route();
 }
+
+// ---------- Command palette ----------
+
+/** What to show once the next page is there, from the palette. */
+let target = null;
+
+function search() {
+  openPalette({
+    guilds: me.guilds,
+    server,
+    // The open page may have changes that aren't saved yet.
+    settingsOf: (module) => (draft && location.hash.slice(1).split('/')[1] === module.id ? draft.settings : module.settings),
+    go(page, setting = null, serverId = server?.id) {
+      const hash = `#${[serverId, page].filter(Boolean).join('/')}`;
+      if (hash === location.hash) return setting && reveal(setting);
+      target = setting;
+      location.hash = hash;
+    },
+    toggle,
+    logOut,
+  });
+}
+
+async function toggle(module) {
+  if (isDirty()) return say('Save or reset your changes first.', true);
+  try {
+    const { warning, ...updated } = await api(`servers/${server.id}/modules/${module.id}`, 'PUT', { enabled: !module.enabled, settings: module.settings });
+    Object.assign(module, updated);
+    say(warning ?? `${module.name} Is ${module.enabled ? 'On' : 'Off'}`, !!warning);
+    route();
+  } catch (error) {
+    say(`${module.name}: ${error.message}`, true);
+  }
+}
+
+window.addEventListener('keydown', (event) => {
+  if (!isShortcut(event) || !me) return;
+  event.preventDefault();
+  search();
+});
 
 // ---------- Log in ----------
 
@@ -318,6 +360,7 @@ let shownHash = location.hash;
 async function route() {
   if (location.hash !== shownHash && isDirty() && !confirm('Leave without saving your changes?')) {
     history.replaceState(null, '', shownHash || '#');
+    target = null;
     return;
   }
   if (location.hash !== shownHash) scrollTo(0, 0);
@@ -327,10 +370,15 @@ async function route() {
   const [serverId, moduleId] = location.hash.slice(1).split('/');
   try {
     me ??= await api('me');
-    if (!serverId) return serversPage();
+    if (!serverId) {
+      server = null;
+      return serversPage();
+    }
     if (server?.id !== serverId) server = await api(`servers/${serverId}`);
     if (moduleId === 'logs' && server.modules.some((m) => m.alwaysOn)) return logsPage();
     serverPage(moduleId);
+    if (target) reveal(target);
+    target = null;
   } catch (error) {
     if (error.status === 401) {
       me = server = null;
