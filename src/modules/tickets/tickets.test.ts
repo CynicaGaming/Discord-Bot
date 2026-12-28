@@ -331,8 +331,8 @@ test('transcripts are readable text with their pictures next to them', async (co
 
 // ---------- Automation ----------
 
-test('staff are reminded once, and silence closes a ticket after a fair warning', async () => {
-  const t = setup({ reminders: true, replyTarget: 30, autoClose: true, closeAfter: 24, closeWarning: 6, escalate: ['12'] });
+test('staff are reminded once, and never again after they answered', async () => {
+  const t = setup({ reminders: true, replyTarget: 30, escalate: ['12'] });
   await t.open();
   const start = t.latest().opened_at;
   const at = (ms: number) => check(t.desk, t.latest(), start + ms);
@@ -346,28 +346,13 @@ test('staff are reminded once, and silence closes a ticket after a fair warning'
   await at(90 * MINUTE);
   assert.equal(count(), before + 1, 'one reminder, not one a minute');
   assert.deepEqual(last().allowedMentions.roles, [STAFF, '12']);
-  await at(500 * HOUR);
-  assert.equal(t.latest().status, 'open', 'never closed while the member is the one waiting');
 
   await t.say(HELPER, start + HOUR);
   assert.equal(t.latest().first_reply_at, start + HOUR);
   assert.equal(t.latest().waiting_since, null);
-  await at(18 * HOUR);
+  await at(500 * HOUR);
   assert.equal(count(), before + 1);
-  await at(20 * HOUR);
-  assert.match(last().content, /still need help/);
-  await t.say(MEMBER, start + 21 * HOUR);
-  await t.say(HELPER, start + 22 * HOUR);
-  await at(30 * HOUR);
-  assert.equal(t.latest().warned_at, null, 'an answer starts the clock again');
-
-  // As if the bot was off for days: the warning still gives the full six hours.
-  await at(200 * HOUR);
-  await at(205 * HOUR);
-  assert.equal(t.latest().status, 'open');
-  await at(207 * HOUR);
-  assert.equal(t.latest().status, 'closed');
-  assert.equal(t.latest().close_reason, 'No reply');
+  assert.equal(t.latest().status, 'open', 'silence never closes a ticket');
 });
 
 test('a channel deleted by hand closes its ticket', async () => {
@@ -400,12 +385,12 @@ test('removing a staff role takes away access to open tickets', async () => {
 });
 
 test('settings from both earlier versions carry over', () => {
-  const rules = { maxOpen: 1, cooldown: 5, accountAge: 0, memberAge: 0, replyTarget: 0, escalate: [], closeAfter: 24, closeWarning: 6, memberCloses: true, deleteAfter: 2, sendTranscript: true, rating: false };
+  const rules = { maxOpen: 1, cooldown: 5, accountAge: 0, memberAge: 0, replyTarget: 0, escalate: [], memberCloses: true, deleteAfter: 2, sendTranscript: true, rating: false };
   const place = { category: null, channelName: 'x', opening: 'Hi' };
   const read = (saved: any): any => withDefaults(fields, upgrade(structuredClone(saved)));
   const check = (now: any) => {
     assert.deepEqual([now.staff, now.cooldown, now.deleteAfter, now.rating], [['11'], 5, 2, false]);
-    assert.deepEqual([now.spam, now.reminders, now.autoClose, now.closeAfter], [true, false, true, 24]);
+    assert.deepEqual([now.spam, now.reminders], [true, false]);
     assert.equal(now.replyTarget, 30, 'a 0 that meant off becomes the switch, and a value that can be saved');
     assert.deepEqual([now.transcripts, now.transcriptChannel], [true, '21']);
     assert.deepEqual(['a', 'b'].map((id) => typeById(now, id)!.staff), [['11'], ['12']]);

@@ -19,9 +19,8 @@ export const tables = `
     opened_at      INTEGER NOT NULL,
     first_reply_at INTEGER,
     waiting_since  INTEGER,
-    last_at        INTEGER NOT NULL,
+    last_at        INTEGER NOT NULL, -- No longer used, but older databases insist on it.
     reminded_at    INTEGER,
-    warned_at      INTEGER,
     closed_at      INTEGER,
     closed_by      TEXT,
     close_reason   TEXT,
@@ -69,9 +68,7 @@ export interface Ticket {
   first_reply_at: number | null;
   /** When the member's oldest unanswered message was sent. Null when staff spoke last. */
   waiting_since: number | null;
-  last_at: number;
   reminded_at: number | null;
-  warned_at: number | null;
   closed_at: number | null;
   closed_by: string | null;
   close_reason: string | null;

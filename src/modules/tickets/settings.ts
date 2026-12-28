@@ -171,11 +171,7 @@ export const settings = {
 
   panels: { type: 'list', item: 'Panel', titleKey: 'title', label: 'Panels', tab: 'Panels', section: 'Panels', max: 100, fields: panel },
 
-  autoClose: { type: 'toggle', header: true, tab: 'Closing', label: 'Close Quiet Tickets', section: 'Close Quiet Tickets', default: false },
-  closeAfter: { type: 'number', label: 'Close When The Member Is Silent For', unit: 'hours', default: 48, min: 1, max: 720, showIf: 'autoClose' },
-  closeWarning: { type: 'number', label: 'Warn Them Before Closing By', unit: 'hours', default: 12, min: 0, max: 168, showIf: 'autoClose' },
-
-  memberCloses: { type: 'toggle', label: 'Member Can Close Their Ticket', section: 'Closing', default: true },
+  memberCloses: { type: 'toggle', tab: 'Closing', label: 'Member Can Close Their Ticket', section: 'Closing', default: true },
   rating: { type: 'toggle', label: 'Ask The Member For A Rating', default: true },
   deleteAfter: { type: 'number', label: 'Delete Channel After', unit: 'hours', default: 24, min: 0, max: 720 },
 
@@ -224,7 +220,7 @@ export function upgrade(saved: Settings): Settings {
 
   // At first every type had all settings to itself. The first type's become the server's, and types that differ keep theirs.
   if (types.length && !('maxOpen' in saved)) {
-    const rules = ['maxOpen', 'cooldown', 'accountAge', 'memberAge', 'replyTarget', 'escalate', 'closeAfter', 'closeWarning', 'memberCloses', 'deleteAfter', 'sendTranscript', 'rating'];
+    const rules = ['maxOpen', 'cooldown', 'accountAge', 'memberAge', 'replyTarget', 'escalate', 'memberCloses', 'deleteAfter', 'sendTranscript', 'rating'];
     Object.assign(upgraded, pick(types[0], rules));
     for (const [toggle, fields] of Object.entries(groups)) {
       const shared = pick(types[0], Object.keys(fields));
@@ -236,11 +232,10 @@ export function upgrade(saved: Settings): Settings {
   Object.assign(upgraded, {
     spam: ['cooldown', 'accountAge', 'memberAge'].some((key) => upgraded[key]),
     reminders: !!upgraded.replyTarget,
-    autoClose: !!upgraded.closeAfter,
     transcripts: !!upgraded.log || upgraded.sendTranscript !== false,
     transcriptChannel: upgraded.log ?? null,
   });
-  for (const key of ['replyTarget', 'closeAfter']) if (!upgraded[key]) delete upgraded[key];
+  if (!upgraded.replyTarget) delete upgraded.replyTarget;
   return upgraded;
 }
 

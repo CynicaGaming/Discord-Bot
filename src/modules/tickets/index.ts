@@ -121,7 +121,7 @@ const module = defineModule({
       const member = message.member ?? (await message.guild.members.fetch(message.author.id).catch(() => null));
       const now = message.createdTimestamp;
       if (member && member.id !== ticket.opener_id && isStaff(member, typeOf(settings, ticket))) staffReplied({ store }, ticket, now);
-      else data.update(ticket, { waiting_since: ticket.waiting_since ?? now, last_at: now, warned_at: null });
+      else data.update(ticket, { waiting_since: ticket.waiting_since ?? now });
     },
     async channelDelete({ store }, channel) {
       const ticket = tickets(store).inChannel(channel.id);

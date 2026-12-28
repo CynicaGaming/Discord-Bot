@@ -47,8 +47,7 @@ export const reasonForm = (action: 'close' | 'approve' | 'deny', ticket: Ticket)
     );
 
 interface Closing {
-  /** Null when the bot closes it by itself. */
-  by: string | null;
+  by: string;
   reason?: string;
   decision?: 'approved' | 'denied';
 }
@@ -64,10 +63,10 @@ export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decis
     { status: 'open' },
     'This ticket is already closed.',
   );
-  note(desk, closed, decision === 'approved' ? 'Approved' : decision ? 'Denied' : 'Closed', by ?? null, reason && `Reason: ${reason}`);
+  note(desk, closed, decision === 'approved' ? 'Approved' : decision ? 'Denied' : 'Closed', by, reason && `Reason: ${reason}`);
   const channel = channelOf(guild, closed);
   const files = settings.transcripts && channel ? await makeTranscript(guild, channel, closed, settings.images) : [];
-  const what = `was ${decision ?? 'closed'} by ${by ? `<@${by}>` : 'the bot'}.${reason ? ` Reason: ${reason}` : ''}`;
+  const what = `was ${decision ?? 'closed'} by <@${by}>.${reason ? ` Reason: ${reason}` : ''}`;
   const saved = await archive(desk, closed, type, what, files);
 
   const roles: string[] = [];
@@ -132,7 +131,7 @@ export async function reopen(desk: Desk, ticket: Ticket, by: string) {
   const reopened = await change(
     desk,
     ticket,
-    { status: 'open', closed_at: null, closed_by: null, close_reason: null, decision: null, delete_at: null, warned_at: null, last_at: Date.now() },
+    { status: 'open', closed_at: null, closed_by: null, close_reason: null, decision: null, delete_at: null },
     { status: 'closed' },
     'This ticket is already open.',
   );
@@ -195,14 +194,12 @@ export async function setMember(desk: Desk, ticket: Ticket, member: GuildMember,
   });
 }
 
-/** Records that staff answered, which stops reminders and starts the wait for the member. */
+/** Records that staff answered, which stops reminders and says whose turn it is. */
 export function staffReplied(desk: Pick<Desk, 'store'>, ticket: Ticket, now = Date.now()) {
   tickets(desk.store).update(ticket, {
     first_reply_at: ticket.first_reply_at ?? now,
     waiting_since: null,
     reminded_at: null,
-    warned_at: null,
-    last_at: now,
   });
 }
 
