@@ -136,6 +136,14 @@ export default defineModule({
     const used = [...rules, ...settings.joinRules.filter((r) => r.enabled)].map((r) => FOR[r.punish]).filter(Boolean);
     return enabled ? lacking(guild, [...new Set([...(rules.some((r) => r.remove) ? BASIC : []), ...used])]) : undefined;
   },
+  refuses({ settings }, member, channelId, text) {
+    if (settings.ignoredChannels.includes(channelId) || settings.ignoredRoles.some((id) => member.roles.cache.has(id))) return null;
+    const mentions = { users: new Set(text.match(/<@!?\d+>/g)), roles: new Set(text.match(/<@&\d+>/g)), everyone: /@(everyone|here)/.test(text) };
+    const message = { content: text, attachments: new Map(), mentions } as unknown as Message;
+    // Only rules about what a text says. A reversed one describes how messages in a channel should be, and this isn't one.
+    const rule = settings.rules.find((r) => r.enabled && !r.not && isIn(r, channelId) && !isSpeed(r) && !seesBots(r) && matches(r, message));
+    return rule ? `This server doesn't allow that: ${rule.name}.` : null;
+  },
   events: {
     messageCreate: (desk, message) => judge(desk, message),
     async messageUpdate(desk, before, message) {

@@ -171,6 +171,8 @@ export interface Module<S extends Fields> {
   check?(settings: Values<S>, isTaken: (name: string) => boolean, guild: Guild): void;
   /** What the feature knows about a member, for custom commands: { level: '5' } is used as {user.level}. */
   facts?(context: Context<S>, member: GuildMember): Record<string, string>;
+  /** Why a text can't be posted in a channel for a member, or null. For what members write in a form: the bot posts it, so no rule about messages sees it. */
+  refuses?(context: Context<S>, member: GuildMember, channelId: string, text: string): string | null;
   /** Commands that a server makes for itself. */
   custom?: {
     commands(settings: Values<S>): RESTPostAPIChatInputApplicationCommandsJSONBody[];

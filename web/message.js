@@ -5,7 +5,7 @@ import { emojiIcon, h } from './lib.js';
 /** Draws a message as Discord would. `names` maps ids of people, roles and channels to their names. */
 export function drawMessage({ content, embed, image, buttons = [], reactions = [] }, names, botName) {
   const picture = image && h('img', { src: image, alt: 'Image card', className: 'card' });
-  const box = embed && h('div', { className: 'embed' }, embed.title && h('strong', {}, ...format(embed.title, names)), h('p', {}, ...format(embed.description ?? '', names)), drawFields(embed.fields, names), linked(embed.image), linked(embed.thumbnail, 'small'), picture, embed.footer && h('small', {}, embed.footer.text));
+  const box = embed && h('div', { className: 'embed' }, embed.author && h('div', { className: 'by' }, embed.author.icon_url && h('img', { src: embed.author.icon_url, alt: '' }), embed.author.name), embed.title && h('strong', {}, ...format(embed.title, names)), h('p', {}, ...format(embed.description ?? '', names)), drawFields(embed.fields, names), linked(embed.image), linked(embed.thumbnail, 'small'), picture, embed.footer && h('small', {}, embed.footer.text));
   if (box) box.style.borderColor = `#${embed.color.toString(16).padStart(6, '0')}`;
   return h(
     'div',

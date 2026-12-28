@@ -530,14 +530,16 @@ aside { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y:
 .embed { max-width: 430px; margin-top: 0.25rem; padding: 0.625rem 0.875rem 0.875rem; border-left: 4px solid; border-radius: 4px; background: #2b2d31; }
 .embed p { font-size: 0.9375rem; }
 .embed strong { color: #f2f3f5; }
+.embed .by { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.375rem; color: #f2f3f5; font-size: 0.875rem; font-weight: 600; }
+.by img { width: 24px; height: 24px; border-radius: 50%; }
 .card { display: block; width: 100%; max-width: 430px; margin-top: 0.5rem; border-radius: 8px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
-.buttons > span { padding: 0.375rem 0.875rem; border-radius: 6px; background: #4e5058; color: #fff; font-size: 0.875rem; font-weight: 500; }
+.buttons > span { display: inline-flex; align-items: center; padding: 0.375rem 0.875rem; border-radius: 6px; background: #4e5058; color: #fff; font-size: 0.875rem; font-weight: 500; }
 .buttons .blue { background: #4752c4; }
 .buttons .green { background: #1f7d43; }
 .buttons .red { background: #c23338; }
 .buttons .menu { flex: 1; max-width: 400px; padding: 0.625rem 0.75rem; background: #1e1f22; color: #a5abb3; }
-.buttons .emoji-icon { margin-right: 0.375rem; }
+.buttons .emoji-icon { margin-right: 0.375rem; line-height: 1; }
 .reactions { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.375rem; }
 .reactions span:not(.emoji-icon) { display: flex; gap: 0.375rem; padding: 0.125rem 0.5rem; border-radius: 8px; background: #2b2d31; font-size: 0.875rem; }
 .buttons .choices { width: 100%; max-width: 400px; padding: 0.25rem; border-radius: 6px; background: #1e1f22; }

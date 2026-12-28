@@ -1,0 +1,164 @@
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  EmbedBuilder,
+  LabelBuilder,
+  MessageFlags,
+  ModalBuilder,
+  PermissionFlagsBits,
+  StringSelectMenuBuilder,
+  TextInputBuilder,
+  TextInputStyle,
+  type ChatInputCommandInteraction,
+  type GuildMember,
+  type MessageComponentInteraction,
+  type ModalSubmitInteraction,
+} from 'discord.js';
+import { FormError } from '../../core/form.ts';
+import { log, logFailure } from '../../core/log.ts';
+import { inTurn } from '../../core/turns.ts';
+import { suggestions, type Status, type Suggestion } from './data.ts';
+import { buildSuggestion, controls, lowerBox, STATUS, textChannel, unlessGone, type Desk } from './post.ts';
+import type { SuggestionSettings } from './settings.ts';
+
+const isStaff = (settings: SuggestionSettings, member: GuildMember) => member.permissions.has(PermissionFlagsBits.Administrator) || settings.staff.some((id) => member.roles.cache.has(id));
+const isIgnored = (settings: SuggestionSettings, member: GuildMember) => settings.ignoredRoles.some((id) => member.roles.cache.has(id));
+
+const field = (id: string, label: string, style: TextInputStyle, max: number, required: boolean, hint?: string) => {
+  const input = new LabelBuilder().setLabel(label).setTextInputComponent(new TextInputBuilder().setCustomId(id).setStyle(style).setMaxLength(max).setRequired(required));
+  return hint ? input.setDescription(hint) : input;
+};
+
+/** Throws if a member can't make a suggestion now. */
+function requireMay({ settings, store, guild }: Desk, member: GuildMember) {
+  if (isStaff(settings, member)) return;
+  if (isIgnored(settings, member) || (settings.allowedRoles.length && !settings.allowedRoles.some((id) => member.roles.cache.has(id)))) throw new FormError("You can't make suggestions in this server.");
+  const next = suggestions(store).lastBy(guild.id, member.id) + settings.wait * 60_000;
+  if (next > Date.now()) throw new FormError(`You made a suggestion recently. You can make another one <t:${Math.ceil(next / 1000)}:R>.`);
+}
+
+/** Opens the form, for the button and for /suggest. */
+export function start(desk: Desk, interaction: MessageComponentInteraction<'cached'> | ChatInputCommandInteraction<'cached'>) {
+  requireMay(desk, interaction.member);
+  return interaction.showModal(
+    new ModalBuilder()
+      .setCustomId('suggestions:sent')
+      .setTitle('Make A Suggestion')
+      .addLabelComponents(field('title', 'Your Idea', TextInputStyle.Short, 100, true, 'In a few words.'), field('details', 'Details', TextInputStyle.Paragraph, 2000, false)),
+  );
+}
+
+async function submit(desk: Desk, interaction: ModalSubmitInteraction<'cached'>) {
+  const { settings, store, guild } = desk;
+  const { member, fields } = interaction;
+  const data = suggestions(store);
+  const title = fields.getTextInputValue('title').trim();
+  const details = fields.getTextInputValue('details').trim();
+  if (!title) throw new FormError('Write down your idea first.');
+  const channel = textChannel(guild, settings.channel);
+  if (!channel) throw new FormError('The channel for suggestions no longer exists. Please tell the staff.');
+  // Again: the form may have been open for a while, or twice.
+  requireMay(desk, member);
+  const text = [title, details].filter(Boolean).join('\n');
+  const refused = store.refusal(member, channel.id, text);
+  // With what they wrote, or it would be gone.
+  if (refused) throw new FormError(`${refused}\n\nYou wrote:\n>>> ${text}`.slice(0, 2000));
+
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const number = data.add(guild.id, member.id);
+  const message = await channel.send(buildSuggestion(settings, member, number, title, details)).catch((error) => {
+    data.drop(guild.id, number);
+    throw error;
+  });
+  data.posted(guild.id, number, channel.id, message.id);
+  log(store, guild, 'suggestions', { title: 'New Suggestion', action: `Suggestion ${number}`, who: member, channelId: channel.id, url: message.url, text });
+  if (settings.threads) await message.startThread({ name: title }).catch((error) => logFailure(store, guild, 'suggestions', error, { channelId: channel.id }));
+  await interaction.editReply(`Thanks for your suggestion: ${message.url}`);
+  await lowerBox(desk);
+}
+
+/** What someone gets to see behind Manage: staff decide, and whoever suggested it can take it back while it is open. */
+function manage({ settings }: Desk, suggestion: Suggestion, member: GuildMember) {
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId(`suggestions:status:${suggestion.number}`)
+    .addOptions(Object.entries(STATUS).map(([value, { label }]) => ({ value, label, default: value === suggestion.status })));
+  const remove = new ButtonBuilder().setCustomId(`suggestions:delete:${suggestion.number}`).setLabel('Delete').setStyle(ButtonStyle.Danger);
+  return {
+    content: `Suggestion ${suggestion.number} by <@${suggestion.author_id}>`,
+    components: [
+      ...(isStaff(settings, member) ? [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)] : []),
+      new ActionRowBuilder<ButtonBuilder>().addComponents(remove),
+    ],
+  };
+}
+
+export async function act(desk: Desk, interaction: MessageComponentInteraction | ModalSubmitInteraction, action: string, id: string | undefined, status: Status) {
+  const { settings, store, guild } = desk;
+  if (!interaction.inCachedGuild()) throw new FormError('Use this in the server.');
+  if (action === 'new' && interaction.isButton()) return start(desk, interaction);
+  if (action === 'sent' && interaction.isModalSubmit()) return submit(desk, interaction);
+
+  const { member } = interaction;
+  const data = suggestions(store);
+  const number = Number(id);
+  const find = () => {
+    const suggestion = data.get(guild.id, number);
+    if (!suggestion?.message_id) throw new FormError('That suggestion no longer exists.');
+    return suggestion as Suggestion & { message_id: string; status: Status };
+  };
+  const suggestion = find();
+
+  if (action === 'up' || action === 'down') {
+    if (isIgnored(settings, member)) throw new FormError("You can't vote in this server.");
+    if (suggestion.status !== 'open') throw new FormError('Voting on this one is over.');
+    data.vote(guild.id, number, member.id, action === 'up');
+    return (interaction as MessageComponentInteraction).update({ components: [controls(number, data.votes(guild.id, number), 'open')] });
+  }
+
+  const staff = isStaff(settings, member);
+  if (!staff && member.id !== suggestion.author_id) throw new FormError('Only staff and whoever suggested it can do that.');
+  if (!staff && (suggestion.status !== 'open' || !['manage', 'delete'].includes(action))) throw new FormError('Only staff can do that now.');
+  if (action === 'manage') return (interaction as MessageComponentInteraction).reply({ ...manage(desk, suggestion, member), flags: MessageFlags.Ephemeral });
+
+  if (action === 'status' && interaction.isStringSelectMenu()) {
+    const picked = interaction.values[0] as Status;
+    if (picked !== 'open' && picked in STATUS) {
+      return interaction.showModal(
+        new ModalBuilder().setCustomId(`suggestions:decided:${number}:${picked}`).setTitle(`Suggestion ${number}: ${STATUS[picked].label}`).addLabelComponents(field('reason', 'Reason', TextInputStyle.Paragraph, 1000, false, 'Optional. Everyone can see it.')),
+      );
+    }
+    status = 'open';
+  }
+  const channel = textChannel(guild, suggestion.channel_id);
+  await interaction.deferUpdate();
+  const done = (content: string) => interaction.editReply({ content, components: [] });
+  // One after another, for when two of the staff decide at the same time.
+  return inTurn(`suggestion ${guild.id} ${number}`, async () => {
+    const now = find();
+    if (action === 'delete') {
+      await channel?.messages.delete(now.message_id).catch(unlessGone);
+      // A thread has the same id as the message it was opened under.
+      await guild.channels.cache.get(now.message_id)?.delete().catch(unlessGone);
+      data.setStatus(guild.id, number, 'deleted');
+      data.forgetVotes(guild.id, number);
+      log(store, guild, 'suggestions', { title: 'Suggestion Deleted', action: `Suggestion ${number}, by <@${member.id}>`, who: now.author_id, channelId: now.channel_id ?? undefined });
+      return done(`Suggestion ${number} is deleted.`);
+    }
+    if (!Object.hasOwn(STATUS, status)) return;
+    const message = await channel?.messages.fetch({ message: now.message_id, force: true }).catch(unlessGone);
+    if (!message?.embeds[0]) throw new FormError('The message of that suggestion was deleted.');
+    const { label, color } = STATUS[status];
+    const reason = interaction.isModalSubmit() ? interaction.fields.getTextInputValue('reason').trim() : '';
+    const embed = EmbedBuilder.from(message.embeds[0]).setColor(color).setFields(status === 'open' ? [] : [{ name: label, value: [`By <@${member.id}>`, reason].filter(Boolean).join('\n') }]);
+    await message.edit({ embeds: [embed], components: [controls(number, data.votes(guild.id, number), status)] });
+    data.setStatus(guild.id, number, status);
+    log(store, guild, 'suggestions', { title: status === 'open' ? 'Suggestion Reopened' : `Suggestion ${label}`, action: [`Suggestion ${number}, by <@${member.id}>`, reason && `Reason: ${reason}`].filter(Boolean).join('\n'), who: now.author_id, channelId: now.channel_id ?? undefined, url: message.url });
+    if (settings.tell && status !== 'open' && member.id !== now.author_id) {
+      const content = [`Your suggestion in ${guild.name} was ${label.toLowerCase()}: [${message.embeds[0].title}](<${message.url}>)`, reason && `Reason: ${reason}`, `-# Sent from ${guild.name}`].filter(Boolean).join('\n');
+      // Many people don't accept private messages, and that's fine.
+      await guild.client.users.send(now.author_id, { content }).catch(() => {});
+    }
+    return done(`Suggestion ${number} is now ${label.toLowerCase()}.`);
+  });
+}

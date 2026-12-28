@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { withDefaults } from '../../core/store.ts';
+import { fakeServer, feature, logTo, openStore } from '../../../test/fake.ts';
+import { suggestions } from './data.ts';
+
+const module = feature('suggestions');
+const [ADMIN, HELPER, MEMBER] = ['100', '101', '102'];
+
+async function setup(more: any = {}) {
+  const { guild, members } = fakeServer();
+  const store = openStore();
+  logTo(store, '22');
+  const sentTo: any[] = [];
+  guild.client = { users: { cache: new Map(), send: async (id: string, m: any) => void sentTo.push([id, m.content]) } };
+  // A helper is staff by role, not an administrator.
+  members[HELPER].permissions = members[MEMBER].permissions;
+  members[HELPER].roles.cache.set('12', {});
+  for (const m of Object.values<any>(members)) m.displayAvatarURL = () => 'https://cdn.discordapp.com/a.png';
+  const messages = new Map<string, any>();
+  const threads: string[] = [];
+  let next = 0;
+  const channel = guild.channels.cache.get('21');
+  channel.send = async (payload: any) => {
+    const id = `m${++next}`;
+    const message: any = {
+      id, url: `https://discord.com/${id}`, ...payload, embeds: payload.embeds?.map((e: any) => e.toJSON?.() ?? e),
+      async edit(changes: any) { Object.assign(message, changes, { embeds: changes.embeds.map((e: any) => e.toJSON?.() ?? e) }); return message; },
+      async startThread({ name }: any) { threads.push(name); guild.channels.cache.set(id, { id, name, async delete() { guild.channels.cache.delete(id); } }); },
+    };
+    messages.set(id, message);
+    return message;
+  };
+  const gone = () => Promise.reject({ code: 10008 });
+  channel.messages = {
+    fetch: async ({ message }: any) => messages.get(message) ?? gone(),
+    edit: async (id: string, changes: any) => messages.get(id)?.edit(changes) ?? gone(),
+    delete: async (id: string) => (messages.delete(id) ? undefined : gone()),
+  };
+  const save = async (changes: any, enabled = true) => {
+    const settings: any = withDefaults(module.settings, { channel: '21', staff: ['12'], ...more, ...changes });
+    store.save('1', module, { enabled, settings });
+    return module.saved!({ settings, store, enabled } as any, guild);
+  };
+  await save({});
+  /** Uses a button, menu, form or the command. Returns what the person was told or shown. */
+  const use = async (who: string, kind: 'Button' | 'StringSelectMenu' | 'ModalSubmit' | 'command', id = '', input: any = {}) => {
+    const said: any[] = [];
+    const say = async (m: any) => void said.push(m);
+    const [action, ...args] = id.split(':');
+    const interaction: any = {
+      guild, member: members[who], values: input, inCachedGuild: () => true, fields: { getTextInputValue: (key: string) => input[key] ?? '' },
+      isButton: () => kind === 'Button', isStringSelectMenu: () => kind === 'StringSelectMenu', isModalSubmit: () => kind === 'ModalSubmit',
+      deferReply: async () => {}, deferUpdate: async () => {}, reply: say, editReply: say, showModal: say, update: say,
+    };
+    const context: any = { settings: store.get('1', module).settings, store, guild };
+    if (kind === 'command') await module.commands![0].run(interaction, context);
+    else await module.component!(interaction, context, action, ...args);
+    return said.at(-1);
+  };
+  const suggest = (who: string, title: string, details = '') => use(who, 'ModalSubmit', 'sent', { title, details });
+  const labels = (message: any) => message.components.flatMap((r: any) => r.components.map((c: any) => c.data.label ?? c.data.custom_id));
+  const lines = () => store.db.prepare("SELECT title FROM log_entry WHERE module_id = 'suggestions' ORDER BY id").all().map((l: any) => l.title);
+  return { guild, members, store, data: suggestions(store), messages, threads, sentTo, save, use, suggest, labels, lines, all: () => [...messages.values()] };
+}
+
+test('a suggestion is posted with a thread, and the box stays below it', async () => {
+  const t = await setup();
+  assert.deepEqual(t.all().map((m) => m.embeds[0].title), ['Suggestion Box']);
+  assert.equal((await t.use(MEMBER, 'command')).data.custom_id, 'suggestions:sent');
+  assert.match(await t.suggest(MEMBER, ' Movie night ', 'On Fridays'), /https:\/\/discord\.com\/m2/);
+  const [suggestion, box] = t.all();
+  assert.deepEqual([suggestion.embeds[0].title, suggestion.embeds[0].description, suggestion.embeds[0].author.name, box.embeds[0].title, t.all().length], ['Movie night', 'On Fridays', 'user102', 'Suggestion Box', 2]);
+  assert.deepEqual(t.labels(suggestion), ['0', '0', 'Manage']);
+  assert.deepEqual(t.threads, ['Movie night']);
+  await t.save({ boxTitle: 'Ideas' });
+  assert.deepEqual([t.all().length, box.embeds[0].title], [2, 'Ideas'], 'a change edits the box');
+  await t.save({}, false);
+  assert.deepEqual(t.all().map((m) => m.embeds[0].title), ['Movie night'], 'turned off, only the box goes');
+});
+
+test('everyone has one vote, and can change it or take it back', async () => {
+  const t = await setup({ ignoredRoles: ['11'] });
+  await t.suggest(ADMIN, 'Idea');
+  const press = async (who: string, way: string) => t.labels(await t.use(who, 'Button', `${way}:1`)).slice(0, 2);
+  assert.deepEqual(await press(MEMBER, 'up'), ['1', '0']);
+  assert.deepEqual(await press(HELPER, 'up'), ['2', '0']);
+  assert.deepEqual(await press(MEMBER, 'down'), ['1', '1']);
+  assert.deepEqual(await press(MEMBER, 'down'), ['1', '0']);
+  t.members[MEMBER].roles.cache.set('11', {});
+  await assert.rejects(press(MEMBER, 'up'), /can't vote/);
+});
+
+test('staff decide, with a reason, and the member hears about it', async () => {
+  const t = await setup();
+  await t.suggest(MEMBER, 'Idea', 'Good one');
+  await t.use(ADMIN, 'Button', 'up:1');
+  const panel = await t.use(HELPER, 'Button', 'manage:1');
+  assert.match(panel.content, /by <@102>/);
+  assert.equal(panel.components.length, 2);
+  assert.equal((await t.use(HELPER, 'StringSelectMenu', 'status:1', ['approved'])).data.custom_id, 'suggestions:decided:1:approved');
+  await t.use(HELPER, 'ModalSubmit', 'decided:1:approved', { reason: 'Love it' });
+  const [suggestion] = t.all();
+  assert.deepEqual(suggestion.embeds[0].fields, [{ name: 'Approved', value: 'By <@101>\nLove it' }]);
+  assert.deepEqual([suggestion.embeds[0].description, t.labels(suggestion), suggestion.components[0].components.map((c: any) => !!c.data.disabled)], ['Good one', ['1', '0', 'Manage'], [true, true, false]]);
+  assert.match(t.sentTo[0][1], /^Your suggestion in Test Server was approved: \[Idea\].*\nReason: Love it/);
+  await assert.rejects(t.use(MEMBER, 'Button', 'up:1'), /is over/);
+  await assert.rejects(t.use(MEMBER, 'Button', 'delete:1'), /Only staff can do that now/);
+  await t.use(HELPER, 'StringSelectMenu', 'status:1', ['open']);
+  assert.deepEqual([t.all()[0].embeds[0].fields, t.sentTo.length], [[], 1]);
+  assert.deepEqual(t.lines(), ['New Suggestion', 'Suggestion Approved', 'Suggestion Reopened']);
+});
+
+test('only staff decide, and only the author can take back their own', async () => {
+  const t = await setup();
+  await t.suggest(ADMIN, 'Not yours');
+  for (const id of ['manage:1', 'delete:1']) await assert.rejects(t.use(MEMBER, 'Button', id), /Only staff and whoever/);
+  await t.suggest(MEMBER, 'Mine');
+  assert.equal((await t.use(MEMBER, 'Button', 'manage:2')).components.length, 1, 'nothing to decide with');
+  await assert.rejects(t.use(MEMBER, 'ModalSubmit', 'decided:2:approved'), /Only staff can/);
+  await assert.rejects(t.use(MEMBER, 'StringSelectMenu', 'status:2', ['approved']), /Only staff can/);
+  await t.use(MEMBER, 'Button', 'delete:2');
+  assert.deepEqual(t.all().map((m) => m.embeds[0].title), ['Not yours', 'Suggestion Box']);
+  assert.ok(![...t.guild.channels.cache.values()].some((c: any) => c.name === 'Mine'), 'its thread goes too');
+  await assert.rejects(t.use(MEMBER, 'Button', 'up:2'), /no longer exists/);
+  await assert.rejects(t.suggest(MEMBER, 'Again'), /recently/, 'deleting is no way around the wait');
+  t.store.db.exec('UPDATE suggestion SET at = 0');
+  await t.suggest(MEMBER, 'Later');
+  assert.equal(t.data.get('1', 3)!.author_id, MEMBER, 'and the number is not used again');
+});
+
+test('roles decide who can suggest, and names can be hidden', async () => {
+  const t = await setup({ allowedRoles: ['13'], anonymous: true, threads: false });
+  await assert.rejects(t.use(MEMBER, 'Button', 'new'), /can't make suggestions/);
+  t.members[MEMBER].roles.cache.set('13', {});
+  await t.suggest(MEMBER, 'Secret');
+  assert.deepEqual([t.all()[0].embeds[0].author, t.threads], [undefined, []]);
+  assert.match((await t.use(HELPER, 'Button', 'manage:1')).content, /<@102>/);
+});
+
+test('Auto Mod has a say, although the bot is the one posting', async () => {
+  const t = await setup();
+  const automod = feature('automod');
+  const rule = { enabled: true, kind: 'words', words: 'darn', remove: true };
+  const rules = [{ ...rule, id: 'a', name: 'Elsewhere', channels: ['22'], words: 'nice' }, { ...rule, id: 'b', name: 'Files only', kind: 'files', words: '', not: true, channels: ['21'] }, { ...rule, id: 'c', name: 'Language' }];
+  const settings: any = withDefaults(automod.settings, { rules } as any);
+  t.store.save('1', automod, { enabled: true, settings });
+  await assert.rejects(t.suggest(MEMBER, 'A darn idea', 'Really'), /doesn't allow that: Language\.\n\nYou wrote:\n>>> A darn idea\nReally/);
+  await t.suggest(MEMBER, 'A nice idea');
+  t.store.save('1', automod, { enabled: false, settings });
+  await t.suggest(ADMIN, 'A darn idea');
+  assert.equal(t.all().length, 3);
+});

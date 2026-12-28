@@ -151,6 +151,16 @@ export function openStore(path: string, modules: AnyModule[], secret = '') {
       }));
     },
 
+    /** Why one of the modules that are on won't have a member's text posted, or null. */
+    refusal(member: GuildMember, channelId: string, text: string): string | null {
+      for (const module of modules) {
+        const { enabled, settings } = store.get(member.guild.id, module);
+        const reason = enabled ? module.refuses?.({ settings, store }, member, channelId, text) : null;
+        if (reason) return reason;
+      }
+      return null;
+    },
+
     /** Whether any of a server's settings has this id in it. */
     mentions: (guildId: string, id: string) => !!db.prepare('SELECT 1 FROM module_state WHERE guild_id = ? AND instr(settings, ?)').get(guildId, `"${id}"`),
 
