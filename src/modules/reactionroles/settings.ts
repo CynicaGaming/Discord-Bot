@@ -1,4 +1,5 @@
 import type { Guild } from 'discord.js';
+import { emojiOf } from '../../core/emoji.ts';
 import { logField } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
 import { ruleSwitch } from '../../core/messages.ts';
@@ -10,6 +11,15 @@ const option = {
   emoji: { type: 'emoji', label: 'Reaction', default: '', relabel: { parent: 'style', is: ['buttons', 'menu'], label: 'Emoji' } },
   roles: { type: 'roles', give: true, label: 'Roles' },
   label: { type: 'text', label: 'Display Name', help: "What members see. Leave empty to use the role's name.", default: '', maxLength: 80, optional: true },
+  description: {
+    type: 'text',
+    label: 'Description',
+    help: 'What the role is for. Shown next to it in the message with List Roles, and in the menu.',
+    default: '',
+    maxLength: 100,
+    optional: true,
+    showIf: [{ parent: 'list', is: [true] }, { parent: 'style', is: ['menu'] }],
+  },
   color: {
     type: 'choice',
     label: 'Button Color',
@@ -51,7 +61,7 @@ const post = {
   title: { type: 'text', label: 'Title', default: 'Pick Your Roles', maxLength: 200, optional: true, showIf: { field: 'source', is: ['embed'] } },
   message: { type: 'text', label: 'Message', default: 'Choose the roles you want.', maxLength: 1500, multiline: true, optional: true, showIf: NEW },
   embedColor: { type: 'color', label: 'Color', default: '#f2b84b', showIf: { field: 'source', is: ['embed'] } },
-  list: { type: 'toggle', label: 'List The Roles', help: 'Adds a line for each choice under your message, so members know what it gives.', default: true, showIf: NEW },
+  list: { type: 'toggle', label: 'List Roles', help: 'Adds a line for each choice under your message, with its role and description.', default: true, showIf: NEW },
 
   style: {
     type: 'choice',
@@ -96,6 +106,17 @@ export const upgrade = (saved: Settings): Settings => ({
   posts: ((saved.posts ?? []) as Settings[]).map(({ one, ...post }) => (one === undefined ? post : { multiple: !one, ...post })),
 });
 
+/** What the message says, with the list of roles under it. */
+export function textOf(guild: Guild, post: Post) {
+  const lines = post.options.map((o) => {
+    const emoji = o.emoji && emojiOf(guild, o.emoji);
+    // Naming a role this way pings nobody: the bot pings only when asked to.
+    const roles = o.roles.map((id) => `<@&${id}>`).join(' ');
+    return [emoji, o.label && `**${o.label}**`, roles, o.description && `- ${o.description}`].filter(Boolean).join(' ');
+  });
+  return [post.message, post.list && lines.join('\n')].filter(Boolean).join('\n\n');
+}
+
 /** Someone else's message can only hold reactions. */
 export const styleOf = (post: Post) => (post.source === 'existing' ? 'reactions' : post.style);
 
@@ -118,6 +139,8 @@ export function check({ posts }: RoleSettings, _isTaken: unknown, guild: Guild) 
       links.add(link.messageId);
     }
     if (!post.options.length) throw fail('Add at least one role.');
+    const [length, most] = [textOf(guild, post).length, post.source === 'plain' ? 2000 : 4096];
+    if (post.source !== 'existing' && length > most) throw fail(`With its list of roles, this is ${length} characters long. Discord allows ${most}, so shorten the message or the descriptions.`);
     const isReactions = styleOf(post) === 'reactions';
     if (isReactions && post.options.length > 20) throw fail('Discord allows 20 different reactions. Use buttons or a menu for more.');
     const used = new Set<string>();

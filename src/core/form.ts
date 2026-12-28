@@ -18,7 +18,8 @@ function isVisible({ showIf }: Pick<Field, 'showIf'>, raw: Raw, parent: Raw): bo
   if (!showIf) return true;
   if (Array.isArray(showIf)) return showIf.some((one) => isVisible({ showIf: one }, raw, parent));
   if (typeof showIf === 'string') return raw[showIf] === true;
-  return showIf.is.includes(('parent' in showIf ? parent[showIf.parent] : raw[showIf.field]) as string);
+  const { is }: { is: unknown[] } = showIf;
+  return is.includes('parent' in showIf ? parent[showIf.parent] : raw[showIf.field]);
 }
 
 /** Every role these settings already hand out, lists included. */

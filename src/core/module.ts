@@ -15,7 +15,7 @@ import type {
 import type { Placeholders } from './placeholders.ts';
 import type { Settings, Store } from './store.ts';
 
-type Condition = string | { field: string; is: string[] } | { parent: string; is: string[] };
+type Condition = string | { field: string; is: string[] } | { parent: string; is: (string | boolean)[] };
 
 export type Field = {
   label: string;
@@ -31,7 +31,7 @@ export type Field = {
   section?: string;
   /**
    * The field is hidden, and may be empty, unless this holds. A key means that toggle is on.
-   * A pair means that choice has one of those values. Both look among the field's neighbors, and `parent` looks
+   * A pair means that choice, or a toggle around the list, has one of those values. Both look among the field's neighbors, and `parent` looks
    * around the list the field is in. Of several, one is enough.
    */
   showIf?: Condition | Condition[];

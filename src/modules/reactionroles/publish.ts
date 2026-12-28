@@ -2,25 +2,19 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type Guild,
 import type { Store } from '../../core/store.ts';
 import { places, type Place } from './data.ts';
 import { emojiOf } from '../../core/emoji.ts';
-import { emojiKey, parseLink, styleOf, type Option, type Post } from './settings.ts';
+import { emojiKey, parseLink, styleOf, textOf, type Option, type Post } from './settings.ts';
 
 export const nameOf = (guild: Guild, { label, roles }: Option) =>
   (label || roles.map((id) => guild.roles.cache.get(id)?.name ?? 'Deleted Role').join(', ')).slice(0, 80);
 
 /** The message as Discord wants it. */
 export function build(guild: Guild, post: Post) {
-  const lines = post.options.map((o) => {
-    const emoji = o.emoji && emojiOf(guild, o.emoji);
-    // Naming a role this way pings nobody: the bot pings only when asked to.
-    const roles = o.roles.map((id) => `<@&${id}>`).join(' ');
-    return [emoji, o.label ? `**${o.label}** ${roles}` : roles].filter(Boolean).join(' ');
-  });
-  const text = [post.message, post.list && lines.join('\n')].filter(Boolean).join('\n\n');
+  const text = textOf(guild, post);
   const isEmbed = post.source === 'embed';
   const embed = new EmbedBuilder().setColor(Number.parseInt(post.embedColor.slice(1), 16));
   if (post.title) embed.setTitle(post.title);
   // Discord refuses an embed with nothing in it.
-  if (text || !post.title) embed.setDescription((text || 'Pick your roles.').slice(0, 4096));
+  if (text || !post.title) embed.setDescription(text || 'Pick your roles.');
 
   const rows: ActionRowBuilder<ButtonBuilder>[] = [];
   const button = (id: string, label: string, style: ButtonStyle) => new ButtonBuilder().setCustomId(`reactionroles:${id}`).setLabel(label).setStyle(style);
@@ -33,7 +27,7 @@ export function build(guild: Guild, post: Post) {
     });
     for (let i = 0; i < buttons.length; i += 5) rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons.slice(i, i + 5)));
   }
-  return { content: isEmbed ? '' : (text || 'Pick your roles.').slice(0, 2000), embeds: isEmbed ? [embed] : [], components: rows };
+  return { content: isEmbed ? '' : text || 'Pick your roles.', embeds: isEmbed ? [embed] : [], components: rows };
 }
 
 const reactionsOf = (guild: Guild, post: Post) => (styleOf(post) === 'reactions' ? post.options.map((o) => emojiOf(guild, o.emoji)).filter((e) => e !== null) : []);

@@ -142,7 +142,7 @@ test('module ids, command names and showIf keys are sound', () => {
       for (const field of Object.values(fields)) {
         for (const showIf of [field.showIf ?? []].flat()) {
           if (typeof showIf === 'string') assert.equal(fields[showIf]?.type, 'toggle');
-          else assert.equal(('parent' in showIf ? parent[showIf.parent] : fields[showIf.field])?.type, 'choice');
+          else assert.equal(('parent' in showIf ? parent[showIf.parent] : fields[showIf.field])?.type, typeof showIf.is[0] === 'boolean' ? 'toggle' : 'choice');
         }
         if (field.type === 'list') check(field.fields, fields);
       }

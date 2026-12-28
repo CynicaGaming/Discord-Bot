@@ -76,7 +76,7 @@ function menu(post: Post, member: GuildMember) {
     // Discord refuses more marked choices than can be picked.
     const mark: boolean = isPicked(o, member) && (post.multiple || !picked);
     picked ||= mark;
-    select.addOptions({ label: nameOf(guild, o), value: o.id, default: mark, ...(emoji && { emoji }) });
+    select.addOptions({ label: nameOf(guild, o), value: o.id, default: mark, ...(emoji && { emoji }), ...(o.description && { description: o.description }) });
   }
   return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select);
 }

@@ -187,6 +187,15 @@ test('Only One At A Time turns into Allow Multiple Roles', () => {
   assert.deepEqual((store.get('1', feature('reactionroles')).settings.posts as any[]).map((p) => [p.multiple, 'one' in p]), [[false, false], [true, false], [false, false]]);
 });
 
+test('descriptions are in the list and in the menu', async () => {
+  const options = [{ id: 'a', emoji: '🎮', roles: ['11'], label: 'Gamer', description: 'For game nights' }, { id: 'b', emoji: '', roles: ['12'] }];
+  const t = setup({ style: 'menu', options });
+  await t.save();
+  assert.match(t.only().content.embeds[0].data.description, /🎮 \*\*Gamer\*\* <@&11> - For game nights\n<@&12>$/);
+  const [first, second] = (await t.press('reactionroles:open:p')).components[0].toJSON().components[0].options;
+  assert.deepEqual([first.description, second.description], ['For game nights', undefined]);
+});
+
 test('permissions hold, and roles with power are never given', async () => {
   const t = setup({ options: [{ id: 'a', emoji: '🎮', roles: ['11', '13'] }] }, { allowedRoles: ['50'], ignoredRoles: ['51'] });
   await t.save();
@@ -239,6 +248,8 @@ test('the website explains what is wrong', async () => {
   assert.match(await error({ options: [{ emoji: '🎮' }] }), /Role 1: Pick a role/);
   assert.match(await error({ options: [{ roles: ['11'] }] }), /Role 1: Pick a reaction/);
   assert.match(await error({ options: [{ emoji: 'wow', roles: ['11'] }] }), /Role 1: Reaction must be an emoji this server can use/);
+  const long = Array.from({ length: 20 }, () => ({ roles: ['11'], description: 'x'.repeat(100) }));
+  assert.match(await error({ source: 'plain', style: 'buttons', options: long }), /Message 1: With its list of roles, this is \d+ characters long\. Discord allows 2000/);
   assert.match(await error({ options: [game, game] }), /already used/);
   assert.match(await error({ options: [{ emoji: '🎮', roles: ['13'] }] }), /Moderator Powers/);
   assert.match(await error({ source: 'existing', link: 'https://discord.com/channels/2/3/4', options: [game] }), /isn't a link to a message in this server/);
