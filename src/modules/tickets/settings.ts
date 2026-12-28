@@ -43,7 +43,7 @@ const question = {
 // Set once for the whole server, staff in the dashboard's settings. A ticket type can switch to its own version of either group.
 const staff = {
   staff: { type: 'roles', label: 'Staff Roles', help: 'They can see and answer these tickets.' },
-  ping: { type: 'toggle', label: 'Notify Staff Of New Tickets', help: 'Tags them in each new ticket.', default: true },
+  ping: { type: 'toggle', label: 'Reminder Of New Tickets', help: 'Tags them in each new ticket.', default: true },
 } as const satisfies Fields;
 
 const channel = {
@@ -159,9 +159,8 @@ const panel = {
 } as const satisfies Fields;
 
 export const settings = {
-  ping: { ...staff.ping, help: 'Pick your Staff Roles in Dashboard Settings.', tab: 'General', section: 'Staff' },
-
   ...channel,
+  category: { ...channel.category, tab: 'General' },
 
   maxOpen: { type: 'number', label: 'Open Tickets Per Person', help: '0 means no limit.', default: 1, min: 0, max: 20 },
 
@@ -173,7 +172,8 @@ export const settings = {
   accountAge: { type: 'number', label: 'Minimum Account Age', help: 'How old their Discord account has to be. 0 means any age.', unit: 'days', default: 0, min: 0, max: 3650, showIf: 'spam' },
   memberAge: { type: 'number', label: 'Minimum Time In Server', help: 'How long they have to be in the server. 0 means no wait.', unit: 'days', default: 0, min: 0, max: 3650, showIf: 'spam' },
 
-  reminders: { type: 'toggle', header: true, label: 'Staff Reminders', help: 'Tags staff again when a member is still waiting for an answer.', section: 'Staff Reminders', default: false },
+  ping: { ...staff.ping, help: 'Pick your Staff Roles in Dashboard Settings.', section: 'Staff Reminders' },
+  reminders: { type: 'toggle', label: 'Reminder Of Unanswered Tickets', help: 'Tags staff again when a member is still waiting for an answer.', default: false },
   replyTarget: { type: 'number', label: 'Remind When Unanswered For', help: 'How long a member may wait before staff are reminded.', unit: 'minutes', default: 30, min: 1, max: 10080, showIf: 'reminders' },
   escalate: { type: 'roles', label: 'Also Notify These Roles', help: 'For example a team lead. They only hear about late answers.', showIf: 'reminders' },
 
