@@ -132,6 +132,8 @@ export interface Module<S extends Fields> {
   upgrade?(saved: Settings): Settings;
   commands?: {
     data: RESTPostAPIChatInputApplicationCommandsJSONBody;
+    /** What a server's settings change about it, such as who can see it. */
+    adapt?(settings: Values<S>): Partial<RESTPostAPIChatInputApplicationCommandsJSONBody>;
     run(interaction: ChatInputCommandInteraction<'cached'>, context: Context<S>): Promise<unknown>;
     autocomplete?(interaction: AutocompleteInteraction<'cached'>, context: Context<S>): Promise<unknown>;
   }[];

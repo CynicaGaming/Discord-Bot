@@ -1,4 +1,5 @@
 import { GatewayIntentBits, type GuildMember, type Message, type PermissionsString } from 'discord.js';
+import { cases, caseTables, type CaseKind } from '../../core/cases.ts';
 import { log } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
 import { erase, hasWords, kinds, lacking, LENGTHS, matches, placeOf, recordOf, textOf } from '../../core/messages.ts';
@@ -81,10 +82,17 @@ async function enforce({ settings, store }: Desk, rule: Rule, member: GuildMembe
     if (isTime) {
       strikes(store).clear(guild.id, member.id, rule.id);
       done.push(rule.punish === 'warn' ? await warn(rule, member, message.channelId) : await punish(rule, member));
+      record(store, rule, member, done.at(-1));
     }
   }
   const who = member ?? { id: message.author.id, displayName: message.author.displayName };
   log(store, guild, 'automod', { title: rule.name, ...outcome(done), who, channelId: message.channelId, text: recordOf(message) }, settings.log);
+}
+
+/** For the member's history, which /history of the Moderation module shows. */
+function record(store: Desk['store'], rule: Rule | JoinRule, member: GuildMember, done: string | null | undefined) {
+  if (!done || /Couldn't/.test(done)) return;
+  cases(store).add(member.guild.id, rule.punish as CaseKind, member, 'Auto Mod', rule.name, rule.punish === 'timeout' ? rule.minutes * LENGTHS.minutes : null);
 }
 
 function breaks(rule: JoinRule, { user, displayName }: GuildMember, now: number) {
@@ -102,7 +110,7 @@ export default defineModule({
   description: 'Rules for messages and new members, and what happens to those who break them.',
   intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
   permissions: [...BASIC, 'EmbedLinks', ...Object.values(FOR)],
-  tables: `${tables};${move}`,
+  tables: `${tables};${move};${caseTables}`,
   settings,
   upgrade,
   check({ rules, joinRules }) {
@@ -135,7 +143,9 @@ export default defineModule({
       const rule = settings.joinRules.find((r) => r.enabled && breaks(r, member, Date.now()));
       if (!rule) return;
       await tell(rule, member);
-      log(store, member.guild, 'automod', { title: rule.name, ...outcome([await punish(rule, member)]), who: member }, settings.log);
+      const done = await punish(rule, member);
+      record(store, rule, member, done);
+      log(store, member.guild, 'automod', { title: rule.name, ...outcome([done]), who: member }, settings.log);
     },
   },
   async tick() {

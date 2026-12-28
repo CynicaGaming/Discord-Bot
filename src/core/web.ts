@@ -406,7 +406,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
         console.error(`${module.id} failed after saving:`, error);
         return "Saved, but something didn't work. Check the bot's permissions and save again.";
       });
-      if (module.custom || (module.commands && enabled !== before.enabled)) {
+      if (module.custom || module.commands?.some((c) => c.adapt) || (module.commands && enabled !== before.enabled)) {
         await syncCommands(member.guild, store).catch((error) => {
           console.error(`Publishing commands in ${guildId} failed:`, error);
           warning = "Saved, but Discord didn't accept the commands. Try saving again in a minute.";

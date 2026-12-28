@@ -1,0 +1,89 @@
+import { AuditLogEvent, GatewayIntentBits, MessageFlags, type AutocompleteInteraction, type ChatInputCommandInteraction, type GuildAuditLogsEntry } from 'discord.js';
+import { cases, caseTables, type CaseKind } from '../../core/cases.ts';
+import { lacking } from '../../core/messages.ts';
+import { defineModule } from '../../core/module.ts';
+import { inWords, parseLength } from '../../core/time.ts';
+import { act, correct, history, note, requireMay, type Desk } from './act.ts';
+import { bans, liftBans, tables } from './bans.ts';
+import { COMMANDS } from './commands.ts';
+import { settings } from './settings.ts';
+
+async function suggestLength(interaction: AutocompleteInteraction<'cached'>) {
+  const typed = interaction.options.getFocused().trim();
+  const length = parseLength(typed);
+  // A bare number is most likely the start of one of these.
+  const choices = length ? [typed] : /^\d{1,4}$/.test(typed) ? ['m', 'h', 'd', 'w'].map((unit) => typed + unit) : ['5m', '10m', '1h', '1d', '7d', '28d'];
+  await interaction.respond(choices.map((value) => ({ name: inWords(parseLength(value)!), value })));
+}
+
+const RUN: Record<string, (interaction: ChatInputCommandInteraction<'cached'>, desk: Desk) => Promise<unknown>> = {
+  async history(interaction, desk) {
+    requireMay(desk, 'history', interaction.member);
+    return interaction.reply({ ...history(desk, interaction.guild, interaction.options.getUser('member', true)), flags: desk.settings.hidden ? MessageFlags.Ephemeral : undefined });
+  },
+  case: correct,
+};
+
+/** What was done in Discord itself or by another bot, or null if it isn't for the record. */
+function fromAudit({ action, changes }: GuildAuditLogsEntry): { kind: CaseKind; length?: number } | null {
+  if (action === AuditLogEvent.MemberBanAdd) return { kind: 'ban' };
+  if (action === AuditLogEvent.MemberBanRemove) return { kind: 'unban' };
+  if (action === AuditLogEvent.MemberKick) return { kind: 'kick' };
+  const until = action === AuditLogEvent.MemberUpdate && (changes as { key: string; new?: unknown }[]).find((c) => c.key === 'communication_disabled_until');
+  if (!until) return null;
+  const left = Date.parse(String(until.new ?? '')) - Date.now();
+  // Discord counts from a moment ago, which would turn an hour into 59 minutes.
+  return left > 0 ? { kind: 'timeout', length: Math.ceil(left / 60_000) * 60_000 } : { kind: 'untimeout' };
+}
+
+const module = defineModule({
+  id: 'moderation',
+  name: 'Moderation',
+  description: 'Commands to warn, time out, kick and ban, with a history for every member.',
+  intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildModeration],
+  permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'ModerateMembers', 'KickMembers', 'BanMembers', 'ViewAuditLog'],
+  tables: `${caseTables};${tables}`,
+  settings,
+  noTest: true,
+  commands: Object.entries(COMMANDS).map(([name, { data, needs }]) => ({
+    data,
+    // Hidden from members who can't use it. Discord only knows its own permissions, so with allowed roles everyone sees it.
+    adapt: ({ allowedRoles }) => ({ default_member_permissions: allowedRoles.length ? null : String(needs) }),
+    run: RUN[name] ?? act,
+    autocomplete: suggestLength,
+  })),
+
+  async component(interaction, { guild, ...desk }, _action, userId, page) {
+    if (!interaction.isButton() || !interaction.inCachedGuild()) return;
+    requireMay(desk, 'history', interaction.member);
+    await interaction.update(history(desk, guild, await guild.client.users.fetch(userId), Number(page)));
+  },
+
+  saved: async ({ enabled }, guild) => (enabled ? lacking(guild, ['ModerateMembers', 'KickMembers', 'BanMembers', 'ViewAuditLog']) : undefined),
+
+  events: {
+    async guildAuditLogEntryCreate(desk, audit, guild) {
+      const found = fromAudit(audit);
+      const { targetId, executorId, reason } = audit;
+      if (!found || !targetId) return;
+      // Someone lifted a temporary ban by hand, or banned them again for good.
+      if (found.kind === 'unban' || (found.kind === 'ban' && executorId !== guild.client.user.id)) bans(desk.store).set(guild.id, targetId, null);
+      // What the bot does itself is on record already.
+      if (executorId === guild.client.user.id || !desk.settings.recordOthers) return;
+      const person = async (id: string) => ({ id, displayName: guild.members.cache.get(id)?.displayName ?? (await guild.client.users.fetch(id).catch(() => null))?.displayName ?? id });
+      // Only on the record: writing down what others do is what Activity Logs is for.
+      cases(desk.store).add(guild.id, found.kind, await person(targetId), executorId ? await person(executorId) : 'Discord', reason ?? '', found.length ?? null);
+    },
+  },
+
+  async tick(client, store) {
+    await liftBans(client, store, async (guildId, userId) => {
+      const guild = client.guilds.cache.get(guildId)!;
+      const user = await client.users.fetch(userId).catch(() => null);
+      const { settings } = store.get(guildId, module);
+      note({ settings: settings as unknown as Desk['settings'], store }, guild, 'unban', { id: userId, displayName: user?.displayName ?? userId }, 'Moderation', 'The ban was temporary');
+    });
+  },
+});
+
+export default module;

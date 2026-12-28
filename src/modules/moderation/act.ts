@@ -1,0 +1,169 @@
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown, MessageFlags, type ChatInputCommandInteraction, type Guild, type GuildMember, type User } from 'discord.js';
+import { cases, KINDS, type Case, type CaseKind } from '../../core/cases.ts';
+import { fill } from '../../core/fill.ts';
+import { FormError } from '../../core/form.ts';
+import { log } from '../../core/log.ts';
+import type { Context } from '../../core/module.ts';
+import { DAY, inWords, parseLength } from '../../core/time.ts';
+import { bans } from './bans.ts';
+import { COMMANDS } from './commands.ts';
+import type { settings } from './settings.ts';
+
+export type Desk = Context<typeof settings>;
+type Command = ChatInputCommandInteraction<'cached'>;
+
+export const NO_REASON = 'No reason given';
+
+export function requireMay({ settings }: Desk, name: string, member: GuildMember) {
+  if (member.permissions.has(COMMANDS[name].needs) || settings.allowedRoles.some((id) => member.roles.cache.has(id))) return;
+  throw new FormError("You can't use this command.");
+}
+
+/** Refuses what would let a moderator act on their equals or betters, or what the bot can't do anyway. */
+function requireTarget({ settings }: Desk, kind: CaseKind, by: GuildMember, user: User, target: GuildMember | null) {
+  const { guild } = by;
+  if (user.id === by.id) throw new FormError("You can't do that to yourself.");
+  if (user.id === guild.client.user.id) throw new FormError("I can't do that to myself.");
+  if (!target) {
+    if (kind === 'ban') return;
+    throw new FormError(`${user.displayName} isn't in this server.`);
+  }
+  if (target.id === guild.ownerId) throw new FormError("Nobody can do that to the server's owner.");
+  if (kind === 'untimeout') return;
+  if (settings.protectedRoles.some((id) => target.roles.cache.has(id))) throw new FormError(`${target.displayName} has a protected role.`);
+  if (by.id !== guild.ownerId && by.roles.highest.comparePositionTo(target.roles.highest) <= 0) throw new FormError(`${target.displayName} has the same role as you, or a higher one.`);
+  if (kind === 'warn') return;
+  const can = { timeout: target.moderatable, kick: target.kickable, ban: target.bannable }[kind as 'timeout'];
+  if (!can) throw new FormError(kind === 'timeout' ? `I can't time out ${target.displayName}. Discord doesn't allow it for administrators, or my role is too low.` : `I can't ${kind} ${target.displayName}. Check my permissions, and that my role is above theirs.`);
+}
+
+/** How long, in milliseconds, or null for good. */
+function lengthOf(text: string | null, most: number) {
+  if (!text) return null;
+  const length = parseLength(text);
+  if (!length) throw new FormError(`"${text.slice(0, 50)}" isn't a length of time. Write something like 10m, 2h or 7d.`);
+  if (length > most) throw new FormError(`That can last at most ${inWords(most)}.`);
+  return length;
+}
+
+/** Puts it on the record and in the log. */
+export function note({ settings, store }: Desk, guild: Guild, kind: CaseKind, who: { id: string; displayName: string }, by: { id: string; displayName: string } | string, reason: string, length: number | null = null) {
+  const number = cases(store).add(guild.id, kind, who, by, reason, length);
+  const isHarmless = kind === 'unban' || kind === 'untimeout';
+  const action = [`Case ${number}`, length && `For ${inWords(length)}`, typeof by !== 'string' && `By <@${by.id}>`, `Reason: ${reason || NO_REASON}`].filter(Boolean).join('\n');
+  log(store, guild, 'moderation', { title: KINDS[kind].title, level: isHarmless ? 'info' : 'warning', action, who }, settings.log);
+  return number;
+}
+
+/** Returns false if they don't accept private messages. */
+async function tell({ settings }: Desk, kind: CaseKind, user: User, guild: Guild, name: string, reason: string, length: number | null) {
+  const content = fill(
+    settings.message,
+    { action: KINDS[kind].done, reason: reason || NO_REASON, length: length ? inWords(length) : kind === 'ban' ? 'permanently' : '', user: `${user}`, username: name, server: guild.name },
+    1800,
+  );
+  // Names the server, so they always know who a private message is from.
+  return user.send(`${content}\n-# Sent from ${guild.name}`).then(() => true, () => false);
+}
+
+/** /warn, /timeout, /untimeout, /kick, /ban and /unban. */
+export async function act(interaction: Command, desk: Desk) {
+  const { settings, store } = desk;
+  const { guild, member: by, options } = interaction;
+  const kind = interaction.commandName as CaseKind;
+  requireMay(desk, kind, by);
+  const user = options.getUser('member', true);
+  const target = options.getMember('member');
+  const reason = options.getString('reason')?.trim() ?? '';
+  if (kind !== 'unban') requireTarget(desk, kind, by, user, target);
+  if (kind === 'untimeout' && !target!.isCommunicationDisabled()) throw new FormError(`${target!.displayName} isn't timed out.`);
+  if (settings.requireReason && !reason && kind !== 'untimeout' && kind !== 'unban') throw new FormError('Give a reason. This server requires one.');
+  const length = kind === 'timeout' || kind === 'ban' ? lengthOf(options.getString('length'), kind === 'timeout' ? 28 * DAY : 3650 * DAY) : null;
+
+  await interaction.deferReply({ flags: settings.hidden ? MessageFlags.Ephemeral : undefined });
+  const isTold = settings.tell && target && !user.bot && ['warn', 'timeout', 'kick', 'ban'].includes(kind);
+  // Before a kick or a ban, which end every way to reach them.
+  const reached = isTold ? await tell(desk, kind, user, guild, target.displayName, reason, length) : null;
+  const why = `${by.user.username}: ${reason || NO_REASON}`.slice(0, 500);
+  try {
+    if (kind === 'timeout') await target!.timeout(length, why);
+    if (kind === 'untimeout') await target!.timeout(null, why);
+    if (kind === 'kick') await target!.kick(why);
+    if (kind === 'ban') {
+      await guild.bans.create(user.id, { reason: why, deleteMessageSeconds: Number(options.getString('delete') ?? settings.banDeletes) });
+      bans(store).set(guild.id, user.id, length && Date.now() + length);
+    }
+    if (kind === 'unban') {
+      await guild.bans.remove(user.id, why);
+      bans(store).set(guild.id, user.id, null);
+    }
+  } catch (error: any) {
+    if (error?.code === 10026) return interaction.editReply(`${user.displayName} isn't banned.`);
+    console.error(`/${kind} in ${guild.id} failed:`, error);
+    return interaction.editReply(`Discord refused to do that. Check my permissions.${reached ? ' They have already been told, so you may want to explain.' : ''}`);
+  }
+  const who = { id: user.id, displayName: target?.displayName ?? user.displayName };
+  const number = note(desk, guild, kind, who, by, reason, length);
+  const embed = new EmbedBuilder()
+    .setColor(COLORS[kind])
+    .setDescription(`**${KINDS[kind].title}** ${user} ${length ? `for ${inWords(length)}` : ''}`.trimEnd())
+    .setFooter({ text: [`Case ${number}`, reached === false && "They don't accept private messages"].filter(Boolean).join('. ') });
+  if (reason) embed.addFields({ name: 'Reason', value: reason });
+  const total = cases(store).count(guild.id, user.id);
+  if (kind === 'warn') embed.addFields({ name: 'So Far', value: summary(total) });
+  return interaction.editReply({ embeds: [embed] });
+}
+
+const COLORS: Record<CaseKind, number> = { warn: 0xf2b84b, timeout: 0xf2b84b, kick: 0xf07a6a, ban: 0xb3261e, untimeout: 0x8fdcb0, unban: 0x8fdcb0 };
+
+const summary = (counts: { kind: CaseKind; n: number }[]) => counts.map(({ kind, n }) => `${n} ${n === 1 ? KINDS[kind].one : KINDS[kind].many}`).join(', ');
+
+const PAGE = 8;
+
+function line({ number, kind, by_id, by_name, reason, at, length }: Case) {
+  const by = by_id ? `<@${by_id}>` : by_name;
+  return `**${number}. ${KINDS[kind].title}**${length ? ` for ${inWords(length)}` : ''}, <t:${Math.floor(at / 1000)}:R> by ${by}\n${escapeMarkdown(reason || NO_REASON).slice(0, 300)}`;
+}
+
+/** One page of a member's record. */
+export function history({ store }: Desk, guild: Guild, user: User, wanted = 0) {
+  const data = cases(store);
+  const counts = data.count(guild.id, user.id);
+  const all = counts.reduce((sum, { n }) => sum + n, 0);
+  const pages = Math.max(1, Math.ceil(all / PAGE));
+  const page = Math.min(Math.max(0, wanted || 0), pages - 1);
+  const found = data.of(guild.id, user.id, PAGE, page * PAGE);
+  const embed = new EmbedBuilder()
+    .setAuthor({ name: guild.members.cache.get(user.id)?.displayName ?? user.displayName, iconURL: user.displayAvatarURL() })
+    .setColor(all ? 0xf2b84b : 0x8fdcb0)
+    .setDescription(all ? `${summary(counts)}\n\n${found.map(line).join('\n\n')}`.slice(0, 4096) : 'Nothing on record.');
+  if (pages === 1) return { embeds: [embed], components: [] };
+  embed.setFooter({ text: `Page ${page + 1} of ${pages}` });
+  const button = (label: string, to: number) =>
+    new ButtonBuilder().setCustomId(`moderation:history:${user.id}:${to}`).setLabel(label).setStyle(ButtonStyle.Secondary).setDisabled(to < 0 || to >= pages);
+  return { embeds: [embed], components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button('Newer', page - 1), button('Older', page + 1))] };
+}
+
+/** /case reason and /case remove. */
+export async function correct(interaction: Command, desk: Desk) {
+  const { guild, member: by, options } = interaction;
+  requireMay(desk, 'case', by);
+  const data = cases(desk.store);
+  const number = options.getInteger('number', true);
+  const found = data.get(guild.id, number);
+  if (!found) throw new FormError(`There is no case ${number}.`);
+  if (found.user_id === by.id) throw new FormError("You can't change your own record.");
+  const isRemoval = options.getSubcommand() === 'remove';
+  const reason = isRemoval ? '' : options.getString('reason', true).trim();
+  if (isRemoval) data.remove(guild.id, number);
+  else data.setReason(guild.id, number, reason);
+  const what = `Case ${number}: ${KINDS[found.kind].title}`;
+  log(
+    desk.store,
+    guild,
+    'moderation',
+    { title: isRemoval ? 'Case Removed' : 'Reason Changed', action: [what, `Reason: ${found.reason || NO_REASON}${isRemoval ? '' : ` → ${reason}`}`, `By <@${by.id}>`].join('\n'), who: { id: found.user_id, displayName: found.user_name } },
+    desk.settings.log,
+  );
+  return interaction.reply({ content: isRemoval ? `Removed case ${number}. That doesn't undo what was done.` : `Changed the reason of case ${number}.`, flags: MessageFlags.Ephemeral });
+}

@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { AuditLogEvent as A, PermissionsBitField } from 'discord.js';
+import { cases } from '../../core/cases.ts';
+import { syncCommands } from '../../core/commands.ts';
+import { handleInteraction } from '../../core/interactions.ts';
+import { readLog } from '../../core/log.ts';
+import { modules } from '../../core/modules.ts';
+import { parseLength } from '../../core/time.ts';
+import { defaults, fakeServer, feature, openStore, run } from '../../../test/fake.ts';
+import { bans } from './bans.ts';
+
+const [ADMIN, MEMBER, OTHER] = ['101', '102', '103'];
+const HOUR = 3_600_000;
+
+function setup(more: any = {}) {
+  const { guild, members } = fakeServer();
+  const did: any[] = [];
+  const dms: string[] = [];
+  members[OTHER] = { ...members[MEMBER], id: OTHER, displayName: 'user103', user: { ...members[MEMBER].user, id: OTHER } };
+  const rank: Record<string, number> = { 100: 1, 101: 40, 102: 10, 103: 10 };
+  for (const [id, m] of Object.entries<any>(members)) {
+    m.user = { ...m.user, id, username: `user${id}`, displayName: `user${id}`, toString: () => `<@${id}>`, displayAvatarURL: () => 'https://cdn.discordapp.com/x.png', send: async (text: string) => void dms.push(text) };
+    m.roles = { cache: new Map(), highest: { position: rank[id], comparePositionTo: (other: any) => rank[id] - other.position } };
+    Object.assign(m, {
+      moderatable: true, kickable: true, bannable: true, isCommunicationDisabled: () => id === OTHER,
+      timeout: async (ms: number | null, why: string) => void did.push(['timeout', ms, why]), kick: async (why: string) => void did.push(['kick', why]),
+    });
+  }
+  guild.members.cache = new Map(Object.entries(members));
+  guild.client = { user: { id: '999' }, users: { cache: new Map(), fetch: async (id: string) => members[id]?.user ?? { id, displayName: `user${id}` } } };
+  guild.bans = { create: async (id: string, options: any) => void did.push(['ban', id, options.deleteMessageSeconds]), remove: async (id: string) => void did.push(['unban', id]) };
+  const store = openStore();
+  const settings = { ...defaults('moderation'), log: '22', ...more };
+  store.save('1', feature('moderation'), { enabled: true, settings });
+  async function use(who: string, commandName: string, inputs: Record<string, any> = {}) {
+    const said: any[] = [];
+    const say = async (m: any) => void said.push(typeof m === 'string' ? m : (m.content ?? m.embeds[0].data));
+    const user = (id: string) => (id ? (members[id]?.user ?? { id, displayName: `user${id}`, toString: () => `<@${id}>`, displayAvatarURL: () => 'https://cdn.discordapp.com/x.png' }) : null);
+    const i: any = {
+      commandName, guild, guildId: '1', member: members[who], user: members[who].user, deferred: false, replied: false, ephemeral: null, channelId: '21',
+      isMessageComponent: () => false, isModalSubmit: () => false, isChatInputCommand: () => true, isAutocomplete: () => false, inCachedGuild: () => true, isRepliable: () => true,
+      deferReply: async ({ flags }: any) => void Object.assign(i, { deferred: true, ephemeral: !!flags }), reply: say, editReply: say, followUp: say,
+      options: { getUser: () => user(inputs.member), getMember: () => members[inputs.member] ?? null, getString: (n: string) => inputs[n] ?? null, getInteger: () => inputs.number, getSubcommand: () => inputs.sub },
+    };
+    await handleInteraction(i, modules, store);
+    return said.at(-1);
+  }
+  const all = () => cases(store).of('1', MEMBER, 100);
+  return { guild, members, store, settings, use, did, dms, all };
+}
+
+test('a length of time can be written in many ways', () => {
+  assert.deepEqual(['10m', '2 h', '1h 30m', '7days', '1 week, 2 days', '90 sec', '28d'].map((t) => parseLength(t)! / 1000), [600, 7200, 5400, 604800, 777600, 90, 2419200]);
+  assert.deepEqual(['', 'soon', '10', '10x', '5m soon', '-5m', '0m'].map(parseLength), [null, null, null, null, null, null, null]);
+});
+
+test('each command does its job, tells the member and is put on record', async () => {
+  const t = setup();
+  const warned = await t.use(ADMIN, 'warn', { member: MEMBER, reason: 'Spam' });
+  assert.deepEqual([warned.description, warned.footer.text, warned.fields.map((f: any) => f.value)], ['**Warned** <@102>', 'Case 1', ['Spam', '1 warning']]);
+  assert.deepEqual(t.dms, ['You were warned in Test Server.\nReason: Spam\n-# Sent from Test Server']);
+  assert.match((await t.use(ADMIN, 'timeout', { member: MEMBER, length: '2h' })).description, /for 2 hours$/);
+  await t.use(ADMIN, 'kick', { member: MEMBER });
+  await t.use(ADMIN, 'ban', { member: MEMBER, length: '7d', delete: '3600', reason: 'Again' });
+  assert.deepEqual(t.did, [['timeout', 2 * HOUR, 'user101: No reason given'], ['kick', 'user101: No reason given'], ['ban', MEMBER, 3600]]);
+  assert.deepEqual(t.all().map((c) => [c.number, c.kind, c.by_id, c.reason, c.length]), [[4, 'ban', ADMIN, 'Again', 168 * HOUR], [3, 'kick', ADMIN, '', null], [2, 'timeout', ADMIN, '', 2 * HOUR], [1, 'warn', ADMIN, 'Spam', null]]);
+  assert.partialDeepStrictEqual(readLog(t.store, '1', {}).entries[0], { title: 'Banned', level: 2, action: 'Case 4\nFor 7 days\nBy @user101\nReason: Again', userId: MEMBER });
+  const { description } = await t.use(ADMIN, 'history', { member: MEMBER });
+  assert.match(description, /^1 ban, 1 kick, 1 time out, 1 warning\n\n\*\*4\. Banned\*\* for 7 days, <t:\d+:R> by <@101>\nAgain/);
+});
+
+test('moderators need permission, and can not touch their equals, betters or the protected', async () => {
+  const t = setup({ allowedRoles: ['50'], protectedRoles: ['60'] });
+  assert.match(await t.use(MEMBER, 'warn', { member: OTHER }), /can't use this command/);
+  t.members[MEMBER].permissions = new PermissionsBitField('KickMembers');
+  assert.match(await t.use(MEMBER, 'ban', { member: OTHER }), /can't use this command/, 'each command has its own permission');
+  assert.match(await t.use(MEMBER, 'kick', { member: OTHER }), /same role as you/);
+  t.members[MEMBER].roles.cache.set('50', {});
+  assert.match(await t.use(MEMBER, 'ban', { member: ADMIN }), /same role as you, or a higher one/);
+  assert.match(await t.use(ADMIN, 'ban', { member: ADMIN }), /to yourself/);
+  assert.match(await t.use(ADMIN, 'ban', { member: '999' }), /to myself/);
+  assert.match(await t.use(ADMIN, 'ban', { member: '100' }), /server's owner/);
+  assert.match(await t.use(ADMIN, 'kick', { member: '555' }), /isn't in this server/);
+  t.members[OTHER].roles.cache.set('60', {});
+  assert.match(await t.use(ADMIN, 'warn', { member: OTHER }), /protected role/);
+  t.members[MEMBER].bannable = false;
+  assert.match(await t.use(ADMIN, 'ban', { member: MEMBER }), /can't ban user102/);
+  assert.match(await t.use(ADMIN, 'timeout', { member: MEMBER, length: 'soon' }), /isn't a length of time/);
+  assert.match(await t.use(ADMIN, 'timeout', { member: MEMBER, length: '29d' }), /at most 28 days|at most/);
+  assert.deepEqual([t.did, t.dms, t.all()], [[], [], []], 'nothing was done or said');
+  await t.use(ADMIN, 'ban', { member: '555' });
+  assert.deepEqual(t.did, [['ban', '555', 0]], 'someone who is not here can be banned');
+});
+
+test('a server can insist on reasons, and a refusal by Discord is not put on record', async () => {
+  const t = setup({ requireReason: true, tell: false });
+  assert.match(await t.use(ADMIN, 'warn', { member: MEMBER }), /requires one/);
+  t.members[MEMBER].kick = async () => Promise.reject(new Error('Missing Permissions'));
+  assert.match(await t.use(ADMIN, 'kick', { member: MEMBER, reason: 'x' }), /Discord refused/);
+  assert.deepEqual([t.dms, t.all()], [[], []]);
+});
+
+test('temporary bans end, also once the module is off, but not for those who were banned again', async () => {
+  const t = setup();
+  const client: any = { ...t.guild.client, guilds: { cache: new Map([['1', t.guild]]) } };
+  const tick = () => feature('moderation').tick!(client, t.store);
+  await t.use(ADMIN, 'ban', { member: MEMBER, length: '1h' });
+  await tick();
+  assert.equal(t.did.length, 1);
+  bans(t.store).set('1', MEMBER, Date.now() - 1);
+  t.store.save('1', feature('moderation'), { enabled: false, settings: t.settings });
+  await tick();
+  await tick();
+  assert.deepEqual(t.did.slice(1), [['unban', MEMBER]]);
+  assert.partialDeepStrictEqual(t.all()[0], { kind: 'unban', by_id: null, reason: 'The ban was temporary' });
+  bans(t.store).set('1', MEMBER, Date.now() - 1);
+  await run('moderation', 'guildAuditLogEntryCreate', t.settings, t.store, { action: A.MemberBanAdd, executorId: ADMIN, targetId: MEMBER, reason: null, changes: [] }, t.guild);
+  await tick();
+  assert.equal(t.did.length, 2);
+});
+
+test('what others do goes on record, and mistakes can be corrected', async () => {
+  const t = setup();
+  const audit = (more: any) => run('moderation', 'guildAuditLogEntryCreate', t.settings, t.store, { action: A.MemberKick, executorId: ADMIN, targetId: MEMBER, reason: 'By hand', changes: [], ...more }, t.guild);
+  await audit({});
+  await audit({ executorId: '999' });
+  await audit({ action: A.MemberUpdate, changes: [{ key: 'communication_disabled_until', new: new Date(Date.now() + HOUR - 500).toISOString() }] });
+  await audit({ action: A.MemberUpdate, changes: [{ key: 'nick', new: 'x' }] });
+  assert.deepEqual(t.all().map((c) => [c.kind, c.reason, c.length]), [['timeout', 'By hand', HOUR], ['kick', 'By hand', null]]);
+  assert.match(await t.use(ADMIN, 'case', { sub: 'reason', number: 1, reason: 'Raid' }), /Changed the reason of case 1/);
+  assert.equal(cases(t.store).get('1', 1)!.reason, 'Raid');
+  assert.match(await t.use(ADMIN, 'case', { sub: 'remove', number: 2 }), /Removed case 2/);
+  assert.match(await t.use(ADMIN, 'case', { sub: 'remove', number: 2 }), /no case 2/);
+  await t.use(ADMIN, 'warn', { member: MEMBER });
+  assert.deepEqual(t.all().map((c) => c.number), [3, 1], 'a number is never used twice');
+});
+
+test('commands are hidden from those who can not use them, unless roles are allowed', async () => {
+  const t = setup();
+  const sent: any[] = [];
+  t.guild.commands = { set: async (commands: any[]) => void sent.push(Object.fromEntries(commands.map((c) => [c.name, c.default_member_permissions]))) };
+  await syncCommands(t.guild, t.store);
+  assert.deepEqual([sent[0].ban, sent[0].warn], ['4', String(1n << 40n)]);
+  t.store.save('1', feature('moderation'), { enabled: true, settings: { ...t.settings, allowedRoles: ['50'] } });
+  await syncCommands(t.guild, t.store);
+  assert.equal(sent[1].ban, null);
+});

@@ -4,6 +4,7 @@ import { Collection, SnowflakeUtil } from 'discord.js';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { cases } from '../../core/cases.ts';
 import { modules } from '../../core/modules.ts';
 import { openStore as open, withDefaults } from '../../core/store.ts';
 import { fakeServer, feature, openStore, run, website } from '../../../test/fake.ts';
@@ -154,6 +155,15 @@ test('new members are checked by age, picture and name', async () => {
   assert.equal(await join({ kind: 'picture' }, { avatar: null }), 2);
   assert.equal(await join({ kind: 'words', words: 'free nitro' }, { displayName: 'FREE Nitro here' }), 2);
   assert.equal(await join({ kind: 'age', days: 11 }, { bot: true }), 0);
+});
+
+test("punishments go on the member's record, if they worked", async () => {
+  const t = setup([{ punish: 'timeout', minutes: 5 }]);
+  await t.say('bad');
+  assert.partialDeepStrictEqual(cases(t.store).of(t.guild.id, '102', 9), [{ number: 1, kind: 'timeout', by_id: null, by_name: 'Auto Mod', reason: 'Rule 1', length: 300_000 }]);
+  t.members[102].moderatable = false;
+  await t.say('bad');
+  assert.equal(cases(t.store).of(t.guild.id, '102', 9).length, 1);
 });
 
 test('a rule can be for certain channels, and turned around', async () => {

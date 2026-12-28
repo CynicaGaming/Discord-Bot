@@ -5,7 +5,7 @@ import type { Store } from './store.ts';
 /** Gives a server the commands of the modules it has turned on, and no others. */
 export function syncCommands(guild: Guild, store: Store) {
   const on = modules.map((module) => ({ module, ...store.get(guild.id, module) })).filter((m) => m.enabled);
-  const own = on.flatMap(({ module }) => (module.commands ?? []).map((c) => c.data));
+  const own = on.flatMap(({ module, settings }) => (module.commands ?? []).map((c) => ({ ...c.data, ...c.adapt?.(settings) })));
   // Discord refuses the whole list if a name is in it twice. The bot's own command wins.
   const custom = on.flatMap(({ module, settings }) => module.custom?.commands(settings) ?? []).filter((c) => !own.some(({ name }) => name === c.name));
   return guild.commands.set([...own, ...custom]);
