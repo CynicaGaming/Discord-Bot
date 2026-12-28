@@ -1,0 +1,354 @@
+import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import {
+  AttachmentBuilder,
+  ChannelType,
+  OAuth2Scopes,
+  PermissionFlagsBits,
+  PermissionsBitField,
+  type Client,
+  type GuildMember,
+  type MessageCreateOptions,
+} from 'discord.js';
+import { brand } from './brand.ts';
+import { syncCommands } from './commands.ts';
+import { FormError, readSettings, spaced } from './form.ts';
+import type { AnyModule, Field } from './module.ts';
+import { modules } from './modules/index.ts';
+import { deliver } from './modules/welcome.ts';
+import { outranks, roleProblem } from './roles.ts';
+import type { Store } from './store.ts';
+
+const SESSION_MS = 7 * 24 * 60 * 60_000;
+const MAX_BODY = 4 * 1024 * 1024;
+/** Requests a session may make per minute, so nobody can keep the host busy drawing cards. */
+const MAX_PER_MINUTE = 120;
+
+interface Session {
+  user: { id: string; name: string; avatar: string | null };
+  /** Servers the user administers, as Discord said at login. Only for the list: access is checked live. */
+  guilds: { id: string; name: string; icon: string | null }[];
+  expires: number;
+  minute: number;
+  requests: number;
+}
+
+class HttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const file = (name: string, type: string) => ({ type, body: readFileSync(new URL(`../web/${name}`, import.meta.url)) });
+const files: Record<string, { type: string; body: Buffer }> = {
+  '/': file('index.html', 'text/html; charset=utf-8'),
+  '/app.js': file('app.js', 'text/javascript; charset=utf-8'),
+  '/style.css': file('style.css', 'text/css; charset=utf-8'),
+  '/font.woff2': file('font.woff2', 'font/woff2'),
+};
+
+const headers = {
+  'Content-Security-Policy':
+    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; " +
+    "img-src 'self' https://cdn.discordapp.com data: blob:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'same-origin',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+};
+
+export interface WebOptions {
+  /** Where people reach the website, without a trailing slash. */
+  publicUrl: string;
+  clientSecret: string;
+}
+
+export function createWeb(client: Client<true>, store: Store, { publicUrl, clientSecret }: WebOptions) {
+  const secure = publicUrl.startsWith('https://');
+  if (!/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/.test(publicUrl)) {
+    throw new Error(`PUBLIC_URL must look like https://bot.example.com, not ${publicUrl}`);
+  }
+  const api = `${client.options.rest!.api}/v10`;
+  const redirectUri = `${publicUrl}/callback`;
+  // The __Host- prefix makes browsers refuse the cookie unless it is secure and from this exact host.
+  const cookieName = (name: string) => (secure ? `__Host-${name}` : name);
+  const cookie = (name: string, value: string, maxAge: number) =>
+    `${cookieName(name)}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+  const readCookie = (req: IncomingMessage, name: string) =>
+    req.headers.cookie
+      ?.split('; ')
+      .find((c) => c.startsWith(`${cookieName(name)}=`))
+      ?.slice(cookieName(name).length + 1);
+
+  // shortcut: sessions live in memory, so a restart means one more click on Log In. Store them if that annoys people.
+  const sessions = new Map<string, Session>();
+
+  function invite(guild?: string) {
+    const permissions = new PermissionsBitField(['ViewChannel', 'SendMessages']);
+    for (const module of modules) permissions.add(module.permissions ?? []);
+    return client.generateInvite({
+      scopes: [OAuth2Scopes.Bot, OAuth2Scopes.ApplicationsCommands],
+      permissions: permissions.freeze(),
+      ...(guild && { guild, disableGuildSelect: true }),
+    });
+  }
+
+  function redirect(res: ServerResponse, location: string, cookies: string[]) {
+    res.writeHead(302, { ...headers, Location: location, 'Set-Cookie': cookies, 'Cache-Control': 'no-store' }).end();
+  }
+
+  function json(res: ServerResponse, status: number, body: unknown) {
+    res
+      .writeHead(status, { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+      .end(JSON.stringify(body));
+  }
+
+  async function readBody(req: IncomingMessage) {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > MAX_BODY) throw new HttpError(413, 'That is too large.');
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks);
+  }
+
+  async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+    try {
+      const body = JSON.parse((await readBody(req)).toString());
+      if (typeof body === 'object' && body !== null) return body;
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+    }
+    throw new HttpError(400, 'That request could not be read.');
+  }
+
+  function login(url: URL, res: ServerResponse) {
+    const state = randomBytes(24).toString('base64url');
+    const to = /^\d+$/.exec(url.searchParams.get('to') ?? '')?.[0] ?? '';
+    const query = new URLSearchParams({
+      client_id: client.application.id,
+      response_type: 'code',
+      redirect_uri: redirectUri,
+      scope: 'identify guilds',
+      state,
+      prompt: 'none',
+    });
+    redirect(res, `https://discord.com/oauth2/authorize?${query}`, [cookie('login', `${state}.${to}`, 600)]);
+  }
+
+  async function callback(url: URL, req: IncomingMessage, res: ServerResponse) {
+    const [state, to] = (readCookie(req, 'login') ?? '').split('.');
+    const clear = cookie('login', '', 0);
+    const code = url.searchParams.get('code');
+    // No match means the login wasn't started in this browser. No code means the user pressed Cancel.
+    if (!state || state !== url.searchParams.get('state') || !code) return redirect(res, '/', [clear]);
+
+    const signal = AbortSignal.timeout(15_000);
+    const tokenResponse = await fetch(`${api}/oauth2/token`, {
+      method: 'POST',
+      signal,
+      body: new URLSearchParams({
+        client_id: client.application.id,
+        client_secret: clientSecret,
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: redirectUri,
+      }),
+    });
+    if (!tokenResponse.ok) {
+      console.error(`Login failed: Discord answered ${tokenResponse.status}. Check DISCORD_CLIENT_SECRET and the redirect URL.`);
+      return redirect(res, '/?login=failed', [clear]);
+    }
+    // The access token is used for these two requests and then forgotten.
+    const authorization = `Bearer ${((await tokenResponse.json()) as { access_token: string }).access_token}`;
+    const [user, guilds] = await Promise.all(
+      ['/users/@me', '/users/@me/guilds'].map(async (path) => {
+        const response = await fetch(api + path, { signal, headers: { authorization } });
+        if (!response.ok) throw new Error(`Discord answered ${response.status} for ${path}`);
+        return (await response.json()) as any;
+      }),
+    );
+
+    const now = Date.now();
+    for (const [id, session] of sessions) if (session.expires < now) sessions.delete(id);
+    const id = randomBytes(32).toString('base64url');
+    sessions.set(id, {
+      user: { id: user.id, name: user.global_name ?? user.username, avatar: user.avatar },
+      guilds: guilds
+        .filter((g: any) => g.owner || BigInt(g.permissions) & PermissionFlagsBits.Administrator)
+        .map((g: any) => ({ id: g.id, name: g.name, icon: g.icon })),
+      expires: now + SESSION_MS,
+      minute: 0,
+      requests: 0,
+    });
+    redirect(res, to ? `/#${to}` : '/', [clear, cookie('session', id, SESSION_MS / 1000)]);
+  }
+
+  function authenticate(req: IncomingMessage) {
+    const id = readCookie(req, 'session');
+    const session = id && sessions.get(id);
+    if (!session || session.expires < Date.now()) throw new HttpError(401, 'Log in to continue.');
+    const minute = Math.floor(Date.now() / 60_000);
+    if (session.minute !== minute) Object.assign(session, { minute, requests: 0 });
+    if (++session.requests > MAX_PER_MINUTE) throw new HttpError(429, 'Too many requests. Wait a minute and try again.');
+    return { id, session };
+  }
+
+  /** The gate in front of every server: is this user an administrator there, right now? */
+  async function requireAdmin(guildId: string, userId: string): Promise<GuildMember> {
+    const guild = client.guilds.cache.get(guildId);
+    const member = await guild?.members.fetch(userId).catch(() => null);
+    // One answer for every case, so this can't be used to find out which servers have the bot.
+    if (!member?.permissions.has(PermissionFlagsBits.Administrator)) {
+      throw new HttpError(404, "That server doesn't have the bot, or you aren't an administrator there.");
+    }
+    return member;
+  }
+
+  function describeModule(module: AnyModule, { guild }: GuildMember) {
+    const missing = guild.members.me!.permissions.missing(module.permissions ?? []);
+    const { id, name, description, placeholders = [] } = module;
+    return {
+      id,
+      name,
+      description,
+      placeholders,
+      fields: module.settings,
+      canPreview: !!module.messages,
+      missing: missing.length ? spaced(missing) : null,
+      ...store.get(guild.id, module),
+    };
+  }
+
+  function describeGuild(member: GuildMember) {
+    const { guild } = member;
+    return {
+      id: guild.id,
+      name: guild.name,
+      icon: guild.icon,
+      invite: invite(guild.id),
+      channels: guild.channels.cache
+        .filter((c) => c.type === ChannelType.GuildText || c.type === ChannelType.GuildAnnouncement)
+        .sort((a, b) => (a.parent?.rawPosition ?? -1) - (b.parent?.rawPosition ?? -1) || a.rawPosition - b.rawPosition)
+        .map((c) => ({ id: c.id, name: c.name, category: c.parent?.name ?? null })),
+      roles: guild.roles.cache
+        .filter((role) => role.id !== guild.id)
+        .sort((a, b) => b.comparePositionTo(a))
+        .map((role) => ({
+          id: role.id,
+          name: role.name,
+          color: role.hexColor,
+          problem: roleProblem(role) ?? (outranks(member, role) ? null : 'Above Your Role'),
+        })),
+      modules: modules.map((module) => describeModule(module, member)),
+    };
+  }
+
+  /** Turns a message into something the website can draw. Files become data URLs. */
+  function describeMessage({ label, message }: { label: string; message: MessageCreateOptions }) {
+    const image = (message.files ?? []).find((f) => f instanceof AttachmentBuilder)?.attachment as Buffer | undefined;
+    const embed = message.embeds?.[0];
+    return {
+      label,
+      content: message.content ?? '',
+      embed: embed && 'toJSON' in embed ? embed.toJSON() : null,
+      image: image ? `data:image/png;base64,${image.toString('base64')}` : null,
+    };
+  }
+
+  /** The website crops and converts uploads itself, so anything but a PNG of the exact size was tampered with. */
+  function checkPng(png: Buffer, field: Extract<Field, { type: 'image' }>) {
+    const signature = '89504e470d0a1a0a0000000d49484452';
+    const ok =
+      png.length > 33 &&
+      png.subarray(0, 16).toString('hex') === signature &&
+      png.readUInt32BE(16) === field.width &&
+      png.readUInt32BE(20) === field.height;
+    if (!ok) throw new HttpError(400, "That image can't be used.");
+  }
+
+  async function handleApi(url: URL, req: IncomingMessage, res: ServerResponse) {
+    // With SameSite cookies, a second lock against other websites sending requests as the user.
+    if (req.method !== 'GET' && req.headers.origin !== publicUrl) throw new HttpError(403, 'Wrong origin.');
+    const [, , root, guildId, , moduleId, action, key] = url.pathname.split('/');
+    const route = `${req.method} ${root}`;
+    if (route === 'GET brand') return json(res, 200, { name: brand.name, tagline: brand.tagline, invite: invite() });
+
+    const { id: sessionId, session } = authenticate(req);
+    if (route === 'POST logout') {
+      sessions.delete(sessionId);
+      return res.writeHead(204, { ...headers, 'Set-Cookie': cookie('session', '', 0) }).end();
+    }
+    if (route === 'GET me') {
+      const guilds = session.guilds.map((g) => ({ ...g, hasBot: client.guilds.cache.has(g.id), invite: invite(g.id) }));
+      return json(res, 200, { user: session.user, guilds });
+    }
+    if (root !== 'servers' || !guildId) throw new HttpError(404, 'Not found.');
+
+    const member = await requireAdmin(guildId, session.user.id);
+    if (req.method === 'GET' && !moduleId) return json(res, 200, describeGuild(member));
+    const module = modules.find((m) => m.id === moduleId);
+    if (!module) throw new HttpError(404, 'Not found.');
+    const before = store.get(guildId, module);
+
+    if (req.method === 'PUT' && !action) {
+      const body = await readJson(req);
+      const enabled = body.enabled === true;
+      const settings = readSettings(module, body.settings, { member, before, store, enabled });
+      store.save(guildId, module, { enabled, settings });
+      console.log(`${session.user.name} (${session.user.id}) saved ${module.id} in ${guildId}, ${enabled ? 'on' : 'off'}`);
+      if (module.commands && enabled !== before.enabled) await syncCommands(member.guild, store);
+      return json(res, 200, describeModule(module, member));
+    }
+    if (req.method === 'POST' && action === 'preview' && module.messages) {
+      const { settings: draft } = await readJson(req);
+      const settings = readSettings(module, draft, { member, before, store, enabled: false });
+      const messages = await module.messages({ settings, store }, member);
+      return json(res, 200, messages.map(describeMessage));
+    }
+    if (req.method === 'POST' && action === 'test' && module.messages) {
+      const messages = await module.messages({ settings: before.settings, store }, member);
+      for (const { label, channel, message } of messages) {
+        await deliver(member.guild, member.user, channel, message).catch(() => {
+          throw new FormError(`Discord didn't accept the ${label} message. Check the bot's permissions${channel === null ? ' and your privacy settings' : ''}.`);
+        });
+      }
+      return json(res, 200, {});
+    }
+    const field = key ? (module.settings[key] as Field | undefined) : undefined;
+    if (req.method === 'POST' && action === 'images' && field?.type === 'image') {
+      const png = await readBody(req);
+      checkPng(png, field);
+      return json(res, 200, { value: store.saveImage(guildId, png) });
+    }
+    throw new HttpError(404, 'Not found.');
+  }
+
+  return createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url ?? '/', publicUrl);
+      if (url.pathname.startsWith('/api/')) return await handleApi(url, req, res);
+      if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Not allowed.');
+      if (url.pathname === '/login') return login(url, res);
+      if (url.pathname === '/callback') {
+        return await callback(url, req, res).catch((error) => {
+          console.error('Login failed:', error);
+          redirect(res, '/?login=failed', []);
+        });
+      }
+      const found = Object.hasOwn(files, url.pathname) && files[url.pathname];
+      if (!found) throw new HttpError(404, 'Not found.');
+      // no-cache: browsers and Cloudflare check for a new version after every update.
+      res.writeHead(200, { ...headers, 'Content-Type': found.type, 'Cache-Control': 'no-cache' }).end(found.body);
+    } catch (error) {
+      const status = error instanceof HttpError ? error.status : error instanceof FormError ? 400 : 500;
+      if (status === 500) console.error('Website error:', error);
+      if (res.headersSent) return res.destroy();
+      json(res, status, { error: status === 500 ? 'Something went wrong. Try again.' : (error as Error).message });
+    }
+  });
+}

@@ -2,10 +2,22 @@ services:
   bot:
     image: ghcr.io/cynicagaming/discord-bot:latest
     container_name: discord-bot
-    env_file: .env
+    environment:
+      DISCORD_TOKEN: ${DISCORD_TOKEN}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET}
+      PUBLIC_URL: ${PUBLIC_URL}
     restart: unless-stopped
     volumes:
       - data:/data
+
+  # Puts the website online through Cloudflare, without opening a port.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: discord-bot-tunnel
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    restart: unless-stopped
 
 volumes:
   data:

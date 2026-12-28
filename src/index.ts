@@ -1,12 +1,17 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { Client, Events, GatewayIntentBits, MessageFlags, OAuth2Scopes, PermissionFlagsBits } from 'discord.js';
+import { Client, Events, GatewayIntentBits, MessageFlags, Partials } from 'discord.js';
+import { openSettings, settingsCommand, syncCommands } from './commands.ts';
 import { modules } from './modules/index.ts';
-import { handleSettings, settingsCommand, syncCommands } from './settings.ts';
 import { openStore } from './store.ts';
+import { createWeb } from './web.ts';
 
+const { DISCORD_TOKEN, DISCORD_CLIENT_SECRET } = process.env;
+const publicUrl = process.env.PUBLIC_URL?.replace(/\/+$/, '');
 const store = openStore(process.env.DATABASE_PATH ?? 'bot.db');
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, ...modules.flatMap((m) => m.intents ?? [])],
+  // Without this, Discord's news about members who joined before the last restart is dropped.
+  partials: [Partials.GuildMember],
   // Nothing pings anyone unless a module asks for it.
   allowedMentions: { parse: [] },
 });
@@ -15,15 +20,27 @@ client.on(Events.Error, console.error);
 
 client.once(Events.ClientReady, async (ready) => {
   console.log(`Logged in as ${ready.user.tag}, in ${ready.guilds.cache.size} server(s).`);
-  console.log(
-    `Invite link: ${ready.generateInvite({
-      scopes: [OAuth2Scopes.Bot, OAuth2Scopes.ApplicationsCommands],
-      permissions: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages],
-    })}`,
-  );
+  if (publicUrl && DISCORD_CLIENT_SECRET) {
+    const port = Number(process.env.PORT) || 8080;
+    try {
+      createWeb(ready, store, { publicUrl, clientSecret: DISCORD_CLIENT_SECRET })
+        .on('error', console.error)
+        .listen(port, () => console.log(`Website for ${publicUrl} is listening on port ${port}.`));
+    } catch (error) {
+      // The bot itself is fine without its website.
+      console.error('Website is off:', error);
+    }
+  } else {
+    console.log('Website is off: set PUBLIC_URL and DISCORD_CLIENT_SECRET to turn it on.');
+  }
   await ready.application.commands.set([settingsCommand]).catch(console.error);
   // shortcut: one request per server at startup, skip unchanged servers once there are hundreds.
   for (const guild of ready.guilds.cache.values()) await syncCommands(guild, store).catch(console.error);
+
+  for (;;) {
+    for (const module of modules) await module.tick?.(ready, store).catch(console.error);
+    await sleep(10_000);
+  }
 });
 
 // Settings outlive a kick, so a server that invites the bot back gets its commands back too.
@@ -31,13 +48,13 @@ client.on(Events.GuildCreate, (guild) => void syncCommands(guild, store).catch(c
 
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
-    if (!interaction.inCachedGuild() || (await handleSettings(interaction, store))) return;
-    if (!interaction.isChatInputCommand()) return;
+    if (!interaction.isChatInputCommand() || !interaction.inCachedGuild()) return;
+    if (interaction.commandName === settingsCommand.name) return void (await openSettings(interaction, publicUrl));
     for (const module of modules) {
       const command = module.commands?.find((c) => c.data.name === interaction.commandName);
       if (!command) continue;
       const { enabled, settings } = store.get(interaction.guildId, module);
-      if (enabled) await command.run(interaction, settings);
+      if (enabled) await command.run(interaction, { settings, store });
       else await interaction.reply({ content: 'That is turned off in this server.', flags: MessageFlags.Ephemeral });
       return;
     }
@@ -57,7 +74,7 @@ for (const module of modules) {
       try {
         const guildId = args[0].guild?.id;
         const state = guildId && store.get(guildId, module);
-        if (state?.enabled) await (run as Function)(state.settings, ...args);
+        if (state?.enabled) await (run as Function)({ settings: state.settings, store }, ...args);
       } catch (error) {
         console.error(`${module.id} failed on ${event}:`, error);
       }
@@ -84,4 +101,4 @@ async function fail(error: unknown): Promise<never> {
 }
 
 client.on(Events.ShardError, console.error);
-await client.login(process.env.DISCORD_TOKEN).catch(fail);
+await client.login(DISCORD_TOKEN).catch(fail);

@@ -1,24 +1,35 @@
 # Discord bot
 
-One bot, many servers. Each server picks its own features and settings with `/settings`, inside Discord.
+One bot, many servers. Administrators customize it for their server on its website, logging in with Discord.
 
 ## Create the bot (once)
 
-1. Go to https://discord.com/developers/applications and choose **New Application**.
-2. On the **Bot** page, turn on **Server Members Intent** (needed for welcome messages).
-3. On the same page, choose **Reset Token** and copy the token. Treat it like a password.
+At https://discord.com/developers/applications choose **New Application**, then:
 
-## Run it on the NAS
+1. **Bot** page: turn on **Server Members Intent**. Choose **Reset Token** and copy it: this is `DISCORD_TOKEN`.
+2. **OAuth2** page: choose **Reset Secret** and copy it: this is `DISCORD_CLIENT_SECRET`.
+3. **OAuth2** page: under **Redirects**, add the website's address followed by `/callback`,
+   such as `https://bot.example.com/callback`.
 
-The image is `ghcr.io/cynicagaming/discord-bot:latest`. It needs two things:
+Treat the token and the secret like passwords.
 
-- An environment variable `DISCORD_TOKEN` with the token.
-- A folder or volume mounted at `/data`, writable by user id 1000. It holds the settings.
+## Run it
 
-With Compose: put `compose.yaml` and a copy of `.env.example` named `.env` (with the token) in a folder,
-then run `sudo docker compose up -d`. The log prints an invite link.
+The image is `ghcr.io/cynicagaming/discord-bot:latest`. It needs:
 
-The bot only makes outgoing connections. Don't open a port or add it to a reverse proxy.
+| What | Value |
+|---|---|
+| `DISCORD_TOKEN` | The bot's token |
+| `DISCORD_CLIENT_SECRET` | The client secret, for logging in to the website |
+| `PUBLIC_URL` | The website's address, such as `https://bot.example.com` |
+| `/data` | A folder or volume, writable by user id 1000. It holds every server's settings |
+| Port 8080 | The website. Only the tunnel needs to reach it |
+
+Without the last two variables the bot runs, but nobody can change settings.
+
+The website must be reached over HTTPS. In Cloudflare, create a Tunnel with a public hostname that points to
+`http://bot:8080` when using `compose.yaml`, or to the host's address and published port otherwise.
+For Compose, copy `.env.example` to `.env`, fill it in, and run `sudo docker compose up -d`.
 
 ## Update it
 
@@ -36,7 +47,13 @@ Use a second bot token for development, so it doesn't answer alongside the live 
 
 ## Add a feature
 
-Copy `src/modules/roll.ts` (a command) or `src/modules/welcome.ts` (reacts to an event), change it,
-and add it to `src/modules/index.ts`. It then appears in `/settings` with its own on/off switch and form.
+Copy a file in `src/modules/`, change it, and add it to `src/modules/index.ts`. It appears on the website by itself:
+the form is built from the module's `settings`. `src/module.ts` lists the setting types and everything a module can do.
+Commands are slash commands only.
 
-Setting types: `text`, `number`, `toggle`, `channel`.
+## Change the name
+
+Edit `src/brand.ts`, and `--accent` in `web/style.css` for the color. The bot's name and picture inside Discord are set
+in the Developer Portal.
+
+`web/font.woff2` is Bricolage Grotesque, under the license in `web/font-LICENSE.txt`.
