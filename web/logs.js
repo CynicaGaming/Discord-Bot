@@ -25,6 +25,7 @@ const quote = (text) =>
 
 export function drawLogs(server) {
   const names = Object.fromEntries(server.modules.map((m) => [m.id, m.name]));
+  const days = server.modules.find((m) => m.alwaysOn).settings.logDays;
   const body = h('tbody', {});
   const empty = h('p', { hidden: true });
   const more = h('button', { type: 'button', className: 'button plain', hidden: true, onclick: () => load(true) }, 'Load More');
@@ -96,7 +97,7 @@ export function drawLogs(server) {
   return h(
     'main',
     { className: 'wide' },
-    h('div', { className: 'title' }, h('div', {}, h('h1', {}, 'Logs'), h('p', {}, 'What the bot did and who changed its settings, for the last 90 days. What members wrote is kept for 30. Only administrators can see this.'))),
+    h('div', { className: 'title' }, h('div', {}, h('h1', {}, 'Logs'), h('p', {}, `What the bot did and who changed its settings, for the last ${days === 1 ? 'day' : `${days} days`}. Only administrators can see this.`))),
     h('div', { className: 'log-tools' }, search, level, module, sort, h('button', { type: 'button', className: 'button plain', onclick: () => load() }, 'Refresh')),
     table,
     empty,

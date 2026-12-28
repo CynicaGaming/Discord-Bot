@@ -1,6 +1,6 @@
 import { PermissionFlagsBits, type GuildMember } from 'discord.js';
 import { FormError } from './form.ts';
-import { logField } from './log.ts';
+import { logField, logSettings } from './log.ts';
 import { defineModule, type Values } from './module.ts';
 import type { Store } from './store.ts';
 
@@ -13,7 +13,8 @@ const settings = {
   },
   members: { type: 'members', label: 'Members' },
 
-  log: { ...logField, help: 'Every change to the settings on this website is posted here. The Logs page has it either way.' },
+  ...logSettings,
+  log: { ...logField, help: 'Every change to the settings on this website is posted here. The Logs page has it either way.', section: undefined },
 
   colors: { type: 'toggle', header: true, label: 'Custom Colors', section: 'Custom Colors', default: false },
   // The defaults are the colors in web/style.css.
@@ -25,7 +26,7 @@ const settings = {
 export const dashboard = defineModule({
   id: 'dashboard',
   name: 'Dashboard',
-  description: 'Who can use this website for your server, and how it looks.',
+  description: 'Who can use this website for your server, how long logs are kept, and how it looks.',
   settings,
   check({ colors, accent, background }) {
     // Buttons and outlines in the accent color have to stand out. 3 is the usual minimum for that.

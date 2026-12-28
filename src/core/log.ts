@@ -1,13 +1,29 @@
 // What the bot did: kept for the Logs page, and posted in a feature's log channel if it has one.
 import { EmbedBuilder, escapeMarkdown, type Guild } from 'discord.js';
+import type { AnyModule, Fields, Values } from './module.ts';
 import type { Store } from './store.ts';
 
 /** The setting for a feature's own log channel. Goes in its General tab. */
 export const logField = { type: 'channel', optional: true, label: 'Log Channel', help: 'What this module does is posted here. The Logs page has it either way.', section: 'Log' } as const;
 
-const KEEP_DAYS = 90;
-/** What members wrote is kept shorter. Discord asks bots for good reasons to go over 30 days. */
-const KEEP_TEXT_DAYS = 30;
+/** How a server's logs are kept. Part of the dashboard's settings. */
+export const logSettings = {
+  logDays: {
+    type: 'number',
+    label: 'Keep Logs For',
+    help: 'Older entries are deleted, with everything in them. Discord may ask a public bot to explain keeping messages for more than 30 days.',
+    section: 'Logs',
+    unit: 'days',
+    default: 30,
+    min: 1,
+    max: 365,
+  },
+  logText: { type: 'toggle', label: 'Include Deleted Messages', help: 'Shows what a deleted message said, on the Logs page and in log channels. Turning this off only affects new entries.', default: true },
+} as const satisfies Fields;
+
+const settingsOf = (store: Store, guildId: string) =>
+  store.get(guildId, { id: 'dashboard', settings: logSettings } as unknown as AnyModule).settings as unknown as Values<typeof logSettings>;
+
 const DAY = 86_400_000;
 
 /** How serious an entry is, from routine to a feature that isn't working at all. */
@@ -38,12 +54,14 @@ const named = (guild: Guild, text: string) =>
     : `@${guild.members.cache?.get(id)?.displayName ?? id}`);
 
 /** Throws out what has been kept long enough. */
-export function prune({ db }: Store, now = Date.now()) {
-  db.prepare('DELETE FROM log_entry WHERE at < ?').run(now - KEEP_DAYS * DAY);
-  db.prepare('UPDATE log_entry SET text = NULL WHERE text IS NOT NULL AND at < ?').run(now - KEEP_TEXT_DAYS * DAY);
+export function prune(store: Store, now = Date.now()) {
+  for (const { id } of store.db.prepare('SELECT DISTINCT guild_id AS id FROM log_entry').all() as { id: string }[]) {
+    store.db.prepare('DELETE FROM log_entry WHERE guild_id = ? AND at < ?').run(id, now - settingsOf(store, id).logDays * DAY);
+  }
 }
 
 export function log(store: Store, guild: Guild, moduleId: string, { title, level = 'info', postedTitle = title, action = '', who, channelId, text }: Entry, logChannel?: string | null) {
+  if (!settingsOf(store, guild.id).logText) text = undefined;
   const person = typeof who === 'string' ? { id: who, displayName: guild.members.cache?.get(who)?.displayName ?? who } : who;
   store.db
     .prepare('INSERT INTO log_entry (guild_id, at, module_id, title, action, user_id, user_name, channel_name, level, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -91,10 +109,11 @@ const SORTS: Record<string, (direction: string) => string> = {
  * that came in since would push others onto a page that was already read.
  */
 export function readLog(
-  { db }: Store,
+  store: Store,
   guildId: string,
   { moduleId = '', search = '', level = 0, sort = 'time', ascending = false, skip = 0, upTo = 0, names = {} as Record<string, string> },
 ) {
+  const { db } = store;
   const like = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
   const last = upTo || (db.prepare('SELECT MAX(id) AS id FROM log_entry WHERE guild_id = ?').get(guildId)!.id as number | null) || 0;
   const order = (SORTS[sort] ?? SORTS.time)(ascending ? 'ASC' : 'DESC');
@@ -108,6 +127,6 @@ export function readLog(
          AND ?8 IS NOT NULL
        ORDER BY ${order}, id DESC LIMIT ${PAGE + 1} OFFSET ?9`,
     )
-    .all(guildId, Date.now() - KEEP_DAYS * DAY, moduleId, last, like, search, level, JSON.stringify(names), Math.max(0, Math.trunc(skip)));
+    .all(guildId, Date.now() - settingsOf(store, guildId).logDays * DAY, moduleId, last, like, search, level, JSON.stringify(names), Math.max(0, Math.trunc(skip)));
   return { entries: rows.slice(0, PAGE), more: rows.length > PAGE, upTo: last };
 }
