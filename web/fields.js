@@ -1,6 +1,10 @@
 // The controls for each type of setting.
 
 import { api, h, say } from './lib.js';
+import { picker } from './picker.js';
+
+/** A list longer than this is easier to search than to scroll. */
+const LONG = 20;
 
 let fieldCount = 0;
 
@@ -80,6 +84,9 @@ function drawField(key, field, value, set, context) {
     case 'emoji':
       return row(h('input', { id, value: value ?? '', maxLength: 60, oninput: (e) => set(e.target.value.trim() || null) }));
     case 'choice':
+      if (field.options.length > LONG) {
+        return row(picker({ id, options: field.options, values: [value], single: true, fixed: true, onchange: ([v]) => set(v) }));
+      }
       return row(
         h(
           'select',
@@ -90,85 +97,38 @@ function drawField(key, field, value, set, context) {
     case 'list':
       // The entries have labels of their own, so this one is a heading.
       return h('div', { className: 'row list' }, field.label !== field.section && h('h3', {}, field.label), listEditor(field, value, set, context));
-    case 'channel': {
-      if (field.category) {
-        const select = h(
-          'select',
-          { id, onchange: (e) => set(e.target.value || null) },
-          h('option', { value: '' }, 'None'),
-          server.categories.map((c) => h('option', { value: c.id }, c.name)),
-        );
-        select.value = server.categories.some((c) => c.id === value) ? value : '';
-        return row(select);
-      }
-      const groups = Map.groupBy(server.channels, (c) => c.category);
-      const known = server.channels.some((c) => c.id === value);
-      const select = h(
-        'select',
-        { id, onchange: (e) => set(e.target.value || null) },
-        h('option', { value: '' }, field.optional ? 'None' : 'Pick A Channel'),
-        [...groups].map(([category, channels]) => {
-          const options = channels.map((c) => h('option', { value: c.id }, `#${c.name}`));
-          return category ? h('optgroup', { label: category }, options) : options;
-        }).flat(),
+    case 'channel':
+      return row(
+        picker({
+          id,
+          options: field.category
+            ? server.categories.map((c) => ({ value: c.id, label: c.name }))
+            : server.channels.map((c) => ({ value: c.id, label: `#${c.name}`, group: c.category })),
+          values: value ? [value] : [],
+          single: true,
+          placeholder: field.category ? 'Find A Category' : 'Find A Channel',
+          onchange: ([v]) => set(v ?? null),
+        }),
       );
-      select.value = known ? value : '';
-      return row(select);
-    }
     case 'roles':
-      return row(rolePicker(id, field, value, set, server));
+      return row(
+        picker({
+          id,
+          // Only roles the bot hands out have to be harmless and within reach. One above this admin may stay if it's already there.
+          options: server.roles.map((r) => ({
+            value: r.id,
+            label: r.name,
+            color: r.color,
+            problem: field.give && !(r.problem === 'Above Your Role' && value.includes(r.id)) ? r.problem : null,
+          })),
+          values: value,
+          placeholder: 'Find Roles',
+          onchange: set,
+        }),
+      );
     case 'image':
       return row(imagePicker(id, key, field, value, set, module, server));
   }
-}
-
-function rolePicker(id, field, value, set, server) {
-  // Only roles the bot hands out have to be harmless and within reach.
-  const problemOf = (role) => (field.give ? role.problem : null);
-  const box = h('div', { className: 'picker' });
-  function draw(refocus) {
-    const picked = server.roles.filter((r) => value.includes(r.id));
-    const change = (next) => {
-      value = next;
-      set(value);
-      draw(true);
-    };
-    const select = h(
-      'select',
-      { id, onchange: (e) => change([...value, e.target.value]) },
-      h('option', { value: '' }, 'Add A Role'),
-      server.roles
-        .filter((r) => !value.includes(r.id))
-        .map((r) => h('option', { value: r.id, disabled: !!problemOf(r) }, problemOf(r) ? `${r.name} (${r.problem})` : r.name)),
-    );
-    box.replaceChildren(
-      ...(picked.length
-        ? [
-            h(
-              'ul',
-              { className: 'chips' },
-              picked.map((role) => {
-                const dot = h('span', { className: 'dot' });
-                if (role.color !== '#000000') dot.style.background = role.color;
-                const blocked = problemOf(role) && role.problem !== 'Above Your Role';
-                return h(
-                  'li',
-                  { className: blocked ? 'blocked' : '' },
-                  dot,
-                  role.name,
-                  blocked && ` (${role.problem})`,
-                  h('button', { type: 'button', 'aria-label': `Remove ${role.name}`, onclick: () => change(value.filter((v) => v !== role.id)) }, '×'),
-                );
-              }),
-            ),
-          ]
-        : []),
-      select,
-    );
-    if (refocus) select.focus();
-  }
-  draw(false);
-  return box;
 }
 
 /** Entries that open and close, each with a form of its own. */
@@ -246,7 +206,7 @@ function listEditor(field, items, set, context) {
 }
 
 function imagePicker(id, key, field, value, set, module, server) {
-  const box = h('div', { className: 'picker image' });
+  const box = h('div', { className: 'upload' });
   function draw() {
     const input = h('input', { id, type: 'file', accept: 'image/*', className: 'hidden', onchange: upload });
     box.replaceChildren(
