@@ -45,15 +45,16 @@ test('a broken rule is acted on, told and logged', async () => {
   assert.match(t.log[0].embeds[0].data.description, /so BAD/);
 });
 
-test('moderators, bots, ignored roles and channels are left alone', async () => {
+test('only bots, ignored roles and ignored channels are left alone', async () => {
   const t = setup([{}], { ignoredRoles: ['12'], ignoredChannels: ['30'] });
-  await t.say('bad', { who: '101' });
   await t.say('bad', { author: { id: '5', bot: true } });
   await t.say('bad', { channel: { id: '30', isThread: () => false } });
   await t.say('bad', { channel: { id: '31', parentId: '30', isThread: () => true } });
   t.members[102].roles.cache.set('12', {});
   await t.say('bad');
   assert.equal(t.deleted.length + t.log.length, 0);
+  await t.say('bad', { who: '101' });
+  assert.equal(t.deleted.length, 1, 'administrators follow the rules too');
 });
 
 test('the first fitting rule decides', async () => {

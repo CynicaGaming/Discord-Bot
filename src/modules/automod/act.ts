@@ -27,7 +27,7 @@ export async function punish({ punish, minutes, name }: Rule | JoinRule, member:
   const reason = `Auto Mod: ${name}`;
   try {
     if (punish === 'timeout') {
-      if (!member.moderatable) return "Couldn't time out: check the bot's role and permissions";
+      if (!member.moderatable) return "Couldn't time out: this member is an administrator, or the bot's role is too low or lacks permission";
       await member.timeout(minutes * 60_000, reason);
       return `Timed out for ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
     }

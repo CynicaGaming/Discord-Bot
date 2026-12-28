@@ -1,6 +1,6 @@
 import { GatewayIntentBits, type GuildMember, type Message, type PermissionsString } from 'discord.js';
 import { FormError } from '../../core/form.ts';
-import { erase, hasWords, isModerator, lacking, LENGTHS, matches, textOf } from '../../core/messages.ts';
+import { erase, hasWords, lacking, LENGTHS, matches, textOf } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
 import { log, punish, tell, warn } from './act.ts';
 import { settings, type JoinRule, type ModSettings, type Rule } from './settings.ts';
@@ -24,7 +24,7 @@ function burst(rule: Rule, seen: Seen[]) {
 export async function judge({ settings, store }: Desk, message: Message, isEdit = false, now = Date.now()) {
   const { member, channel, guild } = message;
   if (!guild || !member || message.author.bot || message.webhookId || message.system) return;
-  if (isModerator(member) || settings.ignoredRoles.some((id) => member.roles.cache.has(id))) return;
+  if (settings.ignoredRoles.some((id) => member.roles.cache.has(id))) return;
   if (settings.ignoredChannels.includes(channel.id) || (channel.isThread() && settings.ignoredChannels.includes(channel.parentId ?? ''))) return;
 
   const key = `${guild.id}:${member.id}`;

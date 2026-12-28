@@ -135,7 +135,7 @@ export function picks(rule: Values<typeof filters>, message: Message) {
   return rule.matchAll === 'any' && rule.filters.length ? rule.filters.some(fits) : rule.filters.every(fits);
 }
 
-/** Moderators are never the target of a rule. Administrators have every permission. */
+/** Administrators have every permission, so they count too. */
 export const isModerator = (member: GuildMember) => member.permissions.has(PermissionFlagsBits.ManageMessages);
 
 export const LENGTHS = { seconds: 1000, minutes: 60_000, hours: 3_600_000, days: 86_400_000 };
