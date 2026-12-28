@@ -96,7 +96,7 @@ test('the website runs on HTTPS, or on HTTP inside a home network', () => {
 
 test('module ids, command names and showIf keys are sound', () => {
   const ids = modules.map((m) => m.id);
-  const commands = ['settings', ...modules.flatMap((m) => (m.commands ?? []).map((c) => c.data.name))];
+  const commands = modules.flatMap((m) => (m.commands ?? []).map((c) => c.data.name));
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(new Set(commands).size, commands.length);
   for (const m of modules) {

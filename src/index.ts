@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Client, Events, GatewayIntentBits, MessageFlags, Partials } from 'discord.js';
-import { openSettings, settingsCommand, syncCommands } from './core/commands.ts';
+import { syncCommands } from './core/commands.ts';
 import { modules } from './core/modules.ts';
 import { openStore } from './core/store.ts';
 import { createWeb } from './core/web.ts';
@@ -33,7 +33,8 @@ client.once(Events.ClientReady, async (ready) => {
   } else {
     console.log('Website is off: set PUBLIC_URL and DISCORD_CLIENT_SECRET to turn it on.');
   }
-  await ready.application.commands.set([settingsCommand]).catch(console.error);
+  // Commands belong to servers. This clears any that an older version registered for all of them.
+  await ready.application.commands.set([]).catch(console.error);
   // shortcut: one request per server at startup, skip unchanged servers once there are hundreds.
   for (const guild of ready.guilds.cache.values()) await syncCommands(guild, store).catch(console.error);
 
@@ -49,7 +50,6 @@ client.on(Events.GuildCreate, (guild) => void syncCommands(guild, store).catch(c
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
     if (!interaction.isChatInputCommand() || !interaction.inCachedGuild()) return;
-    if (interaction.commandName === settingsCommand.name) return void (await openSettings(interaction, publicUrl));
     for (const module of modules) {
       const command = module.commands?.find((c) => c.data.name === interaction.commandName);
       if (!command) continue;
