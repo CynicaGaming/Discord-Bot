@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Collection, SnowflakeUtil } from 'discord.js';
-import { withDefaults } from '../../core/store.ts';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { modules } from '../../core/modules.ts';
+import { openStore as open, withDefaults } from '../../core/store.ts';
 import { fakeServer, feature, openStore, run, website } from '../../../test/fake.ts';
 import { judge } from './index.ts';
 
+const client = { user: { id: '999' } };
 const fields = feature('automod').settings;
 let servers = 0;
 
@@ -27,7 +32,7 @@ function setup(rules: any[], more: any = {}) {
   }
   const say = (content: string, { who = '102', now = Date.now(), edit = false, ...extra }: any = {}) =>
     judge({ settings, store }, {
-      id: SnowflakeUtil.generate().toString(), guild, channel, channelId: '21', member: members[who], content, author: { id: who, bot: false }, attachments: new Collection(), mentions: { users: new Collection(), roles: new Collection() }, ...extra,
+      id: SnowflakeUtil.generate().toString(), guild, client, channel, channelId: '21', member: members[who], content, author: { id: who, bot: false }, attachments: new Collection(), mentions: { users: new Collection(), roles: new Collection() }, ...extra,
     } as any, edit, now);
   const log = guild.channels.cache.get('22').sent;
   const logged = () => log.map((m: any) => m.embeds[0].data.fields.at(-1).value);
@@ -119,7 +124,7 @@ test('speed and repetition remove the whole burst', async () => {
 test('edits are judged too, but not link previews', async () => {
   const t = setup([{}]);
   const { guild } = t;
-  const message = { id: SnowflakeUtil.generate().toString(), guild, channel: guild.channels.cache.get('21'), channelId: '21', member: t.members[102], content: 'bad', author: { bot: false }, attachments: new Collection() };
+  const message = { id: SnowflakeUtil.generate().toString(), guild, client, channel: guild.channels.cache.get('21'), channelId: '21', member: t.members[102], content: 'bad', author: { bot: false }, attachments: new Collection() };
   await run('automod', 'messageUpdate', t.settings, t.store, { content: 'bad' }, message);
   assert.equal(t.deleted.length, 0);
   await run('automod', 'messageUpdate', t.settings, t.store, { content: 'fine' }, message);
@@ -151,12 +156,95 @@ test('new members are checked by age, picture and name', async () => {
   assert.equal(await join({ kind: 'age', days: 11 }, { bot: true }), 0);
 });
 
+test('a rule can be for certain channels, and turned around', async () => {
+  const t = setup([{ kind: 'files', not: true, channels: ['21'] }]);
+  await t.say('just text', { channel: { id: '23', isThread: () => false } });
+  await t.say('a picture', { attachments: new Collection([['1', { name: 'a.png' }]]) as any });
+  await t.say('just text', { author: { id: '7', bot: true } });
+  assert.equal(t.deleted.length, 0);
+  await t.say('just text');
+  assert.equal(t.deleted.length, 1);
+  const fast = setup([{ kind: 'spam', count: 2, seconds: 5, channels: ['21'] }]);
+  await fast.say('a', { channel: { id: '23', isThread: () => false } });
+  await fast.say('b');
+  assert.equal(fast.deleted.length, 0, 'other channels do not count');
+  await fast.say('c');
+  assert.equal(fast.deleted.length, 2);
+});
+
+test('any message and messages by bots go, but bots are never punished', async () => {
+  const bot = { member: null, webhookId: '5', author: { id: '7', bot: true, displayName: 'Hook' } };
+  const all = setup([{ kind: 'any', channels: ['21'], punish: 'kick', tell: true }]);
+  await all.say('hi', bot);
+  await all.say('hi', { author: { id: '102', bot: true, displayName: 'Bot' } });
+  await all.say('hi', { author: { id: '999', bot: true } });
+  await all.say('hi', { edit: true });
+  assert.deepEqual([all.deleted.length, all.did.length], [2, 0], "not the bot's own, and nothing old that is edited");
+  await all.say('hi');
+  assert.deepEqual([all.deleted.length, all.did.length], [3, 2]);
+  const bots = setup([{ kind: 'bots', not: true }]);
+  await bots.say('hi', bot);
+  await bots.say('hi');
+  assert.equal(bots.deleted.length, 1);
+});
+
+test("Auto Delete's rules move in once, and none deletes more than before", () => {
+  const path = join(mkdtempSync(join(tmpdir(), 'bot-')), 'bot.db');
+  const start = (put: Record<string, any> = {}) => {
+    const store = open(path, modules);
+    for (const [id, state] of Object.entries(put)) store.save('1', { id }, state);
+    return store;
+  };
+  const words = { kind: 'words', words: 'bad', not: false };
+  const old = {
+    ignoredChannels: ['22'], ignoredRoles: [] as string[], log: '30',
+    rules: [
+      { id: 'a', enabled: true, name: '', channels: ['21', '22'], filters: [], matchAll: 'all' },
+      { id: 'b', name: 'Either', channels: ['21'], filters: [{ id: 'f', ...words }, { id: 'g', kind: 'files', not: true }], matchAll: 'any' },
+      { id: 'c', name: 'Both', channels: ['21'], filters: [words, { kind: 'links' }], matchAll: 'all' },
+      { id: 'd', name: 'Ignored', channels: ['22'], filters: [] },
+      { id: 'e', name: 'Late', channels: ['21'], filters: [], delay: 5 },
+      { id: 'f', name: 'People', channels: ['21'], filters: [{ kind: 'bots', not: true }] },
+    ],
+  };
+  const read = (store: any) => {
+    const { enabled, settings } = store.get('1', feature('automod'));
+    return { enabled, settings, rules: settings.rules.map((r: any) => [r.name, r.kind, r.not, r.channels.join(), r.enabled]) };
+  };
+  const moved = [
+    ['Auto Delete 1', 'any', false, '21', true], ['Either', 'words', false, '21', true], ['Either', 'files', true, '21', true],
+    ['Both', 'words', false, '21', false], ['Ignored', 'any', false, '22', false], ['Late', 'any', false, '21', false], ['People', 'bots', true, '21', false],
+  ];
+  start({ autodelete: { enabled: true, settings: old } }).close();
+  start().close();
+  const alone = start();
+  assert.deepEqual([read(alone).enabled, read(alone).settings.log, read(alone).rules], [true, '30', moved]);
+  assert.equal(alone.db.prepare("SELECT COUNT(*) AS n FROM module_state WHERE module_id = 'autodelete'").get()!.n, 0);
+
+  // Auto Mod was off, so its own rules stay out of use, and the roles Auto Delete spared are spared.
+  const mine = { rules: [{ id: 'm', name: 'Mine', kind: 'caps' }], ignoredRoles: ['11'], log: null };
+  const again = (enabled: boolean, on: boolean) => {
+    start({ automod: { enabled, settings: mine }, autodelete: { enabled: on, settings: { ...old, ignoredRoles: ['12'] } } }).close();
+    const { enabled: isOn, settings, rules } = read(start());
+    return [isOn, settings.ignoredRoles, rules[0][4], rules.slice(1).filter((r: any) => r[4]).length];
+  };
+  assert.deepEqual(again(false, true), [true, ['11', '12'], false, 3]);
+  assert.deepEqual(again(true, true), [true, ['11'], true, 0], 'a role that would lose its exception turns the rules off');
+  assert.deepEqual(again(true, false), [true, ['11'], true, 0]);
+  assert.deepEqual(again(false, false), [false, ['11'], true, 0]);
+});
+
 test('the website wants rules that do something, and asks for what they need', async () => {
   const { logIn, call, guild } = await website();
   const admin = await logIn('101');
   const save = async (settings: any) => (await call(admin, 'PUT', 'servers/1/modules/automod', { enabled: true, settings: withDefaults(fields, settings) })).json() as any;
   assert.match((await save({ rules: [{ name: 'x', kind: 'invites', remove: false }] })).error, /Rule 1: Pick something/);
   assert.match((await save({ joinRules: [{ name: 'x' }] })).error, /New Member Rules, Rule 1: Pick something/);
+  assert.match((await save({ rules: [{ name: 'x', kind: 'any' }] })).error, /Pick at least one channel/);
+  assert.match((await save({ rules: [{ name: 'x', kind: 'files', not: true }] })).error, /Pick at least one channel/);
+  assert.match((await save({ rules: [{ name: 'x', kind: 'bots', remove: false, punish: 'kick' }] })).error, /Bots can't be punished/);
+  assert.match((await save({ rules: [{ name: 'x', kind: 'invites', channels: ['404'] }] })).error, /Rule 1: The channels it was for were deleted/);
+  assert.equal((await save({ rules: [{ name: 'x', kind: 'any', channels: ['21'] }] })).error, undefined);
   guild.members.me.permissions = guild.members.me.permissions.remove('BanMembers', 'Administrator');
   assert.equal((await save({ rules: [{ name: 'x', kind: 'invites' }] })).warning, undefined);
   assert.match((await save({ rules: [{ name: 'x', kind: 'invites', punish: 'ban' }] })).warning, /Ban Members/);

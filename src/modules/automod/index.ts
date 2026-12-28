@@ -1,50 +1,60 @@
 import { GatewayIntentBits, type GuildMember, type Message, type PermissionsString } from 'discord.js';
 import { log } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
-import { erase, hasWords, lacking, LENGTHS, matches, recordOf, textOf } from '../../core/messages.ts';
+import { erase, hasWords, kinds, lacking, LENGTHS, matches, recordOf, textOf } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
 import { punish, tell, warn } from './act.ts';
+import { tables as move, upgrade } from './autodelete.ts';
 import { settings, type JoinRule, type ModSettings, type Rule } from './settings.ts';
 import { strikes, tables } from './strikes.ts';
 
 type Desk = Context<typeof settings>;
-type Seen = { at: number; id: string; channelId: string; text: string };
+/** place: the channel, or the one a thread is in. */
+type Seen = { at: number; id: string; channelId: string; place: string; text: string };
 
 /** What each member said in the last minute, for the rules about speed. */
 const recent = new Map<string, Seen[]>();
 const isSpeed = (rule: Rule) => rule.kind === 'spam' || rule.kind === 'repeat';
+/** The only rules that see what bots write. They are about messages as they arrive, not about what they say. */
+const seesBots = (rule: Rule) => rule.kind === 'any' || rule.kind === 'bots';
+const isIn = (rule: Rule, place: string) => !rule.channels.length || rule.channels.includes(place);
+const fits = (rule: Rule, message: Message) => (seesBots(rule) ? matches(rule, message) : matches(rule, message) !== rule.not);
 
 /** The messages that together break a rule about speed, or none. */
 function burst(rule: Rule, seen: Seen[]) {
   const last = seen.at(-1)!;
   if (rule.kind === 'repeat' && !last.text) return [];
-  const those = seen.filter((m) => last.at - m.at <= rule.seconds * 1000 && (rule.kind === 'spam' || m.text === last.text));
+  const those = seen.filter((m) => isIn(rule, m.place) && last.at - m.at <= rule.seconds * 1000 && (rule.kind === 'spam' || m.text === last.text));
   return those.length >= rule.count ? those : [];
 }
 
 export async function judge({ settings, store }: Desk, message: Message, isEdit = false, now = Date.now()) {
-  const { member, channel, guild } = message;
-  if (!guild || !member || message.author.bot || message.webhookId || message.system) return;
-  if (settings.ignoredRoles.some((id) => member.roles.cache.has(id))) return;
-  if (settings.ignoredChannels.includes(channel.id) || (channel.isThread() && settings.ignoredChannels.includes(channel.parentId ?? ''))) return;
+  const { member, channel, guild, author } = message;
+  // The bot's own messages are its other modules at work.
+  if (!guild || message.system || author.id === message.client.user.id) return;
+  const isBot = author.bot || !!message.webhookId;
+  if (!isBot && !member) return;
+  if (settings.ignoredRoles.some((id) => member?.roles.cache.has(id))) return;
+  const place = (channel.isThread() && channel.parentId) || channel.id;
+  if (settings.ignoredChannels.includes(place)) return;
 
-  const rules = settings.rules.filter((r) => r.enabled);
-  const key = `${guild.id}:${member.id}`;
+  const rules = settings.rules.filter((r) => r.enabled && isIn(r, place) && (seesBots(r) ? !isEdit : !isBot));
+  const key = `${guild.id}:${author.id}`;
   let seen: Seen[] = [];
   if (!isEdit && rules.some(isSpeed)) {
-    seen = [...(recent.get(key) ?? []).filter((m) => now - m.at <= LENGTHS.minutes), { at: now, id: message.id, channelId: channel.id, text: textOf(message).trim().toLowerCase() }].slice(-30);
+    seen = [...(recent.get(key) ?? []).filter((m) => now - m.at <= LENGTHS.minutes), { at: now, id: message.id, channelId: channel.id, place, text: textOf(message).trim().toLowerCase() }].slice(-30);
     recent.set(key, seen);
   }
 
   // The first rule that fits decides, so the order in the list matters.
   for (const rule of rules) {
     let caught: Pick<Seen, 'id' | 'channelId'>[] = [];
-    if (!isSpeed(rule)) caught = matches(rule, message) ? [{ id: message.id, channelId: channel.id }] : [];
+    if (!isSpeed(rule)) caught = fits(rule, message) ? [{ id: message.id, channelId: channel.id }] : [];
     else if (seen.length) caught = burst(rule, seen);
     if (!caught.length) continue;
     // Start over, or every message after this one would count as breaking the rule again.
     if (isSpeed(rule)) recent.delete(key);
-    return enforce({ settings, store }, rule, member, message, caught, now);
+    return enforce({ settings, store }, rule, isBot ? null : member, message, caught, now);
   }
 }
 
@@ -54,8 +64,9 @@ function outcome(done: (string | null)[]) {
   return { action, level: /Couldn't/.test(action) ? 'error' : 'warning' } as const;
 }
 
-async function enforce({ settings, store }: Desk, rule: Rule, member: GuildMember, message: Message, caught: Pick<Seen, 'id' | 'channelId'>[], now: number) {
-  const { guild } = member;
+/** member: null for a bot, which is only ever deleted. */
+async function enforce({ settings, store }: Desk, rule: Rule, member: GuildMember | null, message: Message, caught: Pick<Seen, 'id' | 'channelId'>[], now: number) {
+  const guild = message.guild!;
   const done: (string | null)[] = [];
   if (rule.remove) {
     const channels = Map.groupBy(caught, (m) => m.channelId);
@@ -64,13 +75,16 @@ async function enforce({ settings, store }: Desk, rule: Rule, member: GuildMembe
     if (failed) console.error(`automod: deleting failed in ${guild.id}:`, failed.reason);
     done.push(failed ? "Couldn't delete: check the bot's permissions" : caught.length === 1 ? 'Deleted the message' : `Deleted ${caught.length} messages`);
   }
-  const isTime = rule.punish !== 'none' && strikes(store).add(guild.id, member.id, rule.id, now, now - rule.window * LENGTHS.hours) >= rule.strikes;
-  await tell(rule, member);
-  if (isTime) {
-    strikes(store).clear(guild.id, member.id, rule.id);
-    done.push(rule.punish === 'warn' ? await warn(rule, member, message.channelId) : await punish(rule, member));
+  if (member) {
+    const isTime = rule.punish !== 'none' && strikes(store).add(guild.id, member.id, rule.id, now, now - rule.window * LENGTHS.hours) >= rule.strikes;
+    await tell(rule, member);
+    if (isTime) {
+      strikes(store).clear(guild.id, member.id, rule.id);
+      done.push(rule.punish === 'warn' ? await warn(rule, member, message.channelId) : await punish(rule, member));
+    }
   }
-  log(store, guild, 'automod', { title: rule.name, ...outcome(done), who: member, channelId: message.channelId, text: recordOf(message) }, settings.log);
+  const who = member ?? { id: message.author.id, displayName: message.author.displayName };
+  log(store, guild, 'automod', { title: rule.name, ...outcome(done), who, channelId: message.channelId, text: recordOf(message) }, settings.log);
 }
 
 function breaks(rule: JoinRule, { user, displayName }: GuildMember, now: number) {
@@ -88,12 +102,17 @@ export default defineModule({
   description: 'Rules for messages and new members, and what happens to those who break them.',
   intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
   permissions: [...BASIC, 'EmbedLinks', ...Object.values(FOR)],
-  tables,
+  tables: `${tables};${move}`,
   settings,
+  upgrade,
   check({ rules, joinRules }) {
     const useless = (what: string, i: number) => new FormError(`${what} ${i + 1}: Pick something for it to do.`);
     rules.forEach((r, i) => {
       if (!r.remove && r.punish === 'none' && !r.tell) throw useless('Message Rules, Rule', i);
+      if (r.kind === 'bots' && !r.remove) throw new FormError(`Message Rules, Rule ${i + 1}: Bots can't be punished, so turn on Delete The Message.`);
+      if ((r.kind === 'any' || (r.not && kinds.some((k) => k.value === r.kind))) && !r.channels.length) {
+        throw new FormError(`Message Rules, Rule ${i + 1}: Pick at least one channel. In every channel, this would hit nearly everything.`);
+      }
     });
     joinRules.forEach((r, i) => {
       if (r.punish === 'none' && !r.tell) throw useless('New Member Rules, Rule', i);

@@ -1,4 +1,4 @@
-// What Auto Delete, Auto Purge and Auto Mod share: recognizing messages and removing them.
+// What Auto Purge and Auto Mod share: recognizing messages and removing them.
 import type { Guild, Message, PermissionsString } from 'discord.js';
 import { spaced } from './form.ts';
 import type { Fields, Values } from './module.ts';
@@ -15,6 +15,8 @@ export const kinds = [
   { value: 'lines', label: 'Too Many Lines' },
   { value: 'length', label: 'Too Long' },
 ];
+
+export const byBot = { value: 'bots', label: 'Sent By A Bot' };
 
 /** The settings that go with those kinds, for a form with a field called kind. */
 export const kindFields = {
@@ -47,7 +49,7 @@ export type Kind = Values<typeof kindFields> & { kind: string };
 /** Turns a single rule on or off. */
 export const ruleSwitch = { type: 'toggle', entry: true, label: 'Rule On', default: true } as const;
 
-/** What picks messages in Auto Delete and Auto Purge. */
+/** What picks messages in Auto Purge. */
 export const filters = {
   filters: {
     type: 'list',
@@ -56,9 +58,9 @@ export const filters = {
     label: 'Filters',
     max: 10,
     fields: {
-      kind: { type: 'choice', label: 'Filter', default: 'words', options: [...kinds, { value: 'bots', label: 'Sent By A Bot' }] },
+      kind: { type: 'choice', label: 'Filter', default: 'words', options: [...kinds, byBot] },
       ...kindFields,
-      not: { type: 'toggle', label: 'Reverse This Filter', help: "Picks the messages that don't fit. Reverse Has An Attachment for a channel that is only for pictures.", default: false },
+      not: { type: 'toggle', label: 'Reverse This Filter', help: "Picks the messages that don't fit.", default: false },
     },
   },
   matchAll: {
@@ -128,6 +130,8 @@ export function matches(kind: Kind, message: Message): boolean {
       return text.split('\n').length > kind.limit;
     case 'length':
       return text.length > kind.characters;
+    case 'any':
+      return true;
     case 'bots':
       return message.author.bot;
     default:

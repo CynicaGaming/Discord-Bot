@@ -54,7 +54,8 @@ export type Field = {
   // Unless optional, a module can't be turned on until its channel is picked.
   | { type: 'channel'; optional?: boolean; category?: boolean }
   // voice: voice channels can be picked too.
-  | { type: 'channels'; voice?: true }
+  // narrows: none means everywhere, so a rule must not lose its last one by accident.
+  | { type: 'channels'; voice?: true; narrows?: true }
   | { type: 'members' }
   // give: the bot hands these roles out, so only harmless ones are allowed.
   | { type: 'roles'; give?: boolean }

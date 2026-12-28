@@ -108,7 +108,11 @@ export function readSettings(
         if (!Array.isArray(value) || value.length > MAX_IDS) throw invalid('must be a list');
         // Members may have left, and stay on the list. A deleted channel is dropped.
         const isKnown = (id: unknown) => (field.type === 'channels' ? guild.channels.cache.has(id as string) : /^\d{1,20}$/.test(id as string));
-        return [...new Set(value)].filter((id) => typeof id === 'string' && isKnown(id));
+        const kept = [...new Set(value)].filter((id) => typeof id === 'string' && isKnown(id));
+        if (field.type === 'channels' && field.narrows && value.length && !kept.length) {
+          throw new FormError(`${where}The channels it was for were deleted. Pick another one, or remove it.`);
+        }
+        return kept;
       }
       case 'roles': {
         if (!Array.isArray(value)) throw invalid('must be a list');

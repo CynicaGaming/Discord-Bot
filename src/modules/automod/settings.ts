@@ -1,6 +1,6 @@
 import { logField } from '../../core/log.ts';
 import type { Fields, Item, Values } from '../../core/module.ts';
-import { kindFields, kinds, ruleSwitch } from '../../core/messages.ts';
+import { byBot, kindFields, kinds, ruleSwitch } from '../../core/messages.ts';
 import { common } from '../../core/placeholders.ts';
 
 const none = { value: 'none', label: 'None' };
@@ -51,11 +51,27 @@ const rule = {
     type: 'choice',
     label: 'Rule Type',
     default: 'words',
-    options: [...kinds, { value: 'spam', label: 'Sending Messages Too Fast' }, { value: 'repeat', label: 'Repeating The Same Message' }],
+    help: 'Bots are left alone, except by Any Message and Sent By A Bot. Those can only delete what a bot wrote, not punish it.',
+    options: [
+      ...kinds,
+      { value: 'spam', label: 'Sending Messages Too Fast' },
+      { value: 'repeat', label: 'Repeating The Same Message' },
+      byBot,
+      { value: 'any', label: 'Any Message' },
+    ],
   },
   ...kindFields,
   count: { type: 'number', half: true, label: 'Messages', default: 5, min: 2, max: 30, showIf: { field: 'kind', is: ['spam', 'repeat'] } },
   seconds: { type: 'number', half: true, label: 'Within', unit: 'seconds', default: 5, min: 1, max: 60, showIf: { field: 'kind', is: ['spam', 'repeat'] } },
+
+  not: {
+    type: 'toggle',
+    label: 'Reverse This Rule',
+    help: "Applies to the messages that don't fit. Reverse Has An Attachment for a channel that is only for pictures.",
+    default: false,
+    showIf: { field: 'kind', is: kinds.map((k) => k.value) },
+  },
+  channels: { type: 'channels', narrows: true, label: 'Channels', help: 'Leave empty for every channel. Their threads are included.' },
 
   remove: { type: 'toggle', label: 'Delete The Message', section: 'Actions', default: true },
   ...punishment,
