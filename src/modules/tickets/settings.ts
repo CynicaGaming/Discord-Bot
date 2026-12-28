@@ -1,9 +1,13 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { Fields, Item, Values } from '../../core/module.ts';
+import { common } from '../../core/placeholders.ts';
 import type { Settings } from '../../core/store.ts';
 
-const who = ['user', 'username', 'server'];
-const inTicket = [...who, 'number', 'type'];
+const ticket = {
+  type: { label: 'Ticket Type', help: 'The type of ticket the member opened.' },
+  number: { label: 'Ticket Number', help: "The ticket's number, such as 0042." },
+};
+const inTicket = { Ticket: ticket, Member: common('user', 'username'), Server: common('server') };
 
 const question = {
   label: { type: 'text', label: 'Question', default: '', maxLength: 45 },
@@ -46,7 +50,7 @@ const channel = {
     label: 'Channel Name',
     default: '{type}-{number}',
     maxLength: 60,
-    placeholders: ['type', 'number', 'username'],
+    placeholders: { Ticket: ticket, Member: common('username') },
   },
   opening: {
     type: 'text',

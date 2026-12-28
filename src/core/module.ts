@@ -12,6 +12,7 @@ import type {
   PermissionsString,
   RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from 'discord.js';
+import type { Placeholders } from './placeholders.ts';
 import type { Settings, Store } from './store.ts';
 
 export type Field = {
@@ -37,11 +38,11 @@ export type Field = {
       maxLength: number;
       multiline?: boolean;
       optional?: boolean;
-      /** Names usable as {name}, offered as buttons. For many, groups of names with what they stand for, offered as a list to search. */
-      placeholders?: string[] | Record<string, Record<string, string>>;
+      /** Names usable as {name}. The website offers them in a list to search. */
+      placeholders?: Placeholders;
       /** Also offers the server's roles and channels, where Discord shows those as mentions. */
       mentions?: boolean;
-      /** Key of a list next to this field whose entries' names can be used the same way. Needs groups. */
+      /** Key of a list next to this field whose entries' names can be used the same way. */
       placeholdersFrom?: string;
     }
   | { type: 'number'; default: number; min: number; max: number; unit?: string }

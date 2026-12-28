@@ -10,6 +10,7 @@ import { deliver } from '../../core/deliver.ts';
 import { fill } from '../../core/fill.ts';
 import { fetchAvatar } from '../../core/image.ts';
 import { defineModule } from '../../core/module.ts';
+import { common } from '../../core/placeholders.ts';
 import { CARD, drawCard } from './card.ts';
 
 const values = (user: User, guild: Guild) => ({
@@ -19,7 +20,10 @@ const values = (user: User, guild: Guild) => ({
   count: guild.memberCount.toLocaleString('en-US'),
 });
 
-const placeholders = ['user', 'username', 'server', 'count'];
+const Server = common('server', 'count');
+const placeholders = { Member: common('user', 'username'), Server };
+// Titles and pictures can't hold a mention, only the name.
+const plain = { Member: common('username'), Server };
 
 const welcome = defineModule({
   id: 'welcome',
@@ -39,16 +43,16 @@ const welcome = defineModule({
     ping: { type: 'toggle', label: 'Notify The New Member', default: true },
 
     embed: { type: 'toggle', header: true, label: 'Show In An Embed', section: 'Embed', default: false },
-    embedTitle: { type: 'text', label: 'Title', default: '', maxLength: 200, placeholders, optional: true, showIf: 'embed' },
+    embedTitle: { type: 'text', label: 'Title', default: '', maxLength: 200, placeholders: plain, optional: true, showIf: 'embed' },
     embedColor: { type: 'color', label: 'Color', default: '#f2b84b', showIf: 'embed' },
 
     card: { type: 'toggle', header: true, label: 'Add An Image Card', section: 'Image Card', default: false },
-    cardTitle: { type: 'text', label: 'Title', default: 'Welcome, {username}!', maxLength: 100, placeholders, showIf: 'card' },
+    cardTitle: { type: 'text', label: 'Title', default: 'Welcome, {username}!', maxLength: 100, placeholders: plain, showIf: 'card' },
     cardSubtitle: {
       type: 'text',
       label: 'Subtitle',
       default: 'Member {count} of {server}',
-      maxLength: 100, placeholders,
+      maxLength: 100, placeholders: plain,
       optional: true,
       showIf: 'card',
     },
@@ -81,8 +85,7 @@ const welcome = defineModule({
   async messages({ settings, store }, member) {
     const { guild, user } = member;
     const names = values(user, guild);
-    // Titles and pictures can't hold a mention, only the name.
-    const plain = { ...names, user: names.username };
+    const asNames = { ...names, user: names.username };
     const text = fill(settings.message, names);
     const greeting: MessageCreateOptions = { allowedMentions: { users: settings.ping ? [user.id] : [] } };
 
@@ -90,7 +93,7 @@ const welcome = defineModule({
       const embed = new EmbedBuilder()
         .setDescription(text)
         .setColor(Number.parseInt(settings.embedColor.slice(1), 16));
-      if (settings.embedTitle) embed.setTitle(fill(settings.embedTitle, plain, 256));
+      if (settings.embedTitle) embed.setTitle(fill(settings.embedTitle, asNames, 256));
       if (settings.card) embed.setImage('attachment://welcome.png');
       // Mentions inside an embed notify nobody, so the ping goes above it.
       if (settings.ping) greeting.content = `${user}`;
@@ -104,8 +107,8 @@ const welcome = defineModule({
         background: store.image(guild.id, settings.cardImage) ?? null,
         backgroundColor: settings.cardColor,
         textColor: settings.cardTextColor,
-        title: fill(settings.cardTitle, plain),
-        subtitle: fill(settings.cardSubtitle, plain),
+        title: fill(settings.cardTitle, asNames),
+        subtitle: fill(settings.cardSubtitle, asNames),
       });
       greeting.files = [new AttachmentBuilder(png, { name: 'welcome.png' })];
     }

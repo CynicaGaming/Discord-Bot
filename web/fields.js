@@ -98,7 +98,7 @@ function drawField(key, field, value, set, context, values) {
       };
       return row(
         input,
-        field.placeholders && (Array.isArray(field.placeholders) ? chips(field, insert) : variables(field, values, server, insert)),
+        field.placeholders && variables(field, values, server, insert),
       );
     }
     case 'choice':
@@ -176,39 +176,39 @@ function drawField(key, field, value, set, context, values) {
   }
 }
 
-/** Buttons that insert a {name}. */
-const chips = (field, insert) =>
-  h(
-    'div',
-    { className: 'placeholders' },
-    field.placeholders.map((name) => h('button', { type: 'button', 'aria-label': `Insert {${name}} in ${field.label}`, onclick: () => insert(`{${name}}`) }, `{${name}}`)),
-  );
-
-const ofMember = { '': 'Mentions the member they enter', '.username': 'Their name', '.account': 'Their account name', '.id': 'Their ID', '.avatar': 'Their picture', '.joined': 'When they joined', '.created': 'When they made their account', '.level': 'Their level, if Levels is on', '.xp': 'Their XP, if Levels is on', '.rank': 'Their rank, if Levels is on' };
-
 /** A button that opens a list to search: what the field offers, the entries of a list next to it, channels and roles. */
 function variables(field, values, server, insert) {
-  const option = (name, detail, group) => ({ value: `{${name}}`, label: `{${name}}`, detail, group });
-  // Names are nicer to read, but only an id tells two channels with the same name apart.
-  const mentions = (list, sign, code, detail, group) =>
-    list.map(({ id, name }) =>
-      /[{}]/.test(name) || list.filter((other) => other.name === name).length > 1
-        ? { value: `<${code}${id}>`, label: `${sign}${name}`, detail, group }
-        : option(sign + name, detail, group),
-    );
-  const options = () => [
-    ...(values[field.placeholdersFrom] ?? [])
-      .filter(({ name }) => name)
-      .flatMap(({ name, kind }) => (kind === 'member' ? Object.entries(ofMember).map(([key, detail]) => option(name + key, detail, 'Inputs')) : [option(name, 'What they enter', 'Inputs')])),
-    ...Object.entries(field.placeholders).flatMap(([group, names]) => Object.entries(names).map(([name, detail]) => option(name, detail, group))),
-    ...(field.mentions
-      ? [
-          ...['everyone', 'here'].map((name) => ({ value: `@${name}`, label: `@${name}`, detail: name === 'here' ? 'Everyone online' : 'The whole server', group: 'Roles' })),
-          ...mentions(server.roles, '@', '@&', 'Mentions this role', 'Roles'),
-          ...mentions(server.channels, '#', '#', 'Links this channel', 'Channels'),
-        ]
-      : []),
-  ];
+  const groups = field.placeholders;
+  const options = () => {
+    // A member who is entered has everything the member in the first group has.
+    const ofMember = Object.entries(Object.values(groups)[0]).map(([key, about]) => [key === 'user' ? '' : `.${key.replace('user.', '')}`, about]);
+    const option = (group, name, { label, help }) => ({ value: `{${name}}`, label, detail: help, code: `{${name}}`, group });
+    // Names are nicer to read, but only an id tells two channels with the same name apart.
+    const mentions = (group, list, sign, code) =>
+      list.map(({ id, name, color }) => {
+        const isClear = !/[{}]/.test(name) && list.filter((other) => other.name === name).length === 1;
+        const text = isClear ? `{${sign}${name}}` : `<${code}${id}>`;
+        return { value: text, label: name, code: text, color, group };
+      });
+    return [
+      ...(values[field.placeholdersFrom] ?? [])
+        .filter(({ name }) => name)
+        .flatMap(({ name, kind }) =>
+          kind === 'member'
+            ? ofMember.map(([key, about]) => option(`Input: ${name}`, name + key, about))
+            : [option(`Input: ${name}`, name, { label: 'Value', help: 'What the member entered.' })],
+        ),
+      ...Object.entries(groups).flatMap(([group, names]) => Object.entries(names).map(([name, about]) => option(group, name, about))),
+      ...(field.mentions
+        ? [
+            { value: '@everyone', label: 'Everyone', detail: 'Notifies every member of this server.', code: '@everyone', group: 'Notify' },
+            { value: '@here', label: 'Online Members', detail: 'Notifies the members who are online.', code: '@here', group: 'Notify' },
+            ...mentions('Mention A Role', server.roles, '@', '@&'),
+            ...mentions('Link A Channel', server.channels, '#', '#'),
+          ]
+        : []),
+    ];
+  };
 
   const box = h('div', { hidden: true });
   const show = (open) => {
@@ -220,10 +220,10 @@ function variables(field, values, server, insert) {
       show(false);
       insert(value);
     };
-    box.append(picker({ id: `variables-${field.label}`, label: `Variables For ${field.label}`, options: options(), values: [], single: true, placeholder: 'Find A Variable', onchange: pick }));
+    box.append(picker({ id: `variables-${field.label}`, label: `Variables For ${field.label}`, options: options(), values: [], single: true, placeholder: 'Search Variables', onchange: pick }));
     box.querySelector('input').focus();
   };
-  const toggle = h('button', { type: 'button', className: 'variables', title: 'Variables', 'aria-label': `Variables For ${field.label}`, 'aria-expanded': 'false', onclick: () => show(box.hidden) }, '{ }');
+  const toggle = h('button', { type: 'button', className: 'variables', 'aria-label': `Insert Variable In ${field.label}`, 'aria-expanded': 'false', onclick: () => show(box.hidden) }, 'Insert Variable');
   return [toggle, box];
 }
 

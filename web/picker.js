@@ -7,6 +7,7 @@ let count = 0;
 
 /**
  * options: [{ value, label, group, color, problem }]. One with a problem is shown with it, but can't be picked.
+ * One with a code shows that at the end, and its detail below the label.
  * Instead of options, a long or remote list gives search(text), and names(values) for what is already picked. Both may
  * be async.
  * values: what is picked now. single: a new pick replaces the old one. fixed: there is always a pick, so no removing.
@@ -104,7 +105,7 @@ export function picker({ id, options = [], search, names, values, single = false
   function filter(wanted) {
     const rank = (option) => {
       const label = option.label.toLowerCase().replace(/^[{#@]+/, '');
-      return label.startsWith(wanted) ? 0 : label.includes(wanted) || option.detail?.toLowerCase().includes(wanted) ? 1 : 2;
+      return label.startsWith(wanted) ? 0 : label.includes(wanted) || option.code?.toLowerCase().includes(wanted) || option.detail?.toLowerCase().includes(wanted) ? 1 : 2;
     };
     // Without a search, everything keeps its order in Discord. With one, names that start with it come first.
     const found = options.filter((o) => !values.includes(o.value) && rank(o) < 2);
@@ -121,8 +122,9 @@ export function picker({ id, options = [], search, names, values, single = false
           'li',
           { id: `${listId}-${index}`, role: 'option', 'aria-selected': 'false', 'aria-disabled': option.problem ? 'true' : null, onclick: () => pick(option) },
           dot(option),
-          h('span', { className: 'name' }, option.label),
-          (option.problem || option.detail || (wanted && option.group)) && h('small', {}, option.problem || option.detail || option.group),
+          h('span', { className: 'name' }, option.label, option.code && option.detail && h('small', {}, option.detail)),
+          option.code && h('code', {}, option.code),
+          !option.code && (option.problem || option.detail || (wanted && option.group)) && h('small', {}, option.problem || option.detail || option.group),
         );
         return heading ? [heading, item] : [item];
       }),

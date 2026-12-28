@@ -200,12 +200,9 @@ input[type='color'] { width: 56px; height: 36px; padding: 3px; border: 1px solid
 .switch input:checked::after { translate: 20px; background: var(--on-accent); }
 .switch.big input { scale: 1.25; margin: 6px; }
 
-.variables { position: absolute; top: 0; right: 0; padding: 0 0.5rem; border: 1px solid var(--line); border-radius: 4px; background: none; color: var(--soft); font-size: 0.875rem; }
-.variables:hover, .variables[aria-expanded='true'] { color: var(--text); border-color: var(--soft); }
+.variables { position: absolute; top: 0; right: 0; padding: 0; border: 0; background: none; color: var(--soft); font-size: 0.875rem; text-decoration: underline; text-underline-offset: 3px; }
+.variables:hover, .variables[aria-expanded='true'] { color: var(--text); }
 .row.text { position: relative; }
-.placeholders { display: flex; flex-wrap: wrap; gap: 0.375rem; }
-.placeholders button { padding: 0.125rem 0.5rem; border: 1px solid var(--line); border-radius: 4px; background: none; color: var(--soft); font-size: 0.875rem; }
-.placeholders button:hover { color: var(--text); border-color: var(--soft); }
 
 .upload { display: flex; gap: 0.625rem; }
 .picker { position: relative; }
@@ -222,6 +219,17 @@ input[type='color'] { width: 56px; height: 36px; padding: 3px; border: 1px solid
 .suggestions li { display: flex; align-items: center; gap: 0.625rem; min-height: 38px; padding: 0 0.625rem; border-radius: 4px; cursor: pointer; }
 .suggestions .name { font-weight: 400; }
 .suggestions small { color: var(--soft); font-size: 0.875rem; }
+.variables + div .suggestions { max-height: 420px; }
+.variables + div li:not(.group) { justify-content: space-between; min-height: 44px; padding: 0.5rem 0.625rem; }
+.variables + div .name { flex: 1; min-width: 0; font-weight: 550; }
+.variables + div small { display: block; font-weight: 400; white-space: normal; }
+.variables + div code { flex: none; max-width: 45%; padding: 0.125rem 0.375rem; border-radius: 4px; background: var(--field); color: var(--soft); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.variables + div .group { position: sticky; top: -0.25rem; background: var(--raised) !important; font-weight: 650; }
+@media (max-width: 600px) {
+  .variables + div li:not(.group) { flex-wrap: wrap; row-gap: 0.25rem; }
+  .variables + div .name { flex-basis: 85%; }
+  .variables + div code { max-width: 100%; }
+}
 .suggestions li[role='option']:hover, .suggestions li[aria-selected='true'] { background: var(--line); }
 .suggestions li[aria-disabled], .suggestions .group { color: var(--soft); cursor: default; background: none !important; }
 .suggestions .group { min-height: 30px; font-size: 0.875rem; }

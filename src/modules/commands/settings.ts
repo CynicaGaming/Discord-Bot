@@ -1,52 +1,54 @@
 import { FormError } from '../../core/form.ts';
 import type { Fields, Item, Values } from '../../core/module.ts';
+import { common } from '../../core/placeholders.ts';
 
-/** What {names} stand for is in variables.ts. */
+/** What {names} are replaced with is in variables.ts. */
+const user = {
+  ...common('username'),
+  'user.account': { label: 'Username', help: "The member's unique Discord username." },
+  'user.id': { label: 'User ID', help: "The member's permanent Discord ID." },
+};
+const activity = {
+  'user.level': { label: 'Level', help: "The member's current level. Requires Levels." },
+  'user.xp': { label: 'Total XP', help: 'All the XP the member has earned. Requires Levels.' },
+  'user.rank': { label: 'Rank', help: "The member's place on the leaderboard. Requires Levels." },
+};
+const server = {
+  ...common('server', 'count'),
+  'server.boosts': { label: 'Boost Count', help: 'The number of active boosts on this server.' },
+  'server.id': { label: 'Server ID', help: "This server's permanent Discord ID." },
+};
+const channel = {
+  'channel.name': { label: 'Channel Name', help: 'The name of the channel the command was used in.' },
+  'channel.id': { label: 'Channel ID', help: "That channel's permanent Discord ID." },
+};
+const random = {
+  'random:1-100': { label: 'Random Number', help: 'A whole number between the two you enter.' },
+  'choose:heads|tails': { label: 'Random Choice', help: 'One option, picked at random. Separate them with |.' },
+};
 const placeholders = {
-  Member: {
-    user: 'Mentions whoever used the command',
-    username: 'Their name in this server',
-    'user.account': 'Their account name',
-    'user.id': 'Their ID',
-    'user.joined': 'When they joined the server',
-    'user.created': 'When they made their account',
-    'user.level': 'Their level, if Levels is on',
-    'user.xp': 'Their XP, if Levels is on',
-    'user.rank': 'Their rank, if Levels is on',
+  'Command User': {
+    ...common('user'),
+    ...user,
+    'user.joined': { label: 'Join Date', help: 'The date the member joined this server.' },
+    'user.created': { label: 'Account Created', help: 'The date the member signed up for Discord.' },
+    ...activity,
   },
-  Server: {
-    server: 'The server name',
-    count: 'How many members there are',
-    'server.boosts': 'How many boosts there are',
-    'server.created': 'When the server was made',
-    'server.id': 'The server ID',
+  Server: { ...server, 'server.created': { label: 'Server Created', help: 'The date this server was created.' } },
+  Channel: { channel: { label: 'Channel Link', help: 'A clickable link to the channel the command was used in.' }, ...channel },
+  'Date And Time': {
+    date: { label: 'Current Date', help: "Shown in each reader's own language." },
+    time: { label: 'Current Time', help: "Shown in each reader's own time zone." },
   },
-  Channel: {
-    channel: 'Links the channel the command is used in',
-    'channel.name': 'Its name',
-    'channel.id': 'Its ID',
-  },
-  Time: {
-    date: "Today, in each reader's language",
-    time: "Now, in each reader's time zone",
-  },
-  Chance: {
-    'random:1-100': 'A number from 1 to 100',
-    'choose:heads|tails': 'One of these, as many as you like',
-  },
+  Random: random,
 };
 const text = { placeholders, mentions: true, placeholdersFrom: 'inputs' } as const;
 // Discord shows mentions and times as codes in titles and footers.
-const plain = {
-  placeholders: {
-    Member: { username: 'Their name in this server', 'user.account': 'Their account name', 'user.id': 'Their ID' },
-    Server: { server: 'The server name', count: 'How many members there are', 'server.boosts': 'How many boosts there are', 'server.id': 'The server ID' },
-    Channel: { 'channel.name': 'The channel the command is used in', 'channel.id': 'Its ID' },
-    Chance: placeholders.Chance,
-  },
+const plain = { placeholders: { 'Command User': { ...user, ...activity }, Server: server, Channel: channel, Random: random }, placeholdersFrom: 'inputs' } as const;
+const pictures = {
+  placeholders: { 'Command User': common('avatar'), Server: { 'server.icon': { label: 'Server Icon', help: "A link to this server's icon." } } },
   placeholdersFrom: 'inputs',
 } as const;
-const pictures = ['avatar', 'server.icon'];
 
 const input = {
   name: { type: 'text', label: 'Name', default: '', maxLength: 32 },
@@ -111,8 +113,8 @@ const command = {
   embedTitle: { type: 'text', label: 'Title', default: '', maxLength: 200, optional: true, showIf: 'embed', ...plain },
   embedText: { type: 'text', label: 'Text', default: '', maxLength: 3500, multiline: true, optional: true, showIf: 'embed', ...text },
   embedColor: { type: 'color', label: 'Color', default: '#f2b84b', showIf: 'embed' },
-  embedImage: { type: 'text', label: 'Image Link', default: '', maxLength: 500, optional: true, showIf: 'embed', placeholders: pictures },
-  embedThumbnail: { type: 'text', label: 'Small Image Link', default: '', maxLength: 500, optional: true, showIf: 'embed', placeholders: pictures },
+  embedImage: { type: 'text', label: 'Image Link', default: '', maxLength: 500, optional: true, showIf: 'embed', ...pictures },
+  embedThumbnail: { type: 'text', label: 'Small Image Link', default: '', maxLength: 500, optional: true, showIf: 'embed', ...pictures },
   embedFooter: { type: 'text', label: 'Footer', default: '', maxLength: 500, optional: true, showIf: 'embed', ...plain },
 
   random: { type: 'toggle', header: true, label: 'Random Replies', section: 'Random Replies', default: false },

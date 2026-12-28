@@ -1,7 +1,16 @@
 import type { Fields, Values } from '../../core/module.ts';
+import { common } from '../../core/placeholders.ts';
 import { CARD } from './card.ts';
 
-export const placeholders = ['user', 'username', 'level', 'xp', 'rank', 'server'];
+const placeholders = {
+  Member: {
+    ...common('user', 'username'),
+    level: { label: 'New Level', help: 'The level the member just reached.' },
+    xp: { label: 'Total XP', help: 'All the XP the member has earned.' },
+    rank: { label: 'Rank', help: "The member's place on the leaderboard." },
+  },
+  Server: common('server'),
+};
 
 const reward = {
   level: { type: 'number', label: 'Level', default: 5, min: 1, max: 1000 },
