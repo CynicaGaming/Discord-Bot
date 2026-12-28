@@ -18,6 +18,8 @@ export type Field = {
   label: string;
   /** Explains the setting behind a ? icon. Only for names that can't speak for themselves. */
   help?: string;
+  /** Half as wide, so two in a row sit side by side. */
+  half?: true;
   /** Starts a new tab on the website. */
   tab?: string;
   /** Starts a new titled group on the website. */

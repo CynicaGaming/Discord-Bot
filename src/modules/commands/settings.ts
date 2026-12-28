@@ -93,10 +93,12 @@ const command = {
   acts: { type: 'toggle', header: true, label: 'More Actions', section: 'More Actions', default: false },
   actions: { type: 'list', item: 'Action', titleKey: 'kind', label: 'Actions', max: 10, showIf: 'acts', fields: action },
 
-  limited: { type: 'toggle', header: true, label: 'Who Can Use It', section: 'Who Can Use It', default: false },
-  allowedRoles: { type: 'roles', label: 'Only These Roles', showIf: 'limited' },
-  blockedRoles: { type: 'roles', label: 'Blocked Roles', showIf: 'limited' },
-  channels: { type: 'channels', label: 'Only In These Channels', showIf: 'limited' },
+  // Administrators skip all of these.
+  limited: { type: 'toggle', header: true, label: 'Permissions', section: 'Permissions', default: false },
+  allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Only these roles can use the command. Leave empty for everyone. Administrators always can.', showIf: 'limited' },
+  blockedRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: "These roles can't use the command, even if they also have an allowed role.", showIf: 'limited' },
+  channels: { type: 'channels', half: true, label: 'Allowed Channels', help: 'The command only works in these channels. Leave empty for all of them.', showIf: 'limited' },
+  ignoredChannels: { type: 'channels', half: true, label: 'Ignored Channels', help: "The command doesn't work in these channels.", showIf: 'limited' },
 
   cools: { type: 'toggle', header: true, label: 'Cooldown', section: 'Cooldown', default: false },
   cooldown: { type: 'number', label: 'Wait Between Uses', unit: 'seconds', default: 30, min: 1, max: 86400, showIf: 'cools' },

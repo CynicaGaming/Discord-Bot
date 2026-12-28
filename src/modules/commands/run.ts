@@ -98,6 +98,7 @@ function requireAllowed(command: Command, member: GuildMember, channelId: string
     if (command.blockedRoles.some(has) || (command.allowedRoles.length && !command.allowedRoles.some(has))) {
       throw new FormError("You can't use this command.");
     }
+    if (command.ignoredChannels.includes(channelId)) throw new FormError("You can't use this command in this channel.");
     if (command.channels.length && !command.channels.includes(channelId)) {
       throw new FormError(`Use this in ${command.channels.map((id) => `<#${id}>`).join(' or ')}.`);
     }

@@ -42,7 +42,10 @@ export function drawForm(fields, values, changed, context, parent = {}) {
     }
     const row = drawField(key, field, values[key], set, context, values);
     rows.push({ field, row });
-    sections.at(-1).rows.push(row);
+    const { rows: drawn } = sections.at(-1);
+    if (!field.half) drawn.push(row);
+    else if (drawn.at(-1)?.className === 'halves') drawn.at(-1).append(row);
+    else drawn.push(h('div', { className: 'halves' }, row));
   }
   update();
   return sections.map(({ title, rows, toggle, tab }) => {

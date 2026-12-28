@@ -99,6 +99,10 @@ test('limits and cooldowns hold', async () => {
   assert.match(await said(MEMBER), /can't use/);
   assert.equal(await said(ADMIN, '22'), 'hi', 'administrators are not limited');
 
+  const ignored = setup({ message: 'hi', limited: true, ignoredChannels: ['22'] });
+  assert.equal((await ignored.use(MEMBER, {}, '21'))[0].content, 'hi');
+  assert.match((await ignored.use(MEMBER, {}, '22'))[0].content, /in this channel/);
+
   const each = setup({ id: 'each', message: 'hi', cools: true, cooldown: 60 });
   await each.use(MEMBER);
   assert.match((await each.use(MEMBER))[0].content, /again/);
