@@ -41,7 +41,7 @@ test('entries are found, turned page by page, and forgotten in time', () => {
   assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM log_entry').get()!.n, 50);
 });
 
-test('each server decides how long its log is kept, and whether it says what was deleted', () => {
+test('each server decides how long its log is kept', () => {
   const { guild } = fakeServer();
   const store = openStore();
   const set = (settings: any) => store.save('1', { id: 'dashboard' }, { enabled: true, settings });
@@ -55,13 +55,10 @@ test('each server decides how long its log is kept, and whether it says what was
   assert.deepEqual(seen(), ['20 words', '0 words'], '30 days unless something else is picked');
   set({ logDays: 60 });
   assert.equal(seen().length, 3);
-  set({ logDays: 7, logText: false });
+  set({ logDays: 7 });
   assert.deepEqual(seen(), ['0 words'], 'a shorter time counts at once');
   prune(store);
   assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM log_entry').get()!.n, 1);
-  aged(1);
-  assert.deepEqual(seen(), ['1 null', '0 words']);
-  assert.equal(guild.channels.cache.get('22').sent.at(-1).embeds[0].data.description, undefined);
 });
 
 test('text needs the same secret to be read, and losing it breaks nothing', () => {
@@ -133,7 +130,7 @@ test('changes on the website are logged, and only administrators can read them',
   const { logIn, call, guild } = await website();
   const admin = await logIn('101');
   const put = (id: string, body: any) => call(admin, 'PUT', `servers/1/modules/${id}`, body);
-  await put('dashboard', { settings: { roles: [], members: ['102'], colors: false, accent: '#f2b84b', background: '#14242c', logDays: 30, logText: true, log: '21' } });
+  await put('dashboard', { settings: { roles: [], members: ['102'], colors: false, accent: '#f2b84b', background: '#14242c', logDays: 30, log: '21' } });
   await put('roll', { enabled: true, settings: { sides: 20 } });
   await put('roll', { enabled: true, settings: { sides: 20 } });
   await put('roll', { enabled: true, settings: { sides: 6 } });

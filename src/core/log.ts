@@ -18,7 +18,6 @@ export const logSettings = {
     min: 1,
     max: 365,
   },
-  logText: { type: 'toggle', label: 'Include Deleted Messages', help: 'Shows what a deleted message said, on the Logs page and in log channels. Turning this off only affects new entries.', default: true },
 } as const satisfies Fields;
 
 const settingsOf = (store: Store, guildId: string) =>
@@ -61,7 +60,6 @@ export function prune(store: Store, now = Date.now()) {
 }
 
 export function log(store: Store, guild: Guild, moduleId: string, { title, level = 'info', postedTitle = title, action = '', who, channelId, text }: Entry, logChannel?: string | null) {
-  if (!settingsOf(store, guild.id).logText) text = undefined;
   const person = typeof who === 'string' ? { id: who, displayName: guild.members.cache?.get(who)?.displayName ?? who } : who;
   store.db
     .prepare('INSERT INTO log_entry (guild_id, at, module_id, title, action, user_id, user_name, channel_name, level, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
