@@ -38,10 +38,18 @@ export function toggle({ checked, label, id, onchange, disabled }) {
 const overlays = new Set();
 /** Closes every menu, dialog and picker, for when the page under them changes. */
 export const closeAll = () => (hideTip(), overlays.forEach((close) => close()));
-/** A press next to an open menu closes it. If that was on a link, it opens too, instead of asking for a second press. */
-const closeAt = async ({ clientX, clientY }, close) => {
+/** A press next to an open menu closes it and still does what it was meant for, such as opening the next menu. On the menu's own button it only closes. */
+const closeAt = async ({ type, clientX, clientY }, close, anchor) => {
   await close();
-  document.elementFromPoint(clientX, clientY)?.closest('a[href^="#"]')?.click();
+  // The focus goes back to the button first.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const under = document.elementFromPoint(clientX, clientY);
+  if (!under || document.querySelector('dialog[open]')?.contains(under) === false) return;
+  if (type === 'contextmenu') return void under.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY }));
+  const target = under.closest('a[href], button, label, input, textarea');
+  if (!target || target === anchor) return;
+  if (target.matches('input:not([type=checkbox], [type=radio]), textarea')) target.focus();
+  else target.click();
 };
 
 /** Notes come in at the bottom, their sign in a bite of their corner. The newest is on top, and there are never more than three. */
@@ -133,7 +141,7 @@ export function openPop({ anchor, title, content, width = 300, onclose }) {
   };
   const box = h('div', { className: 'menu-box pop' }, content);
   box.style.width = `${width}px`;
-  const dialog = h('dialog', { className: 'menu near', 'aria-label': title, oncancel: (e) => (e.preventDefault(), close()), onpointerdown: (e) => e.target === dialog && closeAt(e, close), onclose: () => (dialog.remove(), anchor.focus?.({ preventScroll: true }), onclose?.()) }, box);
+  const dialog = h('dialog', { className: 'menu near', 'aria-label': title, oncancel: (e) => (e.preventDefault(), close()), onpointerdown: (e) => e.target === dialog && closeAt(e, close, anchor), onclose: () => (dialog.remove(), anchor.focus?.({ preventScroll: true }), onclose?.()) }, box);
   document.body.append(dialog);
   overlays.add(close);
   anchor.setAttribute?.('aria-expanded', 'true');
@@ -204,7 +212,7 @@ export function openMenu({ anchor, at: point, title, options, selected = [], mul
   const searchRow = h('div', { className: 'menu-top' }, icon('search'), input, tool?.(() => options().then((found) => ((all = found), filter()))));
   const foot = multiple && h('footer', { className: 'menu-foot' }, h('span', {}), h('button', { type: 'button', className: 'button small', onclick: () => close() }, 'Done'));
   const box = h('div', { className: 'menu-box' }, low && h('span', { className: 'handle' }), low && h('h2', { className: 'menu-title' }, title), searchRow, scroller, empty, foot);
-  const dialog = h('dialog', { className: `menu ${low ? 'low' : anchor ? 'near' : 'middle'}`, 'aria-label': title, oncancel: (e) => (e.preventDefault(), close()), onclick: (e) => e.target === dialog && (low ? close() : closeAt(e, close)), oncontextmenu: (e) => (e.preventDefault(), e.target === dialog && close()), onclose: () => (list?.stop(), dialog.remove(), anchor?.focus?.({ preventScroll: true })), onkeydown: onKey });
+  const dialog = h('dialog', { className: `menu ${low ? 'low' : anchor ? 'near' : 'middle'}`, 'aria-label': title, oncancel: (e) => (e.preventDefault(), close()), onclick: (e) => e.target === dialog && (low ? close() : closeAt(e, close, anchor)), oncontextmenu: (e) => (e.preventDefault(), e.target === dialog && (low ? close() : closeAt(e, close, anchor))), onclose: () => (list?.stop(), dialog.remove(), anchor?.focus?.({ preventScroll: true })), onkeydown: onKey });
 
   // What is found somewhere else comes a moment after typing. Only the newest answer counts.
   let [asked, timer] = [0, 0];
