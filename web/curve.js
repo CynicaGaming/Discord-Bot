@@ -22,7 +22,9 @@ const short = (n) => (n >= 1e12 ? `${+(n / 1e12).toFixed(1)}T` : n >= 1e9 ? `${+
 const time = (minutes) => (minutes < 90 ? `${Math.max(1, Math.round(minutes))} min` : minutes < 48 * 60 ? `${Math.round(minutes / 60)} hours` : minutes < 730 * 1440 ? `${Math.round(minutes / 1440)} days` : `${short(minutes / 525600)} years`);
 
 export function curveEditor(settings, changed) {
-  const [W, H, L, R, T, B] = isPhone() ? [310, 230, 46, 12, 16, 30] : [640, 300, 52, 16, 18, 34];
+  const least = isPhone() ? 310 : 640;
+  const [H, L, R, T, B] = isPhone() ? [230, 46, 12, 16, 30] : [300, 52, 16, 18, 34];
+  let W = least;
   let top = 0;
   const lastPoint = () => (settings.curve === 'custom' ? settings.curvePoints.at(-1)[0] : 0);
   let LAST = REACH.find((r) => r >= lastPoint()) ?? lastPoint();
@@ -174,6 +176,13 @@ export function curveEditor(settings, changed) {
     frame(start);
   }
   fly();
+  // With more room it gets wider, but not taller, and its words stay as large as they are.
+  new ResizeObserver(([{ contentRect }]) => {
+    const next = Math.max(least, Math.round(contentRect.width * 1.1));
+    if (!contentRect.width || next === W) return;
+    W = next;
+    requestAnimationFrame(() => (svg.setAttribute('viewBox', `0 0 ${W} ${H}`), draw()));
+  }).observe(svg);
   const box = h('div', { className: 'curve-box' },
     h('div', { className: 'curve-tools' }, kinds, h('label', { className: 'curve-first' }, h('span', {}, 'Level 1'), first, h('span', { className: 'soft' }, 'XP'))), svg,
     h('div', { className: 'curve-tools' }, after, h('div', { className: 'curve-first curve-reaches' }, h('span', {}, 'Show Up To'), reach)), facts,

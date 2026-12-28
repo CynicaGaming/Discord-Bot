@@ -12,7 +12,7 @@ import { landingPage, loginPage, problemPage, serversPage } from './start.js';
 import { draftOf, forget, forgetAll, isDirty, refreshDrafts, unsaved } from './state.js';
 import { applyTheme, isLightNow, isOwn, switchLook, switchMotion } from './theme.js';
 import './eyes.js';
-import { ask, avatar, chip, closeAll, colorOf, contextMenu, openMenu, say } from './ui.js';
+import { ask, avatar, chip, closeAll, closeNotes, colorOf, contextMenu, openMenu, say } from './ui.js';
 
 const app = document.getElementById('app');
 /** [part of the address, name, icon]. The last two are for administrators only. */
@@ -388,7 +388,8 @@ function show(to, make, isStill) {
   if (find) reveal();
 }
 
-addEventListener('hashchange', () => route());
+// What is open closes right away, also when the next page takes a while to load.
+addEventListener('hashchange', () => (closeAll(), closeNotes(), route()));
 // The login ran out, or ended in another tab. What was typed stays, and is there again after logging in.
 addEventListener('loggedout', () => shell.isConnected && (say('Please Log In Again', { detail: unsaved().length ? 'To keep your unsaved changes, log in in another tab, then come back here.' : 'Your login ran out.', bad: true }), route()));
 addEventListener('focus', () => !me && unsaved().length > 0 && route());

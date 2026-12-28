@@ -494,7 +494,7 @@ input:focus-visible, .editor:focus-within { background: color-mix(in oklab, var(
 .library-item > .variable { overflow-wrap: anywhere; }
 
 .card { width: 100%; height: auto; }
-.card-styles { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(auto-fill, minmax(max(130px, min(210px, 40%)), 1fr)); gap: 12px; }
+.card-styles { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 45%), 1fr)); gap: 12px; }
 .card-styles label { position: relative; display: grid; gap: 8px; padding: 8px 8px 10px; border-radius: var(--r-card); text-align: center; cursor: pointer; transition: scale 0.3s var(--pop); }
 .card-styles label:hover .card { scale: 1.025; } .card-styles .card { transition: scale 0.3s var(--pop); }
 .card-styles label:active { scale: 0.97; }
