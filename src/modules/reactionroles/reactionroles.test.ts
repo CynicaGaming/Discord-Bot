@@ -12,7 +12,7 @@ const fields = feature('reactionroles').settings;
 const ID = '102';
 const strip = (e: string) => e.replaceAll('\uFE0F', '');
 
-function setup(post: any = {}) {
+function setup(post: any = {}, more: any = {}) {
   const { guild, members } = fakeServer();
   guild.emojis = { cache: new Collection([['7', { id: '7', name: 'pog', toString: () => '<:pog:7>' }]]) };
   guild.client = { user: { id: '999' } };
@@ -22,7 +22,7 @@ function setup(post: any = {}) {
   member.roles = { cache: roles, add: async (ids: string[]) => ids.forEach((id) => roles.set(id, {})), remove: async (ids: string[]) => ids.forEach((id) => roles.delete(id)) };
   const store = openStore();
   const options = [{ id: 'a', emoji: '🎮', roles: ['11'], label: 'Gamer' }, { id: 'b', emoji: ':pog:', roles: ['12'] }, { id: 'c', emoji: '❤', roles: ['11', '12'] }];
-  const settings: any = withDefaults(fields, { posts: [{ id: 'p', channel: '21', options, ...post }] } as any);
+  const settings: any = withDefaults(fields, { posts: [{ id: 'p', channel: '21', options, ...post }], ...more } as any);
   store.save('1', feature('reactionroles'), { enabled: true, settings });
 
   const removed: string[] = [];
@@ -145,7 +145,7 @@ test('only one at a time swaps the role and the reaction', async () => {
 });
 
 test('permissions hold, and roles with power are never given', async () => {
-  const t = setup({ limited: true, allowedRoles: ['50'], ignoredRoles: ['51'], options: [{ id: 'a', emoji: '🎮', roles: ['11', '13'] }] });
+  const t = setup({ options: [{ id: 'a', emoji: '🎮', roles: ['11', '13'] }] }, { allowedRoles: ['50'], ignoredRoles: ['51'] });
   await t.save();
   await t.react('🎮');
   assert.deepEqual([t.has(), t.removed], [[], [`${ID} 🎮`]]);

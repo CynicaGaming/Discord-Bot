@@ -85,7 +85,7 @@ export default defineModule({
 
   async saved({ settings, store, enabled }, guild) {
     if (!enabled) return;
-    const tidies = settings.posts.some((p) => p.enabled && styleOf(p) === 'reactions' && (p.one || p.limited));
+    const tidies = settings.posts.some((p) => p.enabled && styleOf(p) === 'reactions' && (p.one || settings.allowedRoles.length || settings.ignoredRoles.length));
     return (await publish(guild, settings.posts, store)) ?? lacking(guild, ['ManageRoles', ...(tidies ? (['ManageMessages'] as const) : [])]);
   },
 
@@ -100,7 +100,7 @@ export default defineModule({
     const post = settings.posts.find((p) => p.id === postId);
     if (!post || !interaction.inCachedGuild()) throw new FormError('Those roles are no longer available.');
     const { member } = interaction;
-    const no = refusal(post, member);
+    const no = refusal(settings, post, member);
     if (no) throw new FormError(no);
     if (action === 'open' && interaction.isButton()) {
       return interaction.reply({ components: [menu(post, member)], flags: MessageFlags.Ephemeral });
@@ -121,7 +121,7 @@ export default defineModule({
       const found = await find(desk, reaction, user);
       if (!found) return;
       const { post, option, member } = found;
-      if (refusal(post, member)) return takeBack(reaction, member.id);
+      if (refusal(desk.settings, post, member)) return takeBack(reaction, member.id);
       const others = post.one ? post.options.filter((o) => o !== option) : [];
       const before = others.filter((o) => isPicked(o, member)).map((o) => emojiKey(emojiOf(member.guild, o.emoji) ?? ''));
       await change(member, [option], others);
@@ -133,7 +133,7 @@ export default defineModule({
     messageReactionRemove: (desk, reaction, user) => inTurn(user.id, async () => {
       if (ours.delete(`${reaction.message.id}:${user.id}:${keyOf(reaction)}`)) return;
       const found = await find(desk, reaction, user);
-      if (found && found.post.removable && !refusal(found.post, found.member)) await change(found.member, [], [found.option]);
+      if (found && found.post.removable && !refusal(desk.settings, found.post, found.member)) await change(found.member, [], [found.option]);
     }),
   },
 });

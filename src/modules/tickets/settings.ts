@@ -164,6 +164,11 @@ export const settings = {
   replyTarget: { type: 'number', label: 'Remind When Unanswered For', unit: 'minutes', default: 30, min: 1, max: 10080, showIf: 'reminders' },
   escalate: { type: 'roles', label: 'Also Notify These Roles', showIf: 'reminders' },
 
+  transcripts: { type: 'toggle', header: true, label: 'Transcripts', section: 'Transcripts', default: true },
+  transcriptChannel: { type: 'channel', optional: true, label: 'Transcript Channel', showIf: 'transcripts' },
+  sendTranscript: { type: 'toggle', label: 'Send The Member A Transcript', default: true, showIf: 'transcripts' },
+  images: { type: 'toggle', label: 'Include Images', default: true, showIf: 'transcripts' },
+
   panels: { type: 'list', item: 'Panel', titleKey: 'title', label: 'Panels', tab: 'Panels', section: 'Panels', max: 100, fields: panel },
 
   autoClose: { type: 'toggle', header: true, tab: 'Closing', label: 'Close Quiet Tickets', section: 'Close Quiet Tickets', default: false },
@@ -173,11 +178,6 @@ export const settings = {
   memberCloses: { type: 'toggle', label: 'Member Can Close Their Ticket', section: 'Closing', default: true },
   rating: { type: 'toggle', label: 'Ask The Member For A Rating', default: true },
   deleteAfter: { type: 'number', label: 'Delete Channel After', unit: 'hours', default: 24, min: 0, max: 720 },
-
-  transcripts: { type: 'toggle', header: true, label: 'Transcripts', section: 'Transcripts', default: true },
-  transcriptChannel: { type: 'channel', optional: true, label: 'Transcript Channel', showIf: 'transcripts' },
-  sendTranscript: { type: 'toggle', label: 'Send The Member A Transcript', default: true, showIf: 'transcripts' },
-  images: { type: 'toggle', label: 'Include Images', default: true, showIf: 'transcripts' },
 
   replies: {
     type: 'list',

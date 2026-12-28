@@ -1,13 +1,12 @@
 import type { GuildMember } from 'discord.js';
 import { roleProblem } from '../../core/roles.ts';
-import type { Option, Post } from './settings.ts';
+import type { Option, Post, RoleSettings } from './settings.ts';
 
 /** Why a member can't pick here, or null. */
-export function refusal(post: Post, member: GuildMember) {
+export function refusal({ allowedRoles, ignoredRoles }: RoleSettings, post: Post, member: GuildMember) {
   if (!post.enabled) return 'These roles are turned off right now.';
-  if (!post.limited) return null;
   const has = (id: string) => member.roles.cache.has(id);
-  return post.ignoredRoles.some(has) || (post.allowedRoles.length && !post.allowedRoles.some(has)) ? "You can't pick roles here." : null;
+  return ignoredRoles.some(has) || (allowedRoles.length && !allowedRoles.some(has)) ? "You can't pick roles here." : null;
 }
 
 /** A choice counts as picked when the member has all of its roles. */

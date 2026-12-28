@@ -73,14 +73,12 @@ const post = {
   options: { type: 'list', item: 'Role', titleKey: 'roles', label: 'Choices', max: 25, fields: option },
   one: { type: 'toggle', label: 'Only One At A Time', help: 'Picking another choice takes away the one before it.', default: false },
   removable: { type: 'toggle', label: 'Members Can Remove Them', help: 'Turn this off for something like accepting your rules, where a role should stay.', default: true },
-
-  limited: { type: 'toggle', header: true, label: 'Permissions', section: 'Permissions', default: false },
-  allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Only members with one of these can pick. Leave empty for everyone.', showIf: 'limited' },
-  ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: "Members with any of these can't pick, even if they also have an allowed role.", showIf: 'limited' },
 } as const satisfies Fields;
 
 export const settings = {
-  posts: { type: 'list', item: 'Message', titleKey: 'name', label: 'Messages', section: 'Messages', max: 50, fields: post },
+  allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Only members with one of these can pick roles. Leave empty for everyone.', tab: 'General', section: 'Permissions' },
+  ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: "Members with any of these can't pick roles, even if they also have an allowed role." },
+  posts: { type: 'list', item: 'Message', titleKey: 'name', label: 'Messages', tab: 'Messages', section: 'Messages', max: 50, fields: post },
 } as const satisfies Fields;
 
 export type RoleSettings = Values<typeof settings>;
