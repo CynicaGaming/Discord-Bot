@@ -23,8 +23,8 @@ async function fail(error: unknown): Promise<never> {
 if (!DISCORD_TOKEN) await fail('No token.');
 const client = new Client({
   intents: await usableIntents(DISCORD_TOKEN!, modules).catch(fail),
-  // Without this, Discord's news about members who joined before the last restart is dropped.
-  partials: [Partials.GuildMember],
+  // Without these, Discord's news about members and messages from before the last restart is dropped.
+  partials: [Partials.GuildMember, Partials.Message, Partials.Reaction, Partials.User],
   // Nothing pings anyone unless a module asks for it.
   allowedMentions: { parse: [] },
 });
@@ -69,7 +69,7 @@ for (const module of modules) {
   for (const [event, run] of Object.entries(module.events ?? {})) {
     client.on(event, async (...args: any[]) => {
       try {
-        const guildId = args[0].guild?.id;
+        const guildId = (args[0].guild ?? args[0].message?.guild)?.id;
         const state = guildId && store.get(guildId, module);
         if (state?.enabled) await (run as Function)({ settings: state.settings, store }, ...args);
       } catch (error) {

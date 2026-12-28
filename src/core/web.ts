@@ -294,7 +294,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   }
 
   /** Turns a message into something the website can draw. Files become data URLs. */
-  function describeMessage({ label, message }: { label: string; message: MessageCreateOptions }) {
+  function describeMessage({ label, message, reactions = [] }: { label: string; message: MessageCreateOptions; reactions?: string[] }) {
     const image = (message.files ?? []).find((f) => f instanceof AttachmentBuilder)?.attachment as Buffer | undefined;
     const embed = message.embeds?.[0];
     return {
@@ -302,6 +302,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       content: message.content ?? '',
       embed: embed && 'toJSON' in embed ? embed.toJSON() : null,
       buttons: describeButtons(message),
+      reactions,
       image: image ? `data:image/png;base64,${image.toString('base64')}` : null,
     };
   }
@@ -312,6 +313,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const { components = [] } = ('toJSON' in row ? row.toJSON() : row) as { components?: any[] };
       return components.map((c) => ({
         label: c.label ?? c.placeholder,
+        emoji: c.emoji?.id ? `<:${c.emoji.name}:${c.emoji.id}>` : (c.emoji?.name ?? null),
         style: c.style ?? 0,
         options: c.options?.map((o: any) => ({ label: o.label, description: o.description })),
       }));

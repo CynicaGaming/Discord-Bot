@@ -44,7 +44,7 @@ export function readSettings(
   const { guild } = member;
   const already = new Set(givenRoles(module.settings, before.settings));
   const checked = readFields(module.settings, input, '', {});
-  module.check?.(checked, isTaken);
+  module.check?.(checked, isTaken, guild);
   return checked;
 
   /** `where` says which list entry a problem is in, such as "Panel 2: ". */

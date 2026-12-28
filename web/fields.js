@@ -289,8 +289,9 @@ function listEditor(field, items, set, context, parent) {
   const switchKey = Object.keys(field.fields).find((key) => field.fields[key].entry);
   const titleOf = (item, index) => {
     const title = item[titleKey];
-    const { options } = field.fields[titleKey];
-    return (options ? options.find((o) => o.value === title)?.label : title && `${field.prefix ?? ''}${String(title).slice(0, 80)}`) || `${field.item} ${index + 1}`;
+    const { options, type } = field.fields[titleKey];
+    if (type === 'roles' && title.length) return title.map((id) => context.server.roles.find((r) => r.id === id)?.name ?? 'Deleted Role').join(', ');
+    return (options ? options.find((o) => o.value === title)?.label : type !== 'roles' && title && `${field.prefix ?? ''}${String(title).slice(0, 80)}`) || `${field.item} ${index + 1}`;
   };
   // The preview follows the entry being edited, for lists of the feature itself.
   const look = (item) => {

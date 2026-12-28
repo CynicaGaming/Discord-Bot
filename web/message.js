@@ -3,7 +3,7 @@
 import { emojiIcon, h } from './lib.js';
 
 /** Draws a message as Discord would. `names` maps ids of people, roles and channels to their names. */
-export function drawMessage({ content, embed, image, buttons = [] }, names, botName) {
+export function drawMessage({ content, embed, image, buttons = [], reactions = [] }, names, botName) {
   const picture = image && h('img', { src: image, alt: 'Image card', className: 'card' });
   const box = embed && h('div', { className: 'embed' }, embed.title && h('strong', {}, ...format(embed.title, names)), h('p', {}, ...format(embed.description ?? '', names)), drawFields(embed.fields, names), linked(embed.image), linked(embed.thumbnail, 'small'), picture, embed.footer && h('small', {}, embed.footer.text));
   if (box) box.style.borderColor = `#${embed.color.toString(16).padStart(6, '0')}`;
@@ -11,7 +11,7 @@ export function drawMessage({ content, embed, image, buttons = [] }, names, botN
     'div',
     { className: 'message' },
     h('span', { className: 'picture', 'aria-hidden': 'true' }, botName[0]),
-    h('div', {}, h('div', { className: 'author' }, botName, h('span', {}, 'APP')), content && h('p', {}, ...format(content, names)), box, !box && picture, buttons.length > 0 && drawButtons(buttons)),
+    h('div', {}, h('div', { className: 'author' }, botName, h('span', {}, 'APP')), content && h('p', {}, ...format(content, names)), box, !box && picture, buttons.length > 0 && drawButtons(buttons), reactions.length > 0 && h('div', { className: 'reactions' }, reactions.map((emoji) => h('span', {}, emojiIcon(emoji), '1')))),
   );
 }
 
@@ -33,8 +33,8 @@ const drawButtons = (buttons) =>
   h(
     'div',
     { className: 'buttons' },
-    buttons.flatMap(({ label, style, options }) => [
-      h('span', { className: styles[style] }, label),
+    buttons.flatMap(({ label, emoji, style, options }) => [
+      h('span', { className: styles[style] }, emoji && emojiIcon(emoji), label),
       // Menus are drawn open, so their choices can be seen.
       options && h('ul', { className: 'choices' }, options.map((o) => h('li', {}, o.label, o.description && h('small', {}, o.description)))),
     ]),

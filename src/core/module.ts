@@ -98,9 +98,9 @@ export interface Context<S extends Fields> {
   store: Store;
 }
 
-/** Only events that belong to a server, so the right server's settings can be looked up. */
+/** Only events that belong to a server, directly or through a message, so the right server's settings can be looked up. */
 type GuildEvents = {
-  [E in keyof ClientEvents as [Extract<ClientEvents[E][0], { guild: Guild | null }>] extends [never]
+  [E in keyof ClientEvents as [Extract<ClientEvents[E][0], { guild: Guild | null } | { message: { guild: Guild | null } }>] extends [never]
     ? never
     : E]: ClientEvents[E];
 };
@@ -138,7 +138,7 @@ export interface Module<S extends Fields> {
    * Checks what single fields can't, such as names that must differ. Throws a FormError.
    * isTaken says whether one of the bot's own commands has a name.
    */
-  check?(settings: Values<S>, isTaken: (name: string) => boolean): void;
+  check?(settings: Values<S>, isTaken: (name: string) => boolean, guild: Guild): void;
   /** What the feature knows about a member, for custom commands: { level: '5' } is used as {user.level}. */
   facts?(context: Context<S>, member: GuildMember): Record<string, string>;
   /** Commands that a server makes for itself. */
@@ -156,7 +156,7 @@ export interface Module<S extends Fields> {
     member: GuildMember,
     /** Position of the list entry being edited, if any. */
     focus?: number,
-  ): Promise<{ label: string; channel: string | null; message: MessageCreateOptions }[]>;
+  ): Promise<{ label: string; channel: string | null; message: MessageCreateOptions; reactions?: string[] }[]>;
   /** Runs every few seconds, for work that has to survive a restart. */
   tick?(client: Client<true>, store: Store): Promise<unknown>;
 }
