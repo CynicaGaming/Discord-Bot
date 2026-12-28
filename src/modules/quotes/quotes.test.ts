@@ -16,6 +16,8 @@ function setup(settings: any = {}, enabled = true) {
   const { guild, members } = fakeServer();
   const store = openStore();
   store.save('1', feature('quotes'), { enabled, settings: { ...defaults('quotes'), ...settings } });
+  for (const m of Object.values(members)) m.user.username = `${m.id}_account`;
+  guild.members.search = async ({ query }: any) => new Map(Object.values(members).filter((m) => [m.displayName, m.user.username].some((n) => n.startsWith(query.toLowerCase()))).map((m) => [m.id, m]));
   guild.members.cache = new Map([[ADMIN, members[ADMIN]]]);
   guild.client = { users: { fetch: async (id: string) => members[id]?.user ?? Promise.reject(new Error('Unknown User')) } };
   const channel = guild.channels.cache.get('21');
@@ -27,22 +29,23 @@ function setup(settings: any = {}, enabled = true) {
     const interaction: any = {
       guild, guildId: '1', channelId: '22', member: members[who], user: members[who].user, client: guild.client, deferred: false, replied: false,
       inCachedGuild: () => true, isRepliable: () => true, isMessageComponent: is(''), isModalSubmit: is('form'),
-      isChatInputCommand: is('command'), isAutocomplete: is(''), isMessageContextMenuCommand: is('menu'),
+      isChatInputCommand: is('command'), isAutocomplete: is('autocomplete'), isMessageContextMenuCommand: is('menu'),
       reply: async (m: any) => ((interaction.replied = true), answers.push(m)), deferReply: async () => (interaction.deferred = interaction.ephemeral = true),
-      editReply: async (m: any) => answers.push(m), showModal: async (m: any) => answers.push(m.toJSON()),
+      editReply: async (m: any) => answers.push(m), respond: async (m: any) => answers.push(m), showModal: async (m: any) => answers.push(m.toJSON()),
       ...more,
     };
     await handleInteraction(interaction, modules, store);
     return answers[0];
   };
   const command = (commandName: string, sub: string, given: any, who?: string) =>
-    start('command', { commandName, options: { getSubcommand: () => sub, getString: (key: string) => given[key] ?? null, getInteger: (key: string) => given[key] ?? null, getUser: (key: string) => members[given[key]]?.user ?? null } }, who);
+    start('command', { commandName, options: { getSubcommand: () => sub, getString: (key: string) => given[key] ?? null, getInteger: (key: string) => given[key] ?? null } }, who);
   const send = (customId: string, message: string, picked: string, who?: string, date = '') =>
     start('form', { customId, fields: { getTextInputValue: (id: string) => ({ message, date })[id], getSelectedUsers: () => (picked ? new Collection([[picked, members[picked].user]]) : null) } }, who);
   return {
     guild, members, store, start, sent: channel.sent,
     /** by: the id of a member, or any name. */
-    add: (message?: string, by?: string, date?: string) => command('quotes', 'add', { message, [by && by in members ? 'source' : 'name']: by, date }),
+    add: (message?: string, by?: string, date?: string) => command('quotes', 'add', { message, source: by && by in members ? `<@${by}>` : by, date }),
+    suggest: (typed: string) => start('autocomplete', { commandName: 'quotes', options: { getFocused: () => typed } }),
     send: (message: string, picked = '', date = '', id = 'quotes:add::') => send(id, message, picked, undefined, date),
     show: (number?: number) => command('quote', '', { number }),
     edit: (number: number, who?: string) => command('quotes', 'edit', { number }, who),
@@ -76,6 +79,25 @@ test('quotes are added for a member or for any name, and get a number', async ()
   assert.equal(shown(await t.add('Ask <@101> in <#21>', 'Oscar'))[0], '"Ask @user101 in #channel21"\n— Oscar', 'names outlive their codes');
   assert.match((await t.add('  ', 'Oscar')).content, /Write what they said/);
   assert.match((await t.show(4)).content, /no quote 4/, 'that one was not kept');
+});
+
+test('a source is a member who was suggested or tagged, or any name', async () => {
+  const t = setup();
+  const said = async (source: string) => shown(await t.add('Hi', source))[0];
+  assert.equal(await said('<@101>'), '"Hi"\n— <@101>');
+  for (const name of ['user101', '@User101', '101_account']) assert.equal(await said(name), '"Hi"\n— <@101>', `${name} is a whole name`);
+  assert.equal(await said('user1'), '"Hi"\n— user1', 'a part of one could be anyone');
+  assert.match((await t.add('Hi', '<@555>')).content, /aren't in this server/);
+  t.members[MEMBER].displayName = 'user101';
+  assert.equal(await said('user101'), '"Hi"\n— user101', 'with two of the same name, it takes a pick');
+  t.members[MEMBER].displayName = 'user102';
+
+  const pick = (id: string) => ({ name: `user${id} (${id}_account)`, value: `<@${id}>` });
+  assert.deepEqual(await t.suggest('@user10'), [pick('100'), pick('101'), pick('102'), { name: 'user10', value: 'user10' }]);
+  assert.deepEqual(await t.suggest('User101'), [pick('101')]);
+  assert.deepEqual(await t.suggest('<@102>'), [pick('102')], 'tagged by Discord');
+  assert.deepEqual(await t.suggest('Oscar'), [{ name: 'Oscar', value: 'Oscar' }]);
+  assert.deepEqual(await t.suggest(''), [pick('101')], 'a few to start with');
 });
 
 test('a form asks for whatever is missing', async () => {

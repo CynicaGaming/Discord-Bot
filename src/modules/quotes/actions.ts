@@ -8,6 +8,7 @@ import {
   TextInputBuilder,
   TextInputStyle,
   UserSelectMenuBuilder,
+  type AutocompleteInteraction,
   type ChatInputCommandInteraction,
   type Guild,
   type GuildMember,
@@ -64,6 +65,41 @@ function authorOf(guild: Guild, picked: User | null | undefined, typed: string |
   if (picked) return { author_id: picked.id, author_name: (guild.members.cache?.get(picked.id) ?? picked).displayName };
   const name = named(guild, typed ?? '').trim().replace(/^@/, '');
   return name ? { author_id: null, author_name: name } : null;
+}
+
+const MENTION = /^<@!?(\d+)>$/;
+const isCalled = (name: string) => (m: GuildMember) => [m.displayName, m.user.username].some((n) => n?.toLowerCase() === name.toLowerCase());
+
+/** Who is meant by a source: a member who was suggested or tagged, one with exactly this name, or anyone else by name. */
+async function sourceOf(guild: Guild, typed: string | null): Promise<Author | null> {
+  const name = typed?.trim().replace(/^@/, '');
+  if (!name) return null;
+  const [, id] = MENTION.exec(name) ?? [];
+  if (id) {
+    const member = await guild.members.fetch(id).catch(() => null);
+    if (!member) throw new FormError("They aren't in this server. Type their name instead.");
+    return { author_id: id, author_name: member.displayName };
+  }
+  const found = await guild.members.search({ query: name, limit: 10 }).catch(() => null);
+  const same = [...(found?.values() ?? [])].filter(isCalled(name));
+  // Two with the same name could be either.
+  return same.length === 1 ? { author_id: same[0].id, author_name: same[0].displayName } : authorOf(guild, null, name);
+}
+
+/** Members to pick while a source is typed. What was typed is a choice too, so that it's clear any name will do. */
+export async function suggestSources(interaction: AutocompleteInteraction<'cached'>) {
+  const { members } = interaction.guild;
+  const typed = interaction.options.getFocused().trim().replace(/^@/, '').slice(0, LONGEST_NAME);
+  const [, id] = MENTION.exec(typed) ?? [];
+  const found: GuildMember[] =
+    id ? await members.fetch(id).then((m) => [m], () => [])
+    : typed ? [...(await members.search({ query: typed, limit: 10 })).values()]
+    : [...members.cache.values()].filter((m) => !m.user.bot).slice(0, 10);
+  const isThere = !typed || !!id || found.some(isCalled(typed));
+  await interaction.respond([
+    ...found.map((m) => ({ name: m.displayName === m.user.username ? m.displayName : `${m.displayName} (${m.user.username})`, value: `<@${m.id}>` })),
+    ...(isThere ? [] : [{ name: typed, value: typed }]),
+  ]);
 }
 
 /**
@@ -144,13 +180,13 @@ async function filledIn(interaction: ModalSubmitInteraction<'cached'>, use: (tex
 }
 
 /** Adds what was typed after the command, or asks for whatever is missing. */
-export function addTyped(desk: Desk, interaction: Command) {
+export async function addTyped(desk: Desk, interaction: Command) {
   const { options, guild, member } = interaction;
-  const [text, picked, name, date] = [options.getString('message'), options.getUser('source'), options.getString('name'), options.getString('date')];
-  const author = authorOf(guild, picked, name);
-  if (text && author) return add(desk, interaction, text, author, timeOf(zoneOf(desk.store, guild.id), date));
   requireMay(desk, member);
-  return interaction.showModal(newForm({ text, memberId: picked?.id, name: author && !picked ? author.author_name : null, date }));
+  const [text, date] = [options.getString('message'), options.getString('date')];
+  const author = await sourceOf(guild, options.getString('source'));
+  if (text && author) return add(desk, interaction, text, author, timeOf(zoneOf(desk.store, guild.id), date));
+  return interaction.showModal(newForm({ text, ...(author?.author_id ? { memberId: author.author_id } : { name: author?.author_name }), date }));
 }
 /** sentAt and name: what the form was opened with. */
 export const addFilledIn = (desk: Desk, interaction: ModalSubmitInteraction<'cached'>, sentAt: number | undefined, name: string) =>

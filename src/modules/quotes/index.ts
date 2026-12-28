@@ -1,7 +1,7 @@
 import { SlashCommandBuilder } from 'discord.js';
 import { lacking } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
-import { addFilledIn, addMessage, addTyped, build, drop, edit, edited, LONGEST, LONGEST_NAME, read } from './actions.ts';
+import { addFilledIn, addMessage, addTyped, build, drop, edit, edited, LONGEST, LONGEST_NAME, read, suggestSources } from './actions.ts';
 import { quotes, tables } from './data.ts';
 import { settings, upgrade } from './settings.ts';
 
@@ -43,14 +43,14 @@ export default defineModule({
         .addSubcommand((s) =>
           s.setName('add').setDescription('Add something a person said. Send it empty to get a form')
             .addStringOption((o) => o.setName('message').setDescription('What they said').setMaxLength(LONGEST))
-            .addUserOption((o) => o.setName('source').setDescription('Who said it'))
-            .addStringOption((o) => o.setName('name').setDescription("Who said it, if they aren't in this server").setMaxLength(LONGEST_NAME))
+            .addStringOption((o) => o.setName('source').setDescription('Who said it: a member, or any name').setMaxLength(LONGEST_NAME).setAutocomplete(true))
             .addStringOption((o) => o.setName('date').setDescription('When they said it, such as 2026-12-28. Leave it out for now').setMaxLength(40)),
         )
         .addSubcommand((s) => s.setName('edit').setDescription('Change a quote (staff only)').addIntegerOption((o) => o.setName('number').setDescription('Which one').setRequired(true).setMinValue(1)))
         .addSubcommand((s) => s.setName('delete').setDescription('Delete a quote (staff only)').addIntegerOption((o) => o.setName('number').setDescription('Which one').setRequired(true).setMinValue(1)))
         .toJSON(),
       run: async (interaction, desk) => ({ add: addTyped, edit, delete: drop })[interaction.options.getSubcommand() as 'add' | 'edit' | 'delete'](desk, interaction),
+      autocomplete: suggestSources,
     },
   ],
   messageMenu: [{ name: 'Quote', run: async (interaction, desk) => addMessage(desk, interaction) }],
