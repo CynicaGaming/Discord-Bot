@@ -163,8 +163,15 @@ test('limits are enforced, also against double clicks', async () => {
   };
   assert.match(await refused({ blockedMembers: [MEMBER] }), /can't open tickets/);
   assert.match(await refused({ blockedRoles: ['12'] }, {}, (s) => s.members[MEMBER].roles.cache.set('12', {})), /can't open tickets/);
+  assert.match(await refused({ allowedRoles: ['13'] }), /can't open tickets/);
+  assert.match(await refused({ allowedRoles: ['12'], blockedRoles: ['12'] }, {}, (s) => s.members[MEMBER].roles.cache.set('12', {})), /can't open tickets/);
   assert.match(await refused({ spam: true, accountAge: 7 }, {}, (s) => (s.members[MEMBER].user.createdTimestamp = Date.now())), /too new/);
   assert.match(await refused({ spam: true, memberAge: 7 }, {}, (s) => (s.members[MEMBER].joinedTimestamp = Date.now())), /too recently/);
+
+  const allowed = setup({ allowedRoles: ['12', '13'] });
+  allowed.members[MEMBER].roles.cache.set('12', {});
+  await allowed.open();
+  assert.equal(allowed.data.open('1').length, 1, 'one of the allowed roles is enough');
 
   const relaxed = setup({ spam: false, accountAge: 7, cooldown: 10 });
   relaxed.members[MEMBER].user.createdTimestamp = Date.now();

@@ -159,13 +159,13 @@ const panel = {
 } as const satisfies Fields;
 
 export const settings = {
+  allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Only members with one of these can open tickets. Leave empty for everyone.', tab: 'General', section: 'Permissions' },
+  blockedRoles: { type: 'roles', half: true, label: 'Blocked Roles', help: "Members with any of these can't open tickets, even if they also have an allowed role." },
+  blockedMembers: { type: 'members', label: 'Blocked Members', help: "These people can't open tickets." },
+
   ...channel,
-  category: { ...channel.category, tab: 'General' },
 
   maxOpen: { type: 'number', label: 'Open Tickets Per Person', help: '0 means no limit.', default: 1, min: 0, max: 20 },
-
-  blockedRoles: { type: 'roles', label: 'Blocked Roles', help: "Members with any of these can't open tickets.", section: 'Blocked From Tickets' },
-  blockedMembers: { type: 'members', label: 'Blocked Members', help: "These people can't open tickets." },
 
   spam: { type: 'toggle', header: true, label: 'Spam Protection', help: 'Keeps people from opening tickets just to annoy.', section: 'Spam Protection', default: false },
   cooldown: { type: 'number', label: 'Wait Between Tickets', help: 'Counted from the last ticket they opened. 0 means no wait.', unit: 'minutes', default: 10, min: 0, max: 43200, showIf: 'spam' },
