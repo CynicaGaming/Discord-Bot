@@ -2,6 +2,13 @@ import type { Fields, Item, Values } from '../../core/module.ts';
 import { kindFields, kinds } from '../../core/messages.ts';
 import { common } from '../../core/placeholders.ts';
 
+const none = { value: 'none', label: 'None' };
+const harsh = [
+  { value: 'timeout', label: 'Time Out' },
+  { value: 'kick', label: 'Kick' },
+  { value: 'ban', label: 'Ban' },
+];
+
 /** What can happen to whoever breaks a rule. */
 const punishment = {
   punish: {
@@ -9,15 +16,16 @@ const punishment = {
     label: 'Punishment',
     section: 'Actions',
     default: 'none',
-    options: [
-      { value: 'none', label: 'None' },
-      { value: 'timeout', label: 'Time Out' },
-      { value: 'kick', label: 'Kick' },
-      { value: 'ban', label: 'Ban' },
-    ],
+    options: [none, ...harsh],
   },
   minutes: { type: 'number', label: 'Time Out For', unit: 'minutes', default: 10, min: 1, max: 40_320, showIf: { field: 'punish', is: ['timeout'] } },
 } as const satisfies Fields;
+
+const placeholders = {
+  Rule: { rule: { label: 'Rule Name', help: 'The name of the rule that was broken.' } },
+  User: common('user', 'username'),
+  Server: common('server'),
+};
 
 const tell = {
   tell: { type: 'toggle', header: true, label: 'Private Message', section: 'Private Message', default: false },
@@ -28,11 +36,7 @@ const tell = {
     default: 'You broke a rule in {server}: {rule}.',
     maxLength: 1500,
     multiline: true,
-    placeholders: {
-      Rule: { rule: { label: 'Rule Name', help: 'The name of the rule that was broken.' } },
-      User: common('user', 'username'),
-      Server: common('server'),
-    },
+    placeholders,
     showIf: 'tell',
   },
 } as const satisfies Fields;
@@ -53,8 +57,18 @@ const rule = {
 
   remove: { type: 'toggle', label: 'Delete The Message', section: 'Actions', default: true },
   ...punishment,
-  // The section starts with the switch above.
-  punish: { ...punishment.punish, section: undefined },
+  // The section starts with the switch above. Only here is there a chat to warn someone in.
+  punish: { ...punishment.punish, section: undefined, options: [none, { value: 'warn', label: 'Warning' }, ...harsh] },
+  warning: {
+    type: 'text',
+    label: 'Warning',
+    help: 'Posted in the channel where the rule was broken, for everyone to see.',
+    default: '{user}, please follow the rules: {rule}.',
+    maxLength: 1500,
+    multiline: true,
+    placeholders,
+    showIf: { field: 'punish', is: ['warn'] },
+  },
   strikes: {
     type: 'number',
     half: true,
@@ -64,9 +78,9 @@ const rule = {
     default: 1,
     min: 1,
     max: 100,
-    showIf: { field: 'punish', is: ['timeout', 'kick', 'ban'] },
+    showIf: { field: 'punish', is: ['warn', 'timeout', 'kick', 'ban'] },
   },
-  window: { type: 'number', half: true, label: 'Within', unit: 'hours', default: 24, min: 1, max: 8760, showIf: { field: 'punish', is: ['timeout', 'kick', 'ban'] } },
+  window: { type: 'number', half: true, label: 'Within', unit: 'hours', default: 24, min: 1, max: 8760, showIf: { field: 'punish', is: ['warn', 'timeout', 'kick', 'ban'] } },
   ...tell,
 } as const satisfies Fields;
 

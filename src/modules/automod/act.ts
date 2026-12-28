@@ -3,12 +3,23 @@ import { deliver } from '../../core/deliver.ts';
 import { fill } from '../../core/fill.ts';
 import type { JoinRule, ModSettings, Rule } from './settings.ts';
 
+const textFor = (template: string, rule: Rule | JoinRule, member: GuildMember, limit?: number) =>
+  fill(template, { rule: rule.name, user: `${member}`, username: member.displayName, server: member.guild.name }, limit);
+
 /** A private message, before a kick or ban makes that impossible. */
 export async function tell(rule: Rule | JoinRule, member: GuildMember) {
   if (!rule.tell) return;
-  const content = fill(rule.message, { rule: rule.name, user: `${member}`, username: member.displayName, server: member.guild.name }, 1800);
+  const content = textFor(rule.message, rule, member, 1800);
   // Many people don't accept these, and that's fine. The server is named so they know who it is from.
   await member.send(`${content}\n-# Sent from ${member.guild.name}`).catch(() => {});
+}
+
+/** Tells the member off in the chat. */
+export async function warn(rule: Rule, member: GuildMember, channelId: string) {
+  const sent = await deliver(member.guild, member.user, channelId, { content: textFor(rule.warning, rule, member), allowedMentions: { users: [member.id] } }).catch((error) => {
+    console.error(`automod: warning failed in ${member.guild.id}:`, error);
+  });
+  return sent ? 'Warned in the chat' : "Couldn't warn: check the bot's permissions";
 }
 
 /** Does it, and says in words what was done. */

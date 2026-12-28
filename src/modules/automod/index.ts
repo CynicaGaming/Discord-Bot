@@ -2,7 +2,7 @@ import { GatewayIntentBits, type GuildMember, type Message, type PermissionsStri
 import { FormError } from '../../core/form.ts';
 import { erase, hasWords, isModerator, lacking, LENGTHS, matches, textOf } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
-import { log, punish, tell } from './act.ts';
+import { log, punish, tell, warn } from './act.ts';
 import { settings, type JoinRule, type ModSettings, type Rule } from './settings.ts';
 import { strikes, tables } from './strikes.ts';
 
@@ -60,7 +60,7 @@ async function enforce({ settings, store }: Desk, rule: Rule, member: GuildMembe
   await tell(rule, member);
   if (isTime) {
     strikes(store).clear(guild.id, member.id, rule.id);
-    done.push(await punish(rule, member));
+    done.push(rule.punish === 'warn' ? await warn(rule, member, message.channelId) : await punish(rule, member));
   }
   await log(settings, rule, member, done, { channelId: message.channelId, text: textOf(message) });
 }
@@ -72,14 +72,14 @@ function breaks(rule: JoinRule, { user, displayName }: GuildMember, now: number)
 }
 
 const BASIC: PermissionsString[] = ['ViewChannel', 'ReadMessageHistory', 'ManageMessages'];
-const FOR: Record<string, PermissionsString> = { timeout: 'ModerateMembers', kick: 'KickMembers', ban: 'BanMembers' };
+const FOR: Record<string, PermissionsString> = { warn: 'SendMessages', timeout: 'ModerateMembers', kick: 'KickMembers', ban: 'BanMembers' };
 
 export default defineModule({
   id: 'automod',
   name: 'Auto Mod',
   description: 'Rules for messages and new members, and what happens to those who break them.',
   intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
-  permissions: [...BASIC, 'SendMessages', 'EmbedLinks', ...Object.values(FOR)],
+  permissions: [...BASIC, 'EmbedLinks', ...Object.values(FOR)],
   tables,
   settings,
   check({ rules, joinRules }) {

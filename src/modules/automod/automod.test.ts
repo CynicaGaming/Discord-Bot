@@ -74,6 +74,23 @@ test('a punishment can wait for repeat offenders, and forgets old ones', async (
   assert.equal(t.deleted.length, 6);
 });
 
+test('a warning is posted where the rule was broken', async () => {
+  const t = setup([{ punish: 'warn', strikes: 2 }]);
+  const channel = t.guild.channels.cache.get('21');
+  t.members[102].toString = () => '<@102>';
+  // A real channel answers with the message.
+  channel.send = async (m: any) => (channel.sent.push(m), m);
+  await t.say('bad');
+  assert.equal(channel.sent.length, 0, 'only at the second time');
+  await t.say('bad');
+  assert.deepEqual(channel.sent, [{ content: '<@102>, please follow the rules: Rule 1.', allowedMentions: { users: ['102'] } }]);
+  assert.equal(t.logged().at(-1), 'Deleted the message, Warned in the chat');
+  channel.send = async () => Promise.reject(new Error('Missing Access'));
+  await t.say('bad');
+  await t.say('bad');
+  assert.match(t.logged().at(-1), /Couldn't warn/);
+});
+
 test('speed and repetition remove the whole burst', async () => {
   const start = Date.now();
   const fast = setup([{ kind: 'spam', count: 3, seconds: 5 }]);
