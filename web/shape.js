@@ -32,26 +32,18 @@ export function bitten(w, h, { r, corner = 'right', radius = 16, flat = false })
     : round([[0, c, turn], [c, 2 * c, r], [2 * c, c, r], [c, 0, turn], [w, 0, radius], [w, h, low], [0, h, low]]);
 }
 
-const NS = 'http://www.w3.org/2000/svg';
 /**
  * Gives an element an outline of any shape, behind what is in it. draw(width, height) returns the path.
- * The color is a drawn path. A blur behind it is a layer of its own, since browsers sometimes forget to clip one.
+ * The color is a background and not a drawing: browsers with a dark mode of their own take drawings for icons, and turn dark
+ * ones light. A blur behind it is a layer of its own, since browsers sometimes forget to clip one.
  */
 export function skin(element, draw) {
-  const fill = document.createElement('i');
-  fill.className = 'skin';
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('class', 'skin-edge');
-  svg.setAttribute('aria-hidden', 'true');
-  const line = document.createElementNS(NS, 'path');
-  svg.append(line);
-  element.prepend(fill, svg);
+  const [blur, edge, color] = ['skin', 'skin-edge', ''].map((name) => Object.assign(document.createElement('i'), { className: name }));
+  edge.append(color);
+  element.prepend(blur, edge);
   const paint = () => {
     const [w, h] = [element.offsetWidth, element.offsetHeight];
-    if (!w || !h) return;
-    const d = draw(w, h);
-    fill.style.clipPath = `path("${d}")`;
-    line.setAttribute('d', d);
+    if (w && h) blur.style.clipPath = color.style.clipPath = `path("${draw(w, h)}")`;
   };
   new ResizeObserver(paint).observe(element);
   paint();

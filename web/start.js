@@ -180,7 +180,7 @@ export function serversPage(isKnown) {
         s.problem && h('p', { className: 'server-problem' }, icon('warning'), s.problem),
         on && h('div', { className: 'server-on' }, h('span', { className: 'glyphs' }, on.slice(0, isFirst ? 15 : 9).map((id) => h('span', { 'data-tip': features.find((m) => m.id === id).name }, chip(features.find((m) => m.id === id), 'mini', true)))), h('small', {}, `${on.length} of ${features.length} modules on`)),
         s.last && h('small', { className: 'last-change' }, changeOf(s))),
-      on ? h('span', { className: 'button', 'aria-hidden': 'true' }, 'Open') : h('a', { className: 'button plain', href: s.invite }, icon('plus'), 'Add Bot'));
+      on ? h('a', { className: 'button', href: open, tabIndex: -1, 'aria-hidden': 'true' }, 'Open') : h('a', { className: 'button plain', href: s.invite }, icon('plus'), 'Add Bot'));
     // Every server keeps its color.
     element.style.setProperty('--turn', String(Number(BigInt(s.id) % 359n)));
     return element;

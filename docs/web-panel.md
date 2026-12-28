@@ -81,7 +81,7 @@ Phones have their menu at the bottom, and dialogs that slide up and can be swipe
 ## What works the same everywhere
 
 - **Light and dark** follow the device, or the choice in the menu.
-- **Size**, under **Settings**, **Only For You**: 80% to 125%. **Automatic** is a bit smaller in small windows.
+- **Size**, under **Account Settings**: 80% to 125%. **Automatic** is a bit smaller in small windows.
 - **Animations** can be turned off in the same place. They are also off when the device asks for less motion.
 - **Search** with <kbd>Ctrl</kbd> <kbd>K</kbd> finds every page and setting.
 - **Menus and dialogs** stay on the screen, scroll when they are long, and close when you go to another page.

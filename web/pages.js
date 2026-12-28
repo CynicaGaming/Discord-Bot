@@ -13,14 +13,18 @@ import { applyTheme, switchMotion, themeOf } from './theme.js';
 import { since } from './time.js';
 import { avatar, chip, colorOf, contextMenu, openSheet, say, segments, tabs, toggle } from './ui.js';
 
-/** What everyone picks for themselves. It counts at once, so it is not part of what Save sends. */
-const justHere = () => h('section', { className: 'group' }, h('div', { className: 'section-head' }, h('h2', {}, 'Only For You')), h('div', { className: 'body' },
-  h('label', { className: 'row inline tappable' }, h('div', { className: 'words' }, h('span', { className: 'label' }, 'Animations'), h('p', { className: 'help' }, 'Off, pages change at once and the background stands still. Saved in this browser.')), toggle({ checked: !isQuiet(), id: 'animations', label: 'Animations', onchange: switchMotion })),
-  h('div', { className: 'row' }, h('div', { className: 'words' }, h('span', { className: 'label' }, 'Size'), h('p', { className: 'help' }, 'Of the text and everything around it. Automatic is a bit smaller in a small window. Saved in this browser.')),
-    segments({ label: 'Size', value: String(sizePicked()), options: [['auto', 'Automatic'], ...[0.8, 0.9, 1, 1.1, 1.25].map((n) => [String(n), `${Math.round(n * 100)}%`])].map(([value, label]) => ({ value, label })), onchange: pickSize }))));
-
 export const title = (text) => h('h1', { tabIndex: -1 }, text);
 export const page = (name, className, ...content) => h('div', { className, 'data-title': name }, ...content);
+
+// ---------- Account settings ----------
+
+/** What everyone picks for themselves. It counts at once and stays in this browser, so there is nothing to save. */
+export const accountPage = () => page('Account Settings', 'module', h('div', { className: 'column' },
+  h('header', { className: 'head', 'data-in': '' }, h('div', {}, title('Account Settings'), h('p', { className: 'soft' }, 'Only for you, in this browser.'))),
+  h('div', { className: 'form', 'data-in': '' }, h('section', { className: 'group' }, h('div', { className: 'body' },
+    h('label', { className: 'row inline tappable' }, h('div', { className: 'words' }, h('span', { className: 'label' }, 'Animations')), toggle({ checked: !isQuiet(), id: 'animations', label: 'Animations', onchange: switchMotion })),
+    h('div', { className: 'row' }, h('div', { className: 'words' }, h('span', { className: 'label' }, 'Size'), h('p', { className: 'help' }, 'Automatic is a bit smaller in a small window.')),
+      segments({ label: 'Size', value: String(sizePicked()), options: [['auto', 'Automatic'], ...[0.8, 0.9, 1, 1.1, 1.25].map((n) => [String(n), `${Math.round(n * 100)}%`])].map(([value, label]) => ({ value, label })), onchange: pickSize })))))));
 
 // ---------- Overview ----------
 
@@ -154,8 +158,11 @@ export function overviewPage() {
     for (const t of groups.querySelectorAll('.tile')) before.has(t.dataset.id) ? flip(t, before.get(t.dataset.id), 'soft') : enter(t, { scale: 0.8, kind: 'pop' });
   }
   draw(true);
+  // Next to the picture there is little room on a phone. Its longest word says how large the name can be.
+  const name = title(server.name);
+  name.style.setProperty('--longest', Math.max(...server.name.split(/\s+/).map((w) => w.length)));
   return page('Overview', 'overview',
-    h('header', { className: 'head', 'data-in': '' }, avatar(server.name, 'big square', iconOf(server)), h('div', {}, title(server.name), count), h('button', { type: 'button', className: 'button plain only-phone', 'aria-haspopup': 'listbox', 'aria-label': 'Server And Account', onclick: (e) => account(e.currentTarget) }, icon('swap'))),
+    h('header', { className: 'head', 'data-in': '' }, avatar(server.name, 'big square', iconOf(server)), h('div', {}, name, count), h('button', { type: 'button', className: 'button plain only-phone', 'aria-haspopup': 'listbox', 'aria-label': 'Server And Account', onclick: (e) => account(e.currentTarget) }, icon('swap'))),
     limping.map((m) => h('section', { className: 'alert', 'data-in': '' }, chip(m), h('div', {}, h('strong', {}, `${m.name} can't do its work`), h('p', {}, `The bot is missing: ${m.missing}.`)), grant('Grant Permissions'))),
     h('div', { className: `overview-grid${isMine ? '' : ' alone'}` },
       h('div', { className: 'overview-main' }, isMine && pulse, groups),
@@ -375,8 +382,7 @@ export function modulePage(module, path, base) {
       h('header', { className: 'head', 'data-in': '' }, !isEntry && sign, h('div', {}, heading, !isEntry && h('p', { className: 'soft' }, words(module.description))), h('div', { className: 'head-tools' }, module.list && module.enabled && !isEntry && h('a', { className: 'button plain small', href: `#list/${server.id}/${module.id}` }, icon('rows'), module.list), ownPage && h('a', { className: 'button plain small', href: `#${ownPage[2]}` }, icon(ownPage[1]), h('span', {}, h('span', { className: 'not-phone' }, 'Your '), ownPage[0].replace('Your ', ''))), module.canPreview && h('button', { type: 'button', className: 'button plain small preview-button', onclick: showPreview }, icon('eye'), 'Preview'), power && h('label', { className: 'power' }, word, power))),
       module.missing && !isEntry && h('div', { className: 'alert', 'data-in': '' }, icon('warning'), h('div', {}, h('strong', {}, 'The bot is missing permissions'), h('p', {}, module.missing)), grant('Grant Them')),
       tabBar && h('div', { className: 'tabs-row', 'data-in': '' }, tabBar),
-      form,
-      module.alwaysOn && !isEntry && h('div', { className: 'form', 'data-in': '' }, justHere())),
+      form),
     splitter,
     module.canPreview && h('aside', { className: 'preview', 'aria-label': 'Preview', 'data-in': '' }, h('div', { className: 'section-head' }, h('h2', {}, 'Preview'), test), shown.element),
   ].filter(Boolean));

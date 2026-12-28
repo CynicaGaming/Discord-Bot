@@ -111,7 +111,8 @@ code { font: 600 0.92em/1.4 ui-monospace, 'Cascadia Code', Consolas, monospace; 
 /* Outlines of any shape, behind what is in them. */
 .skin { position: absolute; z-index: -1; inset: 0; display: none; }
 .nav > .skin, .bar > .skin { display: block; backdrop-filter: blur(30px) saturate(1.7); }
-.skin-edge { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: var(--glass); filter: drop-shadow(0 6px 16px var(--shade)); }
+.skin-edge { position: absolute; z-index: -1; inset: 0; pointer-events: none; filter: drop-shadow(0 6px 16px var(--shade)); }
+.skin-edge > i { position: absolute; inset: 0; background: var(--fill, var(--glass)); }
 
 /* ---------- Small parts ---------- */
 
@@ -224,8 +225,8 @@ main { position: relative; height: 100%; min-width: 0; overflow: hidden; }
   .page { padding: 30px 28px 110px; }
   .nav { position: relative; isolation: isolate; z-index: 5; display: flex; flex-direction: column; min-width: 0; margin: 14px 0 14px 14px; padding: 14px 0 12px; }
   /* Matte glass: the tide shows through as soft color, without its lines. */
-  .nav > .skin-edge { fill: color-mix(in oklab, color-mix(in oklab, var(--ground), var(--text) 13%), transparent 48%); }
-  :root[data-light] .nav > .skin-edge { fill: rgb(255 255 255 / 0.56); }
+  .nav > .skin-edge { --fill: color-mix(in oklab, color-mix(in oklab, var(--ground), var(--text) 13%), transparent 48%); }
+  :root[data-light] .nav > .skin-edge { --fill: rgb(255 255 255 / 0.56); }
   .nav-pill { position: absolute; z-index: -1; top: 0; left: 14px; right: 8px; height: 38px; border-radius: 19px; background: color-mix(in oklab, var(--solid), var(--accent) 24%); opacity: 0; pointer-events: none; will-change: transform; }
   .folded .nav-pill { right: 15px; }
   .nav-top { display: flex; align-items: center; gap: 12px; padding: 0 10px 12px 17px; }
@@ -749,7 +750,7 @@ dialog.closing::backdrop { opacity: 0; }
 
 /* The corner of a dialog bends around its close button. */
 .sheet { position: fixed; isolation: isolate; display: block; filter: drop-shadow(0 8px 22px rgb(0 8 12 / 0.2)); }
-.sheet > .skin-edge { fill: color-mix(in oklab, var(--solid), transparent 3%); filter: none; }
+.sheet > .skin-edge { --fill: color-mix(in oklab, var(--solid), transparent 3%); filter: none; }
 .sheet.side { inset: 14px 14px 14px auto; width: min(480px, calc(100% - 28px)); height: auto; }
 .sheet.middle { inset: 0; width: min(620px, calc(100% - 32px)); height: fit-content; max-height: calc(100 * var(--dvh) - 48px); margin: auto; }
 .sheet.middle.ask { width: min(440px, calc(100% - 32px)); }
@@ -768,7 +769,7 @@ dialog.closing::backdrop { opacity: 0; }
 
 #toast { position: fixed; inset: auto 16px 20px auto; display: grid; justify-items: end; gap: 10px; width: auto; max-width: calc(100 * var(--vw) - 32px); margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; pointer-events: none; }
 .note { position: relative; isolation: isolate; display: flex; align-items: center; gap: 10px; min-height: 76px; max-width: 440px; padding: 12px 14px 12px 76px; pointer-events: auto; filter: drop-shadow(0 6px 16px rgb(0 8 12 / 0.2)); }
-.note > .skin-edge { fill: color-mix(in oklab, var(--solid), transparent 3%); filter: none; }
+.note > .skin-edge { --fill: color-mix(in oklab, var(--solid), transparent 3%); filter: none; }
 .note > div { flex: 1; min-width: 60px; }
 .note strong, .note small { display: block; line-height: 1.35; }
 .note strong { font-weight: 670; }
@@ -936,6 +937,7 @@ body:has(.saver:not([inert])) #toast { bottom: calc(92px + env(safe-area-inset-b
 .server.first { padding: 30px 32px 30px 28px; border-radius: var(--r-card); gap: 28px; background: color-mix(in oklab, var(--panel), oklch(0.7 0.12 var(--turn)) 16%); }
 .server.first .server-picture { width: 112px; height: 112px; font-size: 2.25rem; } .server.first h3 { font-size: 1.75rem; font-weight: 780; } .server.first .chip { width: 28px; height: 28px; }
 .server > .button { position: relative; }
+.overview .head h1 { font-size: clamp(1.125rem, (100 * var(--vw) - 200px) / var(--longest) * 1.5, 2rem); }
 .server.without .server-picture { filter: saturate(0.4); opacity: 0.85; }
 @media (max-width: 699px) {
   .shelf-card { padding: 16px; } .icon-button.plus { width: 44px; height: 44px; }

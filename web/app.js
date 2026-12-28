@@ -6,11 +6,11 @@ import { entryTitle } from './form.js';
 import { face, icon, MODULE_ICONS } from './icons.js';
 import { logsPage } from './logs.js';
 import { enter, exit, glide, isQuiet, springs, stagger } from './motion.js';
-import { flick, libraryPage, modulePage, modulesPage, overviewPage } from './pages.js';
+import { accountPage, flick, libraryPage, modulePage, modulesPage, overviewPage } from './pages.js';
 import { round, skin } from './shape.js';
 import { landingPage, listPage, loginPage, problemPage, serversPage } from './start.js';
 import { draftOf, forget, forgetAll, isDirty, refreshDrafts, unsaved } from './state.js';
-import { applyTheme, isLightNow, isOwn, switchLook, switchMotion } from './theme.js';
+import { applyTheme, isLightNow, isOwn, switchLook } from './theme.js';
 import './eyes.js';
 import { ask, avatar, chip, closeAll, closeNotes, colorOf, contextMenu, openMenu, say } from './ui.js';
 
@@ -122,15 +122,15 @@ function dressFrame() {
   for (const old of scroller.querySelectorAll(':scope > :not(.thumb)')) old.remove();
   scroller.append(
     ...sections().filter(([path]) => path !== 'modules').map(([path, name, sign]) => item(path, icon(sign), name)),
-    ...(isProfile() ? [item('', icon('swap'), 'Your Servers', { href: '#servers', 'data-path': 'servers' })] : []),
+    ...(isProfile() ? [item('', icon('swap'), 'Your Servers', { href: '#servers', 'data-path': 'servers' }), item('account', icon('settings'), 'Account Settings')] : []),
     h('button', { type: 'button', className: 'nav-item find', 'aria-haspopup': 'dialog', 'data-tip': 'Search', 'data-key': 'Ctrl K', onclick: search }, icon('search'), h('span', { className: 'nav-name' }, 'Search'), h('kbd', {}, 'Ctrl K')),
     h('div', { className: 'nav-heading' }, h('h2', {}, isProfile() ? 'Your Profile' : 'Modules'), !isProfile() && h('a', { href: link('library'), className: 'icon-button plus', 'data-path': 'library', 'aria-label': 'Add Modules', 'data-tip': 'Add Modules' }, icon('plus'))),
     h('p', { className: 'nav-none nav-name', hidden: true }, 'None yet. Press + to add one.'));
   // The profile has its own pages there, and the way back to the servers.
-  const places = isProfile() ? [...features.map((m) => [link(m.id), m.name, m.sign, m.id]), ['#servers', 'Servers', 'swap', 'servers']] : sections().map(([path, name, sign]) => [link(path), name, sign, path]);
+  const places = isProfile() ? [...features.map((m) => [link(m.id), m.name, m.sign, m.id]), [link('account'), 'Account', 'settings', 'account'], ['#servers', 'Servers', 'swap', 'servers']] : sections().map(([path, name, sign]) => [link(path), name, sign, path]);
   spots = places.map(([href, name, sign, path]) => h('a', { href, 'data-section': path }, icon(sign), h('span', {}, name)));
   const find = h('button', { type: 'button', 'aria-haspopup': 'dialog', onclick: search }, icon('search'), h('span', {}, 'Search'));
-  bar.replaceChildren(...[...bar.children].filter((e) => e === ball || e.matches('.skin, .skin-edge') || e.namespaceURI !== ball.namespaceURI), ...spots.toSpliced(isProfile() ? -1 : 2, 0, find));
+  bar.replaceChildren(...[...bar.children].filter((e) => e === ball || e.matches('.skin, .skin-edge')), ...spots.toSpliced(isProfile() ? -1 : 2, 0, find));
   bar.style.gridTemplateColumns = `repeat(${spots.length + 1}, 1fr)`;
 }
 
@@ -163,11 +163,10 @@ export function drawNav() {
 // ---------- Menus of the frame ----------
 
 const lookOption = () => !isOwn() && { label: isLightNow() ? 'Dark Look' : 'Light Look', icon: isLightNow() ? 'moon' : 'sun', run: switchLook };
-const motionOption = () => ({ label: isQuiet() ? 'Turn On Animations' : 'Turn Off Animations', icon: isQuiet() ? 'play' : 'pause', run: () => switchMotion() });
 /** What everyone sets for themselves: [name, icon, part of the address]. */
-export const ownPages = () => me.pages.map(({ id, name }) => [`Your ${name}`, MODULE_ICONS[`me-${id}`] ? `me-${id}` : 'user', `me/${id}`]);
+export const ownPages = () => [...me.pages.map(({ id, name }) => [`Your ${name}`, MODULE_ICONS[`me-${id}`] ? `me-${id}` : 'user', `me/${id}`]), ['Account Settings', 'settings', 'me/account']];
 export function account(anchor) {
-  openMenu({ anchor, title: server.name, search: false, options: [{ run: () => (location.hash = 'servers'), label: 'All Servers', icon: 'swap' }, ...ownPages().map(([label, sign, path]) => ({ run: () => (location.hash = path), label, icon: sign })), lookOption(), motionOption(), { run: leave, label: 'Log Out', icon: 'leave' }].filter(Boolean).map(({ run, ...o }) => ({ ...o, value: run })), onpick: (run) => run() });
+  openMenu({ anchor, title: server.name, search: false, options: [{ run: () => (location.hash = 'servers'), label: 'All Servers', icon: 'swap' }, ...ownPages().map(([label, sign, path]) => ({ run: () => (location.hash = path), label, icon: sign })), lookOption(), { run: leave, label: 'Log Out', icon: 'leave' }].filter(Boolean).map(({ run, ...o }) => ({ ...o, value: run })), onpick: (run) => run() });
 }
 export function leave() {
   const open = unsaved();
@@ -334,6 +333,7 @@ export const retry = () => route({ isFresh: true });
 export const refresh = (isFresh = false) => route({ isStill: true, isFresh });
 
 function insidePage({ page, rest }) {
+  if (isProfile() && page === 'account') return accountPage();
   if (isProfile()) return byId(page) ? modulePage(byId(page), rest, link(page)) : problemPage('missing');
   if (!page) return overviewPage();
   if (page === 'modules') return modulesPage();
