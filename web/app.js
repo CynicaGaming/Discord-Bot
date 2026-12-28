@@ -209,8 +209,6 @@ function serverPage(moduleId) {
   let previewTimer;
   let previewRun = 0;
   function changed() {
-    // Some tabs are only there while their switch in General is on.
-    for (const tab of tabBar ? tabBar.children : []) tab.hidden = tab.textContent in switches && !draft.settings[switches[tab.textContent]];
     // Colors show while they are being picked. Leaving without saving brings the old ones back.
     applyTheme(module.id === 'dashboard' ? themeOf(draft.settings) : server.theme, module.look?.hue !== undefined && colorOf(module.look));
     bar.hidden = !isDirty();
@@ -223,7 +221,7 @@ function serverPage(moduleId) {
   async function drawPreview() {
     const run = ++previewRun;
     try {
-      const messages = await api(`servers/${server.id}/modules/${module.id}/preview`, 'POST', { settings: draft.settings, focus: context.focus });
+      const messages = await api(`servers/${server.id}/modules/${module.id}/preview`, 'POST', { settings: draft.settings, focus: context.focus, tab: context.tab });
       if (run !== previewRun) return;
       const names = Object.fromEntries([
         [me.user.id, me.user.name],
@@ -277,8 +275,10 @@ function serverPage(moduleId) {
   const sections = form.filter((section) => section.dataset.tab);
   const tabs = [...new Set(sections.map((section) => section.dataset.tab))];
   for (const tab of tabs) sections.find((section) => section.dataset.tab === tab).classList.add('first');
-  const tabBar = tabs.length > 0 && drawTabs(tabs, sections);
-  const switches = Object.fromEntries(Object.values(module.fields).filter((f) => f.tabIf).map((f) => [f.tab, f.tabIf]));
+  const tabBar = tabs.length > 0 && drawTabs(tabs, sections, (name) => {
+    context.tab = name;
+    changed();
+  });
 
   frame(
     h(
@@ -344,7 +344,7 @@ function adoptIds(shown, stored) {
 
 const themeOf = ({ colors, accent, background }) => (colors ? { accent, background } : null);
 
-function drawTabs(names, sections) {
+function drawTabs(names, sections, opened) {
   const open = (name, focus) => {
     for (const section of sections) section.classList.toggle('other-tab', section.dataset.tab !== name);
     for (const tab of bar.children) {
@@ -356,11 +356,14 @@ function drawTabs(names, sections) {
   };
   const onkeydown = (event) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    const shown = [...bar.children].filter((tab) => !tab.hidden);
-    const next = step && shown[shown.indexOf(event.target) + step];
-    if (next) open(next.textContent, true);
+    const next = step && names[names.indexOf(event.target.textContent) + step];
+    if (next) show(next, true);
   };
-  const bar = h('div', { role: 'tablist', className: 'tabs', onkeydown }, names.map((name) => h('button', { type: 'button', role: 'tab', onclick: () => open(name) }, name)));
+  const show = (name, focus) => {
+    open(name, focus);
+    opened(name);
+  };
+  const bar = h('div', { role: 'tablist', className: 'tabs', onkeydown }, names.map((name) => h('button', { type: 'button', role: 'tab', onclick: () => show(name) }, name)));
   open(names[0]);
   return bar;
 }

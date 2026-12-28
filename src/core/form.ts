@@ -55,13 +55,12 @@ export function readSettings(
     if (typeof input !== 'object' || input === null) throw new FormError(`${where}Settings are missing.`);
     const raw = input as Raw;
     const settings: Settings = {};
-    let tab: Field | undefined;
+    let tab: string | undefined;
     for (const [key, field] of Object.entries(fields)) {
-      if (field.tab) tab = field;
-      const isShown = (!tab?.tabIf || raw[tab.tabIf] === true) && isVisible(field, raw, parent);
+      tab = field.tab ?? tab;
       // Several tabs may have a field with the same name. A list says where it is by itself.
-      const place = !where && tab?.tab && tab.tab !== 'General' && field.type !== 'list' ? `${tab.tab}: ` : where;
-      settings[key] = readField(field, raw[key], isShown, place, raw);
+      const place = !where && tab && tab !== 'General' && field.type !== 'list' ? `${tab}: ` : where;
+      settings[key] = readField(field, raw[key], isVisible(field, raw, parent), place, raw);
     }
     return settings;
   }

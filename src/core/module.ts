@@ -27,8 +27,6 @@ export type Field = {
   relabel?: { parent: string; is: string[]; label: string };
   /** Starts a new tab on the website. */
   tab?: string;
-  /** Goes with tab: the toggle that has to be on for the tab to be there. Until then nothing in it is required. */
-  tabIf?: string;
   /** Starts a new titled group on the website. */
   section?: string;
   /**
@@ -190,6 +188,8 @@ export interface Module<S extends Fields> {
     member: GuildMember,
     /** Position of the list entry being edited, if any. */
     focus?: number,
+    /** The tab that is open on the website. */
+    tab?: string,
   ): Promise<{ label: string; channel: string | null; message: MessageCreateOptions; reactions?: string[] }[]>;
   /** Runs every few seconds, for work that has to survive a restart. */
   tick?(client: Client<true>, store: Store): Promise<unknown>;

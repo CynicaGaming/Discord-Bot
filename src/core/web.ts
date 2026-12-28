@@ -418,9 +418,9 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       return json(res, 200, { ...describeModule(module, member), warning });
     }
     if (req.method === 'POST' && action === 'preview' && module.messages) {
-      const { settings: draft, focus } = await readJson(req);
+      const { settings: draft, focus, tab } = await readJson(req);
       const settings = readSettings(module, draft, { member, before, store, enabled: false, isTaken });
-      const messages = await module.messages({ settings, store }, member, Number.isInteger(focus) ? (focus as number) : undefined);
+      const messages = await module.messages({ settings, store }, member, Number.isInteger(focus) ? (focus as number) : undefined, typeof tab === 'string' ? tab : undefined);
       return json(res, 200, messages.map(describeMessage));
     }
     if (req.method === 'POST' && action === 'test' && module.messages && !module.noTest) {

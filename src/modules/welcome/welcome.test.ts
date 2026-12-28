@@ -35,6 +35,8 @@ test('preview shows every message, and Send Test posts them', async () => {
   assert.deepEqual([messages[0].embed.thumbnail.url, messages[0].embed.image.url, messages[0].embed.footer.text], ['https://cdn.discordapp.com/user101.png', 'attachment://welcome.png', '1,204']);
   assert.equal(messages[2].content, 'user101: Breaking the rules, by Moderator');
   assert.match(messages[0].image, /^data:image\/png;base64,iVBOR/);
+  const inTab = async (tab: string) => ((await (await call(admin, 'POST', 'servers/1/modules/welcome/preview', { settings, tab })).json()) as any).map((m: any) => m.label);
+  assert.deepEqual([await inTab('General'), await inTab('Join'), await inTab('Kick')], [['Join Message', 'Private Message', 'Ban Message'], ['Join Message', 'Private Message'], ['Kick Message (Off)']], 'a tab shows its own message, on or off');
   assert.equal(guild.channels.cache.get('21').sent.length, 0);
   await call(admin, 'PUT', 'servers/1/modules/welcome', { enabled: true, settings: { ...settings, dm: false } });
   assert.equal((await call(admin, 'POST', 'servers/1/modules/welcome/test')).status, 200);

@@ -32,7 +32,6 @@ function message<const E extends Event, P extends Placeholders, Q extends Placeh
         { value: 'embed', label: 'Embed' },
       ],
       tab: EVENTS[event],
-      tabIf: event,
       section: EVENTS[event],
     },
     title: { type: 'text', label: 'Title', default: '', maxLength: 200, optional: true, placeholders: asNames, showIf },
@@ -48,7 +47,7 @@ function message<const E extends Event, P extends Placeholders, Q extends Placeh
 export const settings = {
   channel: { type: 'channel', label: 'Announcement Channel', tab: 'General', section: 'General' },
   join: { type: 'toggle', label: 'Join Message', section: 'Messages', default: true },
-  leave: { type: 'toggle', label: 'Leave Message', help: 'For members who leave on their own. Someone who is kicked or banned only gets the message for that, if it is on.', default: false },
+  leave: { type: 'toggle', label: 'Leave Message', default: false },
   kick: { type: 'toggle', label: 'Kick Message', default: false },
   ban: { type: 'toggle', label: 'Ban Message', default: false },
 

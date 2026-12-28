@@ -25,11 +25,8 @@ function commands({ guilds, server, settingsOf, go, toggle, logOut }) {
   for (const m of server?.modules ?? []) {
     const settings = settingsOf(m);
     let tab;
-    let tabIf;
     for (const [name, field] of Object.entries(m.fields)) {
-      if (field.tab) ({ tab, tabIf } = field);
-      // That tab isn't there now.
-      if (tabIf && !settings[tabIf]) continue;
+      tab = field.tab ?? tab;
       const place = [m.name, tab].filter(Boolean).join(', ');
       if (field.type !== 'list') {
         add('Settings', field.label, () => go(m.id, { key: name }), { detail: place, quiet: true, ...markOf(m) });

@@ -92,15 +92,18 @@ export default defineModule({
     if (settings.leave || settings.kick || settings.ban) return lacking(guild, ['ViewAuditLog']);
   },
 
-  async messages(context, member) {
+  async messages(context, member, _focus, tab) {
     const { settings } = context;
     const { guild, user } = member;
     const channel = settings.channel ?? '';
     const example = { reason: 'Breaking the rules', moderator: 'Moderator' };
+    // In its own tab a message is shown alone, and also while it is off.
+    const isShown = (event: Event) => (Object.values(EVENTS).some((name) => name === tab) ? EVENTS[event] === tab : settings[event]);
+    const label = (event: Event) => `${EVENTS[event]} Message${settings[event] ? '' : ' (Off)'}`;
     return [
-      ...(settings.join ? [{ label: 'Join Message', channel, message: await greeting(context, member) }] : []),
-      ...(settings.join && settings.dm ? [{ label: 'Private Message', channel: null, message: privately(settings, member) }] : []),
-      ...(['leave', 'kick', 'ban'] as const).filter((event) => settings[event]).map((event) => ({ label: `${EVENTS[event]} Message`, channel, message: build(settings, event, user, guild, example) })),
+      ...(isShown('join') ? [{ label: label('join'), channel, message: await greeting(context, member) }] : []),
+      ...(isShown('join') && settings.dm ? [{ label: 'Private Message', channel: null, message: privately(settings, member) }] : []),
+      ...(['leave', 'kick', 'ban'] as const).filter(isShown).map((event) => ({ label: label(event), channel, message: build(settings, event, user, guild, example) })),
     ];
   },
 
