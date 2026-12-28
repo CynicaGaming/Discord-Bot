@@ -7,70 +7,77 @@ import { inWords } from '../../core/time.ts';
 import type { EventKey } from './settings.ts';
 
 type Change = { key: string; old?: unknown; new?: unknown };
-/** about: 'member' when it happened to someone, 'server' when only who did it matters. */
-type Tab = 'messages' | 'members' | 'moderation' | 'server';
-type Kind = { tab: Tab; key: EventKey; title: string; about?: 'member'; level?: Entry['level']; icon?: string };
+/** members: what people may change about themselves too. about: 'member' when it happened to someone. Otherwise only who did it matters. */
+type Kind = { tab: 'messages' | 'members' | 'moderation' | 'server'; key: EventKey; title: string; about?: 'member'; level?: Entry['level']; icon?: string };
 
 const server = (key: EventKey, title: string, icon = '', level?: Entry['level']): Kind => ({ tab: 'server', key, title, icon, level });
 const moderation = (key: EventKey, title: string, level?: Entry['level']): Kind => ({ tab: 'moderation', key, title, about: 'member', level });
+const flagged = moderation('blocked', 'Flagged By AutoMod', 'warning');
 
 const KINDS: Partial<Record<A, Kind>> = {
-  [A.MemberBanAdd]: moderation('bans', 'Banned', 'warning'),
-  [A.MemberBanRemove]: moderation('bans', 'Unbanned'),
-  [A.MemberKick]: moderation('kicks', 'Kicked', 'warning'),
-  [A.MemberPrune]: { tab: 'moderation', key: 'kicks', title: 'Inactive Members Pruned', level: 'warning' },
-  [A.MemberMove]: { tab: 'moderation', key: 'voiceModeration', title: 'Members Moved In Voice' },
-  [A.MemberDisconnect]: { tab: 'moderation', key: 'voiceModeration', title: 'Members Disconnected From Voice' },
-  [A.AutoModerationBlockMessage]: moderation('blocked', "Blocked By Discord's AutoMod", 'warning'),
-  [A.AutoModerationFlagToChannel]: moderation('blocked', "Flagged By Discord's AutoMod", 'warning'),
-  [A.AutoModerationUserCommunicationDisabled]: moderation('blocked', "Timed Out By Discord's AutoMod", 'warning'),
-  [A.MemberRoleUpdate]: { tab: 'members', key: 'memberRoles', title: 'Roles Changed', about: 'member' },
-  [A.MessagePin]: { tab: 'messages', key: 'pins', title: 'Message Pinned' },
-  [A.MessageUnpin]: { tab: 'messages', key: 'pins', title: 'Message Unpinned' },
+  [A.MemberBanAdd]: moderation('banned', 'User Banned', 'warning'),
+  [A.MemberBanRemove]: moderation('unbanned', 'User Unbanned'),
+  [A.MemberKick]: moderation('kicks', 'User Kicked', 'warning'),
+  [A.MemberPrune]: { tab: 'moderation', key: 'kicks', title: 'Inactive Users Kicked', level: 'warning' },
+  [A.MemberMove]: moderation('moved', 'User Moved'),
+  [A.MemberDisconnect]: moderation('disconnected', 'User Disconnected'),
+  [A.AutoModerationBlockMessage]: flagged,
+  [A.AutoModerationFlagToChannel]: flagged,
+  [A.AutoModerationUserCommunicationDisabled]: flagged,
+  [A.MessagePin]: { tab: 'messages', key: 'pinned', title: 'Message Pinned' },
+  [A.MessageUnpin]: { tab: 'messages', key: 'unpinned', title: 'Message Unpinned' },
 
-  [A.ChannelCreate]: server('channels', 'Channel Created', '#'),
-  [A.ChannelUpdate]: server('channels', 'Channel Changed', '#'),
-  [A.ChannelDelete]: server('channels', 'Channel Deleted', '#', 'warning'),
-  [A.StageInstanceCreate]: server('channels', 'Stage Started'),
-  [A.StageInstanceDelete]: server('channels', 'Stage Ended'),
-  [A.ChannelOverwriteCreate]: server('permissions', 'Channel Permissions Changed', '#'),
-  [A.ChannelOverwriteUpdate]: server('permissions', 'Channel Permissions Changed', '#'),
-  [A.ChannelOverwriteDelete]: server('permissions', 'Channel Permissions Changed', '#'),
-  [A.RoleCreate]: server('roles', 'Role Created', '@'),
-  [A.RoleUpdate]: server('roles', 'Role Changed', '@'),
-  [A.RoleDelete]: server('roles', 'Role Deleted', '@', 'warning'),
-  [A.GuildUpdate]: server('server', 'Server Settings Changed'),
-  [A.OnboardingUpdate]: server('server', 'Onboarding Changed'),
+  [A.ChannelCreate]: server('channelAdded', 'Channel Added', '#'),
+  [A.ChannelUpdate]: server('channelModified', 'Channel Modified', '#'),
+  [A.ChannelDelete]: server('channelDeleted', 'Channel Deleted', '#', 'warning'),
+  [A.StageInstanceCreate]: server('stageStarted', 'Stage Started'),
+  [A.StageInstanceDelete]: server('stageEnded', 'Stage Ended'),
+  [A.ChannelOverwriteCreate]: server('permissions', 'Channel Permissions Modified', '#'),
+  [A.ChannelOverwriteUpdate]: server('permissions', 'Channel Permissions Modified', '#'),
+  [A.ChannelOverwriteDelete]: server('permissions', 'Channel Permissions Modified', '#'),
+  // Added would be a role that a member was given.
+  [A.RoleCreate]: server('roleCreated', 'Role Created', '@'),
+  [A.RoleUpdate]: server('roleModified', 'Role Modified', '@'),
+  [A.RoleDelete]: server('roleDeleted', 'Role Deleted', '@', 'warning'),
+  [A.GuildUpdate]: server('server', 'Server Settings Modified'),
+  [A.OnboardingUpdate]: server('server', 'Onboarding Modified'),
   [A.OnboardingPromptCreate]: server('server', 'Onboarding Question Added'),
-  [A.OnboardingPromptUpdate]: server('server', 'Onboarding Question Changed'),
+  [A.OnboardingPromptUpdate]: server('server', 'Onboarding Question Modified'),
   [A.OnboardingPromptDelete]: server('server', 'Onboarding Question Deleted'),
-  [A.AutoModerationRuleCreate]: server('server', 'AutoMod Rule Created'),
-  [A.AutoModerationRuleUpdate]: server('server', 'AutoMod Rule Changed'),
+  [A.AutoModerationRuleCreate]: server('server', 'AutoMod Rule Added'),
+  [A.AutoModerationRuleUpdate]: server('server', 'AutoMod Rule Modified'),
   [A.AutoModerationRuleDelete]: server('server', 'AutoMod Rule Deleted', '', 'warning'),
-  [A.ApplicationCommandPermissionUpdate]: server('apps', 'Command Permissions Changed'),
-  [A.BotAdd]: { tab: 'server', key: 'apps', title: 'Bot Added', about: 'member', level: 'warning' },
-  [A.IntegrationCreate]: server('apps', 'Integration Added', '', 'warning'),
-  [A.IntegrationDelete]: server('apps', 'Integration Removed'),
-  [A.WebhookCreate]: server('apps', 'Webhook Created', '', 'warning'),
-  [A.WebhookUpdate]: server('apps', 'Webhook Changed'),
-  [A.WebhookDelete]: server('apps', 'Webhook Deleted'),
-  [A.EmojiCreate]: server('emoji', 'Emoji Added'),
-  [A.EmojiUpdate]: server('emoji', 'Emoji Changed'),
-  [A.EmojiDelete]: server('emoji', 'Emoji Deleted'),
-  [A.StickerCreate]: server('emoji', 'Sticker Added'),
-  [A.StickerUpdate]: server('emoji', 'Sticker Changed'),
-  [A.StickerDelete]: server('emoji', 'Sticker Deleted'),
-  [A.SoundboardSoundCreate]: server('emoji', 'Sound Added'),
-  [A.SoundboardSoundUpdate]: server('emoji', 'Sound Changed'),
-  [A.SoundboardSoundDelete]: server('emoji', 'Sound Deleted'),
-  [A.InviteCreate]: server('invites', 'Invite Created'),
-  [A.InviteDelete]: server('invites', 'Invite Deleted'),
-  [A.ThreadCreate]: server('threads', 'Thread Created'),
-  [A.ThreadUpdate]: server('threads', 'Thread Changed'),
-  [A.ThreadDelete]: server('threads', 'Thread Deleted'),
-  [A.GuildScheduledEventCreate]: server('events', 'Event Created'),
-  [A.GuildScheduledEventUpdate]: server('events', 'Event Changed'),
-  [A.GuildScheduledEventDelete]: server('events', 'Event Deleted'),
+  [A.ApplicationCommandPermissionUpdate]: server('commandPermissions', 'Command Permissions Modified'),
+  [A.BotAdd]: { tab: 'server', key: 'botAdded', title: 'Bot Added', about: 'member', level: 'warning' },
+  [A.IntegrationCreate]: server('integrationAdded', 'Integration Added', '', 'warning'),
+  [A.IntegrationDelete]: server('integrationDeleted', 'Integration Deleted'),
+  [A.WebhookCreate]: server('webhookAdded', 'Webhook Added', '', 'warning'),
+  [A.WebhookUpdate]: server('webhookModified', 'Webhook Modified'),
+  [A.WebhookDelete]: server('webhookDeleted', 'Webhook Deleted'),
+  [A.EmojiCreate]: server('emojiAdded', 'Emoji Added'),
+  [A.EmojiUpdate]: server('emojiModified', 'Emoji Modified'),
+  [A.EmojiDelete]: server('emojiDeleted', 'Emoji Deleted'),
+  [A.StickerCreate]: server('emojiAdded', 'Sticker Added'),
+  [A.StickerUpdate]: server('emojiModified', 'Sticker Modified'),
+  [A.StickerDelete]: server('emojiDeleted', 'Sticker Deleted'),
+  [A.SoundboardSoundCreate]: server('emojiAdded', 'Sound Added'),
+  [A.SoundboardSoundUpdate]: server('emojiModified', 'Sound Modified'),
+  [A.SoundboardSoundDelete]: server('emojiDeleted', 'Sound Deleted'),
+  [A.InviteCreate]: server('inviteAdded', 'Invite Added'),
+  [A.InviteDelete]: server('inviteDeleted', 'Invite Deleted'),
+  [A.ThreadCreate]: server('threadAdded', 'Thread Added'),
+  [A.ThreadUpdate]: server('threadModified', 'Thread Modified'),
+  [A.ThreadDelete]: server('threadDeleted', 'Thread Deleted'),
+  [A.GuildScheduledEventCreate]: server('eventAdded', 'Event Added'),
+  [A.GuildScheduledEventUpdate]: server('eventModified', 'Event Modified'),
+  [A.GuildScheduledEventDelete]: server('eventDeleted', 'Event Deleted'),
+};
+
+/** What AutoMod did about it. */
+const DONE: Partial<Record<A, string>> = {
+  [A.AutoModerationBlockMessage]: 'Blocked the message',
+  [A.AutoModerationFlagToChannel]: 'Told the staff',
+  [A.AutoModerationUserCommunicationDisabled]: 'Timed them out',
 };
 
 /** Discord's names for settings that don't explain themselves. The others are only spelled out. */
@@ -135,9 +142,31 @@ function between(label: string, changes: Change[], ...keys: string[]) {
 
 const MINUTE = 60_000;
 
-/** The entry for our log, and the setting it belongs to. Null for what nobody asked about. `who` is an id. */
-export function describe(audit: GuildAuditLogsEntry, guild: Guild): (Kind & { entry: Entry & { who: string | null } }) | null {
-  const { action, reason, executorId, targetId } = audit;
+type Found = Kind & { entry: Entry & { who: string | null } };
+
+/** The entries for our log, and the setting each belongs to. None for what nobody asked about. `who` is an id. */
+export function describe(audit: GuildAuditLogsEntry, guild: Guild): Found[] {
+  if (audit.action !== A.MemberRoleUpdate) return [describeOne(audit)].filter((found) => !!found);
+  // Roles can come and go at once.
+  return (['$add', '$remove'] as const).flatMap((key) => {
+    const roles = ((audit.changes as Change[]).find((c) => c.key === key)?.new as { id: string; name: string }[]) ?? [];
+    if (!roles.length) return [];
+    const isNew = key === '$add';
+    const isPowerful = isNew && roles.some(({ id }) => hasPowers(guild.roles.cache.get(id)?.permissions.bitfield ?? 0n));
+    const kind: Kind = { ...moderation(isNew ? 'roleAdded' : 'roleRemoved', isNew ? 'Role Added' : 'Role Removed', isPowerful ? 'warning' : undefined), tab: 'members' };
+    return [finish(audit, kind, kind.level, [roles.map((r) => `@${r.name}`).join(', ')])];
+  });
+}
+
+function finish({ reason, executorId, targetId, extra }: GuildAuditLogsEntry, kind: Kind, level: Entry['level'], lines: string[], channelId?: string): Found {
+  const isAbout = kind.about === 'member';
+  if (isAbout && executorId && executorId !== targetId && !(extra as any)?.autoModerationRuleName) lines.push(`By <@${executorId}>`);
+  if (reason) lines.push(`Reason: ${reason}`);
+  return { ...kind, entry: { title: kind.title, level, action: lines.join('\n'), who: isAbout ? targetId : executorId, channelId } };
+}
+
+function describeOne(audit: GuildAuditLogsEntry): Found | null {
+  const { action, targetId } = audit;
   const changes = audit.changes as Change[];
   const extra = audit.extra as any;
   let kind = KINDS[action];
@@ -150,37 +179,31 @@ export function describe(audit: GuildAuditLogsEntry, guild: Guild): (Kind & { en
     const [until, nick, mute, deaf] = ['communication_disabled_until', 'nick', 'mute', 'deaf'].map(find);
     if (until) {
       const left = Date.parse(String(until.new ?? '')) - Date.now();
-      kind = left > 0 ? moderation('timeouts', 'Timed Out', 'warning') : moderation('timeouts', 'Time Out Ended Early');
+      kind = left > 0 ? moderation('timeouts', 'User Timed Out', 'warning') : moderation('timeouts', 'User Time Out Ended Early');
       // Discord counts from a moment ago, which would turn an hour into 59 minutes.
       if (left > 0) lines.push(`For ${inWords(left + MINUTE)}`);
     } else if (nick) {
-      kind = { tab: 'members', key: 'nicknames', title: 'Nickname Changed', about: 'member' };
+      kind = { tab: 'members', key: 'nicknames', title: 'Nickname Modified', about: 'member' };
       lines.push(`${nick.old ?? 'None'} → ${nick.new ?? 'None'}`);
     } else if (mute || deaf) {
       const { new: isOn } = (mute ?? deaf)!;
-      kind = moderation('voiceModeration', `${isOn ? '' : 'No Longer '}${mute ? 'Muted' : 'Deafened'} In Voice`);
+      kind = mute ? moderation('muted', isOn ? 'User Muted' : 'User Unmuted') : moderation('deafened', isOn ? 'User Deafened' : 'User Undeafened');
     }
     level = kind?.level;
   }
   if (!kind) return null;
 
-  if (action === A.MemberRoleUpdate) {
-    const roles = (key: string) => ((changes.find((c) => c.key === key)?.new as { id: string; name: string }[]) ?? []);
-    const [added, removed] = [roles('$add'), roles('$remove')];
-    const names = (them: { name: string }[]) => them.map((r) => `@${r.name}`).join(', ');
-    if (added.length) lines.push(`Added ${names(added)}`);
-    if (removed.length) lines.push(`Removed ${names(removed)}`);
-    if (added.some(({ id }) => hasPowers(guild.roles.cache.get(id)?.permissions.bitfield ?? 0n))) level = 'warning';
-  } else if (action === A.MemberPrune) {
+  if (action === A.MemberPrune) {
     lines.push(`${extra.removed} members who were inactive for ${extra.days} days`);
   } else if (action === A.MemberMove || action === A.MemberDisconnect) {
-    lines.push(`${extra.count} ${extra.count === 1 ? 'member' : 'members'}`);
+    // Discord leaves out who it was. index.ts fills that in when it can tell.
+    lines.push(`${extra.count} ${extra.count === 1 ? 'user' : 'users'}`);
     channelId = extra.channel?.id;
   } else if (action === A.MessagePin || action === A.MessageUnpin) {
     channelId = extra.channel.id;
     if (targetId) lines.push(`Written by <@${targetId}>`);
   } else if (extra?.autoModerationRuleName) {
-    lines.push(`Rule: ${extra.autoModerationRuleName}`);
+    lines.push(DONE[action]!, `Rule: ${extra.autoModerationRuleName}`);
     channelId = extra.channel?.id;
   } else if (kind.tab === 'server' && kind.key !== 'permissions' && !kind.about) {
     const isNew = /(Created|Added)$/.test(kind.title);
@@ -190,7 +213,7 @@ export function describe(audit: GuildAuditLogsEntry, guild: Guild): (Kind & { en
     if (name && action !== A.GuildUpdate) lines.push(`${kind.icon}${name}`);
     const details = isGone && action !== A.InviteDelete ? [] : changesIn(changes, isNew || isGone);
     lines.push(...details);
-    if (kind.key === 'roles' && !isGone) {
+    if (kind.icon === '@' && !isGone) {
       const { lines: allowed, added } = between('Allowed', changes, 'permissions', 'permissions_new');
       if (!isNew || hasPowers(added)) lines.push(...allowed);
       if (hasPowers(added)) level = 'warning';
@@ -205,8 +228,5 @@ export function describe(audit: GuildAuditLogsEntry, guild: Guild): (Kind & { en
     if (action === A.ChannelOverwriteDelete) lines.push('Back to what the server allows');
     else lines.push(...between('Allowed', changes, 'allow', 'allow_new').lines, ...between('Denied', changes, 'deny', 'deny_new').lines);
   }
-  const isAbout = kind.about === 'member';
-  if (isAbout && executorId && executorId !== targetId && !extra?.autoModerationRuleName) lines.push(`By <@${executorId}>`);
-  if (reason) lines.push(`Reason: ${reason}`);
-  return { ...kind, entry: { title: kind.title, level, action: lines.join('\n'), who: isAbout ? targetId : executorId, channelId } };
+  return finish(audit, kind, level, lines, channelId);
 }

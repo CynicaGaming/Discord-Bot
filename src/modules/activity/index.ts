@@ -6,7 +6,7 @@ import { defineModule, type Context } from '../../core/module.ts';
 import { DAY, inWords } from '../../core/time.ts';
 import { describe } from './audit.ts';
 import { forget, remember, usedInvite } from './invites.ts';
-import { settings } from './settings.ts';
+import { settings, upgrade, type EventKey } from './settings.ts';
 
 type Desk = Context<typeof settings>;
 
@@ -44,11 +44,22 @@ function deletion(message: Message | PartialMessage, flag: boolean): Pick<Entry,
   return { title: 'Ghost Ping', level: 'warning', action: `Mentioned ${whom.slice(0, 10).join(', ')}, then deleted after ${inWords(Date.now() - message.createdTimestamp)}` };
 }
 
-function voiceChange(before: VoiceState, now: VoiceState): Pick<Entry, 'title' | 'action' | 'channelId'> | null {
+function voiceChange(before: VoiceState, now: VoiceState): (Pick<Entry, 'title' | 'action' | 'channelId'> & { key: EventKey }) | null {
   if (before.channelId === now.channelId) return null;
-  if (!before.channelId) return { title: 'Joined Voice', channelId: now.channelId! };
-  if (!now.channelId) return { title: 'Left Voice', channelId: before.channelId };
-  return { title: 'Switched Voice Channels', action: `From <#${before.channelId}>`, channelId: now.channelId };
+  if (!before.channelId) return { key: 'voiceJoined', title: 'User Joined Voice', channelId: now.channelId! };
+  if (!now.channelId) return { key: 'voiceLeft', title: 'User Left Voice', channelId: before.channelId };
+  return { key: 'voiceSwitched', title: 'User Switched Channels', action: `From <#${before.channelId}>`, channelId: now.channelId };
+}
+
+/** Who just left a voice channel, and where to. Discord says that a moderator moved or disconnected someone, but not whom. */
+const leaving = new Set<{ guildId: string; member: GuildMember; from: string; to: string | null; isLogged: boolean }>();
+
+/** Finds out who was moved or disconnected. Nobody if it can't be told, because others left at the same moment. */
+async function whoWasMoved(guild: Guild, { count, channel }: { count: number; channel?: { id: string } }) {
+  // Either report can come first.
+  await sleep(patience.ms / 2);
+  const them = [...leaving].filter((l) => l.guildId === guild.id && l.to === (channel?.id ?? null) && !l.isLogged);
+  return them.length === count ? them : [];
 }
 
 const module = defineModule({
@@ -63,6 +74,7 @@ const module = defineModule({
   intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates],
   permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'ViewAuditLog'],
   settings,
+  upgrade,
   noTest: true,
 
   async saved({ settings, enabled }, guild) {
@@ -119,7 +131,7 @@ const module = defineModule({
       const age = Date.now() - user.createdTimestamp;
       const isNew = settings.flagNew && age < settings.newDays * DAY;
       note(desk, guild, {
-        title: isNew ? 'Joined With A New Account' : 'Joined',
+        title: isNew ? 'User Joined With A New Account' : 'User Joined',
         level: isNew ? 'warning' : 'info',
         action: [`Account is ${inWords(age)} old`, invite].filter(Boolean).join('\n'),
         who: member,
@@ -134,19 +146,30 @@ const module = defineModule({
       if (recall('gone', guild.id, member.id)) return;
       const roles = member.partial ? [] : member.roles.cache.filter((r) => r.id !== guild.id).map((r) => `<@&${r.id}>`);
       const action = [joinedTimestamp && `Was here for ${inWords(Date.now() - joinedTimestamp)}`, roles.length && `Had ${roles.join(', ')}`].filter(Boolean).join('\n');
-      note(desk, guild, { title: 'Left', action, who: { id: member.id, displayName: member.displayName } });
+      note(desk, guild, { title: 'User Left', action, who: { id: member.id, displayName: member.displayName } });
     },
 
-    async guildMemberUpdate(desk, before, member) {
-      if (!desk.settings.boosts || before.partial || !!before.premiumSince === !!member.premiumSince) return;
-      note(desk, member.guild, { title: member.premiumSince ? 'Started Boosting' : 'Stopped Boosting', who: member });
+    async guildMemberUpdate({ settings, store }, before, member) {
+      const isBoosting = !!member.premiumSince;
+      if (before.partial || !!before.premiumSince === isBoosting || !(isBoosting ? settings.boostStarted : settings.boostStopped)) return;
+      note({ settings, store }, member.guild, { title: isBoosting ? 'User Started Boosting' : 'User Stopped Boosting', who: member });
     },
 
     async voiceStateUpdate(desk, before, now) {
       const { member, guild } = now;
-      const change = desk.settings.voice && voiceChange(before, now);
-      if (!change || !member || isIgnored(desk, member, member.user) || desk.settings.ignoredChannels.includes(change.channelId!)) return;
-      note(desk, guild, { ...change, who: member });
+      const change = voiceChange(before, now);
+      if (!change || !member) return;
+      if (before.channelId) {
+        const trace = { guildId: guild.id, member, from: before.channelId, to: now.channelId, isLogged: false };
+        leaving.add(trace);
+        await sleep(patience.ms);
+        leaving.delete(trace);
+        // It was a moderator's doing, and there's an entry about that already.
+        if (trace.isLogged) return;
+      }
+      const { key, ...entry } = change;
+      if (!desk.settings[key] || isIgnored(desk, member, member.user) || desk.settings.ignoredChannels.includes(entry.channelId!)) return;
+      note(desk, guild, { ...entry, who: member });
     },
 
     async guildAuditLogEntryCreate(desk, audit, guild) {
@@ -154,7 +177,7 @@ const module = defineModule({
       const now = Date.now();
       for (const [key, { at }] of lately) if (now - at > MOMENT) lately.delete(key);
       if (action === AuditLogEvent.MemberKick || action === AuditLogEvent.MemberBanAdd) {
-        const isLogged = action === AuditLogEvent.MemberKick ? desk.settings.kicks : desk.settings.bans;
+        const isLogged = action === AuditLogEvent.MemberKick ? desk.settings.kicks : desk.settings.banned;
         // Our own kicks and bans are in the entry of the module that did it.
         if (isLogged || executorId === guild.client.user.id) lately.set(`gone ${guild.id} ${targetId}`, { by: executorId, at: now });
       }
@@ -162,15 +185,19 @@ const module = defineModule({
       if (action === AuditLogEvent.InviteCreate && desk.settings.invited) await remember(guild);
       if (executorId === guild.client.user.id) return;
 
-      const found = describe(audit, guild);
-      if (!found || !desk.settings[found.key]) return;
-      const { entry, about, tab } = found;
-      const who = entry.who ? await person(guild, entry.who) : null;
-      // To mention them by name.
-      if (about && executorId) await person(guild, executorId);
-      // What members change about themselves can be ignored. What is done to them can't.
-      if (tab === 'members' && executorId === targetId && isIgnored(desk, guild.members.cache.get(targetId!) ?? null, null)) return;
-      note(desk, guild, { ...entry, who });
+      for (const { key, entry, about, tab } of describe(audit, guild)) {
+        if (!desk.settings[key]) continue;
+        // To mention them by name.
+        if (about && executorId) await person(guild, executorId);
+        // What members change about themselves can be ignored. What is done to them can't.
+        if (tab === 'members' && executorId === targetId && isIgnored(desk, guild.members.cache.get(targetId!) ?? null, null)) continue;
+        const moved = key === 'moved' || key === 'disconnected' ? await whoWasMoved(guild, audit.extra as any) : [];
+        for (const one of moved) {
+          one.isLogged = true;
+          note(desk, guild, { ...entry, action: [one.to && `From <#${one.from}>`, `By <@${executorId}>`].filter(Boolean).join('\n'), who: one.member, channelId: one.to ?? one.from });
+        }
+        if (!moved.length) note(desk, guild, { ...entry, who: entry.who ? await person(guild, entry.who) : null });
+      }
     },
   },
 

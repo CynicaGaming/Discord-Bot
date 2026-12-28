@@ -338,6 +338,8 @@ legend + * { clear: both; }
 .row { display: grid; gap: 0.5rem; padding-top: 1.125rem; }
 .halves { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); column-gap: 1rem; align-items: start; }
 .halves .row { min-width: 0; }
+/* Far enough apart that nobody takes a switch for the next label's. */
+.halves:has(> .toggle) { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); column-gap: 3.5rem; }
 .halves .row.number { display: grid; gap: 0.5rem; }
 .halves .with-unit input { flex: 1; min-width: 0; }
 .explained { position: relative; display: inline-flex; align-items: center; gap: 0.5rem; }

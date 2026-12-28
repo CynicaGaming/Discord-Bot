@@ -49,7 +49,7 @@ test('deleted and edited messages are logged with their text, and say who if Dis
 });
 
 test('what is ignored, turned off or in another entry is left out', async () => {
-  const t = setup({ ignoredChannels: ['23'], ignoredRoles: ['12'], pins: false });
+  const t = setup({ ignoredChannels: ['23'], ignoredRoles: ['12'], pinned: false });
   await t.fire('messageDelete', t.message('x', { channelId: '23', channel: { id: '23', isThread: () => false } }));
   await t.fire('messageDelete', t.message('x', { channel: { id: '30', parentId: '23', isThread: () => true } }));
   await t.fire('messageDelete', t.message('x', { author: { id: '7', bot: true } }));
@@ -78,14 +78,14 @@ test('joins flag new accounts, and leaving after a kick is not logged twice', as
   const t = setup();
   const joining = (days: number) => ({ guild: t.guild, id: '102', displayName: 'user102', user: { id: '102', bot: false, createdTimestamp: Date.now() - days * 86_400_000 } });
   await t.fire('guildMemberAdd', joining(400));
-  assert.partialDeepStrictEqual(t.last(), { title: 'Joined', level: 1, action: 'Account is 1 year old' });
+  assert.partialDeepStrictEqual(t.last(), { title: 'User Joined', level: 1, action: 'Account is 1 year old' });
   await t.fire('guildMemberAdd', joining(3));
-  assert.partialDeepStrictEqual(t.last(), { title: 'Joined With A New Account', level: 2 });
+  assert.partialDeepStrictEqual(t.last(), { title: 'User Joined With A New Account', level: 2 });
   const leaving = { ...joining(1), partial: false, joinedTimestamp: Date.now() - 86_400_000 * 45, roles: { cache: new Collection([['1', { id: '1' }], ['11', { id: '11' }]]) } };
   await t.fire('guildMemberRemove', leaving);
-  assert.partialDeepStrictEqual(t.last(), { title: 'Left', action: 'Was here for 1 month\nHad @role11' });
+  assert.partialDeepStrictEqual(t.last(), { title: 'User Left', action: 'Was here for 1 month\nHad @role11' });
   await t.audit(A.MemberKick, { reason: 'Spam' });
-  assert.partialDeepStrictEqual(t.last(), { title: 'Kicked', level: 2, userId: '102', action: 'By @user101\nReason: Spam' });
+  assert.partialDeepStrictEqual(t.last(), { title: 'User Kicked', level: 2, userId: '102', action: 'By @user101\nReason: Spam' });
   const count = t.all().length;
   await t.fire('guildMemberRemove', leaving);
   assert.equal(t.all().length, count);
@@ -112,7 +112,7 @@ test('the invite someone used is found by counting', async () => {
 });
 
 test("Discord's audit log is told in words", async () => {
-  const t = setup({ events: true });
+  const t = setup({ eventAdded: true });
   t.guild.roles.cache.get('11').permissions = { bitfield: P.BanMembers };
   const say = async (action: A, more: any) => {
     const before = t.all().length;
@@ -120,32 +120,62 @@ test("Discord's audit log is told in words", async () => {
     const [entry] = t.all();
     return t.all().length === before ? null : [entry.title, entry.level, entry.action, entry.userId];
   };
-  assert.deepEqual(await say(A.MemberRoleUpdate, { changes: [{ key: '$add', new: [{ id: '11', name: 'Mod' }] }, { key: '$remove', new: [{ id: '12', name: 'New' }] }] }), ['Roles Changed', 2, 'Added @Mod\nRemoved @New\nBy @user101', '102']);
-  assert.deepEqual(await say(A.MemberUpdate, { changes: [{ key: 'communication_disabled_until', new: new Date(Date.now() + 3_599_000).toISOString() }] }), ['Timed Out', 2, 'For 1 hour\nBy @user101', '102']);
-  assert.deepEqual(await say(A.MemberUpdate, { executorId: '102', changes: [{ key: 'nick', old: 'A', new: 'B' }] }), ['Nickname Changed', 1, 'A → B', '102']);
-  assert.deepEqual(await say(A.MemberUpdate, { changes: [{ key: 'mute', new: true }] }), ['Muted In Voice', 1, 'By @user101', '102']);
-  assert.deepEqual(await say(A.ChannelCreate, { targetId: '50', changes: [{ key: 'name', new: 'raids' }, { key: 'type', new: 0 }, { key: 'nsfw', new: false }, { key: 'rate_limit_per_user', new: 5 }] }), ['Channel Created', 1, '#raids\nSlowmode Seconds: 5', '101']);
-  assert.deepEqual(await say(A.ChannelUpdate, { targetId: '21', target: { name: 'raids' }, changes: [{ key: 'topic', new: 'Hi' }] }), ['Channel Changed', 1, '#raids\nTopic: None → Hi', '101']);
+  assert.deepEqual(await say(A.MemberRoleUpdate, { changes: [{ key: '$add', new: [{ id: '11', name: 'Mod' }] }, { key: '$remove', new: [{ id: '12', name: 'New' }] }] }), ['Role Removed', 1, '@New\nBy @user101', '102']);
+  assert.partialDeepStrictEqual(t.all()[1], { title: 'Role Added', level: 2, action: '@Mod\nBy @user101', userId: '102' });
+  assert.deepEqual(await say(A.MemberUpdate, { changes: [{ key: 'communication_disabled_until', new: new Date(Date.now() + 3_599_000).toISOString() }] }), ['User Timed Out', 2, 'For 1 hour\nBy @user101', '102']);
+  assert.deepEqual(await say(A.MemberUpdate, { executorId: '102', changes: [{ key: 'nick', old: 'A', new: 'B' }] }), ['Nickname Modified', 1, 'A → B', '102']);
+  assert.deepEqual(await say(A.MemberUpdate, { changes: [{ key: 'mute', new: true }] }), ['User Muted', 1, 'By @user101', '102']);
+  assert.deepEqual(await say(A.MemberUpdate, { changes: [{ key: 'deaf', new: false }] }), ['User Undeafened', 1, 'By @user101', '102']);
+  assert.deepEqual(await say(A.ChannelCreate, { targetId: '50', changes: [{ key: 'name', new: 'raids' }, { key: 'type', new: 0 }, { key: 'nsfw', new: false }, { key: 'rate_limit_per_user', new: 5 }] }), ['Channel Added', 1, '#raids\nSlowmode Seconds: 5', '101']);
+  assert.deepEqual(await say(A.ChannelUpdate, { targetId: '21', target: { name: 'raids' }, changes: [{ key: 'topic', new: 'Hi' }] }), ['Channel Modified', 1, '#raids\nTopic: None → Hi', '101']);
   assert.equal(await say(A.ChannelUpdate, { targetId: '21', target: { name: 'raids' }, changes: [{ key: 'position', old: 1, new: 2 }] }), null, 'moving something is not news');
   assert.deepEqual(await say(A.ChannelDelete, { changes: [{ key: 'name', old: 'raids' }, { key: 'topic', old: 'Hi' }] }), ['Channel Deleted', 2, '#raids', '101']);
-  assert.deepEqual(await say(A.ChannelOverwriteUpdate, { targetId: '21', extra: { id: '1', name: '@everyone', type: '0' }, changes: [{ key: 'allow', old: '0', new: String(P.SendMessages) }, { key: 'deny', old: String(P.SendMessages), new: '0' }] }), ['Channel Permissions Changed', 1, 'For @everyone\nAllowed: Send Messages\nNo Longer Denied: Send Messages', '101']);
-  assert.deepEqual(await say(A.RoleUpdate, { target: { name: 'Mod' }, changes: [{ key: 'permissions', old: '0', new: String(P.BanMembers) }] }), ['Role Changed', 2, '@Mod\nAllowed: Ban Members', '101']);
-  assert.deepEqual(await say(A.GuildUpdate, { changes: [{ key: 'name', old: 'A', new: 'B' }, { key: 'icon_hash', old: 'x', new: 'y' }, { key: 'owner_id', old: '100', new: '101' }] }), ['Server Settings Changed', 1, 'Name: A → B\nIcon Changed\nOwner: @user100 → @user101', '101']);
+  assert.deepEqual(await say(A.ChannelOverwriteUpdate, { targetId: '21', extra: { id: '1', name: '@everyone', type: '0' }, changes: [{ key: 'allow', old: '0', new: String(P.SendMessages) }, { key: 'deny', old: String(P.SendMessages), new: '0' }] }), ['Channel Permissions Modified', 1, 'For @everyone\nAllowed: Send Messages\nNo Longer Denied: Send Messages', '101']);
+  assert.deepEqual(await say(A.RoleUpdate, { target: { name: 'Mod' }, changes: [{ key: 'permissions', old: '0', new: String(P.BanMembers) }] }), ['Role Modified', 2, '@Mod\nAllowed: Ban Members', '101']);
+  assert.deepEqual(await say(A.GuildUpdate, { changes: [{ key: 'name', old: 'A', new: 'B' }, { key: 'icon_hash', old: 'x', new: 'y' }, { key: 'owner_id', old: '100', new: '101' }] }), ['Server Settings Modified', 1, 'Name: A → B\nIcon Changed\nOwner: @user100 → @user101', '101']);
   assert.deepEqual(await say(A.BotAdd, { targetId: '555' }), ['Bot Added', 2, 'By @user101', '555']);
-  assert.deepEqual(await say(A.AutoModerationBlockMessage, { executorId: '102', extra: { autoModerationRuleName: 'Slurs', channel: { id: '21' } } }), ["Blocked By Discord's AutoMod", 2, 'Rule: Slurs', '102']);
+  assert.deepEqual(await say(A.AutoModerationBlockMessage, { executorId: '102', extra: { autoModerationRuleName: 'Slurs', channel: { id: '21' } } }), ['Flagged By AutoMod', 2, 'Blocked the message\nRule: Slurs', '102']);
   assert.equal(await say(A.InviteCreate, {}), null, 'off unless someone wants it');
   assert.equal(await say(A.HomeSettingsUpdate, {}), null);
 });
 
 test('joining and switching voice channels is logged, but not muting', async () => {
-  const t = setup({ voice: true });
+  const t = setup({ voiceJoined: true, voiceSwitched: true });
   const state = (channelId: string | null) => ({ guild: t.guild, member: t.members[102], channelId });
   await t.fire('voiceStateUpdate', state(null), state('21'));
   await t.fire('voiceStateUpdate', state('21'), state('22'));
-  assert.partialDeepStrictEqual(t.last(), { title: 'Switched Voice Channels', action: 'From #channel21', channel: 'channel22' });
+  assert.partialDeepStrictEqual(t.last(), { title: 'User Switched Channels', action: 'From #channel21', channel: 'channel22' });
   await t.fire('voiceStateUpdate', state('22'), state('22'));
   assert.equal(t.all().length, 2);
   assert.equal(t.posted.length, 2);
+});
+
+test('someone a moderator moved or disconnected is named, once', async (context) => {
+  context.after(() => (patience.ms = 0));
+  patience.ms = 40;
+  const t = setup({ voiceSwitched: true, voiceLeft: true });
+  const move = (id: string, from: string, to: string | null) => t.fire('voiceStateUpdate', { channelId: from }, { guild: t.guild, member: t.members[id], channelId: to });
+  const moderator = (action: A, count: number, channel?: string) => t.audit(action, { targetId: null, extra: { count, ...(channel && { channel: { id: channel } }) } });
+  const seen = () => t.all().map((e) => [e.title, e.userId, e.action, e.channel]).slice(0, -count);
+  let count = 0;
+  await Promise.all([move('102', '21', '22'), moderator(A.MemberMove, 1, '22')]);
+  assert.deepEqual(t.all().map((e) => [e.title, e.userId, e.action, e.channel]), [['User Moved', '102', 'From #channel21\nBy @user101', 'channel22']]);
+  count = t.all().length;
+  // The other way around, and with someone who switches by themselves elsewhere.
+  await Promise.all([moderator(A.MemberDisconnect, 1), move('102', '22', null), move('100', '21', '22')]);
+  assert.deepEqual(seen().sort(), [['User Disconnected', '102', 'By @user101', 'channel22'], ['User Switched Channels', '100', 'From #channel21', 'channel22']]);
+  count = t.all().length;
+  await Promise.all([move('102', '21', null), move('100', '21', null), moderator(A.MemberDisconnect, 1)]);
+  assert.deepEqual(seen().map(([title, who]) => [title, who]).sort(), [['User Disconnected', null], ['User Left Voice', '100'], ['User Left Voice', '102']], 'either could be the one');
+});
+
+test('a switch that was split keeps what a server chose', () => {
+  const store = openStore();
+  store.save('1', { id: 'activity' }, { enabled: true, settings: { bans: false, channels: false, invites: true, kicks: false } });
+  const { settings } = store.get('1', feature('activity'));
+  assert.partialDeepStrictEqual(settings, { banned: false, unbanned: false, channelAdded: false, channelModified: false, inviteAdded: true, inviteDeleted: true, kicks: false, muted: true });
+  store.save('1', { id: 'activity' }, { enabled: true, settings: { ...settings, banned: true } });
+  assert.partialDeepStrictEqual(store.get('1', feature('activity')).settings, { banned: true, unbanned: false }, 'and what it chooses now');
 });
 
 test('the website says which permission is missing', async () => {

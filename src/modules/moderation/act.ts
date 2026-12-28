@@ -51,7 +51,7 @@ export function note({ settings, store }: Desk, guild: Guild, kind: CaseKind, wh
   const number = cases(store).add(guild.id, kind, who, by, reason, length);
   const isHarmless = kind === 'unban' || kind === 'untimeout';
   const action = [`Case ${number}`, length && `For ${inWords(length)}`, typeof by !== 'string' && `By <@${by.id}>`, `Reason: ${reason || NO_REASON}`].filter(Boolean).join('\n');
-  log(store, guild, 'moderation', { title: KINDS[kind].title, level: isHarmless ? 'info' : 'warning', action, who });
+  log(store, guild, 'moderation', { title: `User ${KINDS[kind].title}`, level: isHarmless ? 'info' : 'warning', action, who });
   return number;
 }
 
