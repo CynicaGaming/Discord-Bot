@@ -1,0 +1,29 @@
+services:
+  bot:
+    image: node:24-alpine
+    container_name: discord-bot
+    user: node
+    # Holds the installed code and the settings database. The image's own folder, so "node" may write to it.
+    working_dir: /home/node
+    volumes:
+      - data:/home/node
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_PATH: /home/node/bot.db
+    restart: unless-stopped
+    # Every start installs the latest main. If the download, install or tests fail, the last good version runs.
+    command:
+      - sh
+      - -c
+      - |
+        rm -rf new && mkdir new &&
+        wget -T 30 -qO new.tgz https://github.com/CynicaGaming/Discord-Bot/archive/refs/heads/main.tar.gz &&
+        tar xzf new.tgz -C new --strip-components=1 &&
+        (cd new && npm ci --omit=dev --ignore-scripts --no-audit --no-fund && node --test) &&
+        rm -rf app && mv new app && echo "Running the latest version." ||
+        echo "UPDATE FAILED (see above). Starting the last good version, if there is one."
+        cd app && exec node src/index.ts
+
+volumes:
+  data:
