@@ -28,10 +28,10 @@ function setup(settings: any = {}, enabled = true) {
     const is = (name: string) => () => name === kind;
     const interaction: any = {
       guild, guildId: '1', channelId: '22', member: members[who], user: members[who].user, client: guild.client, deferred: false, replied: false,
-      inCachedGuild: () => true, isRepliable: () => true, isMessageComponent: is(''), isModalSubmit: is('form'),
+      inCachedGuild: () => true, isRepliable: () => true, isMessageComponent: is('press'), isStringSelectMenu: () => !!more.values, isModalSubmit: is('form'), isFromMessage: () => false,
       isChatInputCommand: is('command'), isAutocomplete: is('autocomplete'), isMessageContextMenuCommand: is('menu'),
       reply: async (m: any) => ((interaction.replied = true), answers.push(m)), deferReply: async () => (interaction.deferred = interaction.ephemeral = true),
-      editReply: async (m: any) => answers.push(m), respond: async (m: any) => answers.push(m), showModal: async (m: any) => answers.push(m.toJSON()),
+      editReply: async (m: any) => answers.push(m), update: async (m: any) => answers.push({ ...m, isUpdate: true }), respond: async (m: any) => answers.push(m), showModal: async (m: any) => answers.push(m.toJSON()),
       ...more,
     };
     await handleInteraction(interaction, modules, store);
@@ -48,9 +48,10 @@ function setup(settings: any = {}, enabled = true) {
     suggest: (typed: string) => start('autocomplete', { commandName: 'quotes', options: { getFocused: () => typed } }),
     send: (message: string, picked = '', date = '', id = 'quotes:add::') => send(id, message, picked, undefined, date),
     show: (number?: number) => command('quote', '', { number }),
-    edit: (number: number, who?: string) => command('quotes', 'edit', { number }, who),
+    edit: (number?: number, who?: string) => command('quotes', 'edit', { number }, who),
     save: (number: number, message: string, picked = '', who = ADMIN, date = '') => send(`quotes:edit:${number}`, message, picked, who, date),
-    drop: (number: number, who?: string) => command('quotes', 'delete', { number }, who),
+    drop: (number?: number, who?: string) => command('quotes', 'delete', { number }, who),
+    press: (customId: string, value?: string, who = ADMIN) => start('press', { customId, ...(value && { values: [value] }) }, who),
     pick: (targetMessage: any) => start('menu', { commandName: 'Quote', targetMessage: { content: 'Hello', author: members[ADMIN].user, createdTimestamp: SENT, ...targetMessage } }),
     last: () => readLog(store, '1', {}).entries[0] as any,
   };
@@ -66,6 +67,9 @@ const shown = (m: any) => {
   const { description, footer, thumbnail } = m.embeds[0].toJSON();
   return [description.replace(/, <t:-?\d+:D>$/, ''), footer.text, !!thumbnail];
 };
+/** The ids of the buttons under a message that can be pressed. */
+const buttons = (m: any) => m.components.flatMap((row: any) => row.toJSON().components).filter((c: any) => c.type === 2 && !c.disabled).map((c: any) => c.custom_id);
+const options = (m: any) => JSON.parse(JSON.stringify(m.components[0])).components[0].options;
 /** The date, in milliseconds. */
 const dated = (m: any) => Number(/<t:(-?\d+):D>$/.exec(m.embeds[0].toJSON().description)![1]) * 1000;
 
@@ -196,7 +200,8 @@ test('only staff edit and delete, and a number is never used again', async () =>
   const t = setup();
   staffIs(t.store, ['12']);
   await t.add('Helo', 'Oscar');
-  for (const answer of [await t.edit(1), await t.save(1, 'x', '', MEMBER), await t.drop(1)]) assert.match(answer.content, /Only staff/);
+  const tries = [t.edit(1), t.edit(), t.save(1, 'x', '', MEMBER), t.drop(1), t.drop(), t.press('quotes:page:edit:0', undefined, MEMBER), t.press('quotes:pick:edit', '1', MEMBER), t.press('quotes:drop:1', undefined, MEMBER)];
+  for (const answer of await Promise.all(tries)) assert.match(answer.content, /Only staff/);
   t.members[MEMBER].roles.cache.set('12', {});
   assert.deepEqual(filled(await t.edit(1)).slice(0, 2), ['Helo', 'Leave empty for Oscar.'], 'staff by role is enough, and the form is filled in');
 
@@ -206,10 +211,42 @@ test('only staff edit and delete, and a number is never used again', async () =>
   assert.deepEqual(filled(await t.edit(1)).slice(0, 2), ['Hello', ADMIN], 'the member is picked already');
 
   await t.add('Second', 'Oscar');
-  assert.match((await t.drop(2)).content, /was deleted/);
+  const question = await t.drop(2);
+  assert.deepEqual([question.content, shown(question)[0], buttons(question)], ['Delete quote 2?', '"Second"\n— Oscar', ['quotes:drop:2', 'quotes:page:delete:0']]);
+  assert.ok((await t.show(2)).embeds, 'nothing is gone before it is confirmed');
+  assert.match((await t.press('quotes:drop:2')).content, /was deleted/);
   assert.partialDeepStrictEqual(t.last(), { title: 'Quote Deleted', text: 'Second' });
-  for (const answer of [await t.show(2), await t.edit(2), await t.save(2, 'x'), await t.drop(2)]) assert.match(answer.content, /no quote 2/);
+  for (const answer of [await t.show(2), await t.edit(2), await t.save(2, 'x'), await t.drop(2), await t.press('quotes:drop:2'), await t.press('quotes:pick:edit', '2')]) assert.match(answer.content, /no quote 2/);
   assert.equal(shown(await t.add('Third', 'Oscar'))[1], 'Quote 3 | Quoted by: user102');
+});
+
+test('without a number, staff pick a quote from a list', async () => {
+  const t = setup();
+  const [member] = [t.members[MEMBER]];
+  member.permissions = t.members[ADMIN].permissions;
+  assert.match((await t.edit()).content, /no quotes yet/);
+  for (let i = 1; i <= 27; i++) await t.add(i === 27 ? `Long\n${'x'.repeat(200)}` : `Text ${i}`, 'Oscar', '2020-05-04');
+
+  const first = await t.edit();
+  assert.deepEqual([first.content, first.flags, options(first).length, buttons(first)], ['Which quote do you want to edit?', 64, 25, ['quotes:page:edit:1']]);
+  assert.deepEqual(options(first)[1], { value: '26', label: '26. Text 26', description: 'Oscar, 2020-05-04' });
+  assert.match(options(first)[0].label, /^27\. Long x{91}$/);
+  const second = await t.press('quotes:page:edit:1');
+  assert.deepEqual([second.isUpdate, options(second).map((o: any) => o.value), buttons(second)], [true, ['2', '1'], ['quotes:page:edit:0']]);
+
+  assert.deepEqual(filled(await t.press('quotes:pick:edit', '2')), ['Text 2', 'Leave empty for Oscar.', '2020-05-04']);
+  const edited = await t.start('form', { customId: 'quotes:edit:2', isFromMessage: () => true, fields: { getTextInputValue: (id: string) => ({ message: 'Better', date: '2020-05-04' })[id], getSelectedUsers: () => null } }, ADMIN);
+  assert.deepEqual([edited.isUpdate, edited.content, edited.components, shown(edited)[0]], [true, 'Quote 2 was edited.', [], '"Better"\n— Oscar'], 'it takes the place of the list');
+
+  const question = await t.press('quotes:pick:delete', '2');
+  assert.deepEqual([question.isUpdate, question.content], [true, 'Delete quote 2?']);
+  assert.equal((await t.press('quotes:page:delete:0')).content, 'Which quote do you want to delete?', 'Cancel goes back');
+  await t.press('quotes:drop:2');
+  await t.press('quotes:drop:1');
+  assert.deepEqual([options(await t.press('quotes:page:delete:1')).length, buttons(await t.drop())], [25, []], 'a page that is gone shows the last one');
+
+  t.store.save('1', feature('quotes'), { enabled: true, settings: { ...t.store.get('1', feature('quotes')).settings, postType: 'plain' } });
+  assert.match((await t.drop(5)).content, /^Delete quote 5\?\n\n"Text 5"/, 'also when quotes are plain messages');
 });
 
 test('new quotes can have a channel of their own', async () => {

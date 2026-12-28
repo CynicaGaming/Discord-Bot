@@ -1,11 +1,14 @@
-import { SlashCommandBuilder } from 'discord.js';
+import { SlashCommandBuilder, type SlashCommandIntegerOption } from 'discord.js';
 import { lacking } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
-import { addFilledIn, addMessage, addTyped, build, drop, edit, edited, LONGEST, LONGEST_NAME, read, suggestSources } from './actions.ts';
+import { addFilledIn, addMessage, addTyped, build, LONGEST, LONGEST_NAME, read, suggestSources } from './actions.ts';
 import { quotes, tables } from './data.ts';
+import { edited, manage, press } from './manage.ts';
 import { settings, upgrade } from './settings.ts';
 
 const NEEDED = ['ViewChannel', 'SendMessages', 'EmbedLinks'] as const;
+
+const which = (o: SlashCommandIntegerOption) => o.setName('number').setDescription('Which one. Leave it out to pick from a list').setMinValue(1);
 
 export default defineModule({
   id: 'quotes',
@@ -46,18 +49,22 @@ export default defineModule({
             .addStringOption((o) => o.setName('source').setDescription('Who said it: a member, or any name').setMaxLength(LONGEST_NAME).setAutocomplete(true))
             .addStringOption((o) => o.setName('date').setDescription('When they said it, such as 2026-12-28. Leave it out for now').setMaxLength(40)),
         )
-        .addSubcommand((s) => s.setName('edit').setDescription('Change a quote (staff only)').addIntegerOption((o) => o.setName('number').setDescription('Which one').setRequired(true).setMinValue(1)))
-        .addSubcommand((s) => s.setName('delete').setDescription('Delete a quote (staff only)').addIntegerOption((o) => o.setName('number').setDescription('Which one').setRequired(true).setMinValue(1)))
+        .addSubcommand((s) => s.setName('edit').setDescription('Change a quote').addIntegerOption(which))
+        .addSubcommand((s) => s.setName('delete').setDescription('Delete a quote').addIntegerOption(which))
         .toJSON(),
-      run: async (interaction, desk) => ({ add: addTyped, edit, delete: drop })[interaction.options.getSubcommand() as 'add' | 'edit' | 'delete'](desk, interaction),
+      run: async (interaction, desk) => {
+        const task = interaction.options.getSubcommand() as 'add' | 'edit' | 'delete';
+        await (task === 'add' ? addTyped(desk, interaction) : manage(desk, interaction, task));
+      },
       autocomplete: suggestSources,
     },
   ],
   messageMenu: [{ name: 'Quote', run: async (interaction, desk) => addMessage(desk, interaction) }],
   async component(interaction, desk, action, id, ...name) {
-    if (!interaction.isModalSubmit() || !interaction.inCachedGuild()) return;
-    if (action === 'add') await addFilledIn(desk, interaction, id ? Number(id) : undefined, name.join(':'));
-    if (action === 'edit') await edited(desk, interaction, Number(id));
+    if (!interaction.inCachedGuild()) return;
+    if (!interaction.isModalSubmit()) await press(desk, interaction, action, id, name[0]);
+    else if (action === 'add') await addFilledIn(desk, interaction, id ? Number(id) : undefined, name.join(':'));
+    else if (action === 'edit') await edited(desk, interaction, Number(id));
   },
 
   list: {

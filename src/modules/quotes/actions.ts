@@ -21,7 +21,6 @@ import { buildMessage } from '../../core/embed.ts';
 import { FormError } from '../../core/form.ts';
 import { log, logFailure, named } from '../../core/log.ts';
 import type { Context } from '../../core/module.ts';
-import { isStaff } from '../../core/staff.ts';
 import { asIfIn, dayIn, zoneOf } from '../../core/zone.ts';
 import { quotes, type Author, type Quote } from './data.ts';
 import type { settings } from './settings.ts';
@@ -49,19 +48,19 @@ export const build = (desk: Desk, guild: Guild, quote: Quote, who?: GuildMember 
   };
 };
 /** Also for someone who left the server. */
-const show = async (desk: Desk, guild: Guild, quote: Quote) =>
+export const show = async (desk: Desk, guild: Guild, quote: Quote) =>
   build(desk, guild, quote, quote.author_id ? (guild.members.cache?.get(quote.author_id) ?? (await guild.client.users.fetch(quote.author_id).catch(() => null))) : null);
 
 const cut = (text: string) => (text.length > LONGEST ? `${text.slice(0, LONGEST - 1)}…` : text);
 /** Without spaces around it, or the quotation marks that the message has already. */
-function clean(guild: Guild, typed: string) {
+export function clean(guild: Guild, typed: string) {
   const text = named(guild, typed).trim().replace(/^["“](.+)["”]$/s, '$1');
   if (!text) throw new FormError('Write what they said.');
   return cut(text);
 }
 
 /** A member who was picked, or else a name. Any name will do, also of someone who isn't here. */
-function authorOf(guild: Guild, picked: User | null | undefined, typed: string | null): Author | null {
+export function authorOf(guild: Guild, picked: User | null | undefined, typed: string | null): Author | null {
   if (picked) return { author_id: picked.id, author_name: (guild.members.cache?.get(picked.id) ?? picked).displayName };
   const name = named(guild, typed ?? '').trim().replace(/^@/, '');
   return name ? { author_id: null, author_name: name } : null;
@@ -106,7 +105,7 @@ export async function suggestSources(interaction: AutocompleteInteraction<'cache
  * What was typed as a date, or now for nothing. known: the time behind the day that the form started with, which counts
  * as long as nobody changes that day.
  */
-function timeOf(zone: string, typed: string | null, known?: number) {
+export function timeOf(zone: string, typed: string | null, known?: number) {
   const day = typed?.trim();
   if (!day) return Date.now();
   if (known !== undefined && day === dayIn(zone, known)) return known;
@@ -148,7 +147,7 @@ async function add(desk: Desk, interaction: Command | ModalSubmitInteraction<'ca
 }
 
 /** The form for a quote, with what is known already. name: who it is as long as no member is picked, for someone who can't be. */
-function form(id: string, title: string, { text, memberId, name, date }: { text?: string | null; memberId?: string; name?: string | null; date?: string | null }) {
+export function form(id: string, title: string, { text, memberId, name, date }: { text?: string | null; memberId?: string; name?: string | null; date?: string | null }) {
   const input = (key: string, style: TextInputStyle, max: number, value?: string | null) => {
     const made = new TextInputBuilder().setCustomId(key).setStyle(style).setMaxLength(max).setRequired(key === 'message');
     return value ? made.setValue(value.slice(0, max)) : made;
@@ -169,7 +168,7 @@ const newForm = (known: Parameters<typeof form>[2], sentAt?: number) => {
   return form(`quotes:add:${sentAt ?? ''}:${name ?? ''}`, 'Add A Quote', { ...known, name });
 };
 /** What was filled in. A form is gone once it's sent, so if something is wrong with it they get their text back. */
-async function filledIn(interaction: ModalSubmitInteraction<'cached'>, use: (text: string, member: User | undefined, date: string) => Promise<unknown>) {
+export async function filledIn(interaction: ModalSubmitInteraction<'cached'>, use: (text: string, member: User | undefined, date: string) => Promise<unknown>) {
   const { fields } = interaction;
   const text = fields.getTextInputValue('message');
   try {
@@ -204,7 +203,7 @@ export async function addMessage(desk: Desk, interaction: MessageContextMenuComm
   await interaction.showModal(newForm({ text: cut(named(guild, content).trim()), ...who, date: dayIn(zoneOf(desk.store, guild.id), createdTimestamp) }, createdTimestamp));
 }
 
-function find(desk: Desk, guild: Guild, number: number) {
+export function find(desk: Desk, guild: Guild, number: number) {
   const quote = quotes(desk.store).get(guild.id, number);
   if (!quote) throw new FormError(`There is no quote ${number}.`);
   return quote;
@@ -220,39 +219,3 @@ export async function read(desk: Desk, interaction: Command) {
   const all = page && new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('All Quotes').setURL(page));
   return interaction.reply({ ...(await show(desk, guild, quote)), components: all ? [all] : [] });
 }
-
-function requireStaff({ store }: Desk, member: GuildMember) {
-  if (!isStaff(store, member)) throw new FormError('Only staff can edit or delete quotes.');
-}
-
-export async function drop(desk: Desk, interaction: Command) {
-  const { member, guild } = interaction;
-  requireStaff(desk, member);
-  const { number, text, author_name } = find(desk, guild, interaction.options.getInteger('number', true));
-  quotes(desk.store).drop(guild.id, number);
-  log(desk.store, guild, 'quotes', { title: 'Quote Deleted', action: `Quote ${number}, said by ${author_name}`, who: member, text });
-  await interaction.reply({ content: `Quote ${number} was deleted.`, flags: MessageFlags.Ephemeral });
-}
-
-/** Opens the form with the quote in it. */
-export async function edit(desk: Desk, interaction: Command) {
-  const { member, guild } = interaction;
-  requireStaff(desk, member);
-  const { number, text, author_id, author_name, at } = find(desk, guild, interaction.options.getInteger('number', true));
-  // Someone who left can't be picked anymore.
-  const author = author_id && (await guild.members.fetch(author_id).catch(() => null));
-  await interaction.showModal(form(`quotes:edit:${number}`, `Edit Quote ${number}`, { text, ...(author ? { memberId: author.id } : { name: author_name }), date: dayIn(zoneOf(desk.store, guild.id), at) }));
-}
-
-export const edited = (desk: Desk, interaction: ModalSubmitInteraction<'cached'>, number: number) =>
-  filledIn(interaction, async (typed, picked, date) => {
-    const { member, guild } = interaction;
-    // Again: the form may have been open for a while.
-    requireStaff(desk, member);
-    const old = find(desk, guild, number);
-    const text = clean(guild, typed);
-    const author = authorOf(guild, picked, null) ?? old;
-    quotes(desk.store).edit(guild.id, number, text, author, timeOf(zoneOf(desk.store, guild.id), date, old.at));
-    log(desk.store, guild, 'quotes', { title: 'Quote Edited', action: `Quote ${number}, said by ${author.author_name}`, who: member, text: `Before:\n${old.text}\n\nAfter:\n${text}` });
-    await interaction.reply({ content: `Quote ${number} was edited.`, ...(await show(desk, guild, find(desk, guild, number))), flags: MessageFlags.Ephemeral });
-  });

@@ -37,11 +37,11 @@ export const quotes = ({ db }: Store) => ({
     void db.prepare('UPDATE quote SET text = ?, author_id = ?, author_name = ?, at = ? WHERE guild_id = ? AND number = ? AND text IS NOT NULL').run(text, author_id, author_name, at, guildId, number),
   drop: (guildId: string, number: number) => void db.prepare("UPDATE quote SET text = NULL, author_id = NULL, author_name = '' WHERE guild_id = ? AND number = ?").run(guildId, number),
   /** The newest first. With a search, those with it in their text or in the name of whoever said it. */
-  find(guildId: string, search: string, skip: number) {
+  find(guildId: string, search: string, skip: number, take = PAGE) {
     const found = "FROM quote WHERE guild_id = ?1 AND text IS NOT NULL AND (?2 = '' OR instr(lower(text), lower(?2)) OR instr(lower(author_name), lower(?2)))";
     return {
       total: db.prepare(`SELECT COUNT(*) AS n ${found}`).get(guildId, search)!.n as number,
-      quotes: db.prepare(`SELECT * ${found} ORDER BY number DESC LIMIT ${PAGE} OFFSET ?3`).all(guildId, search, skip) as unknown as Quote[],
+      quotes: db.prepare(`SELECT * ${found} ORDER BY number DESC LIMIT ?4 OFFSET ?3`).all(guildId, search, skip, take) as unknown as Quote[],
     };
   },
 });
