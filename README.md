@@ -2,6 +2,8 @@
 
 One bot, many servers. Administrators, and anyone they let in, customize it for their server on its website, logging in with Discord.
 
+[What the website looks like, and what is new](docs/web-panel.md)
+
 ## Create the bot (once)
 
 At https://discord.com/developers/applications choose **New Application**, then:
