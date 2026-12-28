@@ -1,0 +1,212 @@
+import {
+  ActionRowBuilder,
+  LabelBuilder,
+  MessageFlags,
+  ModalBuilder,
+  StringSelectMenuBuilder,
+  TextInputBuilder,
+  TextInputStyle,
+  UserSelectMenuBuilder,
+  type ChatInputCommandInteraction,
+  type GuildMember,
+  type MessageComponentInteraction,
+  type ModalSubmitInteraction,
+} from 'discord.js';
+import { FormError } from '../../core/form.ts';
+import { hasWords } from '../../core/messages.ts';
+import { inTurn } from '../../core/turns.ts';
+import { channelOf, isIn, isStaff, note, overwrites, panel, peopleIn, refresh, type Desk } from './channel.ts';
+import { voices, type Choices, type Voice } from './data.ts';
+import { ACCESS, type Access } from './settings.ts';
+
+/** Discord's own limits: a menu of 25, and 100 entries in a channel's permissions. */
+const MOST_PICKED = 25;
+const MOST_PERMISSIONS = 100;
+const RENAMES = 2;
+const RENAME_WINDOW = 10 * 60_000;
+
+/** When channels were renamed lately. */
+const renamed = new Map<string, number[]>();
+
+function requireOwner({ settings }: Desk, voice: Voice, member: GuildMember) {
+  if (member.id !== voice.owner_id && !isStaff(settings, member)) throw new FormError(`Only <@${voice.owner_id}> can do that here.`);
+}
+
+const form = (id: string, title: string, label: string, hint: string, value: string, maxLength: number) =>
+  new ModalBuilder()
+    .setCustomId(id)
+    .setTitle(title)
+    .addLabelComponents(
+      new LabelBuilder()
+        .setLabel(label)
+        .setDescription(hint)
+        .setTextInputComponent(new TextInputBuilder().setCustomId('value').setStyle(TextInputStyle.Short).setMaxLength(maxLength).setValue(value)),
+    );
+
+/** Handles the channel's buttons and menus, and the forms and menus those open. */
+export async function control(desk: Desk, interaction: MessageComponentInteraction | ModalSubmitInteraction, action: string, channelId: string) {
+  const { settings, guild } = desk;
+  if (!interaction.inCachedGuild()) throw new FormError('Use this in the server.');
+  const { member } = interaction;
+  const find = () => {
+    const voice = voices(desk.store).get(channelId);
+    const channel = channelOf(guild, channelId);
+    if (voice?.guild_id !== guild.id || !channel) throw new FormError('That channel no longer exists.');
+    return { voice, channel };
+  };
+  const { voice, channel } = find();
+  const id = (next: string) => `tempvoice:${next}:${channelId}`;
+
+  if (action !== 'claim') {
+    try {
+      requireOwner(desk, voice, member);
+    } catch (error) {
+      // Their menu would stay on what they picked.
+      if (action === 'access') void refresh(desk, channelId);
+      throw error;
+    }
+  }
+  const needs = { rename: settings.rename, named: settings.rename, limit: settings.resize, limited: settings.resize, transfer: true, given: true, claim: true }[action] ?? settings.guard;
+  if (!needs) throw new FormError('That is turned off in this server.');
+
+  if (interaction.isButton()) {
+    const { invited, removed } = voice.choices;
+    const people = (next: string, placeholder: string, picked: string[]) =>
+      new ActionRowBuilder<UserSelectMenuBuilder>().addComponents(
+        new UserSelectMenuBuilder().setCustomId(id(next)).setPlaceholder(placeholder).setMinValues(0).setMaxValues(MOST_PICKED).setDefaultUsers(picked.slice(0, MOST_PICKED)),
+      );
+    switch (action) {
+      case 'rename':
+        return interaction.showModal(form(id('named'), 'Rename Channel', 'Name', 'Discord allows two new names in ten minutes.', channel.name, 100));
+      case 'limit':
+        return interaction.showModal(form(id('limited'), 'Member Limit', 'How Many People Can Join', 'From 1 to 99, or 0 for no limit.', String(channel.userLimit), 2));
+      case 'invite':
+        return interaction.reply({
+          content: 'Who can always see and join this channel? Take someone off the list to undo it.',
+          components: [people('invited', 'Pick People To Invite', invited)],
+          flags: MessageFlags.Ephemeral,
+        });
+      case 'remove':
+        return interaction.reply({
+          content: "Who should leave and can't join again? Take someone off the list to undo it.",
+          components: [people('removed', 'Pick People To Remove', removed)],
+          flags: MessageFlags.Ephemeral,
+        });
+      case 'transfer': {
+        const others = [...peopleIn(guild, channelId).values()].filter((v) => v.id !== voice.owner_id && v.member).slice(0, MOST_PICKED);
+        if (!others.length) throw new FormError('Nobody else is in the channel.');
+        const menu = new StringSelectMenuBuilder().setCustomId(id('given')).setPlaceholder('Pick The New Owner').addOptions(others.map((v) => ({ label: v.member!.displayName, value: v.id })));
+        return interaction.reply({ content: 'Who should this channel belong to?', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)], flags: MessageFlags.Ephemeral });
+      }
+    }
+  }
+
+  await interaction.deferUpdate();
+  // Anew, and one after another: the channel may have changed while the form was open.
+  return inTurn(channelId, async () => {
+    const { voice, channel } = find();
+    if (action !== 'claim') requireOwner(desk, voice, member);
+    const save = (changes: Partial<Choices>) => voices(desk.store).choose(voice, changes, settings.remember);
+    /** Puts the new permissions in place, then saves them. */
+    const permit = async (changes: Partial<Choices>, ownerId = voice.owner_id) => {
+      const list = overwrites(desk, { ...voice, owner_id: ownerId, choices: { ...voice.choices, ...changes } });
+      if (list.length > MOST_PERMISSIONS) throw new FormError("That's more people than Discord allows in one channel's permissions.");
+      await channel.permissionOverwrites.set(list);
+    };
+    /** Shows the change in the controls that were used, and in the posted ones if those are others. */
+    const show = async () => {
+      if (interaction.message?.id !== voice.panel_id) await refresh(desk, channelId);
+      await interaction.editReply(panel(desk, voices(desk.store).get(channelId)!, channel.userLimit));
+    };
+    const answer = async (content: string) => void (await interaction.editReply({ content, components: [] }));
+
+    if (interaction.isModalSubmit()) {
+      const value = interaction.fields.getTextInputValue('value').trim();
+      if (action === 'named') {
+        const old = channel.name;
+        if (!value) throw new FormError("The name can't be empty.");
+        if (value === old) return;
+        if (hasWords(value, settings.words)) throw new FormError("That name isn't allowed in this server.");
+        const now = Date.now();
+        const lately = (renamed.get(channelId) ?? []).filter((at) => now - at < RENAME_WINDOW);
+        if (lately.length >= RENAMES) throw new FormError(`Discord only allows two new names in ten minutes. You can rename it again <t:${Math.ceil((lately[0] + RENAME_WINDOW) / 1000)}:R>.`);
+        renamed.set(channelId, [...lately, now]);
+        setTimeout(() => (renamed.get(channelId)?.at(-1) === now ? renamed.delete(channelId) : null), RENAME_WINDOW).unref();
+        await channel.setName(value);
+        save({ name: value });
+        note(desk, 'Voice Channel Renamed', member, channelId, `It was ${old}`);
+      } else {
+        if (!/^\d{1,2}$/.test(value)) throw new FormError('The limit must be a number from 0 to 99.');
+        const limit = Number(value);
+        await channel.setUserLimit(limit);
+        save({ limit });
+        note(desk, 'Member Limit Changed', member, channelId, limit ? String(limit) : 'None');
+      }
+      return show();
+    }
+
+    if (action === 'access' && interaction.isStringSelectMenu()) {
+      const access = interaction.values[0] as Access;
+      const picked = ACCESS.find((a) => a.value === access);
+      if (!picked) return;
+      await permit({ access });
+      save({ access });
+      note(desk, 'Voice Channel Access Changed', member, channelId, picked.label);
+      return show();
+    }
+
+    if (interaction.isUserSelectMenu()) {
+      const ids = interaction.values.filter((id) => id !== voice.owner_id && id !== guild.client.user.id);
+      const isInvite = action === 'invited';
+      if (!isInvite) {
+        const staff = interaction.members.find((m) => ids.includes(m.id) && isStaff(settings, m));
+        if (staff) throw new FormError(`${staff.displayName} is staff, so you can't remove them.`);
+      }
+      const { invited, removed } = voice.choices;
+      const added = ids.filter((id) => !(isInvite ? invited : removed).includes(id));
+      // Nobody can be on both lists.
+      const other = (list: string[]) => list.filter((id) => !ids.includes(id));
+      const changes = isInvite ? { invited: ids, removed: other(removed) } : { invited: other(invited), removed: ids };
+      await permit(changes);
+      save(changes);
+      const names = added.map((id) => `<@${id}>`).join(', ');
+      if (isInvite) {
+        if (!added.length) return answer('Your list is saved.');
+        note(desk, 'Invited To Voice Channel', member, channelId, names);
+        await channel.send({ content: `${names}, <@${member.id}> invited you to this channel.`, allowedMentions: { users: added } });
+        return answer(`${names} can join now.`);
+      }
+      for (const id of ids) if (isIn(guild, id, channelId)) await guild.voiceStates.cache.get(id)!.disconnect('Removed by the channel owner');
+      if (!added.length) return answer('Your list is saved.');
+      note(desk, 'Removed From Voice Channel', member, channelId, names);
+      return answer(`${names} can't join anymore.`);
+    }
+
+    // What is left is a new owner, by claim or as a gift.
+    const newOwner = action === 'claim' ? member.id : interaction.isStringSelectMenu() ? interaction.values[0] : '';
+    if (action === 'claim' && isIn(guild, voice.owner_id, channelId)) throw new FormError(`<@${voice.owner_id}> is still here.`);
+    if (!peopleIn(guild, channelId).has(newOwner)) throw new FormError(action === 'claim' ? 'Join the channel first.' : 'They have left the channel.');
+    if (newOwner !== voice.owner_id) {
+      const { invited, removed } = voice.choices;
+      // The one before can come back, even if the channel is closed.
+      const changes = { invited: [...invited.filter((id) => id !== newOwner), voice.owner_id], removed: removed.filter((id) => id !== newOwner) };
+      await permit(changes, newOwner);
+      voices(desk.store).setOwner(channelId, newOwner, { ...voice.choices, ...changes });
+      note(desk, 'Voice Channel Owner Changed', member, channelId, `From <@${voice.owner_id}> to <@${newOwner}>`);
+    }
+    if (action === 'claim') return show();
+    await refresh(desk, channelId);
+    return answer(`This channel belongs to <@${newOwner}> now.`);
+  });
+}
+
+/** /voice: the controls, for whoever can't find them in the chat. */
+export async function command(desk: Desk, interaction: ChatInputCommandInteraction<'cached'>) {
+  const { member } = interaction;
+  const data = voices(desk.store);
+  const voice = data.get(member.voice.channelId ?? '') ?? data.get(interaction.channelId);
+  const channel = channelOf(desk.guild, voice?.channel_id);
+  if (!voice || !channel) throw new FormError("You aren't in a temporary voice channel.");
+  if (isIn(desk.guild, voice.owner_id, voice.channel_id)) requireOwner(desk, voice, member);
+  return interaction.reply({ ...panel(desk, voice, channel.userLimit), flags: MessageFlags.Ephemeral });
+}

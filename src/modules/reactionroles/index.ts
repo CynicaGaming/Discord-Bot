@@ -17,6 +17,7 @@ import { places, tables } from './data.ts';
 import { change, isPicked, NOTHING, refusal, set, STAYS, toggle } from './pick.ts';
 import { build, nameOf, publish } from './publish.ts';
 import { emojiOf } from '../../core/emoji.ts';
+import { inTurn } from '../../core/turns.ts';
 import { check, emojiKey, settings, styleOf, upgrade, type Post } from './settings.ts';
 
 type Desk = Context<typeof settings>;
@@ -37,16 +38,6 @@ async function takeBack(reaction: MessageReaction | PartialMessageReaction, user
   ours.add(id);
   setTimeout(() => ours.delete(id), 60_000).unref();
   await reaction.users.remove(userId).catch((error) => console.error('reactionroles: taking back a reaction failed:', error));
-}
-
-/** One change at a time for each member, so reacting and changing your mind end up in the right order. */
-const turns = new Map<string, Promise<unknown>>();
-function inTurn(userId: string, work: () => Promise<unknown>) {
-  const turn = (turns.get(userId) ?? Promise.resolve()).catch(() => {}).then(work);
-  turns.set(userId, turn);
-  const done = () => void (turns.get(userId) === turn && turns.delete(userId));
-  turn.then(done, done);
-  return turn;
 }
 
 /** The entry, choice and member behind a reaction, if it is one of ours. */

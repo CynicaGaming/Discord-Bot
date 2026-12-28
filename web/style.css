@@ -245,9 +245,9 @@ nav a { text-decoration: none; }
 .gear { display: grid; margin-right: 0.25rem; color: var(--soft); }
 a.server:hover, .server[aria-current] { background: var(--panel); }
 a.server:hover .gear, .server[aria-current] .gear { color: var(--text); }
-.modules { display: grid; gap: 2px; }
+.modules { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .module { position: relative; display: flex; align-items: center; gap: 0.75rem; min-height: 42px; padding: 0 0.75rem 0 0.5rem; border-radius: 13px; color: var(--soft); transition: background-color 0.12s, color 0.12s; }
-.module .name { font-weight: 550; }
+.module .name { min-width: 0; white-space: normal; text-wrap: balance; line-height: 1.2; font-weight: 550; }
 .module:hover { background: var(--panel); color: var(--text); }
 .module[aria-current] { background: var(--raised); color: var(--text); }
 .module[aria-current] .name { font-weight: 700; }
