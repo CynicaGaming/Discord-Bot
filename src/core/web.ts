@@ -444,7 +444,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const found = Object.hasOwn(files, url.pathname) && files[url.pathname];
       if (!found) throw new HttpError(404, 'Not found.');
       // no-cache: browsers and Cloudflare check for a new version after every update.
-      res.writeHead(200, { ...headers, 'Content-Type': found.type, 'Cache-Control': 'no-cache' }).end(found.body);
+      res.writeHead(200, { ...headers, 'Content-Type': found.type, 'Cache-Control': found.type === 'font/woff2' ? 'max-age=604800' : 'no-cache' }).end(found.body);
     } catch (error) {
       const status = error instanceof HttpError ? error.status : error instanceof FormError ? 400 : 500;
       if (status === 500) console.error('Website error:', error);

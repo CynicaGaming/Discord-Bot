@@ -1,7 +1,7 @@
 // The controls for each type of setting.
 
 import { colorField } from './color.js';
-import { findEmoji, nameEmoji } from './emoji.js';
+import { findEmoji, nameEmoji, toneButton } from './emoji.js';
 import { api, h, say } from './lib.js';
 import { picker } from './picker.js';
 
@@ -126,6 +126,7 @@ function drawField(key, field, value, set, context, values) {
         picker({
           id,
           grid: true,
+          tool: toneButton,
           search: (text) => findEmoji(text, server.emojis),
           names: (values) => nameEmoji(values, server.emojis),
           values: value ? [value] : [],

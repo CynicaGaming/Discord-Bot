@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Collection } from 'discord.js';
 import { handleInteraction } from '../../core/interactions.ts';
@@ -65,6 +66,14 @@ function setup(post: any = {}, more: any = {}) {
 test('emoji can be pasted or named, in any form', () => {
   const { guild } = setup();
   assert.deepEqual([':pog:', '<:pog:7>', '🎮', '❤', '❤️', '👨‍👩‍👧', 'hi', ':nope:', '🎮🎮', '<:x:8>'].map((e) => emojiOf(guild, e)), ['<:pog:7>', '<:pog:7>', '🎮', '❤️', '❤️', '👨‍👩‍👧', null, null, null, null]);
+});
+
+test('every emoji the website offers can be saved', () => {
+  const { guild } = setup();
+  const groups: [string, [string, string, string, string[]?][]][] = JSON.parse(readFileSync(new URL('../../../web/emoji.json', import.meta.url), 'utf8'));
+  const offered = groups.flatMap(([, list]) => list.flatMap(([value, , , tones = []]) => [value, ...tones]));
+  assert.ok(offered.length > 3500);
+  assert.deepEqual(offered.filter((e) => emojiOf(guild, e) !== e), []);
 });
 
 test('saving posts once, then edits, moves and cleans up', async () => {

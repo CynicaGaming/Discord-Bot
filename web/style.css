@@ -5,6 +5,14 @@
   font-display: swap;
 }
 
+/* Discord's emoji. Windows has no flags, and older systems lack the newest ones. */
+@font-face {
+  font-family: Twemoji;
+  src: url(/emoji.woff2) format('woff2');
+  font-display: swap;
+  unicode-range: U+23, U+2A, U+30-39, U+200D, U+203C, U+2049, U+20E3, U+2139, U+2194-2BFF, U+3030, U+303D, U+3297, U+3299, U+FE0F, U+1F000-1FAFF, U+E0020-E007F;
+}
+
 :root {
   --accent: #f2b84b; /* also in src/brand.ts and src/core/dashboard.ts */
   --on-accent: #1c1503;
@@ -37,7 +45,7 @@ body {
   min-height: 100vh;
   background: var(--ground);
   color: var(--text);
-  font: 400 1rem/1.5 Bricolage, system-ui, sans-serif;
+  font: 400 1rem/1.5 Bricolage, Twemoji, system-ui, sans-serif;
 }
 
 h1, h2, h3, p, ul { margin: 0; }
@@ -259,6 +267,8 @@ button.color { display: flex; align-items: center; gap: 0.625rem; padding: 0.312
 .field .token ~ input { min-width: 3rem; }
 .field input::placeholder { color: var(--soft); }
 .token { display: flex; align-items: center; gap: 0.5rem; min-height: 34px; padding: 0 0.625rem; border-radius: 4px; background: var(--raised); overflow-wrap: anywhere; }
+.tone { width: 38px; height: 34px; padding: 0; border: 0; border-radius: 4px; background: none; font-size: 1.25rem; }
+.tone:hover { background: var(--raised); }
 .token.blocked { color: var(--bad); }
 .token button { width: 28px; height: 34px; margin-right: -0.625rem; padding: 0; border: 0; background: none; color: var(--soft); font-size: 1.25rem; line-height: 1; }
 .token button:hover { color: var(--text); }
@@ -305,7 +315,7 @@ aside { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow
 .stage { min-height: 120px; padding: 1.25rem; border-radius: 10px; background: #313338; color: #dbdee1; }
 .stage section + section { margin-top: 1.5rem; }
 .stage h3 { margin-bottom: 0.625rem; font-size: 0.875rem; font-weight: 500; color: #b5bac1; }
-.message { display: flex; gap: 1rem; font-family: 'gg sans', 'Noto Sans', 'Helvetica Neue', Arial, sans-serif; line-height: 1.375; }
+.message { display: flex; gap: 1rem; font-family: 'gg sans', 'Noto Sans', 'Helvetica Neue', Arial, Twemoji, sans-serif; line-height: 1.375; }
 .message .picture { background: var(--accent); color: var(--on-accent); }
 .message > div { min-width: 0; flex: 1; }
 .message p { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -425,7 +435,7 @@ aside { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow
 .tabs [aria-selected='true'] { border-color: var(--accent); color: var(--text); }
 .other-tab { display: none; }
 
-.emoji-icon { flex: none; display: inline-block; width: 1.375em; text-align: center; vertical-align: -0.3em; }
+.emoji-icon { flex: none; display: inline-block; font-family: Twemoji, sans-serif; width: 1.375em; text-align: center; vertical-align: -0.3em; }
 img.emoji-icon { height: 1.375em; object-fit: contain; }
 .when { padding: 0 3px; border-radius: 3px; background: #3b3d44; }
 .card.small { max-width: 80px; }

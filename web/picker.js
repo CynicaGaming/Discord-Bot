@@ -12,9 +12,10 @@ let count = 0;
  * Instead of options, a long or remote list gives search(text), and names(values) for what is already picked. Both may
  * be async.
  * One with an emoji is shown with that. grid: only the emoji, many in a row and all of them, with names on hover.
+ * tool(refresh): makes a button for the end of the field, which can show the list again.
  * values: what is picked now. single: a new pick replaces the old one. fixed: there is always a pick, so no removing.
  */
-export function picker({ id, options = [], search, names, values, single = false, fixed = false, grid = false, placeholder, label, onchange }) {
+export function picker({ id, options = [], search, names, values, single = false, fixed = false, grid = false, tool, placeholder, label, onchange }) {
   const listId = `picker-${++count}`;
   let matches = [];
   let active = -1;
@@ -48,6 +49,11 @@ export function picker({ id, options = [], search, names, values, single = false
   const list = h('ul', { id: listId, role: 'listbox', className: grid ? 'suggestions grid' : 'suggestions', hidden: true, onmousedown: (e) => e.preventDefault() });
   const box = h('div', { className: 'field', onmousedown: (e) => e.target === box && (e.preventDefault(), input.focus(), open()) });
 
+  const extra = tool?.(() => {
+    input.focus();
+    open();
+  });
+
   function draw() {
     const picked = values.map((value) => known.get(value) ?? (search && { value, label: '…' })).filter(Boolean);
     box.replaceChildren(
@@ -61,6 +67,7 @@ export function picker({ id, options = [], search, names, values, single = false
         ),
       ),
       input,
+      ...(extra ? [extra] : []),
     );
     input.placeholder = picked.length ? '' : placeholder;
   }
