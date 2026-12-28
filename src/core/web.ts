@@ -358,7 +358,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
 
   async function handleApi(url: URL, req: IncomingMessage, res: ServerResponse) {
     // With SameSite cookies, a second lock against other websites sending requests as the user.
-    if (req.method !== 'GET' && req.headers.origin !== publicUrl) throw new HttpError(403, 'Wrong origin.');
+    if (req.method !== 'GET' && req.headers.origin !== publicUrl) throw new HttpError(403, `This page is open at an old address. Go to ${publicUrl} instead.`);
     const [, , root, guildId, what, moduleId, action, key] = url.pathname.split('/');
     const route = `${req.method} ${root}`;
     if (route === 'GET brand') {
