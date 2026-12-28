@@ -20,8 +20,8 @@ import { buildMessage } from '../../core/embed.ts';
 import { FormError } from '../../core/form.ts';
 import { log, logFailure, named } from '../../core/log.ts';
 import type { Context } from '../../core/module.ts';
-import { DAY } from '../../core/time.ts';
 import { isStaff } from '../../core/staff.ts';
+import { asIfIn, dayIn, zoneOf } from '../../core/zone.ts';
 import { quotes, type Author, type Quote } from './data.ts';
 import type { settings } from './settings.ts';
 
@@ -66,22 +66,21 @@ function authorOf(guild: Guild, picked: User | null | undefined, typed: string |
   return name ? { author_id: null, author_name: name } : null;
 }
 
-/** A day as it stands in the form: 2026-12-28. Discord doesn't say where someone lives, so it's the day where the bot runs. */
-const dayOf = (at: number) => new Date(at).toLocaleDateString('sv');
 /**
  * What was typed as a date, or now for nothing. known: the time behind the day that the form started with, which counts
  * as long as nobody changes that day.
  */
-function timeOf(typed: string | null, known?: number) {
+function timeOf(zone: string, typed: string | null, known?: number) {
   const day = typed?.trim();
   if (!day) return Date.now();
-  if (known !== undefined && day === dayOf(known)) return known;
-  // Noon, so that it's the same day for readers in nearly every time zone.
+  if (known !== undefined && day === dayIn(zone, known)) return known;
   const date = new Date(`${day} 12:00 UTC`);
   // Without a year, or for February 31, JavaScript makes something up.
   const isReal = /\d{4}/.test(day) && new RegExp(`\\b0?${date.getUTCDate()}\\b`).test(day);
-  if (!isReal || !(date.getTime() < Date.now() + DAY)) throw new FormError('Write the date like 2026-12-28 or Dec 28, 2026. It can\'t be in the future.');
-  return date.getTime();
+  // Noon in the server's time zone is the same day for most readers elsewhere too.
+  const at = isReal ? asIfIn(zone, date.getTime()) : NaN;
+  if (!at || dayIn(zone, at) > dayIn(zone, Date.now())) throw new FormError("Write the date like 2026-12-28 or Dec 28, 2026. It can't be in the future.");
+  return at;
 }
 
 function requireMay({ settings }: Desk, member: GuildMember) {
@@ -143,13 +142,13 @@ export function addTyped(desk: Desk, interaction: Command) {
   const { options, guild, member } = interaction;
   const [text, picked, name, date] = [options.getString('message'), options.getUser('member'), options.getString('name'), options.getString('date')];
   const author = authorOf(guild, picked, name);
-  if (text && author) return add(desk, interaction, text, author, timeOf(date));
+  if (text && author) return add(desk, interaction, text, author, timeOf(zoneOf(desk.store, guild.id), date));
   requireMay(desk, member);
   return interaction.showModal(form('quotes:add', 'Add A Quote', { text, memberId: picked?.id, name, date }));
 }
 /** known: when the message was sent that the form was filled in from. */
 export const addFilledIn = (desk: Desk, interaction: ModalSubmitInteraction<'cached'>, known?: number) =>
-  filledIn(interaction, async (text, member, name, date) => add(desk, interaction, text, authorOf(interaction.guild, member, name), timeOf(date, known)));
+  filledIn(interaction, async (text, member, name, date) => add(desk, interaction, text, authorOf(interaction.guild, member, name), timeOf(zoneOf(desk.store, interaction.guildId), date, known)));
 
 /** Opens the form with everything the message says. */
 export async function addMessage(desk: Desk, interaction: MessageContextMenuCommandInteraction<'cached'>) {
@@ -160,7 +159,7 @@ export async function addMessage(desk: Desk, interaction: MessageContextMenuComm
   // Only members can be picked, not webhooks or people who left.
   const member = await guild.members.fetch(author.id).catch(() => null);
   const who = member ? { memberId: member.id } : { name: author.displayName };
-  await interaction.showModal(form(`quotes:add:${createdTimestamp}`, 'Add A Quote', { text: cut(named(guild, content).trim()), ...who, date: dayOf(createdTimestamp) }));
+  await interaction.showModal(form(`quotes:add:${createdTimestamp}`, 'Add A Quote', { text: cut(named(guild, content).trim()), ...who, date: dayIn(zoneOf(desk.store, guild.id), createdTimestamp) }));
 }
 
 function find(desk: Desk, guild: Guild, number: number) {
@@ -200,7 +199,7 @@ export async function edit(desk: Desk, interaction: Command) {
   const { number, text, author_id, author_name, at } = find(desk, guild, interaction.options.getInteger('number', true));
   // Someone who left can't be picked anymore, so then their name is shown.
   const author = author_id && (await guild.members.fetch(author_id).catch(() => null));
-  await interaction.showModal(form(`quotes:edit:${number}`, `Edit Quote ${number}`, { text, ...(author ? { memberId: author.id } : { name: author_name }), date: dayOf(at) }));
+  await interaction.showModal(form(`quotes:edit:${number}`, `Edit Quote ${number}`, { text, ...(author ? { memberId: author.id } : { name: author_name }), date: dayIn(zoneOf(desk.store, guild.id), at) }));
 }
 
 export const edited = (desk: Desk, interaction: ModalSubmitInteraction<'cached'>, number: number) =>
@@ -212,7 +211,7 @@ export const edited = (desk: Desk, interaction: ModalSubmitInteraction<'cached'>
     const text = clean(guild, typed);
     const author = !picked && name === old.author_name ? old : authorOf(guild, picked, name);
     if (!author) throw new FormError(NOBODY);
-    quotes(desk.store).edit(guild.id, number, text, author, timeOf(date, old.at));
+    quotes(desk.store).edit(guild.id, number, text, author, timeOf(zoneOf(desk.store, guild.id), date, old.at));
     log(desk.store, guild, 'quotes', { title: 'Quote Edited', action: `Quote ${number}, said by ${author.author_name}`, who: member, text: `Before:\n${old.text}\n\nAfter:\n${text}` });
     await interaction.reply({ content: `Quote ${number} was edited.`, ...(await show(desk, guild, find(desk, guild, number))), flags: MessageFlags.Ephemeral });
   });

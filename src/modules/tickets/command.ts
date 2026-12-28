@@ -11,6 +11,7 @@ import {
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import type { Context } from '../../core/module.ts';
+import { zoneOf } from '../../core/zone.ts';
 import { claim, close, move, remove, reopen, requireCloser, requireStaff, setMember, staffReplied, unclaim } from './actions.ts';
 import { change, channelOf, isStaff, names, PRIORITIES, typeOf, type Desk } from './channel.ts';
 import { tickets, type Ticket } from './data.ts';
@@ -201,7 +202,7 @@ export async function run(interaction: Command, context: Context<typeof settings
       return answer('Sent.');
     }
     case 'transcript':
-      return interaction.editReply({ files: await makeTranscript(guild, channel, ticket, desk.settings.images) });
+      return interaction.editReply({ files: await makeTranscript(guild, channel, ticket, zoneOf(desk.store, guild.id), desk.settings.images) });
   }
 }
 

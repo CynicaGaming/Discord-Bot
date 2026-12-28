@@ -5,12 +5,12 @@ import { syncCommands } from '../../core/commands.ts';
 import { handleInteraction } from '../../core/interactions.ts';
 import { readLog } from '../../core/log.ts';
 import { modules } from '../../core/modules.ts';
-import { defaults, fakeServer, feature, openStore, staffIs, website } from '../../../test/fake.ts';
+import { defaults, fakeServer, feature, openStore, staffIs, website, zoneIs } from '../../../test/fake.ts';
 
 const [ADMIN, MEMBER] = ['101', '102'];
 const SENT = Date.UTC(2026, 2, 5, 14, 30);
-/** A day as the form shows it, wherever this test runs. */
-const dayOf = (at: number) => new Date(at).toLocaleDateString('sv');
+/** A day as the form shows it. */
+const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
 
 function setup(settings: any = {}, enabled = true) {
   const { guild, members } = fakeServer();
@@ -118,6 +118,22 @@ test('a date can be typed in many ways, and none means now', async () => {
   assert.equal(filled(await t.edit(2, ADMIN))[3], dayOf(Date.UTC(2020, 4, 4, 12)));
   assert.equal(dated(await t.save(1, 'Hello', '', 'Oscar', ADMIN, dayOf(now))), now, 'an edit that leaves the day alone leaves the time alone');
   assert.equal(dated(await t.save(1, 'Hello', '', 'Oscar', ADMIN, '2019-01-02')), Date.UTC(2019, 0, 2, 12));
+});
+
+test('days are those of the server', async () => {
+  const t = setup();
+  zoneIs(t.store, 'America/New_York');
+  // Eight in the evening there.
+  const evening = Date.UTC(2026, 2, 6, 1);
+  const form = await t.pick({ createdTimestamp: evening });
+  assert.equal(filled(form)[3], '2026-03-05');
+  assert.equal(dated(await t.send('Hello', ADMIN, '', '2026-03-05', form.custom_id)), evening);
+  assert.equal(dated(await t.send('Hello', ADMIN, '', '2026-03-04', form.custom_id)), Date.UTC(2026, 2, 4, 17), 'noon there');
+  zoneIs(t.store, 'Pacific/Auckland');
+  await t.add('Hello', 'Oscar', '2020-05-04');
+  assert.equal(filled(await t.edit(3, ADMIN))[3], '2020-05-04');
+  const [day] = new Date(Date.now()).toLocaleString('sv', { timeZone: 'Pacific/Auckland' }).split(' ');
+  assert.ok((await t.add('Hello', 'Oscar', day)).embeds, 'today is never in the future');
 });
 
 test('a message from before there were dates gets one, unless it was changed', () => {

@@ -321,15 +321,18 @@ test('transcripts are readable text with their pictures next to them', async (co
   ]);
   context.mock.method(globalThis, 'fetch', async () => new Response('png'));
 
-  const [text, ...pictures] = await makeTranscript(t.guild, channel, t.latest());
+  const [text, ...pictures] = await makeTranscript(t.guild, channel, t.latest(), 'UTC');
   const lines = text.attachment.toString();
   assert.ok(lines.indexOf('first') < lines.indexOf('second'));
-  assert.match(lines, /^Ann, 1970-01-01 00:00\n    second @role11 bold :pog: 1970-01-01 00:01 UTC$/m);
+  assert.match(lines, /^Ann, 1970-01-01 00:00\n    second @role11 bold :pog: 1970-01-01 00:01$/m);
+  assert.match(lines, /^Time zone: UTC$/m);
   assert.match(lines, /^    Bob, 1970/m, 'a message can not pass for another one');
   assert.match(lines, /\[Image: 2-b\.png\]\n    \[File, not saved: c\.zip\]/);
   assert.match(lines, /\[File, not saved: 8\.png\]/);
   assert.deepEqual([pictures.length, pictures[0].name, pictures[1].name], [9, '1-a.png', 'SPOILER_2-b.png']);
-  assert.equal((await makeTranscript(t.guild, channel, t.latest(), false)).length, 1);
+  const alone = await makeTranscript(t.guild, channel, t.latest(), 'America/New_York', false);
+  assert.equal(alone.length, 1);
+  assert.match(alone[0].attachment.toString(), /^Time zone: New York \(Eastern Time\)$[^]*^Ann, 1969-12-31 19:00$/m, 'times are those of the server');
 });
 
 // ---------- Automation ----------

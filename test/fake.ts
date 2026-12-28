@@ -24,6 +24,9 @@ export const logTo = (store: ReturnType<typeof openStore>, log: string, guildId 
 /** Picks the server's staff roles. */
 export const staffIs = (store: ReturnType<typeof openStore>, staff: string[], guildId = '1') => forAll(store, { staff }, guildId);
 
+/** Picks the server's time zone. */
+export const zoneIs = (store: ReturnType<typeof openStore>, timeZone: string, guildId = '1') => forAll(store, { timeZone }, guildId);
+
 /** Triggers one of a feature's events. */
 export const run = (id: string, event: string, settings: any, store: any, ...args: any[]) =>
   (feature(id).events as any)[event]({ settings: { ...defaults(id), ...settings }, store }, ...args);

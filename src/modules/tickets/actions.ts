@@ -14,6 +14,7 @@ import {
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { roleProblem } from '../../core/roles.ts';
+import { zoneOf } from '../../core/zone.ts';
 import { archive, change, channelOf, isStaff, names, note, typeOf, type Desk } from './channel.ts';
 import { tickets, type Ticket } from './data.ts';
 import type { TicketType } from './settings.ts';
@@ -68,7 +69,7 @@ export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decis
   );
   note(desk, closed, decision === 'approved' ? 'Approved' : decision ? 'Rejected' : 'Closed', by, reason && `Reason: ${reason}`);
   const channel = channelOf(guild, closed);
-  const files = settings.transcripts && channel ? await makeTranscript(guild, channel, closed, settings.images) : [];
+  const files = settings.transcripts && channel ? await makeTranscript(guild, channel, closed, zoneOf(desk.store, guild.id), settings.images) : [];
   const what = `was ${decision === 'denied' ? 'rejected' : (decision ?? 'closed')} by <@${by}>.${reason ? ` Reason: ${reason}` : ''}`;
   const saved = await archive(desk, closed, type, what, files);
 

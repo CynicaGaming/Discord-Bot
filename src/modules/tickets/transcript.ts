@@ -1,4 +1,5 @@
 import { MessageType, type Attachment, type Guild, type Message, type TextChannel } from 'discord.js';
+import { minuteIn, nameOfZone } from '../../core/zone.ts';
 import type { Ticket } from './data.ts';
 
 // shortcut: the newest 5000 messages, raise it if a ticket ever gets longer.
@@ -8,8 +9,6 @@ const MAX_IMAGES = 9;
 const MAX_IMAGE_TOTAL = 8 * 1024 * 1024;
 
 export type File = { attachment: Buffer; name: string };
-
-const time = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
 
 async function fetchAll(channel: TextChannel) {
   const all: Message[] = [];
@@ -26,12 +25,12 @@ async function fetchAll(channel: TextChannel) {
 }
 
 /** Discord's codes for people, roles, channels, emoji and times as words, without the marks for bold and small text. */
-function readable(text: string, guild: Guild) {
+function readable(text: string, guild: Guild, zone: string) {
   return text
     .replace(/\*\*(.+?)\*\*/g, '$1')
     .replace(/^-# /gm, '')
     .replace(/<a?(:\w+:)\d+>/g, '$1')
-    .replace(/<t:(\d{1,11})(?::\w)?>/g, (_, seconds: string) => `${time(Number(seconds) * 1000)} UTC`)
+    .replace(/<t:(\d{1,11})(?::\w)?>/g, (_, seconds: string) => minuteIn(zone, Number(seconds) * 1000))
     .replace(/<(@&|@!?|#)(\d+)>/g, (_, kind: string, id: string) => {
       const name =
         kind === '#' ? guild.channels.cache.get(id)?.name
@@ -52,7 +51,7 @@ async function download(file: Attachment) {
 }
 
 /** The whole conversation as a text file, which Discord shows right in the chat, followed by its pictures. */
-export async function makeTranscript(guild: Guild, channel: TextChannel, ticket: Ticket, images = true): Promise<File[]> {
+export async function makeTranscript(guild: Guild, channel: TextChannel, ticket: Ticket, zone: string, images = true): Promise<File[]> {
   const messages = (await fetchAll(channel)).filter((m) => m.type === MessageType.Default || m.type === MessageType.Reply);
   const pictures: File[] = [];
   let left = images ? MAX_IMAGE_TOTAL : 0;
@@ -60,9 +59,9 @@ export async function makeTranscript(guild: Guild, channel: TextChannel, ticket:
   let unreadable = false;
   for (const message of messages) {
     const lines: string[] = [];
-    if (message.content) lines.push(readable(message.content, guild));
+    if (message.content) lines.push(readable(message.content, guild, zone));
     for (const embed of message.embeds) {
-      lines.push(...[embed.title, embed.description, ...embed.fields.map((f) => `${f.name}: ${f.value}`)].filter((l) => l != null).map((l) => readable(l, guild)));
+      lines.push(...[embed.title, embed.description, ...embed.fields.map((f) => `${f.name}: ${f.value}`)].filter((l) => l != null).map((l) => readable(l, guild, zone)));
     }
     for (const file of message.attachments.values()) {
       const wanted = /^image\/(png|jpeg|gif|webp)$/.test(file.contentType ?? '') && file.size <= left && pictures.length < MAX_IMAGES;
@@ -83,11 +82,11 @@ export async function makeTranscript(guild: Guild, channel: TextChannel, ticket:
     }
     const name = message.member?.displayName ?? message.author.displayName;
     // Indented, so nobody can write a message that passes for someone else's.
-    rows.push(`${name}${message.author.bot ? ' (app)' : ''}, ${time(message.createdTimestamp)}\n${lines.join('\n').replace(/^/gm, '    ')}`);
+    rows.push(`${name}${message.author.bot ? ' (app)' : ''}, ${minuteIn(zone, message.createdTimestamp)}\n${lines.join('\n').replace(/^/gm, '    ')}`);
   }
-  const details = [`${ticket.type_name} #${ticket.number}`, `Server: ${guild.name}`, `Opened by: ${ticket.opener_name}`, `Opened: ${time(ticket.opened_at)}`];
+  const details = [`${ticket.type_name} #${ticket.number}`, `Server: ${guild.name}`, `Opened by: ${ticket.opener_name}`, `Opened: ${minuteIn(zone, ticket.opened_at)}`];
   if (ticket.close_reason) details.push(`Reason for closing: ${ticket.close_reason}`);
-  details.push('Times are in UTC.');
+  details.push(`Time zone: ${nameOfZone(zone)}`);
   if (unreadable) details.push("Some messages have no text because the bot isn't allowed to read messages.");
   return [{ attachment: Buffer.from(`${[details.join('\n'), ...rows].join('\n\n')}\n`), name: `ticket-${ticket.number}.txt` }, ...pictures];
 }
