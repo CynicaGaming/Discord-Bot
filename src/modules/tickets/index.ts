@@ -15,7 +15,7 @@ let lastLook = 0;
 
 const module = defineModule({
   id: 'tickets',
-  name: 'Tickets',
+  name: 'Ticketing',
   description: 'Private channels between a member and your staff.',
   look: {
     hue: 262,
