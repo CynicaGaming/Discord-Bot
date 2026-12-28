@@ -13,6 +13,7 @@ interface Look {
   type?: 'plain' | 'embed';
   image?: string;
   thumbnail?: string;
+  footer?: string;
   placeholders?: Placeholders;
   /** For titles and footers, which can't hold a mention. */
   plain?: Placeholders;
@@ -21,7 +22,7 @@ interface Look {
 }
 
 /** The settings of one message, in a tab of their own. Their keys start with `prefix`. */
-export function messageFields<const P extends string>(prefix: P, tab: string, { text, title = '', color = '#f2b84b', type = 'plain', image = '', thumbnail = '', placeholders, plain = placeholders, pictures }: Look) {
+export function messageFields<const P extends string>(prefix: P, tab: string, { text, title = '', color = '#f2b84b', type = 'plain', image = '', thumbnail = '', footer = '', placeholders, plain = placeholders, pictures }: Look) {
   const showIf = { field: `${prefix}Type`, is: ['embed'] };
   const fields = {
     type: {
@@ -41,7 +42,7 @@ export function messageFields<const P extends string>(prefix: P, tab: string, { 
     color: { type: 'color', label: 'Color', help: 'The line along its left side.', default: color, showIf },
     image: { type: 'text', label: 'Image Link', help: 'A large picture at the bottom.', default: image, maxLength: 500, optional: true, placeholders: pictures, showIf },
     thumbnail: { type: 'text', label: 'Small Image Link', help: 'A small picture in the corner.', default: thumbnail, maxLength: 500, optional: true, placeholders: pictures, showIf },
-    footer: { type: 'text', label: 'Footer', help: 'Small text at the very bottom.', default: '', maxLength: 500, optional: true, placeholders: plain, showIf },
+    footer: { type: 'text', label: 'Footer', help: 'Small text at the very bottom.', default: footer, maxLength: 500, optional: true, placeholders: plain, showIf },
   } as const satisfies Fields;
   return Object.fromEntries(Object.entries(fields).map(([key, field]) => [prefix + key[0].toUpperCase() + key.slice(1), field])) as Named<P, typeof fields>;
 }

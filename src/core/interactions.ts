@@ -26,7 +26,17 @@ export async function handleInteraction(interaction: Interaction, modules: AnyMo
       await module.component(interaction, { settings, store, guild }, ...rest.split(':'));
       return;
     }
-    if (!(interaction.isChatInputCommand() || interaction.isAutocomplete()) || !interaction.inCachedGuild()) return;
+    if (!interaction.inCachedGuild()) return;
+    if (!(interaction.isChatInputCommand() || interaction.isAutocomplete())) {
+      if (!interaction.isMessageContextMenuCommand()) return;
+      for (const module of modules) {
+        const entry = module.messageMenu?.find(({ name }) => name === interaction.commandName);
+        if (!entry) continue;
+        const { enabled, settings } = store.get(interaction.guildId, module);
+        return void (await (enabled ? entry.run(interaction, { settings, store }) : quietly(interaction, OFF)));
+      }
+      return;
+    }
     let isOff = false;
     for (const module of modules) {
       const command = module.commands?.find((c) => c.data.name === interaction.commandName);

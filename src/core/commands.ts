@@ -1,4 +1,4 @@
-import type { Guild } from 'discord.js';
+import { ApplicationCommandType, type Guild } from 'discord.js';
 import { modules } from './modules.ts';
 import type { Store } from './store.ts';
 
@@ -8,7 +8,8 @@ export function syncCommands(guild: Guild, store: Store) {
   const own = on.flatMap(({ module, settings }) => (module.commands ?? []).map((c) => ({ ...c.data, ...c.adapt?.(settings) })));
   // Discord refuses the whole list if a name is in it twice. The bot's own command wins.
   const custom = on.flatMap(({ module, settings }) => module.custom?.commands(settings) ?? []).filter((c) => !own.some(({ name }) => name === c.name));
-  return guild.commands.set([...own, ...custom]);
+  const menu = on.flatMap(({ module }) => module.messageMenu ?? []).map(({ name }) => ({ name, type: ApplicationCommandType.Message as const }));
+  return guild.commands.set([...own, ...custom, ...menu]);
 }
 
 /** Names taken by the bot's own commands, also while they are turned off. */

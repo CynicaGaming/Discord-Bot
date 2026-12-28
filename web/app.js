@@ -8,7 +8,7 @@ import { logsPage } from './logs.js';
 import { enter, exit, glide, isQuiet, springs, stagger } from './motion.js';
 import { flick, libraryPage, modulePage, modulesPage, overviewPage } from './pages.js';
 import { round, skin } from './shape.js';
-import { landingPage, loginPage, problemPage, serversPage } from './start.js';
+import { landingPage, listPage, loginPage, problemPage, serversPage } from './start.js';
 import { draftOf, forget, forgetAll, isDirty, refreshDrafts, unsaved } from './state.js';
 import { applyTheme, isLightNow, isOwn, switchLook, switchMotion } from './theme.js';
 import './eyes.js';
@@ -260,10 +260,10 @@ app.addEventListener('contextmenu', (e) => {
 
 // ---------- Ways ----------
 
-/** #<server>/<page>/<list>/<position>…, or a page that has no server: nothing, login or servers. The profile is the server "me". */
+/** #<server>/<page>/<list>/<position>…, or a page outside of a dashboard: nothing, login, servers or list/<server>/<module>. The profile is the server "me". */
 function parse(hash = location.hash) {
   const [first = '', page = '', ...rest] = hash.slice(1).split('/').filter(Boolean).map((part) => { try { return decodeURIComponent(part); } catch { return part; } });
-  if (!/^(\d{5,}|me)$/.test(first)) return { hash, outside: first, depth: { '': 0, login: 0.5 }[first] ?? 1 };
+  if (!/^(\d{5,}|me)$/.test(first)) return { hash, outside: first, path: [first, page, ...rest].join('/'), depth: { '': 0, login: 0.5, list: 1.5 }[first] ?? 1 };
   return { hash, serverId: first, page, rest, section: ['', 'logs', 'dashboard'].includes(page) ? page : 'modules', depth: 2 + (page ? 1 : 0) + rest.length + (page === 'modules' || page === 'library' ? -0.5 : 0) };
 }
 const scrolls = new Map();
@@ -305,14 +305,18 @@ async function route({ isStill = false, isFresh = false } = {}) {
         dressFrame();
       }
       make = () => insidePage(to);
+    } else if (/^list\/\d+\/[a-z]+$/.test(to.path)) {
+      const found = await api(to.path);
+      if (id !== run) return;
+      make = () => listPage(to.path, found);
     } else {
       make = () => (to.outside === 'login' ? loginPage() : ['', 'servers'].includes(to.outside) ? serversPage(isKnown) : problemPage('missing'));
     }
   } catch (error) {
     if (id !== run) return;
     if (!('status' in error)) console.error(error);
-    if (error.status === 401) make = () => (to.serverId || to.outside === 'servers' ? loginPage(to.serverId) : to.outside ? problemPage('missing') : landingPage());
-    else make = () => problemPage([403, 404].includes(error.status) ? 'denied' : 'error', { error });
+    if (error.status === 401) make = () => (to.serverId || ['servers', 'list'].includes(to.outside) ? loginPage(to.serverId ?? to.path) : to.outside ? problemPage('missing') : landingPage());
+    else make = () => problemPage([403, 404].includes(error.status) ? (to.outside === 'list' ? 'unlisted' : 'denied') : 'error', { error });
     // Next time everything is asked again.
     if (to.serverId) await openServer(null);
   } finally {

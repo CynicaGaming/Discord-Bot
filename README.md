@@ -88,7 +88,7 @@ Use a second bot token for development, so it doesn't answer alongside the live 
 
 ## Ground rules
 
-- Slash commands only.
+- Slash commands, and entries in the menu of a message where a command can't know which one is meant.
 - Match or beat what other bots charge for.
 - Permissions and exclusions (ignored roles and channels) go in a tab called General, which comes first.
 - Staff roles are set once, in the dashboard's settings. Modules ask `src/core/staff.ts` and have no staff setting of their own.
@@ -117,6 +117,9 @@ its `look`, under "More".
 
 A module can also have a `personal` page, for something people set for themselves, such as their rank card. It is part of their
 profile, which anyone who logs in opens by choosing their own name. It has nothing to do with any server.
+
+A module can also have a `list`, for something every member of a server may read there, such as its quotes. Members find it under
+**Your Servers**. Being in the server is enough, and it is checked every time.
 
 ## Change the name
 

@@ -48,7 +48,7 @@ export const moduleOf = (id) => byId(id) ?? brand.modules.find((m) => m.id === i
 export const link = (path = '') => `#${server.id}${path && `/${path}`}`;
 export const nameOf = (m) => (m.alwaysOn ? 'Settings' : m.name);
 
-const GROUPS = [['Community', ['levels', 'suggestions', 'tickets', 'tempvoice', 'alerts', 'commands', 'roll']], ['Keep It Safe', ['moderation', 'automod', 'honeypot', 'autopurge', 'activity']], ['Welcome And Roles', ['welcome', 'autorole', 'reactionroles']]];
+const GROUPS = [['Community', ['levels', 'quotes', 'suggestions', 'tickets', 'tempvoice', 'alerts', 'commands', 'roll']], ['Keep It Safe', ['moderation', 'automod', 'honeypot', 'autopurge', 'activity']], ['Welcome And Roles', ['welcome', 'autorole', 'reactionroles']]];
 /** Modules by what they are for: [[name, modules]]. One that isn't in a group yet comes last. */
 export function groupsOf(list) {
   const known = GROUPS.flatMap(([, ids]) => ids);

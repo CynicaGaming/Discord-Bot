@@ -906,9 +906,15 @@ body:has(.saver:not([inert])) #toast { bottom: calc(92px + env(safe-area-inset-b
 .own-page { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 14px 8px 18px; border-radius: var(--r-card); background: var(--panel); box-shadow: var(--lift); transition: background-color 0.2s; }
 .own-page:hover { background: color-mix(in oklab, var(--panel), var(--text) 7%); }
 .own-page > .icon:first-child { width: 26px; height: 26px; color: var(--accent); }
-.own-page span { flex: 1; } .own-page strong, .own-page small { display: block; line-height: 1.35; }
+.own-page > span:not(.chip) { flex: 1; } .own-page strong, .own-page small { display: block; line-height: 1.35; }
 .own-page small { color: var(--soft); font-size: 0.8125rem; }
 .servers .tools { margin-top: 24px; }
+.server-lists { margin-top: 34px; } .server-lists > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 10px; }
+.posts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); align-items: start; gap: 12px; margin-bottom: 18px; }
+.posts article { padding: 18px 20px; border-radius: var(--r-card); background: var(--panel); box-shadow: var(--lift); overflow-wrap: anywhere; }
+.posts .post-text { margin-bottom: 12px; font-size: 1.125rem; line-height: 1.45; white-space: pre-wrap; }
+.posts article > strong, .posts article > small { display: block; } .posts article > small { margin-top: 2px; color: var(--soft); font-size: 0.8125rem; }
+.posts .empty { grid-column: 1 / -1; }
 .server-list { display: grid; gap: 34px; margin-top: 26px; }
 .server-list ul { display: grid; gap: 10px; }
 .server { position: relative; display: flex; align-items: center; gap: 20px; padding: 18px 22px 18px 18px; border-radius: var(--r-card); background: var(--panel); transition: background-color 0.2s, translate 0.3s var(--spring); }

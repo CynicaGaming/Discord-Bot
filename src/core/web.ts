@@ -161,7 +161,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
 
   function login(url: URL, res: ServerResponse) {
     const state = randomBytes(24).toString('base64url');
-    const to = /^(\d+|me)$/.exec(url.searchParams.get('to') ?? '')?.[0] ?? '';
+    const to = /^(\d+|me|list\/\d+\/[a-z]+)$/.exec(url.searchParams.get('to') ?? '')?.[0] ?? '';
     const query = new URLSearchParams({
       client_id: client.application.id,
       response_type: 'code',
@@ -236,11 +236,14 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   }
 
   /** The gate in front of every server: may this user in, right now? */
-  async function requireAccess(guildId: string, userId: string): Promise<GuildMember> {
-    const guild = client.guilds.cache.get(guildId);
-    // Without this intent, Discord doesn't say when someone loses a role, so ask again every time.
+  async function memberOf(guildId: string, userId: string) {
+    // Without this intent, Discord doesn't say when someone leaves or loses a role, so ask again every time.
     const force = !client.options.intents.has(GatewayIntentBits.GuildMembers);
-    const member = await guild?.members.fetch({ user: userId, force }).catch(() => null);
+    return client.guilds.cache.get(guildId)?.members.fetch({ user: userId, force }).catch(() => null);
+  }
+
+  async function requireAccess(guildId: string, userId: string): Promise<GuildMember> {
+    const member = await memberOf(guildId, userId);
     // One answer for every case, so this can't be used to find out which servers have the bot.
     if (!member || !hasAccess(store, member)) {
       throw new HttpError(404, "That server doesn't have the bot, or you don't have access to its dashboard.");
@@ -285,6 +288,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     return {
       ...introduce(module),
       alwaysOn: module === dashboard,
+      list: module.list?.name,
       canPreview: !!module.messages,
       canTest: !!module.messages && !module.noTest,
       missing: missing.length ? spaced(missing) : null,
@@ -392,6 +396,18 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   /** What everyone's profile has: a page for each module that lets people set something for themselves. */
   const profile: Personal<any>[] = modules.flatMap((module) => module.personal ?? []);
 
+  /** Lists for every member of a server, whether or not they may open its dashboard. */
+  const listsOf = (guildId: string) => (client.guilds.cache.has(guildId) ? modules.filter((m) => m.list && store.get(guildId, m).enabled) : []);
+  async function readList(guildId: string, moduleId: string, params: URLSearchParams, session: Session) {
+    const module = listsOf(guildId).find((m) => m.id === moduleId);
+    const member = module && (await memberOf(guildId, session.user.id));
+    // One answer for every case, as for the dashboard.
+    if (!member) throw new HttpError(404, "That list is turned off, or you aren't in that server.");
+    const { id, name, icon } = member.guild;
+    const { name: title, read } = module.list!;
+    return { server: { id, name, icon }, name: title, ...read(store, member.guild, params.get('q')?.trim().slice(0, 100) ?? '', Math.max(0, Math.trunc(Number(params.get('skip')) || 0))) };
+  }
+
   /** Someone's profile. To the website it looks like one more server, called "me", with a module for each page. */
   async function handlePersonal([pageId, action, key]: string[], req: IncomingMessage, session: Session) {
     const { user } = session;
@@ -443,8 +459,10 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
           return [{ id, name, icon, hasBot, invite: invite(id), members, role: owner ? 'Owner' : 'Administrator', ...(member && (await sumUp(member))) }];
         }),
       );
-      return json(res, 200, { user: session.user, guilds: guilds.flat(), pages: profile.map(({ id, name }) => ({ id, name })) });
+      const lists = session.guilds.flatMap(({ id, name }) => listsOf(id).map((m) => ({ server: name, module: m.id, name: m.list!.name, path: `list/${id}/${m.id}` })));
+      return json(res, 200, { user: session.user, guilds: guilds.flat(), lists, pages: profile.map(({ id, name }) => ({ id, name })) });
     }
+    if (route === 'GET list') return json(res, 200, await readList(guildId, what, url.searchParams, session));
     if (root !== 'servers' || !guildId) throw new HttpError(404, 'Not found.');
 
     if (guildId === 'me') return json(res, 200, await handlePersonal([moduleId, action, key], req, session));

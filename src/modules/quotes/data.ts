@@ -1,0 +1,46 @@
+import type { Store } from '../../core/store.ts';
+
+/**
+ * Unlike in the logs, texts aren't encrypted here: every member may read them, and a new client secret would lose them all.
+ * A deleted quote stays without its words, so that its number isn't used again.
+ */
+export const tables = `
+  CREATE TABLE IF NOT EXISTS quote (
+    guild_id    TEXT NOT NULL,
+    number      INTEGER NOT NULL,
+    text        TEXT,
+    author_id   TEXT,
+    author_name TEXT NOT NULL,
+    by_id       TEXT NOT NULL,
+    by_name     TEXT NOT NULL,
+    at          INTEGER NOT NULL,
+    PRIMARY KEY (guild_id, number)
+  )`;
+
+/** Who said it. Someone who was only typed as a name has no id. */
+export type Author = { author_id: string | null; author_name: string };
+export type Quote = Author & { number: number; text: string; by_id: string; by_name: string; at: number };
+
+/** How many are read at once on the website. */
+const PAGE = 30;
+
+export const quotes = ({ db }: Store) => ({
+  add: (guildId: string, { text, author_id, author_name, by_id, by_name }: Omit<Quote, 'number' | 'at'>) =>
+    db
+      .prepare('INSERT INTO quote SELECT ?1, COALESCE(MAX(number), 0) + 1, ?2, ?3, ?4, ?5, ?6, ?7 FROM quote WHERE guild_id = ?1 RETURNING *')
+      .get(guildId, text, author_id, author_name, by_id, by_name, Date.now()) as unknown as Quote,
+  count: (guildId: string) => db.prepare('SELECT COUNT(*) AS n FROM quote WHERE guild_id = ? AND text IS NOT NULL').get(guildId)!.n as number,
+  get: (guildId: string, number: number) => db.prepare('SELECT * FROM quote WHERE guild_id = ? AND number = ? AND text IS NOT NULL').get(guildId, number) as unknown as Quote | undefined,
+  random: (guildId: string) => db.prepare('SELECT * FROM quote WHERE guild_id = ? AND text IS NOT NULL ORDER BY RANDOM() LIMIT 1').get(guildId) as unknown as Quote | undefined,
+  edit: (guildId: string, number: number, text: string, { author_id, author_name }: Author) =>
+    void db.prepare('UPDATE quote SET text = ?, author_id = ?, author_name = ? WHERE guild_id = ? AND number = ? AND text IS NOT NULL').run(text, author_id, author_name, guildId, number),
+  drop: (guildId: string, number: number) => void db.prepare("UPDATE quote SET text = NULL, author_id = NULL, author_name = '' WHERE guild_id = ? AND number = ?").run(guildId, number),
+  /** The newest first. With a search, those with it in their text or in the name of whoever said it. */
+  find(guildId: string, search: string, skip: number) {
+    const found = "FROM quote WHERE guild_id = ?1 AND text IS NOT NULL AND (?2 = '' OR instr(lower(text), lower(?2)) OR instr(lower(author_name), lower(?2)))";
+    return {
+      total: db.prepare(`SELECT COUNT(*) AS n ${found}`).get(guildId, search)!.n as number,
+      quotes: db.prepare(`SELECT * ${found} ORDER BY number DESC LIMIT ${PAGE} OFFSET ?3`).all(guildId, search, skip) as unknown as Quote[],
+    };
+  },
+});

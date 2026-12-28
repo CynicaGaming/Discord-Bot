@@ -9,7 +9,7 @@ import { segments } from './ui.js';
 export const sampleOf = (name) => ({
   user: `@${me?.user.name ?? 'You'}`, username: me?.user.name ?? 'You', 'user.account': 'you_123', 'user.id': me?.user.id, 'user.joined': 'February 10, 2025', 'user.created': 'June 1, 2020', 'user.level': '5', 'user.rank': '4', 'user.xp': '1,240',
   server: server?.name ?? 'your server', 'server.id': server?.id, 'server.boosts': '7', count: '1,204', level: '5', rank: '4', xp: '1,240', number: '0001', type: 'Support',
-  channel: '#general', 'channel.name': 'general', posting: 'banned', reacting: 'warned', action: 'timed out', length: '10 minutes', reason: 'Breaking the rules', title: 'Movie Night On Fridays', name: 'Tidepool', game: 'Celeste', link: 'https://example.com',
+  channel: '#general', 'channel.name': 'general', posting: 'banned', reacting: 'warned', action: 'timed out', length: '10 minutes', reason: 'Breaking the rules', title: 'Movie Night On Fridays', name: 'Tidepool', quote: 'I only meant to stay for one game.', author: '@Robin', authorname: 'Robin', game: 'Celeste', link: 'https://example.com',
   date: new Date().toLocaleDateString(undefined, { dateStyle: 'long' }), time: new Date().toLocaleTimeString(undefined, { timeStyle: 'short' }),
 }[name]);
 

@@ -52,7 +52,7 @@ export type Entry = {
 };
 
 /** Discord's codes as names, for a page that outlives the roles and channels. */
-const named = (guild: Guild, text: string) =>
+export const named = (guild: Guild, text: string) =>
   text.replace(/<(@&|@!?|#)(\d+)>/g, (_, kind: string, id: string) =>
     kind === '#' ? `#${guild.channels.cache.get(id)?.name ?? 'deleted-channel'}`
     : kind === '@&' ? `@${guild.roles.cache.get(id)?.name ?? 'Deleted Role'}`

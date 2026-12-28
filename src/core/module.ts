@@ -7,6 +7,7 @@ import type {
   Guild,
   GuildMember,
   MessageComponentInteraction,
+  MessageContextMenuCommandInteraction,
   MessageCreateOptions,
   ModalSubmitInteraction,
   PermissionsString,
@@ -133,7 +134,7 @@ export interface Look {
   /** Something it might post, for the front page. <@0> is whoever is looking. */
   sample?: {
     content?: string;
-    embed?: { title?: string; description: string; color: number; fields?: { name: string; value: string }[] };
+    embed?: { title?: string; description: string; color: number; footer?: { text: string }; fields?: { name: string; value: string }[] };
     /** style: Discord's number for the color. */
     buttons?: { label: string; style: number }[];
     reactions?: string[];
@@ -162,6 +163,8 @@ export interface Module<S extends Fields> {
     run(interaction: ChatInputCommandInteraction<'cached'>, context: Context<S>): Promise<unknown>;
     autocomplete?(interaction: AutocompleteInteraction<'cached'>, context: Context<S>): Promise<unknown>;
   }[];
+  /** Entries in the menu of every message, under Apps. A command can't know which message someone replies to, and these can. */
+  messageMenu?: { name: string; run(interaction: MessageContextMenuCommandInteraction<'cached'>, context: Context<S>): Promise<unknown> }[];
   /**
    * Handles the module's buttons, menus and forms. Their custom ids start with "<module id>:", and args is the rest,
    * split at each ":". In a private message they start with "<module id>@<server id>:" instead.
@@ -205,6 +208,11 @@ export interface Module<S extends Fields> {
     /** Whom the example is about, for modules that know more about a member than the name: someone with a long name, or someone new. */
     as?: 'long' | 'new',
   ): Promise<{ label: string; channel: string | null; message: MessageCreateOptions; reactions?: string[] }[]>;
+  /** Something that every member of a server can read on the website, such as its quotes. The newest first, a page at a time. */
+  list?: {
+    name: string;
+    read(store: Store, guild: Guild, search: string, skip: number): { total: number; entries: { title: string; text: string; name: string; note: string; at: number }[] };
+  };
   /** What people set for themselves, in their profile. Reached with store.get(personOf(userId), page). */
   personal?: Personal<any>;
   /** Runs every few seconds, for work that has to survive a restart. */
