@@ -46,10 +46,10 @@ function build(settings: AnnouncementSettings, event: Event, user: User, guild: 
 /** The join message, with its card. */
 async function greeting({ settings, store }: Desk, { user, guild }: GuildMember) {
   const message = build(settings, 'join', user, guild);
-  message.allowedMentions = { users: settings.ping ? [user.id] : [] };
+  message.allowedMentions = { users: [user.id] };
   const embed = message.embeds?.[0] as EmbedBuilder | undefined;
-  // Mentions inside an embed notify nobody, so the ping goes above it.
-  if (embed && settings.ping) message.content = `${user}`;
+  // A tag inside an embed notifies nobody, so it also goes above it.
+  if (embed && settings.joinText.includes('{user}')) message.content = `${user}`;
   if (settings.card) {
     const names = { ...values(user, guild), user: user.displayName };
     const png = await drawCard({

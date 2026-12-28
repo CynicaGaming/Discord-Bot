@@ -20,8 +20,11 @@ test('welcome only notifies the new member, and a refused private message is ign
   const [message] = guild.channels.cache.get('21').sent;
   assert.equal(message.content, '@everyone hi <@102>');
   assert.deepEqual(message.allowedMentions, { users: ['102'] });
-  await run('welcome', 'guildMemberAdd', { channel: '21', ping: false }, store, members[102]);
-  assert.deepEqual(guild.channels.cache.get('21').sent[1].allowedMentions, { users: [] });
+  const embed = async (joinText: string) => {
+    await run('welcome', 'guildMemberAdd', { channel: '21', joinType: 'embed', joinText }, store, members[102]);
+    return guild.channels.cache.get('21').sent.at(-1).content;
+  };
+  assert.deepEqual([await embed('Hi {user}'), await embed('Hi {username}')], ['<@102>', undefined], 'a tag in an embed only notifies from above it');
 });
 
 test('preview shows every message, and Send Test posts them', async () => {
@@ -108,7 +111,10 @@ test('Welcome Messages become Announcements, with what they said', () => {
     return now;
   };
   const first = read({ channel: '9', message: 'Hi', ping: false });
-  assert.deepEqual([first.channel, first.join, first.joinText, first.joinType, first.ping, first.card, first.leave, first.kick], ['9', true, 'Hi', 'plain', false, false, false, false]);
+  assert.deepEqual([first.channel, first.join, first.joinText, first.joinType, first.ping, first.card, first.leave, first.kick], ['9', true, 'Hi', 'plain', undefined, false, false, false]);
+  assert.equal(read({ channel: '9', ping: false }).joinText, 'Welcome to {server}, {username}!', 'whoever was not notified still is not');
+  assert.equal(read({ join: true, joinText: 'Yo {user}', ping: false }).joinText, 'Yo {username}');
+  assert.equal(read({ join: true, joinText: 'Yo {user}', ping: true }).joinText, 'Yo {user}');
   const last = read({ channel: '9', message: 'Hi', embed: true, embedTitle: 'T', embedColor: '#123456', dm: true, dmMessage: 'psst', goodbye: true, goodbyeChannel: '8', goodbyeMessage: 'Bye' });
   assert.deepEqual([last.joinType, last.joinTitle, last.joinColor, last.joinThumbnail, last.dmMessage, last.leave, last.leaveText], ['embed', 'T', '#123456', '', 'psst', true, 'Bye']);
   assert.equal(read({ ...last, join: false }).join, false, 'only once');

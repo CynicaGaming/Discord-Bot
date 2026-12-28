@@ -8,7 +8,7 @@ export const EVENTS = { join: 'Join', leave: 'Leave', kick: 'Kick', ban: 'Ban' }
 export type Event = keyof typeof EVENTS;
 
 const Server = common('server', 'count');
-const joined = { User: common('user', 'username'), Server };
+const joined = { User: { user: { label: 'Mention', help: 'Tags the new member, which notifies them.' }, ...common('username') }, Server };
 // Someone who is gone can't be mentioned: many would see a number instead of the name. Titles and pictures can't hold a mention either.
 const plain = { User: common('username'), Server };
 const punished = {
@@ -52,7 +52,6 @@ export const settings = {
   ban: { type: 'toggle', label: 'Ban Message', default: false },
 
   ...message('join', 'Welcome to {server}, {user}!', '#8fdcb0', joined, plain),
-  ping: { type: 'toggle', label: 'Notify The New Member', default: true },
   card: { type: 'toggle', header: true, label: 'Add An Image Card', section: 'Image Card', default: false },
   cardTitle: { type: 'text', label: 'Title', default: 'Welcome, {username}!', maxLength: 100, placeholders: plain, showIf: 'card' },
   cardSubtitle: { type: 'text', label: 'Subtitle', default: 'Member {count} of {server}', maxLength: 100, placeholders: plain, optional: true, showIf: 'card' },
@@ -69,8 +68,14 @@ export const settings = {
 
 export type AnnouncementSettings = Values<typeof settings>;
 
+/** Notifying the new member used to be a switch. With it off, their name stays but not the tag, so nobody is notified who wasn't before. */
+export function upgrade({ ping, ...saved }: Settings): Settings {
+  const now = fromWelcome(saved);
+  return ping === false ? { ...now, joinText: String(now.joinText ?? settings.joinText.default).replaceAll('{user}', '{username}') } : now;
+}
+
 /** This used to be Welcome Messages, with a goodbye that could go to a channel of its own. */
-export function upgrade(saved: Settings): Settings {
+function fromWelcome(saved: Settings): Settings {
   if ('join' in saved) return saved;
   const { message, embed, embedTitle, embedColor, goodbye, goodbyeChannel, goodbyeMessage, ...same } = saved;
   return {
