@@ -29,8 +29,8 @@ const drawFields = (fields, names) =>
   fields?.length > 0 &&
   h('dl', {}, fields.map((f) => h('div', {}, h('dt', {}, f.name), h('dd', {}, ...format(f.value, names)))));
 
-// Discord's numbers for button styles. 0 is a menu.
-const styles = ['menu', 'blue', 'gray', 'green', 'red'];
+// Discord's numbers for button styles. 0 is a menu, and the last one is a link.
+const styles = ['menu', 'blue', 'gray', 'green', 'red', 'gray'];
 
 const drawButtons = (buttons) =>
   h(

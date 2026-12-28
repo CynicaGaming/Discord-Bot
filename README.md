@@ -23,10 +23,11 @@ The image is `ghcr.io/cynicagaming/discord-bot:latest`. It needs:
 | `DISCORD_TOKEN` | The bot's token |
 | `DISCORD_CLIENT_SECRET` | The client secret, for logging in to the website |
 | `PUBLIC_URL` | The website's address, such as `https://bot.example.com` |
+| `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`, `YOUTUBE_API_KEY` | Optional, for [Social Alerts](#keys-for-social-alerts) |
 | `/data` | A folder or volume, writable by user id 1000. It holds every server's settings |
 | Port 8080 | The website. Only the tunnel needs to reach it |
 
-Without the last two variables the bot runs, but nobody can change settings.
+Without `DISCORD_CLIENT_SECRET` and `PUBLIC_URL` the bot runs, but nobody can change settings.
 
 To try it on a home network without a tunnel, set `PUBLIC_URL` to the host's address and published port, such as
 `http://10.0.0.10:8090`, and add the same address with `/callback` as a redirect. It only works at home, and isn't encrypted.
@@ -49,6 +50,23 @@ If any of that fails, the last good version runs instead and the log says `UPDAT
 Anything on `main` runs on the NAS, so only give push access to people you trust with it.
 
 Each push also publishes a new image. Pull it only when `Dockerfile` or `start.sh` changes, or to get a newer Node.
+
+## Keys for Social Alerts
+
+The bot asks Twitch, Kick and YouTube who is live and what is new. Each wants to know who is asking, so each needs a free key of
+your own. One set serves every server the bot is in, and a website without a key is left alone. Add them to the container's
+variables and restart it.
+
+- **Twitch:** at https://dev.twitch.tv/console/apps choose **Register Your Application**. Your account needs two-factor
+  authentication. The redirect URL isn't used, so `http://localhost` will do. Then **Manage** shows the client ID, and **New Secret** the secret.
+- **Kick:** at https://kick.com/settings/developer create an app, also with two-factor authentication and an unused redirect URL.
+  It then shows the client ID and secret.
+- **YouTube:** at https://console.cloud.google.com create a project, enable **YouTube Data API v3** in its API library, then create an
+  **API key** under **Credentials**. Restrict the key to that API.
+
+Twitch and Kick are asked every minute. YouTube allows 10,000 questions a day, so it is asked every 2 minutes for up to 11 channels,
+and less often with more: every 18 minutes for 100. There are no alerts for Reddit, which ended its feeds in November 2026 and closes
+its public API in March 2027.
 
 ## Work on it
 

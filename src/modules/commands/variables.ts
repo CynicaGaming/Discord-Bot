@@ -1,10 +1,8 @@
 import { randomInt } from 'node:crypto';
 import { ChannelType, type Guild, type GuildMember } from 'discord.js';
+import { harmless } from '../../core/fill.ts';
 
 export type Variables = Map<string, string>;
-
-/** Stops text that a member typed from pinging a role or everyone, whatever the command itself may ping. */
-export const harmless = (text: string) => text.replace(/@(everyone|here)/g, '@\u200b$1').replace(/<@&/g, '<@\u200b&');
 
 /** Discord shows these in each reader's own language and time zone. */
 const date = (ms: number | null) => (ms ? `<t:${Math.floor(ms / 1000)}:D>` : '');

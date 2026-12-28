@@ -339,7 +339,7 @@ export function entryTitle(field, item, index, server) {
   const { options, type } = field.fields[titleKey];
   const given = type === 'roles' ? title.map((id) => server.roles.find((r) => r.id === id)?.name ?? 'Deleted Role').join(', ')
     : options ? options.find((o) => o.value === title)?.label
-    : title && `${prefix}${String(title).slice(0, 80)}`;
+    : title && `${prefix}${String(title).replace(/^https?:\/\/(www\.)?/, '').slice(0, 80)}`;
   return given || `${field.item} ${index + 1}`;
 }
 

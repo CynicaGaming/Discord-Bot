@@ -42,8 +42,10 @@ test('preview shows every message, and Send Test posts them', async () => {
   assert.deepEqual([await inTab('General'), await inTab('Join'), await inTab('Kick')], [['Join Message', 'Private Message', 'Ban Message'], ['Join Message', 'Private Message'], ['Kick Message (Off)']], 'a tab shows its own message, on or off');
   assert.equal(guild.channels.cache.get('21').sent.length, 0);
   await call(admin, 'PUT', 'servers/1/modules/welcome', { enabled: true, settings: { ...settings, dm: false } });
-  assert.equal((await call(admin, 'POST', 'servers/1/modules/welcome/test')).status, 200);
+  assert.equal((await call(admin, 'POST', 'servers/1/modules/welcome/test', {})).status, 200);
   assert.equal(guild.channels.cache.get('21').sent.length, 2);
+  await call(admin, 'POST', 'servers/1/modules/welcome/test', { tab: 'Join' });
+  assert.equal(guild.channels.cache.get('21').sent.length, 3, 'in a tab, only the message of that tab is sent');
 });
 
 test('uploads must be a PNG of the exact size, and unused ones are deleted', async () => {

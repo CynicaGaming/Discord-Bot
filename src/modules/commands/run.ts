@@ -14,13 +14,13 @@ import {
   type MessageMentionOptions,
   type RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from 'discord.js';
-import { isLink } from '../../core/fill.ts';
+import { harmless, isLink } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { placeOf } from '../../core/messages.ts';
 import { roleProblem } from '../../core/roles.ts';
 import type { Store } from '../../core/store.ts';
 import type { Command, CommandSettings, Input } from './settings.ts';
-import { addMember, baseVariables, harmless, render, roleNamed, type Variables } from './variables.ts';
+import { addMember, baseVariables, render, roleNamed, type Variables } from './variables.ts';
 
 const TYPES = {
   text: ApplicationCommandOptionType.String,

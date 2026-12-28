@@ -6,6 +6,11 @@ RUN apk add --no-cache font-noto font-noto-cjk font-noto-emoji font-noto-arabic 
 ENV DISCORD_TOKEN= \
     DISCORD_CLIENT_SECRET= \
     PUBLIC_URL= \
+    TWITCH_CLIENT_ID= \
+    TWITCH_CLIENT_SECRET= \
+    KICK_CLIENT_ID= \
+    KICK_CLIENT_SECRET= \
+    YOUTUBE_API_KEY= \
     NODE_ENV=production \
     DATABASE_PATH=/data/bot.db \
     UPDATE_URL=https://github.com/CynicaGaming/Discord-Bot/archive/refs/heads/main.tar.gz

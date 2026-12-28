@@ -333,6 +333,9 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     });
   }
 
+  /** What is open on the website: the position of a list entry, and the tab. */
+  const view = ({ focus, tab }: Record<string, unknown>) => [Number.isInteger(focus) ? (focus as number) : undefined, typeof tab === 'string' ? tab : undefined] as const;
+
   /** The website crops and converts uploads itself, so anything but a PNG of the exact size was tampered with. */
   function checkPng(png: Buffer, field: Extract<Field, { type: 'image' }>) {
     const signature = '89504e470d0a1a0a0000000d49484452';
@@ -424,13 +427,14 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       return json(res, 200, { ...describeModule(module, member), warning });
     }
     if (req.method === 'POST' && action === 'preview' && module.messages) {
-      const { settings: draft, focus, tab } = await readJson(req);
+      const { settings: draft, ...shown } = await readJson(req);
       const settings = readSettings(module, draft, { member, before, store, enabled: false, isTaken });
-      const messages = await module.messages({ settings, store }, member, Number.isInteger(focus) ? (focus as number) : undefined, typeof tab === 'string' ? tab : undefined);
+      const messages = await module.messages({ settings, store }, member, ...view(shown));
       return json(res, 200, messages.map(describeMessage));
     }
     if (req.method === 'POST' && action === 'test' && module.messages && !module.noTest) {
-      const messages = await module.messages({ settings: before.settings, store }, member);
+      // The same ones as in the preview.
+      const messages = await module.messages({ settings: before.settings, store }, member, ...view(await readJson(req)));
       for (const { label, channel, message } of messages) {
         await deliver(member.guild, member.user, channel, message).catch(() => {
           throw new FormError(`Discord didn't accept the ${label} message. Check the bot's permissions${channel === null ? ' and your privacy settings' : ''}.`);

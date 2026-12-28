@@ -456,7 +456,7 @@ button.color { display: flex; align-items: center; gap: 0.625rem; min-height: 44
 
 /* Lists of panels, rules and the like */
 .row.list > h3 { font-size: 1rem; font-weight: 600; }
-.items { display: grid; gap: 0.625rem; justify-items: start; }
+.items { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; justify-items: start; }
 .item { position: relative; width: 100%; border-radius: 16px; background: var(--raised); }
 .item .item { background: color-mix(in oklab, var(--raised), var(--text) 5%); }
 .item summary { display: flex; align-items: center; min-height: 54px; padding: 0 3.5rem 0 1rem; border-radius: 16px; cursor: pointer; list-style: none; }

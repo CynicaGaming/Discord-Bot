@@ -260,7 +260,7 @@ function serverPage(moduleId) {
   async function sendTest() {
     testButton.disabled = true;
     try {
-      await api(`servers/${server.id}/modules/${module.id}/test`, 'POST');
+      await api(`servers/${server.id}/modules/${module.id}/test`, 'POST', { focus: context.focus, tab: context.tab });
       say('Test Sent');
     } catch (error) {
       say(error.message, true);
