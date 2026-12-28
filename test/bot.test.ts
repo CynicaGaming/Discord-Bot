@@ -169,6 +169,7 @@ test('module ids, command names and showIf keys are sound', () => {
           if (typeof showIf === 'string') assert.equal(fields[showIf]?.type, 'toggle');
           else assert.equal(('parent' in showIf ? parent[showIf.parent] : fields[showIf.field])?.type, typeof showIf.is[0] === 'boolean' ? 'toggle' : 'choice');
         }
+        if (field.partOf) assert.ok(field.partOf in fields);
         if (field.type === 'list') check(field.fields, fields);
       }
     };
@@ -198,6 +199,7 @@ test('files are packed, and not sent again while they stay the same', async () =
   assert.match(await first.text(), /--accent/);
   const again = await realFetch(`${base}/style.css`, { headers: { 'if-none-match': `W/${first.headers.get('etag')}` } });
   assert.equal(again.status, 304);
+  assert.equal((await realFetch(`${base}/icon.svg`)).headers.get('content-type'), 'image/svg+xml');
   assert.equal((await realFetch(`${base}/sans.woff2`)).headers.get('content-encoding'), null);
 });
 

@@ -1,0 +1,334 @@
+// The settings of a module, or of one entry in a list. Lists open as a page of their own, so nothing nests on screen.
+import { drawCard } from './card.js';
+import { colorButton } from './color.js';
+import { curveEditor } from './curve.js';
+import { ask as askBot, loadEmoji, me, newItem, server } from './data.js';
+import { h, words } from './dom.js';
+import { editor } from './editor.js';
+import { emojiMark, icon } from './icons.js';
+import { enter, exit, glide, isQuiet, SPRING } from './motion.js';
+import { sortable } from './sort.js';
+import { ask, contextMenu, openMenu, say, segments, toggle, toneButton } from './ui.js';
+
+let count = 0;
+
+/** What an entry is called: what its title field says, or its number. */
+export function entryTitle(field, item, index) {
+  const { titleKey, prefix = '' } = field;
+  const title = item[titleKey];
+  const { options, type } = field.fields[titleKey];
+  const given = type === 'roles' ? title.map((id) => server.roles.find((r) => r.id === id)?.name ?? 'Deleted Role').join(', ')
+    : options ? options.find((o) => o.value === title)?.label
+    : title && `${prefix}${String(title).replace(/^https?:\/\/(www\.)?/, '').slice(0, 80)}`;
+  return given || `${field.item} ${index + 1}`;
+}
+/** A few words about an entry, so it needn't be opened to know what it does. */
+function about(field, item) {
+  const parts = [];
+  for (const [key, f] of Object.entries(field.fields)) {
+    if (key === field.titleKey || f.entry || f.partOf) continue;
+    const value = item[key];
+    if (f.type === 'choice') parts.push(f.options.find((o) => o.value === value)?.label);
+    else if (f.type === 'channel' && value) parts.push(`#${server.channels.find((c) => c.id === value)?.name ?? 'deleted'}`);
+    else if (f.type === 'list' && value.length) parts.push(`${value.length} ${value.length === 1 ? f.item : f.label}`);
+    else if (f.type === 'text' && value && !f.showIf) parts.push(value);
+    if (parts.filter(Boolean).length === 2) break;
+  }
+  return parts.filter(Boolean).join(' · ');
+}
+
+/** context: { path, changed, module, isDirty }. Returns [{ tab, element }]. */
+export function drawForm(fields, values, context, parent = {}) {
+  const rows = [];
+  const isShown = ({ showIf }) => !showIf || [showIf].flat().some(holds);
+  const holds = (c) => (typeof c === 'string' ? values[c] && isShown(fields[c]) : c.is.includes('parent' in c ? parent[c.parent] : values[c.field]));
+  function update(isFirst) {
+    for (const { field, row } of rows) {
+      if (field.relabel) row.querySelector('label, .label').textContent = field.relabel.is.includes(parent[field.relabel.parent]) ? field.relabel.label : field.label;
+      const show = isShown(field);
+      if (row.hidden === !show) continue;
+      row.hidden = !show;
+      if (show && !isFirst) enter(row, { y: -14, kind: 'slide' });
+    }
+    for (const { element, body } of sections) body.hidden = ![...body.querySelectorAll('.row')].some((row) => !row.hidden && !row.parentElement.closest('[hidden]:not(.body)'));
+  }
+  const sections = [];
+  let tab;
+  for (const [key, field] of Object.entries(fields)) {
+    tab = field.tab ?? tab;
+    if (field.entry || field.partOf) continue;
+    const set = (value) => {
+      values[key] = value;
+      update();
+      // The numbers under the curve follow the other settings.
+      if (field.type !== 'curve') for (const { row } of rows) row.querySelector('.curve-box')?.refresh();
+      if (/^card(Color|Accent)$/.test(key)) for (const { row } of rows) row.querySelector('.card-styles')?.paint();
+      context.changed();
+    };
+    if (field.section || !sections.length) {
+      const body = h('div', { className: 'body' });
+      const head = field.header
+        ? h('label', { className: 'section-head flip', 'data-setting': key }, h('h2', {}, field.section ?? field.label), toggle({ checked: values[key], label: field.section ?? field.label, onchange: set }))
+        : field.section && h('div', { className: 'section-head' }, h('h2', {}, field.section));
+      sections.push({ tab, body, element: h('section', { className: 'group' }, head, body) });
+      if (field.header) {
+        if (field.help) head.after(h('p', { className: 'section-help' }, words(field.help)));
+        continue;
+      }
+    }
+    const row = drawField(key, field, values[key], set, context, values);
+    row.dataset.setting = key;
+    if (field.half) row.classList.add(field.type === 'toggle' ? 'side-by-side' : 'half');
+    rows.push({ field, row });
+    sections.at(-1).body.append(row);
+  }
+  update(true);
+  return sections;
+}
+
+function drawField(key, field, value, set, context, values) {
+  const id = `f${++count}`;
+  const help = field.help && h('p', { className: 'help', id: `${id}-help` }, words(field.help));
+  const describe = help ? { 'aria-describedby': `${id}-help` } : {};
+  const name = h('label', { htmlFor: id }, field.label);
+  const heading = h('span', { className: 'label', id: `${id}-label` }, field.label);
+  const inline = (label, control) => h('div', { className: 'row inline' }, h('div', { className: 'words' }, label, help), control);
+  const block = (label, ...control) => h('div', { className: 'row' }, h('div', { className: 'words' }, label, help), ...control);
+
+  /** A few short ones stand side by side, the rest open in a menu. */
+  const choice = () => {
+    const letters = field.options.reduce((sum, o) => sum + o.label.length, 0);
+    if (field.options.length <= 4 && letters <= 30) return inline(heading, segments({ options: field.options, value, label: field.label, onchange: set }));
+    return block(heading, picker({ id, field, set, get: () => values[key], options: field.options }));
+  };
+  switch (field.type) {
+    case 'toggle':
+      return h('label', { className: 'row inline tappable' }, h('div', { className: 'words' }, h('span', { className: 'label' }, field.label), help), toggle({ checked: value, id, label: field.label, onchange: set }));
+    case 'number':
+      return inline(name, stepper(id, field, value, set, describe));
+    case 'color':
+      return inline(name, colorButton({ id, label: field.label, value, usual: field.default, set }));
+    case 'curve':
+      return block(heading, curveEditor(values, () => set(values[key])));
+    case 'choice': {
+      if (!field.cards) return choice();
+      const cards = field.options.map(({ value: style, label }) => h('label', {}, h('input', { type: 'radio', name: id, checked: value === style, onchange: () => (move(cards.find((c) => c.dataset.style === style)), set(style)) }), h('span', { className: 'card-face' }), h('span', {}, label)));
+      field.options.forEach((o, i) => (cards[i].dataset.style = o.value));
+      const box = h('div', { className: 'card-styles', role: 'radiogroup', 'aria-label': field.label });
+      const move = glide(box, 'thumb ring');
+      box.append(...cards);
+      box.paint = () => cards.forEach((c, i) => c.children[1].replaceChildren(drawCard({ style: field.options[i].value, ground: values.cardColor, accent: values.cardAccent, name: me.user.name, level: 27, rank: 4, part: 0.6 }, true)));
+      box.paint();
+      queueMicrotask(() => move(cards.find((c) => c.dataset.style === values[key])));
+      return block(heading, box);
+    }
+    case 'text': {
+      const isRich = field.multiline || field.placeholders || field.mentions;
+      const input = isRich ? editor({ id, field, value, set, values, describe }) : h('input', { id, type: 'text', value, maxLength: field.maxLength, autocomplete: 'off', ...describe, oninput: (e) => set(e.target.value) });
+      return block(name, input);
+    }
+    case 'emoji':
+      return inline(heading, picker({ id, field, set, get: () => values[key], options: loadEmoji, emoji: true, empty: '', tool: toneButton, title: 'Pick An Emoji' }));
+    case 'channel':
+      return block(heading, picker({ id, field, set, get: () => values[key], empty: null, none: field.category ? 'Pick A Category' : 'Pick A Channel', options: field.category ? server.categories.map((c) => ({ value: c.id, label: c.name, icon: 'folder' })) : channels() }));
+    case 'channels':
+      return block(heading, tokens({ id, field, get: () => values[key], set, options: channels(field.voice), what: 'Channels' }));
+    case 'roles':
+      // Only roles the bot hands out have to be harmless and within reach. One above this admin may stay if it's already there.
+      return block(heading, tokens({ id, field, get: () => values[key], set, options: server.roles.map((r) => ({ value: r.id, label: r.name, color: r.color, problem: field.give && !(r.problem === 'Above Your Role' && value.includes(r.id)) ? r.problem : null })), what: 'Roles' }));
+    case 'members': {
+      const toOption = ({ id, name, detail }) => ({ value: id, label: name, detail, icon: 'user' });
+      const find = async (query) => (await askBot(`members?${new URLSearchParams(query)}`)).map(toOption);
+      return block(heading, tokens({ id, field, get: () => values[key], set, options: [], find: (text) => find({ q: text }), names: (ids) => find({ ids: ids.join(',') }), what: 'Members' }));
+    }
+    case 'button':
+      return inline(heading, h('button', { type: 'button', id, className: 'button plain', onclick: (e) => {
+        const button = e.currentTarget;
+        if (context.isDirty()) return say('Save Or Reset First', { detail: 'This uses the settings that are saved.', bad: true });
+        ask({ title: field.button, text: field.confirm, yes: field.button, sign: 'check', bad: false, onyes: async () => {
+          button.disabled = true;
+          try {
+            say(field.button, { detail: (await askBot(`modules/${context.module.id}/run/${key}`, 'POST')).done });
+          } catch (error) {
+            say("That Didn't Work", { detail: error.message, bad: true });
+          }
+          button.disabled = false;
+        } });
+      } }, field.button));
+    case 'image':
+      return block(heading, imagePicker(key, field, value, set, context.module));
+    case 'list':
+      return h('div', { className: 'row list' }, field.label !== field.section && heading, help, entries(key, field, value, set, context));
+  }
+}
+const channels = (withVoice) => [
+  ...server.channels.map((c) => ({ value: c.id, label: c.name, icon: 'hash', group: c.category })),
+  ...(withVoice ? server.voiceChannels.map((c) => ({ value: c.id, label: c.name, icon: 'volume', group: 'Voice' })) : []),
+];
+
+/** Uploads a picture, cut to size. The bot keeps it, so after a while only the preview shows it. */
+function imagePicker(key, field, value, set, module) {
+  let shown = null;
+  const input = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => upload(input.files[0]) });
+  const box = h('div', { className: 'upload', ondragover: (e) => (e.preventDefault(), box.classList.add('over')), ondragleave: () => box.classList.remove('over'), ondrop: (e) => (e.preventDefault(), box.classList.remove('over'), upload(e.dataTransfer.files[0])) });
+  const size = `Cropped to ${field.width} × ${field.height}`;
+  function draw(note) {
+    box.replaceChildren(input, h('button', { type: 'button', className: 'drop', disabled: !!note, onclick: () => ((input.value = ''), input.click()) },
+      shown ? h('img', { src: shown, alt: '' }) : icon(value ? 'check' : 'image'), h('span', {}, h('strong', {}, note ?? (value ? 'Replace Image' : 'Upload Image')), h('small', {}, value ? 'There is one. The preview shows how it looks.' : `${size}. Drop one here, or press to pick.`))),
+      value && !note && h('button', { type: 'button', className: 'icon-button', 'aria-label': `Remove ${field.label}`, 'data-tip': 'Remove', onclick: () => ((value = shown = null), set(value), draw()) }, icon('trash')) || '');
+  }
+  async function upload(file) {
+    if (!file) return;
+    draw('Uploading…');
+    try {
+      const png = await crop(file, field.width, field.height);
+      ({ value } = await askBot(`modules/${module.id}/images/${key}`, 'POST', png));
+      shown = URL.createObjectURL(png);
+      set(value);
+      draw();
+      enter(box.querySelector('img'), { scale: 0.9, kind: 'pop' });
+    } catch (error) {
+      draw();
+      say("Couldn't Upload That", { detail: error.status !== undefined ? error.message : "That file isn't an image this browser can open.", bad: true });
+    }
+  }
+  draw();
+  return box;
+}
+/** Fills the wanted size from the middle of the picture. Redrawing also drops location data from photos. */
+async function crop(file, width, height) {
+  const image = await createImageBitmap(file);
+  const canvas = h('canvas', { width, height });
+  const scale = Math.max(width / image.width, height / image.height);
+  const [w, tall] = [image.width * scale, image.height * scale];
+  canvas.getContext('2d').drawImage(image, (width - w) / 2, (height - tall) / 2, w, tall);
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+}
+
+function stepper(id, field, value, set, describe) {
+  const input = h('input', { id, type: 'number', inputMode: 'numeric', min: field.min, max: field.max, value, ...describe, oninput: () => set(input.valueAsNumber) });
+  const by = (n) => {
+    input.valueAsNumber = Math.min(field.max ?? Infinity, Math.max(field.min ?? 0, (input.valueAsNumber || 0) + n));
+    set(input.valueAsNumber);
+    if (!isQuiet()) input.animate([{ transform: `translateY(${n > 0 ? 8 : -8}px)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: SPRING.pop[0] });
+  };
+  return h('span', { className: 'stepper' },
+    h('button', { type: 'button', 'aria-label': `Less, ${field.label}`, onclick: () => by(-1) }, icon('minus')), input, field.unit && h('span', { className: 'unit' }, field.unit),
+    h('button', { type: 'button', 'aria-label': `More, ${field.label}`, onclick: () => by(1) }, icon('plus')));
+}
+
+/** A button that shows what is picked and opens the menu. empty: what is saved for none, where none is allowed. */
+function picker({ id, field, get, set, options, none, empty, emoji, tool, title = field.label }) {
+  const menu = () => {
+    if (empty === undefined || !get()) return options;
+    const nothing = { value: empty, label: 'None', icon: 'close' };
+    return typeof options === 'function' ? async () => [nothing, ...(await options())] : [nothing, ...options];
+  };
+  const button = h('button', { type: 'button', id, className: `pick${emoji ? ' pick-emoji' : ''}`, 'aria-haspopup': 'listbox', 'aria-labelledby': `${id}-label ${id}`, onclick: () => openMenu({ anchor: button, title, options: menu(), selected: [get()], tool, onpick: (v) => (set(v), draw(true)) }) });
+  function draw(isNew) {
+    const value = get();
+    const option = emoji ? value && { label: '', emoji: value } : options.find((o) => o.value === value) ?? (value && { label: 'Deleted' });
+    const shown = h('span', { className: option ? '' : 'none' }, option?.icon && icon(option.icon), option?.emoji && emojiMark(option.emoji), option?.label ?? none ?? 'Pick One');
+    button.replaceChildren(shown, icon('down'));
+    if (isNew) enter(shown, { y: 10, kind: 'pop' });
+  }
+  draw();
+  return button;
+}
+
+/** What is picked as tokens, and one button to change it. find and names ask the bot, where there are too many to have here. */
+function tokens({ id, field, get, set, options, find, names, what }) {
+  const box = h('div', { className: 'tokens' });
+  const known = new Map(options.map((o) => [o.value, o]));
+  const learn = (found) => found.forEach((o) => known.set(o.value, o));
+  function draw(before = get()) {
+    const picked = get().map((v) => known.get(v) ?? { value: v, label: names ? '…' : 'Deleted' });
+    box.replaceChildren(
+      ...picked.map((o) => {
+        const dot = o.color !== undefined && h('span', { className: 'dot' });
+        if (dot && o.color !== '#000000') dot.style.background = o.color;
+        const token = h('span', { className: 'token' }, o.icon ? icon(o.icon) : dot, h('span', {}, o.label), h('button', { type: 'button', 'aria-label': `Remove ${o.label}`, onclick: () => exit(token, { scale: 0.7 }).then(() => (set(get().filter((v) => v !== o.value)), draw())) }, icon('close')));
+        if (!before.includes(o.value)) enter(token, { x: -12, scale: 0.8, kind: 'pop' });
+        return token;
+      }),
+      button,
+    );
+    button.lastChild.textContent = picked.length ? 'Edit' : `Add ${what}`;
+  }
+  const button = h('button', { type: 'button', id, className: 'add', 'aria-haspopup': 'listbox', 'aria-label': `${field.label}, Edit`, onclick: () => openMenu({ anchor: button, title: field.label, options: find ? get().map((v) => known.get(v)).filter(Boolean) : options, find, onfound: learn, selected: get(), multiple: true, onpick: (next) => { const before = get(); set(next); draw(before); } }) }, icon('plus'), h('span', {}));
+  draw();
+  if (names && get().length) names(get()).then((found) => (learn(found), draw()), () => {});
+  return box;
+}
+
+/** A copy of an entry is a new one, and so is everything in it. The bot gives them ids when they are saved. */
+function twinOf(item) {
+  const twin = structuredClone(item);
+  const strip = (entry) => (delete entry.id, Object.values(entry).forEach((v) => Array.isArray(v) && v.forEach((e) => e && typeof e === 'object' && !Array.isArray(e) && strip(e))));
+  strip(twin);
+  return twin;
+}
+
+const ENTRY = 72;
+/** Entries as rows. Each opens a page, can be switched, and is moved by its grip or the arrow keys. */
+function entries(key, field, items, set, context) {
+  const switchKey = Object.keys(field.fields).find((k) => field.fields[k].entry);
+  const box = h('div', { className: 'entries' });
+  const path = (i) => `${context.path}/${key}/${i}`;
+  function change(next) {
+    items = next;
+    set(items);
+    draw();
+  }
+  function move(from, to) {
+    const next = [...items];
+    next.splice(to, 0, ...next.splice(from, 1));
+    change(next);
+  }
+  const undo = (before, what) => say(what, { action: ['Undo', () => change(before)] });
+  function remove(i, row) {
+    const title = entryTitle(field, items[i], i);
+    exit(row, { x: -60 }).then(() => {
+      const before = items;
+      change(items.filter((_, n) => n !== i));
+      rowsIn().slice(i).forEach((below) => enter(below, { y: ENTRY, fade: false }));
+      undo(before, `${title} Removed`);
+    });
+  }
+  function copy(i) {
+    const before = items;
+    const twin = twinOf(items[i]);
+    if (typeof twin[field.titleKey] === 'string' && field.fields[field.titleKey].type === 'text') twin[field.titleKey] = `${twin[field.titleKey]} Copy`.slice(0, field.fields[field.titleKey].maxLength);
+    change(items.toSpliced(i + 1, 0, twin));
+    enter(rowsIn()[i + 1], { y: -ENTRY, scale: 0.96, kind: 'pop' });
+    rowsIn().slice(i + 2).forEach((below) => enter(below, { y: -ENTRY, fade: false }));
+    undo(before, 'Copied');
+  }
+  const rowsIn = () => [...box.querySelectorAll('.entry')];
+  function draw() {
+    box.replaceChildren(
+      ...items.map((item, i) => {
+        const title = entryTitle(field, item, i);
+        const row = h('div', { className: `entry${switchKey && !item[switchKey] ? ' is-off' : ''}`, oncontextmenu: (e) => contextMenu(e, title, [
+          { label: 'Open', icon: 'pencil', run: () => (location.hash = path(i)) },
+          { label: 'Make A Copy', icon: 'copy', run: () => copy(i), problem: items.length >= field.max && 'Full' },
+          i > 0 && { label: 'Move To Top', icon: 'up', run: () => (move(i, 0), rowsIn().slice(0, i + 1).forEach((r, n) => enter(r, { y: n ? -ENTRY : i * ENTRY, fade: false }))) },
+          { label: 'Remove', icon: 'trash', bad: true, run: () => remove(i, row) }]) },
+          items.length > 1 && h('button', { type: 'button', className: 'grip', 'aria-label': `Move ${title}, ${i + 1} of ${items.length}. Use the up and down arrow keys.`, 'data-tip': 'Drag To Move' }, icon('grip')),
+          h('a', { href: path(i), className: 'entry-link', draggable: false }, h('strong', {}, title), h('small', {}, words(about(field, item)))),
+          switchKey && toggle({ checked: item[switchKey], label: `${title}, On`, onchange: (on) => ((item[switchKey] = on), row.classList.toggle('is-off', !on), set(items)) }),
+          h('button', { type: 'button', className: 'icon-button', 'aria-label': `Remove ${title}`, 'data-tip': 'Remove', onclick: () => remove(i, row) }, icon('trash')),
+          h('span', { className: 'go' }, icon('next')));
+        return row;
+      }),
+      ...(items.length ? [] : [h('p', { className: 'nothing' }, `No ${field.label} yet.`)]),
+      h('button', { type: 'button', className: 'button plain wide', disabled: items.length >= field.max, onclick: () => {
+        change([...items, newItem(field.fields)]);
+        location.hash = path(items.length - 1);
+      } }, icon('plus'), `Add ${field.item}`),
+    );
+  }
+  draw();
+  sortable(box, { move });
+  return box;
+}

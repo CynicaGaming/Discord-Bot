@@ -27,6 +27,7 @@ export function messageFields<const P extends string>(prefix: P, tab: string, { 
     type: {
       type: 'choice',
       label: 'Message Type',
+      help: 'An embed is a box with a colored edge, a title and pictures.',
       default: type,
       options: [
         { value: 'plain', label: 'Plain Message' },
@@ -35,12 +36,12 @@ export function messageFields<const P extends string>(prefix: P, tab: string, { 
       tab,
       section: tab,
     },
-    title: { type: 'text', label: 'Title', default: title, maxLength: 200, optional: true, placeholders: plain, showIf },
-    text: { type: 'text', label: 'Message', default: text, maxLength: 1500, multiline: true, placeholders },
-    color: { type: 'color', label: 'Color', default: color, showIf },
-    image: { type: 'text', label: 'Image Link', default: image, maxLength: 500, optional: true, placeholders: pictures, showIf },
-    thumbnail: { type: 'text', label: 'Small Image Link', default: thumbnail, maxLength: 500, optional: true, placeholders: pictures, showIf },
-    footer: { type: 'text', label: 'Footer', default: '', maxLength: 500, optional: true, placeholders: plain, showIf },
+    title: { type: 'text', label: 'Title', help: 'The bold line at the top.', default: title, maxLength: 200, optional: true, placeholders: plain, showIf },
+    text: { type: 'text', label: 'Message', help: 'What the message says.', default: text, maxLength: 1500, multiline: true, placeholders },
+    color: { type: 'color', label: 'Color', help: 'The line along its left side.', default: color, showIf },
+    image: { type: 'text', label: 'Image Link', help: 'A large picture at the bottom.', default: image, maxLength: 500, optional: true, placeholders: pictures, showIf },
+    thumbnail: { type: 'text', label: 'Small Image Link', help: 'A small picture in the corner.', default: thumbnail, maxLength: 500, optional: true, placeholders: pictures, showIf },
+    footer: { type: 'text', label: 'Footer', help: 'Small text at the very bottom.', default: '', maxLength: 500, optional: true, placeholders: plain, showIf },
   } as const satisfies Fields;
   return Object.fromEntries(Object.entries(fields).map(([key, field]) => [prefix + key[0].toUpperCase() + key.slice(1), field])) as Named<P, typeof fields>;
 }

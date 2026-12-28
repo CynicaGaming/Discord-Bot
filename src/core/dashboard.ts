@@ -12,15 +12,15 @@ const settings = {
     section: 'Who Has Access',
     help: 'They can change every module, but not this page. Administrators always have access.',
   },
-  members: { type: 'members', label: 'Members' },
+  members: { type: 'members', label: 'Members', help: 'People who get the same access, without a role.' },
 
   ...staffSettings,
   ...logSettings,
 
-  colors: { type: 'toggle', header: true, label: 'Custom Colors', section: 'Custom Colors', default: false },
+  colors: { type: 'toggle', header: true, label: 'Custom Colors', help: 'How this website looks for everyone who manages this server.', section: 'Custom Colors', default: false },
   // The defaults are the colors in web/style.css.
-  accent: { type: 'color', label: 'Accent', default: '#f2b84b', showIf: 'colors' },
-  background: { type: 'color', label: 'Background', default: '#1b1d24', showIf: 'colors' },
+  accent: { type: 'color', label: 'Accent', help: 'For buttons, switches and highlights.', default: '#f2b84b', showIf: 'colors' },
+  background: { type: 'color', label: 'Background', help: 'Everything else is mixed from this.', default: '#1b1d24', showIf: 'colors' },
 } as const;
 
 /** The website's own settings for a server. Not a feature: it's always on, and only administrators see it. */

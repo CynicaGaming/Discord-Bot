@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { log, logFailure, prune, readLog } from '../src/core/log.ts';
+import { countLog, findInLog, log, logFailure, prune, readLog } from '../src/core/log.ts';
 import { modules } from '../src/core/modules.ts';
 import { openStore as open } from '../src/core/store.ts';
 import { fakeServer, logTo, openStore, website } from './fake.ts';
@@ -34,15 +34,36 @@ test('entries are found, turned page by page, and forgotten in time', () => {
   const store = openStore();
   for (let i = 1; i <= 60; i++) log(store, guild, i % 2 ? 'levels' : 'tickets', { title: `Thing ${i}`, action: i === 7 ? '100% done' : '' });
   const first = readLog(store, '1', {});
-  assert.deepEqual([first.entries.length, first.more, first.entries[0].title], [50, true, 'Thing 60']);
+  assert.deepEqual([first.entries.length, first.total, first.entries[0].title], [50, 60, 'Thing 60']);
   const rest = readLog(store, '1', { skip: 50, upTo: first.upTo });
-  assert.deepEqual([rest.entries.length, rest.more], [10, false]);
-  assert.equal(readLog(store, '1', { moduleId: 'levels' }).entries.length, 30);
+  assert.deepEqual([rest.entries.length, rest.total], [10, null]);
+  assert.equal(readLog(store, '1', { modules: ['levels'] }).total, 30);
   assert.deepEqual(readLog(store, '1', { search: '0%' }).entries.map((e) => e.title), ['Thing 7'], 'signs mean themselves');
   store.db.exec('UPDATE log_entry SET at = 0 WHERE id <= 10');
   assert.equal(readLog(store, '1', { search: 'Thing 7' }).entries.length, 0);
   prune(store);
   assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM log_entry').get()!.n, 50);
+});
+
+test('filters add up, days are counted, and people are found', () => {
+  const { guild } = fakeServer();
+  const store = openStore();
+  const day = 86_400_000;
+  const people = [{ id: '5', displayName: 'Robin' }, { id: '6', displayName: 'Rob_' }, null];
+  for (let i = 0; i < 12; i++) log(store, guild, ['levels', 'tickets', 'automod'][i % 3], { title: `${i}`, level: i % 2 ? 'warning' : 'info', who: people[i % 3] });
+  store.db.prepare('UPDATE log_entry SET at = at - (12 - id) * ?').run(day);
+  const total = (query: any) => readLog(store, '1', query).total;
+  assert.deepEqual([total({}), total({ modules: ['levels', 'tickets'] }), total({ levels: [1] }), total({ modules: ['levels'], levels: [1, 2] }), total({ users: ['5'] }), total({ modules: ['tickets'], users: ['5'] })], [12, 8, 6, 4, 4, 0]);
+  assert.equal(total({ days: 3.5 }), 4);
+  assert.deepEqual(readLog(store, '1', { skip: 3, take: 2 }).entries.map((e) => e.title), ['8', '7']);
+  assert.equal(readLog(store, '1', { take: 1e9 }).entries.length, 12);
+  const now = Date.now() + 1000;
+  assert.deepEqual(countLog(store, '1', [now - 3 * day, now - 2 * day, now - day, now]), [1, 1, 1]);
+  assert.deepEqual(countLog(store, '2', [0, now]), [0]);
+  assert.deepEqual(findInLog(store, '1', 'rob').map((p) => p.name), ['Rob_', 'Robin'], 'who did something last comes first');
+  assert.deepEqual(findInLog(store, '1', 'b_').map((p) => p.id), ['6']);
+  store.save('1', { id: 'dashboard' }, { enabled: true, settings: { logDays: 2 } });
+  assert.deepEqual(countLog(store, '1', [now - 5 * day, now - 4 * day, now]), [0, 2], 'what is about to be deleted is not counted');
 });
 
 test('each server decides how long its log is kept', () => {
@@ -104,7 +125,7 @@ test('every column sorts both ways, across pages, while new entries come in', ()
       assert.deepEqual(known, ascending ? sorted : sorted.reverse(), sort);
     }
   }
-  assert.deepEqual(new Set(readLog(store, '1', { level: 3 }).entries.map((e) => e.level)), new Set([3]));
+  assert.deepEqual(new Set(readLog(store, '1', { levels: [3] }).entries.map((e) => e.level)), new Set([3]));
   assert.equal(readLog(store, '1', { sort: 'id; DROP TABLE log_entry' }).entries.length, 50);
 });
 
@@ -148,10 +169,17 @@ test('changes on the website are logged, and only administrators can read them',
   ], 'saving without a change is not worth a line');
   assert.deepEqual(guild.channels.cache.get('21').sent.map((m: any) => `${m.embeds[0].data.author.name}: ${m.embeds[0].data.title}`), ['Dashboard: Settings Changed', 'Dice Roller: Turned On', 'Dice Roller: Settings Changed']);
   assert.equal((await read(admin, '?module=roll&q=turned')).entries.length, 1);
+  assert.equal((await read(admin, '?module=roll,dashboard&level=1&member=101&days=1&take=2')).total, 3);
+  assert.deepEqual(await read(admin, `/days?at=${Date.now() - 60_000},${Date.now() + 60_000}`), [3]);
+  assert.deepEqual(await read(admin, '/people?q=user1'), [{ id: '101', name: 'user101' }]);
 
   const helper = await logIn('102');
   assert.equal((await call(helper, 'GET', 'servers/1')).status, 200);
-  assert.equal((await call(helper, 'GET', 'servers/1/log')).status, 404);
+  for (const path of ['', '/days?at=0,1', '/people?q=u']) assert.equal((await call(helper, 'GET', `servers/1/log${path}`)).status, 404);
+  const [mine] = ((await (await call(admin, 'GET', 'me')).json()) as any).guilds;
+  assert.partialDeepStrictEqual(mine, { id: '1', members: 1204, online: null, role: 'Administrator', on: ['roll'], problem: null, last: { title: 'Settings Changed', moduleId: 'roll', userName: 'user101' } });
+  const [theirs] = ((await (await call(helper, 'GET', 'me')).json()) as any).guilds;
+  assert.deepEqual([theirs.role, theirs.last], ['Dashboard Access', null]);
 });
 
 test('General comes first, and only the dashboard has a log channel', () => {

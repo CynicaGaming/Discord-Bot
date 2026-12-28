@@ -8,6 +8,7 @@ import { modules } from '../../core/modules.ts';
 import { personOf, withDefaults } from '../../core/store.ts';
 import { fakeServer, feature, openStore, run, website } from '../../../test/fake.ts';
 import { leaderboard, rankCard, showRank } from './command.ts';
+import { drawRank, STYLES } from './card.ts';
 import { levelAt, xpFor } from './curve.ts';
 import { levels } from './data.ts';
 import { giveRewards, isDue, payVoice } from './earn.ts';
@@ -46,6 +47,26 @@ test('both curves agree with themselves', () => {
   }
   assert.deepEqual([1, 2, 10].map((l) => xpFor({ curve: 'linear', levelXp: 100 }, l)), [100, 200, 1000]);
   assert.deepEqual([1, 2, 10].map((l) => xpFor({ curve: 'exponential', levelXp: 100 }, l)), [100, 210, 1594]);
+});
+
+test('every rank card can be drawn, for any name and level', async () => {
+  const seen = new Set<string>();
+  for (const { value: style } of STYLES) {
+    for (const [name, level] of [['Alex', 5], ['𝕸oonlit Wanderer Of The Seven Tides 🌊', 1_234_567], ['', 0]] as const) {
+      const png = await drawRank({ style, avatar: null, background: null, backgroundColor: '#1f3a47', accent: '#f2b84b', name, level, rank: 9999, done: level && 5, needed: 10 });
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1000, 280]);
+      seen.add(png.toString('base64'));
+    }
+  }
+  assert.equal(seen.size, STYLES.length * 3);
+});
+
+test('cards that were designed before there were styles stay as they are', () => {
+  const store = openStore();
+  store.save(personOf('1'), { id: 'levels' }, { enabled: true, settings: { cardColor: '#000000' } });
+  const { personal } = feature('levels');
+  assert.equal(store.get(personOf('1'), personal!).settings.cardStyle, 'classic');
+  assert.equal(store.get(personOf('2'), personal!).settings.cardStyle, 'tide');
 });
 
 test('one message per cooldown counts, and bots and ignored places do not', async () => {
@@ -176,6 +197,15 @@ test('the website saves levels and previews them', async () => {
   assert.match((await save({ destination: 'channel' })).error, /Channel must be picked/);
   assert.match((await save({ rewards: [{ level: 5, roles: ['13'] }] })).error, /Reward 1: .*Moderator Powers/);
   assert.equal((await save({ rewards: [{ level: 5, roles: ['11'] }] })).error, undefined);
+  const own = (curvePoints: any) => save({ curve: 'custom', curvePoints });
+  assert.match((await own([])).error, /XP Curve needs at least two points/);
+  for (const points of [[[2, 10], [5, 20]], [[1, 10], [1, 20]], [[1, 10]]]) assert.match((await own(points)).error, /must start at level 1 and go up/);
+  for (const points of [[[1, 0], [5, 20]], [[1, 1.5], [5, 20]], [[1, 10], [5, 'x']], 'x', Array.from({ length: 10 }, (_, i) => [i + 1, 5])]) assert.match((await own(points)).error, /can have at most 9 points/);
+  assert.deepEqual((await own([[1, 10], [5, 20]])).settings.curvePoints, [[1, 10], [5, 20]]);
+  const look = async (more = {}) => (await (await call(admin, 'POST', 'servers/1/modules/levels/preview', { settings: withDefaults(fields, { message: '{username} {level}' }), ...more })).json()) as any;
+  assert.equal((await look())[0].content, 'user101 5');
+  assert.match((await look({ as: 'long' }))[0].content, /^Moonlit .* 27$/);
+  assert.equal((await look({ as: 'new' }))[0].content, 'zed 1');
   const preview = (await (await call(admin, 'POST', 'servers/1/modules/levels/preview', { settings: withDefaults(fields, {}) })).json()) as any;
   assert.match(preview[0].content, /reached level 5/);
   assert.match(preview[1].image, /^data:image\/png/);
@@ -188,7 +218,7 @@ test('everyone has one rank card in their profile, whatever servers they are in'
   const member = await logIn('102');
   const card = async () => ((await (await call(member, 'GET', 'servers/me')).json()) as any).modules[0];
   assert.equal((await call(member, 'GET', 'servers/1')).status, 404, 'the dashboard stays closed');
-  assert.deepEqual([(await card()).name, (await card()).settings], ['Rank Card', { cardImage: null, cardColor: '#1f3a47', cardAccent: '#f2b84b' }], 'the default until it is changed');
+  assert.deepEqual([(await card()).name, (await card()).settings], ['Rank Card', { cardImage: null, cardStyle: 'tide', cardColor: '#1f3a47', cardAccent: '#f2b84b' }], 'the default until it is changed');
 
   const upload = (body: Uint8Array, key = 'cardImage') => call(member, 'POST', `servers/me/modules/levels/images/${key}`, body);
   assert.equal((await upload(Buffer.concat([png.subarray(0, 40), Buffer.alloc(500)]))).status, 400, 'the right size, but no picture');
@@ -197,11 +227,12 @@ test('everyone has one rank card in their profile, whatever servers they are in'
   const { value: cardImage } = (await (await upload(Buffer.concat([png, Buffer.from('<script>')]))).json()) as any;
   assert.doesNotMatch(Buffer.from(store.image(personOf('102'), cardImage)!).toString('latin1'), /script/, 'only the picture is kept');
 
-  const save = (settings: object) => call(member, 'PUT', 'servers/me/modules/levels', { settings: { cardImage: null, cardColor: '#222222', cardAccent: '#333333', ...settings } });
+  const save = (settings: object) => call(member, 'PUT', 'servers/me/modules/levels', { settings: { cardImage: null, cardStyle: 'orbit', cardColor: '#222222', cardAccent: '#333333', ...settings } });
   assert.equal((await save({ cardColor: 'red' })).status, 400);
+  assert.equal((await save({ cardStyle: 'made-up' })).status, 400);
   assert.equal((await save({ cardImage: 'made-up' })).status, 400);
   assert.equal((await save({ cardImage })).status, 200);
-  assert.deepEqual((await card()).settings, { cardImage, cardColor: '#222222', cardAccent: '#333333' });
+  assert.deepEqual((await card()).settings, { cardImage, cardStyle: 'orbit', cardColor: '#222222', cardAccent: '#333333' });
   const preview = (await (await call(member, 'POST', 'servers/me/modules/levels/preview', { settings: (await card()).settings })).json()) as any;
   assert.match(preview[0].image, /^data:image\/png/);
   assert.equal(((await (await call(await logIn('101'), 'GET', 'servers/me')).json()) as any).modules[0].settings.cardColor, '#1f3a47', "someone else's is their own");

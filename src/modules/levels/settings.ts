@@ -12,14 +12,15 @@ const placeholders = {
 };
 
 const reward = {
-  level: { type: 'number', label: 'Level', default: 5, min: 1, max: 1000 },
-  roles: { type: 'roles', give: true, label: 'Roles' },
+  level: { type: 'number', label: 'Level', help: 'What a member has to reach.', default: 5, min: 1, max: 1000 },
+  roles: { type: 'roles', give: true, label: 'Roles', help: 'What they get for it.' },
 } as const satisfies Fields;
 
 export const settings = {
   xp: {
     type: 'number',
     label: 'XP Rate',
+    help: 'What one message is worth.',
     tab: 'General',
     section: 'Earning XP',
     unit: 'XP per message',
@@ -38,17 +39,19 @@ export const settings = {
   },
   curve: {
     type: 'choice',
-    label: 'XP Curve',
-    help: 'Linear: every level takes the same XP. Exponential: each level takes 10% more than the one before. Changing this moves everyone to the level their XP is worth.',
+    label: 'Kind Of Curve',
+    partOf: 'curvePoints',
     default: 'exponential',
     options: [
-      { value: 'linear', label: 'Linear' },
-      { value: 'exponential', label: 'Exponential' },
+      { value: 'linear', label: 'Even' },
+      { value: 'exponential', label: 'Steeper' },
+      { value: 'custom', label: 'My Own' },
     ],
   },
-  levelXp: { type: 'number', label: 'XP For Level 1', default: 100, min: 10, max: 100_000, unit: 'XP' },
+  levelXp: { type: 'number', label: 'XP For Level 1', partOf: 'curvePoints', default: 100, min: 10, max: 100_000, unit: 'XP' },
+  curvePoints: { type: 'curve', label: 'XP Curve', help: 'How much XP each level takes. Changing this moves everyone to the level their XP is worth.' },
 
-  voice: { type: 'toggle', header: true, label: 'Voice XP', section: 'Voice XP', default: false },
+  voice: { type: 'toggle', header: true, label: 'Voice XP', help: 'Members also earn XP by talking in voice channels.', section: 'Voice XP', default: false },
   voiceXp: {
     type: 'number',
     label: 'XP Rate',
@@ -63,6 +66,7 @@ export const settings = {
   destination: {
     type: 'choice',
     label: 'Message Destination',
+    help: 'Where the bot congratulates a member.',
     section: 'Level-Up Message',
     default: 'here',
     options: [
@@ -72,10 +76,11 @@ export const settings = {
       { value: 'off', label: "Don't Send One" },
     ],
   },
-  channel: { type: 'channel', label: 'Channel', showIf: { field: 'destination', is: ['channel'] } },
+  channel: { type: 'channel', label: 'Channel', help: 'Every level-up is announced here.', showIf: { field: 'destination', is: ['channel'] } },
   message: {
     type: 'text',
     label: 'Message',
+    help: 'What it says when someone reaches a new level.',
     default: 'GG {user}, you reached level {level}!',
     maxLength: 1500,
     multiline: true,
@@ -94,7 +99,7 @@ export const settings = {
     default: true,
   },
 
-  rewards: { type: 'list', item: 'Reward', titleKey: 'level', prefix: 'Level ', label: 'Role Rewards', tab: 'Rewards', section: 'Role Rewards', max: 50, fields: reward },
+  rewards: { type: 'list', item: 'Reward', titleKey: 'level', prefix: 'Level ', label: 'Role Rewards', help: 'Roles that members get by reaching a level.', tab: 'Rewards', section: 'Role Rewards', max: 50, fields: reward },
   replace: { type: 'toggle', label: 'Only Keep Highest Reward', help: 'Takes away the roles of earlier rewards when a member reaches a later one.', default: false },
 } as const satisfies Fields;
 

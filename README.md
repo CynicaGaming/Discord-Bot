@@ -2,6 +2,8 @@
 
 One bot, many servers. Administrators, and anyone they let in, customize it for their server on its website, logging in with Discord.
 
+[What the website looks like, and what is new](docs/web-panel.md)
+
 ## Create the bot (once)
 
 At https://discord.com/developers/applications choose **New Application**, then:
@@ -108,8 +110,10 @@ To add one, copy a folder, rename it, and set `id` to the folder's name. To remo
 list to update: the website, commands, invite link and permissions follow by themselves. `src/core/module.ts` lists
 everything a module can do. If a module can't load, the bot runs without it and says so in the log.
 
-On the website every module is a key on a keyboard. Its `look` gives the key a color and a symbol, and the front page something
-to show when it's pressed. Without a `look` it gets a gray key with its first letter.
+On the website, modules that are on are in the menu, and the + next to them opens the library with all the others. A module's
+`look` gives it a color, a symbol, and something for the front page to show. Its filled icon is in `MODULE_ICONS` in
+`web/icons.js`, and `GROUPS` in `web/data.js` says which group of the library it is in. Without those it shows the symbol from
+its `look`, under "More".
 
 A module can also have a `personal` page, for something people set for themselves, such as their rank card. It is part of their
 profile, which anyone who logs in opens by choosing their own name. It has nothing to do with any server.
@@ -120,5 +124,5 @@ Edit `src/brand.ts`. The standard colors are `--accent` and `--ground` in `web/s
 `src/core/dashboard.ts`. The bot's name and picture inside Discord are set
 in the Developer Portal.
 
-The website uses Mona Sans, icons from Lucide and Discord's emoji. The image cards use Bricolage Grotesque. Each license is in the
+The website uses Mona Sans, three.js for the scene on the front page, symbols from Lucide and Discord's emoji. Its filled icons are its own. The image cards use Bricolage Grotesque. Each license is in the
 file next to it that ends in `-LICENSE.txt`.
