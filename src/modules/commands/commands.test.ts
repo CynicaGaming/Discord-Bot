@@ -141,6 +141,7 @@ test('the website publishes commands and explains what is wrong with them', asyn
   assert.match(await save({ name: 'ticket', message: 'x' }), /already one of the bot's own/);
   assert.match(await save({}), /needs a reply or an action/);
   assert.match(await save({ message: 'x', buttons: true, links: [{ label: 'Go', url: 'javascript:alert(1)' }] }), /must start with https/);
+  assert.match(await save({ message: 'x', buttons: true, links: [{ label: 'Go', url: 'https://a.b', emoji: 'x"><b>' }] }), /must be an emoji/);
   assert.match(await save({ acts: true, actions: [{ kind: 'give', roles: ['13'] }] }), /Moderator Powers/);
   assert.match(await save({ acts: true, actions: [{ kind: 'give', roles: ['12'] }] }), /Above Your Role/);
   assert.match(await save({ acts: true, actions: [{ kind: 'give', roles: ['11'], target: 'member' }] }), /add an input for a member/);

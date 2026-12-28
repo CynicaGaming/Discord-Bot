@@ -36,7 +36,7 @@ const drawButtons = (buttons) =>
     buttons.flatMap(({ label, emoji, style, options }) => [
       h('span', { className: styles[style] }, emoji && emojiIcon(emoji), label),
       // Menus are drawn open, so their choices can be seen.
-      options && h('ul', { className: 'choices' }, options.map((o) => h('li', {}, o.emoji && emojiIcon(o.emoji), h('div', {}, o.label, o.description && h('small', {}, o.description))))),
+      options && h('ul', { className: 'choices' }, options.map((o) => h('li', {}, o.label, o.description && h('small', {}, o.description)))),
     ]),
   );
 

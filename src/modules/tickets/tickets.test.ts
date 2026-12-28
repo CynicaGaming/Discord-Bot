@@ -476,7 +476,6 @@ test('saving posts the panel once, keeps ids, and names the entry with a problem
   assert.equal(edits.length, 1, 'the same message is edited');
 
   assert.match((await save(settings({ name: '' }))).error, /^Panel 1: Ticket Type 1: Name can't be empty/);
-  assert.match((await save(settings({ emoji: 'x"><b>' }))).error, /must be an emoji/);
   assert.match((await save(settings({ approvedRoles: ['13'] }))).error, /Moderator Powers/);
   assert.match((await save(settings({ buttonColor: '9' }))).error, /one of the choices/);
   // A role id typed as a name must not count as a role that was already picked.
@@ -488,11 +487,11 @@ test('saving posts the panel once, keeps ids, and names the entry with a problem
 test('the preview shows the choices in a menu', async () => {
   const { logIn, call } = await website();
   const admin = await logIn('101');
-  const types = [{ name: 'Support', emoji: '🔧', description: 'Get help' }, { name: 'Other' }];
+  const types = [{ name: '🔧 Support', emoji: '🔧', description: 'Get help' }, { name: 'Other' }];
   const settings = { ...withDefaults(fields, { panels: [{ channel: '21', style: 'menu', types }] } as any) };
   const [panel] = (await (await call(admin, 'POST', 'servers/1/modules/tickets/preview', { settings })).json()) as any;
   assert.deepEqual(panel.buttons[0].options, [
-    { label: 'Support', description: 'Get help', emoji: '🔧' },
-    { label: 'Other', emoji: null },
+    { label: '🔧 Support', description: 'Get help' },
+    { label: 'Other' },
   ]);
 });

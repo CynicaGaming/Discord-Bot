@@ -27,15 +27,11 @@ export function panelMessage(panel: Panel): Pick<MessageCreateOptions, 'embeds' 
           label: type.name,
           value: type.id,
           ...(type.description && { description: type.description }),
-          ...(type.emoji && { emoji: type.emoji }),
         })),
       );
     return { embeds: [embed], components: [row().addComponents(menu)] };
   }
-  const buttons = panel.types.map((type) => {
-    const button = new ButtonBuilder().setCustomId(`tickets:open:${type.id}`).setLabel(type.name).setStyle(Number(type.buttonColor));
-    return type.emoji ? button.setEmoji(type.emoji) : button;
-  });
+  const buttons = panel.types.map((type) => new ButtonBuilder().setCustomId(`tickets:open:${type.id}`).setLabel(type.name).setStyle(Number(type.buttonColor)));
   const rows = [];
   for (let i = 0; i < buttons.length; i += 5) rows.push(row().addComponents(buttons.slice(i, i + 5)));
   return { embeds: [embed], components: rows };
@@ -74,7 +70,7 @@ export async function publishPanels(settings: TicketSettings, store: Store, enab
       failed.push(panel.title);
     }
   }
-  if (failed.length) return `Saved, but these panels couldn't be posted: ${failed.join(', ')}. Check their emoji and the bot's permissions.`;
+  if (failed.length) return `Saved, but these panels couldn't be posted: ${failed.join(', ')}. Check the bot's permissions.`;
   const empty = enabled ? settings.panels.filter((p) => !p.types.length) : [];
   if (empty.length) return `Saved. These panels aren't posted because they have no ticket types: ${empty.map((p) => p.title).join(', ')}.`;
 }

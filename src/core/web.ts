@@ -307,12 +307,11 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   function describeButtons(message: MessageCreateOptions) {
     return (message.components ?? []).flatMap((row) => {
       const { components = [] } = ('toJSON' in row ? row.toJSON() : row) as { components?: any[] };
-      const emojiOf = ({ emoji }: any) => (emoji?.id ? `<:${emoji.name}:${emoji.id}>` : (emoji?.name ?? null));
       return components.map((c) => ({
         label: c.label ?? c.placeholder,
-        emoji: emojiOf(c),
+        emoji: c.emoji?.id ? `<:${c.emoji.name}:${c.emoji.id}>` : (c.emoji?.name ?? null),
         style: c.style ?? 0,
-        options: c.options?.map((o: any) => ({ label: o.label, description: o.description, emoji: emojiOf(o) })),
+        options: c.options?.map((o: any) => ({ label: o.label, description: o.description })),
       }));
     });
   }
