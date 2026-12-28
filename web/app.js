@@ -40,7 +40,7 @@ function frame(...content) {
       h(
         'div',
         { className: 'account' },
-        me && h('a', { href: '#me', className: 'quiet me', title: 'Your Own Settings', 'aria-current': server?.id === 'me' && 'page' }, picture('avatars', me.user), h('span', {}, me.user.name)),
+        me && h('a', { href: '#me', className: 'quiet me', title: 'Your Profile', 'aria-current': server?.id === 'me' && 'page' }, picture('avatars', me.user), h('span', {}, me.user.name)),
         hasLogs && h('a', { href: `#${server.id}/logs`, className: 'quiet', 'aria-current': location.hash === `#${server.id}/logs` && 'page' }, icon('logs'), 'Logs'),
         h('button', { type: 'button', className: 'quiet only-icon look', title: 'Light Or Dark', 'aria-label': 'Light Or Dark', onclick: switchLook }, icon('light'), icon('dark')),
         me && h('button', { type: 'button', className: 'quiet only-icon', title: 'Log Out', 'aria-label': 'Log Out', onclick: logOut }, icon('leave')),
@@ -142,13 +142,8 @@ function serversPage() {
 
 // ---------- One server ----------
 
-/** Whether the open "server" is the person themselves, with a page for each thing they can set. */
+/** Whether the open "server" is the person's own profile. */
 const isMine = () => server.id === 'me';
-
-function nothingMinePage() {
-  frame(h('main', { className: 'servers' }, h('h1', {}, 'Nothing To Set Yet'), h('p', {}, 'When one of your servers uses a module that you can make your own, such as Levels, it shows up here.'), h('a', { className: 'button', href: '#' }, 'Your Servers')));
-  nameTab(me.user.name);
-}
 
 /** The server and its modules. `current` is the open one, or the name of a page that isn't a module's. */
 function sidebar(current) {
@@ -176,7 +171,7 @@ function sidebar(current) {
           { href: `#${server.id}/${m.id}`, className: 'module', title: m.name, 'aria-current': m === current && 'page' },
           key(m, { className: 'mini', isOn: m.enabled }),
           h('span', { className: 'name' }, m.name),
-          h('span', { className: 'hidden' }, m.enabled ? ', On' : ', Off'),
+          h('span', { className: 'hidden' }, isMine() ? '' : m.enabled ? ', On' : ', Off'),
         ),
       ),
     ),
@@ -201,7 +196,7 @@ function logsPage() {
 
 function serverPage(moduleId) {
   const module = server.modules.find((m) => m.id === moduleId) ?? (isMine() && server.modules[0]);
-  if (!module) return isMine() ? nothingMinePage() : overviewPage();
+  if (!module) return isMine() ? serversPage() : overviewPage();
   draft = structuredClone({ enabled: module.enabled, settings: module.settings });
   saved = JSON.stringify(draft);
 
@@ -280,10 +275,7 @@ function serverPage(moduleId) {
 
   let side = sidebar(module);
   const context = { isDirty, server, module, updates: new Set(), root: draft.settings, changed };
-  const switchKey = !module.alwaysOn && power(module, changed);
-  // Whoever designs something of their own wants to use it.
-  const edited = () => (isMine() && !draft.enabled ? switchKey.turnOn() : changed());
-  const form = drawForm(module.fields, draft.settings, edited, context);
+  const form = drawForm(module.fields, draft.settings, changed, context);
   const sections = form.filter((section) => section.dataset.tab);
   const tabs = [...new Set(sections.map((section) => section.dataset.tab))];
   for (const tab of tabs) sections.find((section) => section.dataset.tab === tab).classList.add('first');
@@ -303,7 +295,7 @@ function serverPage(moduleId) {
         h(
           'header',
           { className: 'title' },
-          switchKey || named(key(module, { className: 'big' }), module),
+          module.alwaysOn || isMine() ? named(key(module, { className: 'big' }), module) : power(module, changed),
           h('div', {}, h('h1', {}, module.alwaysOn ? 'Dashboard Settings' : module.name), h('p', {}, module.description)),
         ),
         module.missing &&
@@ -329,19 +321,18 @@ function serverPage(moduleId) {
 /** The module's key. Pressing it turns the module on or off, once that is saved. */
 function power(module, changed) {
   const word = h('span', { className: 'word' });
-  const set = (isOn) => {
-    draft.enabled = isOn;
+  const button = key(module, { tag: 'button', type: 'button', className: 'big', role: 'switch', 'aria-label': `Turn On ${module.name}`, onclick: () => {
+    draft.enabled = !draft.enabled;
     show();
     changed();
-  };
-  const button = key(module, { tag: 'button', type: 'button', className: 'big', role: 'switch', 'aria-label': `Turn On ${module.name}`, onclick: () => set(!draft.enabled) });
+  } });
   const show = () => {
     button.classList.toggle('off', !draft.enabled);
     button.setAttribute('aria-checked', draft.enabled);
     word.textContent = draft.enabled ? 'On' : 'Off';
   };
   show();
-  return Object.assign(h('div', { className: 'power' }, named(button, module), word), { turnOn: () => set(true) });
+  return h('div', { className: 'power' }, named(button, module), word);
 }
 
 /** Copies the ids of saved list entries into the same entries on screen, at every depth. */

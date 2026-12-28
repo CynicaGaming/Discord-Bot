@@ -13,7 +13,7 @@ function commands({ guilds, pages, server, settingsOf, go, toggle, logOut }) {
   const settingsPage = server?.modules.find((m) => m.alwaysOn);
 
   const markOf = (m) => ({ mark: () => key(m, { className: 'mini', isOn: m.enabled || m.alwaysOn }) });
-  for (const m of features) add('Go To', m.name, () => go(m.id), { detail: m.enabled ? 'On' : 'Off', ...markOf(m) });
+  for (const m of features) add('Go To', m.name, () => go(m.id), { detail: server.id === 'me' ? 'Your Profile' : m.enabled ? 'On' : 'Off', ...markOf(m) });
   if (server && server.id !== 'me') add('Go To', 'Overview', () => go(null));
   if (settingsPage) {
     add('Go To', 'Dashboard Settings', () => go(settingsPage.id), markOf(settingsPage));
@@ -40,7 +40,7 @@ function commands({ guilds, pages, server, settingsOf, go, toggle, logOut }) {
       }
     }
   }
-  for (const m of features) add('Turn On Or Off', `Turn ${m.enabled ? 'Off' : 'On'} ${m.name}`, () => toggle(m), markOf(m));
+  if (server?.id !== 'me') for (const m of features) add('Turn On Or Off', `Turn ${m.enabled ? 'Off' : 'On'} ${m.name}`, () => toggle(m), markOf(m));
   if (server?.id !== 'me') for (const page of pages) add('Account', `Your ${page.name}`, () => go(page.id, null, 'me'));
   add('Account', 'Log Out', logOut);
   return all;

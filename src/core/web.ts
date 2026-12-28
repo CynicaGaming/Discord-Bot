@@ -349,18 +349,16 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     return { value: store.saveImage(owner, picture) };
   }
 
-  /** The pages where someone sets things for themselves: those of modules that one of their servers uses. */
-  const personalPages = ({ guilds }: Session): Personal<any>[] =>
-    modules.flatMap((module) => (module.personal && guilds.some(({ id }) => client.guilds.cache.has(id) && store.get(id, module).enabled) ? [module.personal] : []));
+  /** What everyone's profile has: a page for each module that lets people set something for themselves. */
+  const profile: Personal<any>[] = modules.flatMap((module) => module.personal ?? []);
 
-  /** Someone's own settings. To the website they look like one more server, called "me", with a module for each page. */
+  /** Someone's profile. To the website it looks like one more server, called "me", with a module for each page. */
   async function handlePersonal([pageId, action, key]: string[], req: IncomingMessage, session: Session) {
     const { user } = session;
     const owner = personOf(user.id);
-    const describe = (page: Personal<any>) => ({ ...introduce(page), canPreview: true, ...store.get(owner, page) });
-    const pages = personalPages(session);
-    if (req.method === 'GET' && !pageId) return { id: 'me', name: user.name, channels: [], voiceChannels: [], categories: [], emojis: [], roles: [], theme: null, modules: pages.map(describe) };
-    const page = pages.find(({ id }) => id === pageId);
+    const describe = (page: Personal<any>) => ({ ...introduce(page), canPreview: true, enabled: true, settings: store.get(owner, page).settings });
+    if (req.method === 'GET' && !pageId) return { id: 'me', name: user.name, channels: [], voiceChannels: [], categories: [], emojis: [], roles: [], theme: null, modules: profile.map(describe) };
+    const page = profile.find(({ id }) => id === pageId);
     if (!page) throw new HttpError(404, 'Not found.');
     const check = (input: unknown) =>
       // There is no server here. The types of settings that a personal page can have don't ask for more than whose images to look in.
@@ -368,7 +366,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
 
     if (req.method === 'PUT' && !action) {
       const body = await readJson(req);
-      store.save(owner, page, { enabled: body.enabled === true, settings: check(body.settings) });
+      store.save(owner, page, { enabled: true, settings: check(body.settings) });
       store.dropImages(owner);
       console.log(`${user.name} (${user.id}) saved their own ${page.name}`);
       return describe(page);
@@ -403,7 +401,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const guilds = session.guilds
         .filter((_, i) => allowed[i])
         .map(({ id, name, icon }) => ({ id, name, icon, hasBot: client.guilds.cache.has(id), invite: invite(id) }));
-      return json(res, 200, { user: session.user, guilds, pages: personalPages(session).map(({ id, name }) => ({ id, name })) });
+      return json(res, 200, { user: session.user, guilds, pages: profile.map(({ id, name }) => ({ id, name })) });
     }
     if (root !== 'servers' || !guildId) throw new HttpError(404, 'Not found.');
 

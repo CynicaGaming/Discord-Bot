@@ -1,6 +1,5 @@
 import type { Fields, Values } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
-import { CARD } from './card.ts';
 
 const placeholders = {
   User: {
@@ -15,13 +14,6 @@ const placeholders = {
 const reward = {
   level: { type: 'number', label: 'Level', default: 5, min: 1, max: 1000 },
   roles: { type: 'roles', give: true, label: 'Roles' },
-} as const satisfies Fields;
-
-/** What a rank card looks like. A server has these, and so does every member. */
-export const cardFields = {
-  cardImage: { type: 'image', label: 'Background Image', ...CARD },
-  cardColor: { type: 'color', label: 'Background Color', default: '#1f3a47' },
-  cardAccent: { type: 'color', label: 'Accent', default: '#f2b84b' },
 } as const satisfies Fields;
 
 export const settings = {
@@ -94,23 +86,16 @@ export const settings = {
   ignoredChannels: { type: 'channels', voice: true, half: true, label: 'Ignored Channels', help: 'Nobody earns XP in these channels, or in their threads.', section: 'Ignored' },
   ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: 'Members with any of these roles earn no XP.' },
 
+  cardImages: {
+    type: 'toggle',
+    label: 'Show Background Images',
+    help: 'Members design their rank card in their profile on this website. While this is off, this server shows its colors, but not the picture behind it.',
+    section: 'Rank Cards',
+    default: true,
+  },
+
   rewards: { type: 'list', item: 'Reward', titleKey: 'level', prefix: 'Level ', label: 'Role Rewards', tab: 'Rewards', section: 'Role Rewards', max: 50, fields: reward },
   replace: { type: 'toggle', label: 'Only Keep Highest Reward', help: 'Takes away the roles of earlier rewards when a member reaches a later one.', default: false },
-
-  ...cardFields,
-  cardImage: { ...cardFields.cardImage, tab: 'Rank Card', section: 'Default Rank Card' },
-  custom: {
-    type: 'choice',
-    label: 'Members Can Change',
-    help: 'Members can design a card of their own on this website. It is shown here instead of the default one.',
-    section: 'Custom Rank Cards',
-    default: 'everything',
-    options: [
-      { value: 'everything', label: 'Everything' },
-      { value: 'colors', label: 'Only The Colors' },
-      { value: 'nothing', label: 'Nothing' },
-    ],
-  },
 } as const satisfies Fields;
 
 export type LevelSettings = Values<typeof settings>;

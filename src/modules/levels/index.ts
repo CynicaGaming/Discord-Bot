@@ -28,6 +28,8 @@ const module = defineModule({
   permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ManageRoles'],
   tables,
   settings,
+  // Servers could once limit cards to colors, or to nothing of a member's own.
+  upgrade: ({ custom, ...saved }) => (custom && custom !== 'everything' ? { cardImages: false, ...saved } : saved),
   personal,
   noTest: true,
   facts: factsOf,
@@ -64,7 +66,7 @@ const module = defineModule({
   async messages(desk, member) {
     const { settings } = desk;
     const xp = Math.round((xpFor(settings, 5) + xpFor(settings, 6)) / 2);
-    const card = { label: 'Default Rank Card', channel: '', message: { files: [await rankCard(desk, member, xp, 1)] } };
+    const card = { label: 'Rank Card', channel: '', message: { files: [await rankCard(desk, member, xp, 1)] } };
     if (settings.destination === 'off') return [card];
     const facts = { level: '5', xp: xp.toLocaleString('en-US'), rank: '1' };
     return [{ label: 'Level-Up Message', channel: '', message: levelUpMessage(settings, member, facts) }, card];

@@ -111,8 +111,8 @@ everything a module can do. If a module can't load, the bot runs without it and 
 On the website every module is a key on a keyboard. Its `look` gives the key a color and a symbol, and the front page something
 to show when it's pressed. Without a `look` it gets a gray key with its first letter.
 
-A module can also have a `personal` page, where members set something for themselves, such as their own rank card. Anyone in a
-server that uses the module can open it by logging in and choosing their own name, whether or not they can open a dashboard.
+A module can also have a `personal` page, for something people set for themselves, such as their rank card. It is part of their
+profile, which anyone who logs in opens by choosing their own name. It has nothing to do with any server.
 
 ## Change the name
 

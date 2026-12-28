@@ -196,7 +196,7 @@ export interface Module<S extends Fields> {
     /** The tab that is open on the website. */
     tab?: string,
   ): Promise<{ label: string; channel: string | null; message: MessageCreateOptions; reactions?: string[] }[]>;
-  /** What members set for themselves. Reached with store.get(personOf(userId), page). */
+  /** What people set for themselves, in their profile. Reached with store.get(personOf(userId), page). */
   personal?: Personal<any>;
   /** Runs every few seconds, for work that has to survive a restart. */
   tick?(client: Client<true>, store: Store): Promise<unknown>;
@@ -205,8 +205,8 @@ export interface Module<S extends Fields> {
 export type AnyModule = Module<any>;
 
 /**
- * A page on the website where members set something for themselves, the same in every server. Anyone in a server that uses the
- * module can open it. While it is off, the module goes by the server's settings.
+ * A page of everyone's profile on the website, for something they set for themselves. It is the same in every server, and anyone who
+ * logs in can open it.
  */
 export interface Personal<S extends Fields> {
   /** The module's. */

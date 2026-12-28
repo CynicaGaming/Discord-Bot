@@ -1,17 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createCanvas } from '@napi-rs/canvas';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { Collection } from 'discord.js';
 import { syncCommands } from '../../core/commands.ts';
 import { handleInteraction } from '../../core/interactions.ts';
 import { modules } from '../../core/modules.ts';
 import { personOf, withDefaults } from '../../core/store.ts';
 import { fakeServer, feature, openStore, run, website } from '../../../test/fake.ts';
-import { leaderboard, showRank } from './command.ts';
+import { leaderboard, rankCard, showRank } from './command.ts';
 import { levelAt, xpFor } from './curve.ts';
 import { levels } from './data.ts';
 import { giveRewards, isDue, payVoice } from './earn.ts';
-import { designFor } from './personal.ts';
 import { settings as fields } from './settings.ts';
 
 const ID = '102';
@@ -182,19 +181,14 @@ test('the website saves levels and previews them', async () => {
   assert.match(preview[1].image, /^data:image\/png/);
 });
 
-test('members design their own card, and a server decides how much of it is shown', async () => {
-  const { logIn, call, store, guild, members } = await website();
-  const canvas = createCanvas(1000, 280);
-  const png = canvas.toBuffer('image/png');
-  const levelsOn = (custom: string) => store.save('1', feature('levels'), { enabled: true, settings: withDefaults(fields, { custom, cardColor: '#111111' }) as any });
-  // Not an administrator, and not let in.
+test('everyone has one rank card in their profile, whatever servers they are in', async () => {
+  const { logIn, call, store } = await website();
+  const png = createCanvas(1000, 280).toBuffer('image/png');
+  // Not an administrator, not let in, and no server has levels on.
   const member = await logIn('102');
-  const me = async () => (await (await call(member, 'GET', 'servers/me')).json()) as any;
-  assert.deepEqual((await me()).modules, [], 'no server of theirs uses levels');
-  assert.equal((await call(member, 'POST', 'servers/me/modules/levels/images/cardImage', png)).status, 404);
-  levelsOn('everything');
+  const card = async () => ((await (await call(member, 'GET', 'servers/me')).json()) as any).modules[0];
   assert.equal((await call(member, 'GET', 'servers/1')).status, 404, 'the dashboard stays closed');
-  assert.deepEqual((await me()).modules.map((m: any) => [m.name, m.enabled]), [['Rank Card', false]]);
+  assert.deepEqual([(await card()).name, (await card()).settings], ['Rank Card', { cardImage: null, cardColor: '#1f3a47', cardAccent: '#f2b84b' }], 'the default until it is changed');
 
   const upload = (body: Uint8Array, key = 'cardImage') => call(member, 'POST', `servers/me/modules/levels/images/${key}`, body);
   assert.equal((await upload(Buffer.concat([png.subarray(0, 40), Buffer.alloc(500)]))).status, 400, 'the right size, but no picture');
@@ -203,36 +197,44 @@ test('members design their own card, and a server decides how much of it is show
   const { value: cardImage } = (await (await upload(Buffer.concat([png, Buffer.from('<script>')]))).json()) as any;
   assert.doesNotMatch(Buffer.from(store.image(personOf('102'), cardImage)!).toString('latin1'), /script/, 'only the picture is kept');
 
-  const save = (settings: object, enabled = true) => call(member, 'PUT', 'servers/me/modules/levels', { enabled, settings: { cardImage: null, cardColor: '#222222', cardAccent: '#333333', ...settings } });
+  const save = (settings: object) => call(member, 'PUT', 'servers/me/modules/levels', { settings: { cardImage: null, cardColor: '#222222', cardAccent: '#333333', ...settings } });
   assert.equal((await save({ cardColor: 'red' })).status, 400);
   assert.equal((await save({ cardImage: 'made-up' })).status, 400);
   assert.equal((await save({ cardImage })).status, 200);
-  const preview = (await (await call(member, 'POST', 'servers/me/modules/levels/preview', { settings: (await me()).modules[0].settings })).json()) as any;
+  assert.deepEqual((await card()).settings, { cardImage, cardColor: '#222222', cardAccent: '#333333' });
+  const preview = (await (await call(member, 'POST', 'servers/me/modules/levels/preview', { settings: (await card()).settings })).json()) as any;
   assert.match(preview[0].image, /^data:image\/png/);
-
-  const design = (id = '102') => {
-    const { settings } = store.get('1', feature('levels')) as any;
-    const [owner, look] = designFor({ settings, store }, { ...members[id], id, guild });
-    return [owner, look.cardImage, look.cardColor];
-  };
-  assert.deepEqual(design(), ['user:102', cardImage, '#222222']);
-  assert.deepEqual(design('101'), ['1', null, '#111111'], 'who has none gets the default');
-  levelsOn('colors');
-  assert.deepEqual(design(), ['user:102', null, '#222222']);
-  levelsOn('nothing');
-  assert.deepEqual(design(), ['1', null, '#111111']);
-  levelsOn('everything');
-  await save({}, false);
-  assert.deepEqual(design(), ['1', null, '#111111'], 'switched off');
+  assert.equal(((await (await call(await logIn('101'), 'GET', 'servers/me')).json()) as any).modules[0].settings.cardColor, '#1f3a47', "someone else's is their own");
+  await save({});
   assert.equal(store.image(personOf('102'), cardImage), undefined, 'a picture that is removed is deleted');
 });
 
-test('/rank leads to the page only for your own card, and only while there is one', async () => {
+test('a server can hide the pictures behind rank cards, but not their colors', async () => {
+  const { member, settings, store } = setup();
+  const paint = createCanvas(1000, 280);
+  const ctx = paint.getContext('2d');
+  ctx.fillStyle = '#ff0000';
+  ctx.fillRect(0, 0, 1000, 280);
+  const design = { cardImage: store.saveImage(personOf(ID), paint.toBuffer('image/png')), cardColor: '#0000ff', cardAccent: '#00ff00' };
+  store.save(personOf(ID), { id: 'levels' }, { enabled: true, settings: design });
+  const corner = async (more: object) => {
+    const { attachment } = await rankCard({ settings: { ...settings, ...more }, store }, member, 60, 1);
+    const canvas = createCanvas(1000, 280);
+    canvas.getContext('2d').drawImage(await loadImage(attachment as Buffer), 0, 0);
+    return [...canvas.getContext('2d').getImageData(2, 2, 1, 1).data.slice(0, 3)].map((n) => n > 0);
+  };
+  assert.deepEqual(await corner({}), [true, false, false], 'the picture');
+  assert.deepEqual(await corner({ cardImages: false }), [false, false, true], 'the color');
+  // What a server chose while it still had a card of its own.
+  store.save('1', { id: 'levels' }, { enabled: true, settings: { custom: 'colors' } });
+  assert.equal(store.get('1', feature('levels')).settings.cardImages, false);
+});
+
+test('/rank leads to the profile only for your own card, and only while there is a website', async () => {
   const { guild, members } = fakeServer();
   const store = openStore();
   const before = { ...process.env };
-  const rank = async (whose: string | null, custom = 'everything') => {
-    store.save('1', feature('levels'), { enabled: true, settings: withDefaults(fields, { custom }) as any });
+  const rank = async (whose: string | null) => {
     let reply: any;
     const pick = () => (whose ? members[whose] : null);
     await showRank(
@@ -245,7 +247,6 @@ test('/rank leads to the page only for your own card, and only while there is on
     Object.assign(process.env, { PUBLIC_URL: 'https://Bot.example.com/', DISCORD_CLIENT_SECRET: 'x' });
     assert.deepEqual(await rank(null), ['https://bot.example.com/#me']);
     assert.deepEqual(await rank('102'), []);
-    assert.deepEqual(await rank(null, 'nothing'), []);
     process.env.PUBLIC_URL = '';
     assert.deepEqual(await rank(null), []);
   } finally {
