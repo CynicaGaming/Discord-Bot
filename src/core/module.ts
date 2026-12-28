@@ -54,7 +54,7 @@ type GuildEvents = {
 };
 
 export interface Module<S extends Fields> {
-  /** Saved in the database: never change it once the module is live. */
+  /** The name of the module's folder. Saved in the database: never change it once the module is live. */
   id: string;
   name: string;
   description: string;
@@ -63,6 +63,8 @@ export interface Module<S extends Fields> {
   permissions?: PermissionsString[];
   /** Keys are saved in the database: never change them once the module is live. */
   settings: S;
+  /** SQL that creates the module's own tables, reached through store.db. Runs at every start. */
+  tables?: string;
   /** Names usable as {name} in text settings. The website offers them as buttons. */
   placeholders?: string[];
   commands?: {

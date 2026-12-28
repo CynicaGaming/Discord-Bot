@@ -48,11 +48,26 @@ Each push also publishes a new image. Pull it only when `Dockerfile` or `start.s
 Needs Node 24. `npm install`, then `npm run dev` to run it and `npm run check` for types and tests.
 Use a second bot token for development, so it doesn't answer alongside the live one.
 
-## Add a feature
+## Ground rules
 
-Copy a file in `src/modules/`, change it, and add it to `src/modules/index.ts`. It appears on the website by itself:
-the form is built from the module's `settings`. `src/module.ts` lists the setting types and everything a module can do.
-Commands are slash commands only.
+- Slash commands only.
+- Match or beat what other bots charge for.
+- Nothing is tied to one server. Every choice is a setting, saved per server.
+- Every feature stands alone in its own folder. It may use `src/core`, never another feature. A test checks this.
+
+## Add, change or remove a feature
+
+Each folder in `src/modules/` is one feature, holding its code, its tests and any tables of its own:
+
+| Folder | What's in it |
+|---|---|
+| `src/modules/<id>/` | One feature. `index.ts` describes it: settings, events, commands, permissions |
+| `src/core/` | What every feature shares: storage, the website's server, checks on settings and roles |
+| `web/` | The website. It draws each feature's form from its `settings` |
+
+To add one, copy a folder, rename it, and set `id` to the folder's name. To remove one, delete its folder. There is no
+list to update: the website, commands, invite link and permissions follow by themselves. `src/core/module.ts` lists
+everything a feature can do. If a feature can't load, the bot runs without it and says so in the log.
 
 ## Change the name
 

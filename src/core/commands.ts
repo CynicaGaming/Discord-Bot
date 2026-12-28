@@ -9,7 +9,7 @@ import {
   type ChatInputCommandInteraction,
   type Guild,
 } from 'discord.js';
-import { modules } from './modules/index.ts';
+import { modules } from './modules.ts';
 import type { Store } from './store.ts';
 
 export const settingsCommand = new SlashCommandBuilder()

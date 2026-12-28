@@ -1,7 +1,8 @@
 import { GatewayIntentBits, type GuildMember } from 'discord.js';
-import { defineModule } from '../module.ts';
-import { roleProblem } from '../roles.ts';
-import type { Store } from '../store.ts';
+import { defineModule } from '../../core/module.ts';
+import { roleProblem } from '../../core/roles.ts';
+import type { Store } from '../../core/store.ts';
+import { pending, tables } from './pending.ts';
 
 async function giveRoles(member: GuildMember, ids: string[]) {
   // Checked again here: a role may have gained powers or been moved since it was picked.
@@ -13,7 +14,7 @@ async function giveRoles(member: GuildMember, ids: string[]) {
 }
 
 const schedule = async (store: Store, member: GuildMember, roles: string[], delay: number) =>
-  delay ? store.oweRoles(member.guild.id, member.id, Date.now() + delay * 60_000) : giveRoles(member, roles);
+  delay ? pending(store).add(member.guild.id, member.id, Date.now() + delay * 60_000) : giveRoles(member, roles);
 
 const autorole = defineModule({
   id: 'autorole',
@@ -21,6 +22,7 @@ const autorole = defineModule({
   description: 'Gives roles to everyone who joins.',
   intents: [GatewayIntentBits.GuildMembers],
   permissions: ['ManageRoles'],
+  tables,
   settings: {
     roles: { type: 'roles', label: 'Roles For Members', section: 'Members' },
     delay: { type: 'number', label: 'Wait Before Giving Roles', unit: 'minutes', default: 0, min: 0, max: 10080 },
@@ -30,20 +32,20 @@ const autorole = defineModule({
     async guildMemberAdd({ settings, store }, member) {
       if (member.user.bot) return giveRoles(member, settings.botRoles);
       // Any role lets a member skip the server's rules screen, so wait until they accept it.
-      if (member.pending) return store.oweRoles(member.guild.id, member.id, null);
+      if (member.pending) return pending(store).add(member.guild.id, member.id, null);
       await schedule(store, member, settings.roles, settings.delay);
     },
     async guildMemberUpdate({ settings, store }, _before, member) {
-      if (member.pending || !store.awaitsRules(member.guild.id, member.id)) return;
-      store.settleRoles(member.guild.id, member.id);
+      if (member.pending || !pending(store).awaitsRules(member.guild.id, member.id)) return;
+      pending(store).remove(member.guild.id, member.id);
       await schedule(store, member, settings.roles, settings.delay);
     },
     async guildMemberRemove({ store }, member) {
-      store.settleRoles(member.guild.id, member.id);
+      pending(store).remove(member.guild.id, member.id);
     },
   },
   async tick(client, store) {
-    for (const { guildId, userId } of store.dueRoles(Date.now())) {
+    for (const { guildId, userId } of pending(store).due()) {
       const guild = client.guilds.cache.get(guildId);
       // An outage hides the server for a while: keep the row and try again later.
       if (!guild?.available) continue;
@@ -53,7 +55,7 @@ const autorole = defineModule({
       } catch (error) {
         console.error(`autorole failed for ${userId} in ${guildId}:`, error);
       }
-      store.settleRoles(guildId, userId);
+      pending(store).remove(guildId, userId);
     }
   },
 });

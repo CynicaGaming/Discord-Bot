@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { extname } from 'node:path';
 import {
   AttachmentBuilder,
   ChannelType,
@@ -11,12 +12,12 @@ import {
   type GuildMember,
   type MessageCreateOptions,
 } from 'discord.js';
-import { brand } from './brand.ts';
+import { brand } from '../brand.ts';
 import { syncCommands } from './commands.ts';
+import { deliver } from './deliver.ts';
 import { FormError, readSettings, spaced } from './form.ts';
 import type { AnyModule, Field } from './module.ts';
-import { modules } from './modules/index.ts';
-import { deliver } from './modules/welcome.ts';
+import { modules } from './modules.ts';
 import { outranks, roleProblem } from './roles.ts';
 import type { Store } from './store.ts';
 
@@ -42,13 +43,19 @@ class HttpError extends Error {
   }
 }
 
-const file = (name: string, type: string) => ({ type, body: readFileSync(new URL(`../web/${name}`, import.meta.url)) });
-const files: Record<string, { type: string; body: Buffer }> = {
-  '/': file('index.html', 'text/html; charset=utf-8'),
-  '/app.js': file('app.js', 'text/javascript; charset=utf-8'),
-  '/style.css': file('style.css', 'text/css; charset=utf-8'),
-  '/font.woff2': file('font.woff2', 'font/woff2'),
+const types: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.woff2': 'font/woff2',
 };
+const webFolder = new URL('../../web/', import.meta.url);
+/** Everything in web/ that a browser can use, read once at startup. */
+const files: Record<string, { type: string; body: Buffer }> = {};
+for (const name of readdirSync(webFolder)) {
+  const type = types[extname(name)];
+  if (type) files[name === 'index.html' ? '/' : `/${name}`] = { type, body: readFileSync(new URL(name, webFolder)) };
+}
 
 const headers = {
   'Content-Security-Policy':

@@ -4,7 +4,7 @@ import { createCanvas, GlobalFonts, loadImage, type SKRSContext2D } from '@napi-
 export const CARD = { width: 1000, height: 340 };
 
 // The bundled font covers Latin names. The Docker image adds Noto for everything else, emoji included.
-GlobalFonts.registerFromPath(new URL('../web/font.woff2', import.meta.url).pathname, 'Card');
+GlobalFonts.registerFromPath(new URL('../../../web/font.woff2', import.meta.url).pathname, 'Card');
 if (existsSync('/usr/share/fonts')) GlobalFonts.loadFontsFromDir('/usr/share/fonts');
 const noto = GlobalFonts.families.map((f) => f.family).filter((name) => /^Noto (Sans|Color Emoji)/.test(name));
 const FONTS = ['Card', '"Noto Sans"', ...noto.map((name) => `"${name}"`), 'sans-serif'].join(', ');

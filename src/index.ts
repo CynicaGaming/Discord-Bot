@@ -1,13 +1,13 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Client, Events, GatewayIntentBits, MessageFlags, Partials } from 'discord.js';
-import { openSettings, settingsCommand, syncCommands } from './commands.ts';
-import { modules } from './modules/index.ts';
-import { openStore } from './store.ts';
-import { createWeb } from './web.ts';
+import { openSettings, settingsCommand, syncCommands } from './core/commands.ts';
+import { modules } from './core/modules.ts';
+import { openStore } from './core/store.ts';
+import { createWeb } from './core/web.ts';
 
 const { DISCORD_TOKEN, DISCORD_CLIENT_SECRET } = process.env;
 const publicUrl = process.env.PUBLIC_URL?.replace(/\/+$/, '');
-const store = openStore(process.env.DATABASE_PATH ?? 'bot.db');
+const store = openStore(process.env.DATABASE_PATH ?? 'bot.db', modules);
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, ...modules.flatMap((m) => m.intents ?? [])],
   // Without this, Discord's news about members who joined before the last restart is dropped.

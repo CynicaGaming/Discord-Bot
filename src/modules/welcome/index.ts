@@ -6,8 +6,9 @@ import {
   type MessageCreateOptions,
   type User,
 } from 'discord.js';
-import { CARD, drawCard } from '../card.ts';
-import { defineModule } from '../module.ts';
+import { deliver } from '../../core/deliver.ts';
+import { defineModule } from '../../core/module.ts';
+import { CARD, drawCard } from './card.ts';
 
 /** Fills placeholders in one pass, so a server named "{user}" isn't expanded again. */
 export const fill = (template: string, values: Record<string, string>, limit = 2000) =>
@@ -160,10 +161,3 @@ const goodbye = (settings: { goodbyeChannel: string | null; goodbyeMessage: stri
   channel: settings.goodbyeChannel ?? '',
   message: { content: fill(settings.goodbyeMessage, values(user, guild)) } as MessageCreateOptions,
 });
-
-/** Posts in a channel, or privately to the user when the channel is null. A channel that is gone is skipped. */
-export async function deliver(guild: Guild, user: User, channelId: string | null, message: MessageCreateOptions) {
-  if (channelId === null) return user.send(message);
-  const channel = guild.channels.cache.get(channelId);
-  if (channel?.isSendable()) return channel.send(message);
-}

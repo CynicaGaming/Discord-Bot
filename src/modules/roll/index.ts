@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { SlashCommandBuilder } from 'discord.js';
-import { defineModule } from '../module.ts';
+import { defineModule } from '../../core/module.ts';
 
 export default defineModule({
   id: 'roll',

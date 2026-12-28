@@ -14,7 +14,7 @@ export type Store = ReturnType<typeof openStore>;
 const emptyValue = (field: Field): Value =>
   'default' in field ? field.default : field.type === 'roles' ? [] : null;
 
-export function openStore(path: string) {
+export function openStore(path: string, modules: AnyModule[]) {
   const db = new DatabaseSync(path);
   db.exec(`
     PRAGMA journal_mode = WAL;
@@ -30,14 +30,8 @@ export function openStore(path: string) {
       hash     TEXT NOT NULL,
       png      BLOB NOT NULL,
       PRIMARY KEY (guild_id, hash)
-    );
-    -- due is null while the member still has to accept the server's rules.
-    CREATE TABLE IF NOT EXISTS pending_role (
-      guild_id TEXT NOT NULL,
-      user_id  TEXT NOT NULL,
-      due      INTEGER,
-      PRIMARY KEY (guild_id, user_id)
     )`);
+  for (const module of modules) if (module.tables) db.exec(module.tables);
   const select = db.prepare('SELECT enabled, settings FROM module_state WHERE guild_id = ? AND module_id = ?');
   const upsert = db.prepare('INSERT OR REPLACE INTO module_state VALUES (?, ?, ?, ?)');
   const selectImage = db.prepare('SELECT png FROM image WHERE guild_id = ? AND hash = ?');
@@ -46,10 +40,6 @@ export function openStore(path: string) {
   const pruneImages = db.prepare(`
     DELETE FROM image WHERE guild_id = ?1 AND hash <> ?2 AND NOT EXISTS (
       SELECT 1 FROM module_state WHERE guild_id = ?1 AND instr(settings, image.hash))`);
-  const upsertPending = db.prepare('INSERT OR REPLACE INTO pending_role VALUES (?, ?, ?)');
-  const selectPending = db.prepare('SELECT 1 FROM pending_role WHERE guild_id = ? AND user_id = ? AND due IS NULL');
-  const deletePending = db.prepare('DELETE FROM pending_role WHERE guild_id = ? AND user_id = ?');
-  const selectDue = db.prepare('SELECT guild_id AS guildId, user_id AS userId FROM pending_role WHERE due <= ? LIMIT 100');
 
   return {
     get(guildId: string, module: AnyModule): ModuleState {
@@ -74,12 +64,8 @@ export function openStore(path: string) {
       return hash;
     },
 
-    /** Remembers that a member is owed roles: at a time, or once they accept the rules (null). */
-    oweRoles: (guildId: string, userId: string, due: number | null) => void upsertPending.run(guildId, userId, due),
-    awaitsRules: (guildId: string, userId: string) => !!selectPending.get(guildId, userId),
-    settleRoles: (guildId: string, userId: string) => void deletePending.run(guildId, userId),
-    dueRoles: (now: number) => selectDue.all(now) as { guildId: string; userId: string }[],
-
+    /** For a module's own tables. */
+    db,
     close: () => db.close(),
   };
 }
