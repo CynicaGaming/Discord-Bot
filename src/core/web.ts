@@ -275,7 +275,6 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
         .filter((c) => c.type === ChannelType.GuildCategory)
         .sort((a, b) => a.rawPosition - b.rawPosition)
         .map((c) => ({ id: c.id, name: c.name })),
-      emojis: guild.emojis.cache.filter((e) => e.available !== false).map((e) => ({ value: e.toString(), name: e.name })),
       roles: guild.roles.cache
         .filter((role) => role.id !== guild.id)
         .sort((a, b) => b.comparePositionTo(a))
@@ -309,7 +308,6 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const { components = [] } = ('toJSON' in row ? row.toJSON() : row) as { components?: any[] };
       return components.map((c) => ({
         label: c.label ?? c.placeholder,
-        emoji: c.emoji?.id ? `<:${c.emoji.name}:${c.emoji.id}>` : (c.emoji?.name ?? null),
         style: c.style ?? 0,
         options: c.options?.map((o: any) => ({ label: o.label, description: o.description })),
       }));

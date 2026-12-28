@@ -42,7 +42,6 @@ export type Field = {
       /** Key of a list next to this field whose entries' names can be used the same way. */
       placeholdersFrom?: string;
     }
-  | { type: 'emoji' }
   | { type: 'number'; default: number; min: number; max: number; unit?: string }
   // header: the switch sits in the section's title and turns the whole section on or off.
   | { type: 'toggle'; default: boolean; header?: true }
@@ -67,7 +66,6 @@ export interface Fields {
 
 interface ValueOf {
   text: string;
-  emoji: string | null;
   number: number;
   toggle: boolean;
   color: string;

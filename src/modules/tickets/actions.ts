@@ -17,7 +17,7 @@ import { roleProblem } from '../../core/roles.ts';
 import { archive, change, channelOf, isStaff, names, typeOf, type Desk } from './channel.ts';
 import { tickets, type Ticket } from './data.ts';
 import type { TicketType } from './settings.ts';
-import { makeTranscript } from './transcript.ts';
+import { makeTranscript, type File } from './transcript.ts';
 
 const HOUR = 60 * 60_000;
 
@@ -65,8 +65,7 @@ export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decis
     'This ticket is already closed.',
   );
   const channel = channelOf(guild, closed);
-  const file = settings.transcripts && channel && (await makeTranscript(guild, channel, closed, settings.images));
-  const files = file ? [file] : [];
+  const files = settings.transcripts && channel ? await makeTranscript(guild, channel, closed, settings.images) : [];
   const what = `was ${decision ?? 'closed'} by ${by ? `<@${by}>` : 'the bot'}.${reason ? ` Reason: ${reason}` : ''}`;
   const saved = await archive(desk, closed, type, what, files);
 
@@ -97,7 +96,7 @@ export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decis
 }
 
 /** A private message to the member. Many people don't accept those, and that's fine. */
-async function tellOpener(desk: Desk, type: TicketType, ticket: Ticket, decision: Closing['decision'], reason: string, files: { attachment: Buffer; name: string }[]) {
+async function tellOpener(desk: Desk, type: TicketType, ticket: Ticket, decision: Closing['decision'], reason: string, files: File[]) {
   const { guild, settings } = desk;
   const text = decision
     ? fill(decision === 'approved' ? type.approvedMessage : type.deniedMessage, names(guild, ticket), 1200)

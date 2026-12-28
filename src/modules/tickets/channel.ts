@@ -15,6 +15,7 @@ import { FormError } from '../../core/form.ts';
 import { withDefaults, type Store } from '../../core/store.ts';
 import { tickets, type Ticket } from './data.ts';
 import { resolve, typeById, typeFields, type TicketSettings, type TicketType } from './settings.ts';
+import type { File } from './transcript.ts';
 
 export interface Desk {
   settings: TicketSettings;
@@ -125,7 +126,7 @@ export const names = (guild: Guild, ticket: Pick<Ticket, 'opener_id' | 'opener_n
 });
 
 /** Posts in the transcript channel, if transcripts are on and there is one. Returns false if that failed. */
-export async function archive({ settings, guild }: Desk, ticket: Ticket, type: TicketType, text: string, files: { attachment: Buffer; name: string }[] = []) {
+export async function archive({ settings, guild }: Desk, ticket: Ticket, type: TicketType, text: string, files: File[] = []) {
   const id = (type.ownStaff && type.ownTranscripts) || settings.transcriptChannel;
   if (!settings.transcripts || !id) return true;
   const channel = guild.channels.cache.get(id);

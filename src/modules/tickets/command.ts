@@ -225,7 +225,7 @@ export async function run(interaction: Command, context: Context<typeof settings
       return answer('Sent.');
     }
     case 'transcript':
-      return interaction.editReply({ files: [await makeTranscript(guild, channel, ticket, desk.settings.images)] });
+      return interaction.editReply({ files: await makeTranscript(guild, channel, ticket, desk.settings.images) });
   }
 }
 

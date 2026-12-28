@@ -339,7 +339,6 @@ aside { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow
 
 .emoji-icon { flex: none; display: inline-block; width: 1.375em; text-align: center; vertical-align: -0.3em; }
 img.emoji-icon { height: 1.375em; object-fit: contain; }
-.buttons .emoji-icon { margin-right: 0.375rem; }
 .when { padding: 0 3px; border-radius: 3px; background: #3b3d44; }
 .card.small { max-width: 80px; }
 .embed > small { display: block; margin-top: 0.5rem; color: #b5bac1; }

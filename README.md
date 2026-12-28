@@ -76,5 +76,4 @@ Edit `src/brand.ts`. The standard colors are `--accent` and `--ground` in `web/s
 `src/core/dashboard.ts`. The bot's name and picture inside Discord are set
 in the Developer Portal.
 
-`web/emoji.json` comes from emojibase, under the license in `web/emoji-LICENSE.txt`.
 `web/font.woff2` is Bricolage Grotesque, under the license in `web/font-LICENSE.txt`.

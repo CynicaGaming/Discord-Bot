@@ -68,10 +68,7 @@ export function reply(command: Command, variables: Variables, guild: Guild, temp
     embed.setImage(link(command.embedImage)).setThumbnail(link(command.embedThumbnail));
     embeds.push(embed);
   }
-  const buttons = (command.buttons ? command.links : []).map((b) => {
-    const button = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(b.label).setURL(b.url);
-    return b.emoji ? button.setEmoji(b.emoji) : button;
-  });
+  const buttons = (command.buttons ? command.links : []).map((b) => new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(b.label).setURL(b.url));
   return {
     content: fill(template),
     embeds,

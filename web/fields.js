@@ -1,7 +1,6 @@
 // The controls for each type of setting.
 
 import { api, h, say } from './lib.js';
-import { findEmoji, nameEmoji } from './emoji.js';
 import { picker } from './picker.js';
 
 /** A list longer than this is easier to search than to scroll. */
@@ -102,18 +101,6 @@ function drawField(key, field, value, set, context, values) {
         (field.placeholders || field.placeholdersFrom) && chips(field, values, context, insert),
       );
     }
-    case 'emoji':
-      return row(
-        picker({
-          id,
-          search: (text) => findEmoji(text, server.emojis),
-          names: (values) => nameEmoji(values, server.emojis),
-          values: value ? [value] : [],
-          single: true,
-          placeholder: 'Find An Emoji',
-          onchange: ([v]) => set(v ?? null),
-        }),
-      );
     case 'choice':
       if (field.options.length > LONG) {
         return row(picker({ id, options: field.options, values: [value], single: true, fixed: true, onchange: ([v]) => set(v) }));

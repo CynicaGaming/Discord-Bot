@@ -1,6 +1,6 @@
 // A text field that suggests matches as you type and holds what you picked. Used for roles, channels and long lists.
 
-import { emojiIcon, h, say } from './lib.js';
+import { h, say } from './lib.js';
 
 const MAX_SHOWN = 100;
 let count = 0;
@@ -61,8 +61,7 @@ export function picker({ id, options = [], search, names, values, single = false
     input.placeholder = picked.length ? '' : placeholder;
   }
 
-  const dot = ({ color, emoji }) => {
-    if (emoji) return emojiIcon(emoji);
+  const dot = ({ color }) => {
     if (color === undefined) return null;
     const element = h('span', { className: 'dot' });
     if (color !== '#000000') element.style.background = color;
@@ -88,7 +87,7 @@ export function picker({ id, options = [], search, names, values, single = false
   }
 
   function open() {
-    const wanted = input.value.trim().toLowerCase().replace(/^[#@:]/, '');
+    const wanted = input.value.trim().toLowerCase().replace(/^[#@]/, '');
     if (!search) return show(filter(wanted), wanted);
     const current = ++run;
     Promise.resolve(search(wanted)).then(

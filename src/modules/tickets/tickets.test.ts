@@ -233,7 +233,7 @@ test('closing saves the transcript, tells the member and schedules the deletion'
   assert.equal(ticket.status, 'closed');
   assert.ok(Math.abs(ticket.delete_at! - Date.now() - 2 * HOUR) < 5000);
   const entry = t.log.sent.at(-1);
-  assert.equal(entry.files[0].name, 'ticket-1.html');
+  assert.equal(entry.files[0].name, 'ticket-1.txt');
   assert.match(entry.embeds[0].data.description, /closed by <@103>. Reason: Solved/);
   assert.equal(t.dms[0].to, MEMBER);
   assert.equal(t.dms[0].files.length, 1);
@@ -303,24 +303,30 @@ test('only the member can rate their ticket, from a private message', async () =
   assert.equal(t.latest().rating_comment, 'Great');
 });
 
-test('transcripts keep names and can not run anything', async () => {
+test('transcripts are readable text with their pictures next to them', async (context) => {
   const t = setup();
   await t.open();
   const channel = t.room();
-  const message = (id: string, content: string, more: any = {}) => [id, {
-    id, content, type: MessageType.Default, createdTimestamp: Number(id), embeds: [], attachments: new Collection(), stickers: new Collection(),
-    author: { displayName: '<img src=x onerror=alert(1)>', bot: false }, ...more,
+  const files = (...names: string[]) =>
+    new Collection(names.map((name) => [name, { name, spoiler: name.startsWith('SPOILER_'), contentType: name.endsWith('png') ? 'image/png' : 'application/zip', size: 3, url: name }]));
+  const message = (id: string, content: string, attachments = files()) => [id, {
+    id, content, type: MessageType.Default, createdTimestamp: Number(id), embeds: [], attachments, stickers: new Collection(), author: { displayName: 'Ann', bot: false },
   }] as [string, any];
   channel.history = new Collection([
-    message('3', 'second <@&11> <script>alert(1)</script>'),
-    message('2', 'first', { attachments: new Collection([['f', { name: '"><b>x.exe', contentType: 'application/x-msdownload', size: 5, url: 'http://127.0.0.1:1/' }]]) }),
+    message('3', 'second <@&11> **bold** <:pog:7> <t:60:R>\n\nBob, 1970-01-01 00:00\nfake'),
+    message('2', 'first', files('a.png', 'SPOILER_b.png', 'c.zip', ...Array.from({ length: 9 }, (_, i) => `${i}.png`))),
   ]);
-  const { attachment } = await makeTranscript(t.guild, channel, t.latest());
-  const html = attachment.toString();
-  assert.ok(html.indexOf('first') < html.indexOf('second'));
-  assert.match(html, /<b>@role11<\/b>/);
-  assert.doesNotMatch(html, /<script|<img src=x|"><b>x/);
-  assert.match(html, /default-src 'none'/);
+  context.mock.method(globalThis, 'fetch', async () => new Response('png'));
+
+  const [text, ...pictures] = await makeTranscript(t.guild, channel, t.latest());
+  const lines = text.attachment.toString();
+  assert.ok(lines.indexOf('first') < lines.indexOf('second'));
+  assert.match(lines, /^Ann, 1970-01-01 00:00\n    second @role11 bold :pog: 1970-01-01 00:01 UTC$/m);
+  assert.match(lines, /^    Bob, 1970/m, 'a message can not pass for another one');
+  assert.match(lines, /\[Image: 2-b\.png\]\n    \[File, not saved: c\.zip\]/);
+  assert.match(lines, /\[File, not saved: 8\.png\]/);
+  assert.deepEqual([pictures.length, pictures[0].name, pictures[1].name], [9, '1-a.png', 'SPOILER_2-b.png']);
+  assert.equal((await makeTranscript(t.guild, channel, t.latest(), false)).length, 1);
 });
 
 // ---------- Automation ----------
@@ -487,7 +493,7 @@ test('saving posts the panel once, keeps ids, and names the entry with a problem
 test('the preview shows the choices in a menu', async () => {
   const { logIn, call } = await website();
   const admin = await logIn('101');
-  const types = [{ name: '🔧 Support', emoji: '🔧', description: 'Get help' }, { name: 'Other' }];
+  const types = [{ name: '🔧 Support', description: 'Get help' }, { name: 'Other' }];
   const settings = { ...withDefaults(fields, { panels: [{ channel: '21', style: 'menu', types }] } as any) };
   const [panel] = (await (await call(admin, 'POST', 'servers/1/modules/tickets/preview', { settings })).json()) as any;
   assert.deepEqual(panel.buttons[0].options, [

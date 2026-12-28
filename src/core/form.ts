@@ -8,7 +8,6 @@ import type { ModuleState, Settings, Store, Value } from './store.ts';
 export class FormError extends Error {}
 
 const POSTING: PermissionsString[] = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles'];
-const STANDARD_EMOJI = /^\p{RGI_Emoji}$/v;
 /** A list of ids longer than this isn't something a person picked. */
 const MAX_IDS = 1000;
 
@@ -68,13 +67,6 @@ export function readSettings(
         if (text.length > field.maxLength) throw invalid(`can have at most ${field.maxLength} characters`);
         if (!text && visible && !field.optional) throw invalid("can't be empty");
         return text;
-      }
-      case 'emoji': {
-        if (value === null || value === '') return null;
-        const custom = typeof value === 'string' && /^<a?:\w+:(\d+)>$/.exec(value);
-        if (custom && guild.emojis.cache.has(custom[1])) return guild.emojis.cache.get(custom[1])!.toString();
-        if (typeof value !== 'string' || !STANDARD_EMOJI.test(value)) throw invalid('must be an emoji this server can use');
-        return value;
       }
       case 'number':
         if (!Number.isInteger(value) || (value as number) < field.min || (value as number) > field.max) {

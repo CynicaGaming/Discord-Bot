@@ -28,7 +28,6 @@ const input = {
 const link = {
   label: { type: 'text', label: 'Text', default: '', maxLength: 80 },
   url: { type: 'text', label: 'Link', default: '', maxLength: 500 },
-  emoji: { type: 'emoji', label: 'Emoji' },
 } as const satisfies Fields;
 
 const action = {
