@@ -222,7 +222,8 @@ export function listPage(path, first) {
   const status = h('p', { className: 'soft', role: 'status' });
   const box = h('div', { className: 'posts' });
   const more = h('button', { type: 'button', className: 'button plain', onclick: () => load(shown) }, 'Show More');
-  const post = (e) => h('article', {}, h('div', { className: 'post-text' }, format(e.text, {})), h('strong', {}, e.name), h('small', {}, `${e.title} | ${e.note} | `, h('time', { dateTime: new Date(e.at).toISOString() }, since(e.at))));
+  const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+  const post = (e) => h('article', {}, h('div', { className: 'post-text' }, format(e.text, {})), h('strong', {}, e.name), h('small', {}, `${e.title} | ${e.note} | `, h('time', { dateTime: new Date(e.at).toISOString() }, day.format(e.at))));
   function draw({ total, entries }, skip) {
     shown = skip + entries.length;
     status.textContent = `${total.toLocaleString()} in ${server.name}`;

@@ -914,6 +914,7 @@ body:has(.saver:not([inert])) #toast { bottom: calc(92px + env(safe-area-inset-b
 .posts article { padding: 18px 20px; border-radius: var(--r-card); background: var(--panel); box-shadow: var(--lift); overflow-wrap: anywhere; }
 .posts .post-text { margin-bottom: 12px; font-size: 1.125rem; line-height: 1.45; white-space: pre-wrap; }
 .posts article > strong, .posts article > small { display: block; } .posts article > small { margin-top: 2px; color: var(--soft); font-size: 0.8125rem; }
+.posts time { white-space: nowrap; }
 .posts .empty { grid-column: 1 / -1; }
 .server-list { display: grid; gap: 34px; margin-top: 26px; }
 .server-list ul { display: grid; gap: 10px; }

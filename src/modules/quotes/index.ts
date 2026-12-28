@@ -3,7 +3,7 @@ import { lacking } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
 import { addFilledIn, addMessage, addTyped, build, drop, edit, edited, LONGEST, LONGEST_NAME, read } from './actions.ts';
 import { quotes, tables } from './data.ts';
-import { settings } from './settings.ts';
+import { settings, upgrade } from './settings.ts';
 
 const NEEDED = ['ViewChannel', 'SendMessages', 'EmbedLinks'] as const;
 
@@ -22,6 +22,7 @@ export default defineModule({
   permissions: [...NEEDED],
   tables,
   settings,
+  upgrade,
   // Without a channel there is nowhere to send one.
   noTest: true,
 
@@ -43,7 +44,8 @@ export default defineModule({
           s.setName('add').setDescription('Add something a person said. Send it empty to get a form')
             .addStringOption((o) => o.setName('message').setDescription('What they said').setMaxLength(LONGEST))
             .addUserOption((o) => o.setName('member').setDescription('Who said it'))
-            .addStringOption((o) => o.setName('name').setDescription("Who said it, if they aren't in this server").setMaxLength(LONGEST_NAME)),
+            .addStringOption((o) => o.setName('name').setDescription("Who said it, if they aren't in this server").setMaxLength(LONGEST_NAME))
+            .addStringOption((o) => o.setName('date').setDescription('When they said it, such as 2026-12-28. Leave it out for now').setMaxLength(40)),
         )
         .addSubcommand((s) => s.setName('edit').setDescription('Change a quote (staff only)').addIntegerOption((o) => o.setName('number').setDescription('Which one').setRequired(true).setMinValue(1)))
         .addSubcommand((s) => s.setName('delete').setDescription('Delete a quote (staff only)').addIntegerOption((o) => o.setName('number').setDescription('Which one').setRequired(true).setMinValue(1)))
@@ -52,10 +54,10 @@ export default defineModule({
     },
   ],
   messageMenu: [{ name: 'Quote', run: async (interaction, desk) => addMessage(desk, interaction) }],
-  async component(interaction, desk, action, number) {
+  async component(interaction, desk, action, id) {
     if (!interaction.isModalSubmit() || !interaction.inCachedGuild()) return;
-    if (action === 'add') await addFilledIn(desk, interaction);
-    if (action === 'edit') await edited(desk, interaction, Number(number));
+    if (action === 'add') await addFilledIn(desk, interaction, id ? Number(id) : undefined);
+    if (action === 'edit') await edited(desk, interaction, Number(id));
   },
 
   list: {
@@ -70,7 +72,7 @@ export default defineModule({
   saved: async ({ settings, enabled }, guild) => (enabled && settings.channel ? lacking(guild, [...NEEDED]) : undefined),
   messages: async (desk, member) => {
     const [id, name] = [member.id, member.displayName];
-    const quote = { number: 12, text: 'I only meant to stay for one game.', author_id: id, author_name: name, by_id: id, by_name: name, at: 0 };
+    const quote = { number: 12, text: 'I only meant to stay for one game.', author_id: id, author_name: name, by_id: id, by_name: name, at: Date.now() };
     return [{ label: 'Quote', channel: desk.settings.channel ?? '', message: build(desk, member.guild, quote, member) }];
   },
 });

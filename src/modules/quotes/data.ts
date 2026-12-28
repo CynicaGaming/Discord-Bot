@@ -19,21 +19,22 @@ export const tables = `
 
 /** Who said it. Someone who was only typed as a name has no id. */
 export type Author = { author_id: string | null; author_name: string };
+/** at: when it was said. */
 export type Quote = Author & { number: number; text: string; by_id: string; by_name: string; at: number };
 
 /** How many are read at once on the website. */
 const PAGE = 30;
 
 export const quotes = ({ db }: Store) => ({
-  add: (guildId: string, { text, author_id, author_name, by_id, by_name }: Omit<Quote, 'number' | 'at'>) =>
+  add: (guildId: string, { text, author_id, author_name, by_id, by_name, at }: Omit<Quote, 'number'>) =>
     db
       .prepare('INSERT INTO quote SELECT ?1, COALESCE(MAX(number), 0) + 1, ?2, ?3, ?4, ?5, ?6, ?7 FROM quote WHERE guild_id = ?1 RETURNING *')
-      .get(guildId, text, author_id, author_name, by_id, by_name, Date.now()) as unknown as Quote,
+      .get(guildId, text, author_id, author_name, by_id, by_name, at) as unknown as Quote,
   count: (guildId: string) => db.prepare('SELECT COUNT(*) AS n FROM quote WHERE guild_id = ? AND text IS NOT NULL').get(guildId)!.n as number,
   get: (guildId: string, number: number) => db.prepare('SELECT * FROM quote WHERE guild_id = ? AND number = ? AND text IS NOT NULL').get(guildId, number) as unknown as Quote | undefined,
   random: (guildId: string) => db.prepare('SELECT * FROM quote WHERE guild_id = ? AND text IS NOT NULL ORDER BY RANDOM() LIMIT 1').get(guildId) as unknown as Quote | undefined,
-  edit: (guildId: string, number: number, text: string, { author_id, author_name }: Author) =>
-    void db.prepare('UPDATE quote SET text = ?, author_id = ?, author_name = ? WHERE guild_id = ? AND number = ? AND text IS NOT NULL').run(text, author_id, author_name, guildId, number),
+  edit: (guildId: string, number: number, text: string, { author_id, author_name }: Author, at: number) =>
+    void db.prepare('UPDATE quote SET text = ?, author_id = ?, author_name = ?, at = ? WHERE guild_id = ? AND number = ? AND text IS NOT NULL').run(text, author_id, author_name, at, guildId, number),
   drop: (guildId: string, number: number) => void db.prepare("UPDATE quote SET text = NULL, author_id = NULL, author_name = '' WHERE guild_id = ? AND number = ?").run(guildId, number),
   /** The newest first. With a search, those with it in their text or in the name of whoever said it. */
   find(guildId: string, search: string, skip: number) {

@@ -8,6 +8,9 @@ import { modules } from '../../core/modules.ts';
 import { defaults, fakeServer, feature, openStore, staffIs, website } from '../../../test/fake.ts';
 
 const [ADMIN, MEMBER] = ['101', '102'];
+const SENT = Date.UTC(2026, 2, 5, 14, 30);
+/** A day as the form shows it, wherever this test runs. */
+const dayOf = (at: number) => new Date(at).toLocaleDateString('sv');
 
 function setup(settings: any = {}, enabled = true) {
   const { guild, members } = fakeServer();
@@ -34,28 +37,30 @@ function setup(settings: any = {}, enabled = true) {
   };
   const command = (commandName: string, sub: string, given: any, who?: string) =>
     start('command', { commandName, options: { getSubcommand: () => sub, getString: (key: string) => given[key] ?? null, getInteger: (key: string) => given[key] ?? null, getUser: (key: string) => members[given[key]]?.user ?? null } }, who);
-  const send = (customId: string, message: string, picked: string, name: string, who?: string) =>
-    start('form', { customId, fields: { getTextInputValue: (id: string) => ({ message, name })[id], getSelectedUsers: () => (picked ? new Collection([[picked, members[picked].user]]) : null) } }, who);
+  const send = (customId: string, message: string, picked: string, name: string, who?: string, date = '') =>
+    start('form', { customId, fields: { getTextInputValue: (id: string) => ({ message, name, date })[id], getSelectedUsers: () => (picked ? new Collection([[picked, members[picked].user]]) : null) } }, who);
   return {
     guild, members, store, start, sent: channel.sent,
     /** by: the id of a member, or any name. */
-    add: (message?: string, by?: string, who?: string) => command('quotes', 'add', { message, [by && by in members ? 'member' : 'name']: by }, who),
-    send: (message: string, picked = '', name = '') => send('quotes:add', message, picked, name),
+    add: (message?: string, by?: string, date?: string) => command('quotes', 'add', { message, [by && by in members ? 'member' : 'name']: by, date }),
+    send: (message: string, picked = '', name = '', date = '', id = 'quotes:add') => send(id, message, picked, name, undefined, date),
     show: (number?: number) => command('quote', '', { number }),
     edit: (number: number, who?: string) => command('quotes', 'edit', { number }, who),
-    save: (number: number, message: string, picked = '', name = '', who = ADMIN) => send(`quotes:edit:${number}`, message, picked, name, who),
+    save: (number: number, message: string, picked = '', name = '', who = ADMIN, date = '') => send(`quotes:edit:${number}`, message, picked, name, who, date),
     drop: (number: number, who?: string) => command('quotes', 'delete', { number }, who),
-    pick: (targetMessage: any) => start('menu', { commandName: 'Quote', targetMessage: { content: 'Hello', author: members[ADMIN].user, webhookId: null, ...targetMessage } }),
+    pick: (targetMessage: any) => start('menu', { commandName: 'Quote', targetMessage: { content: 'Hello', author: members[ADMIN].user, createdTimestamp: SENT, ...targetMessage } }),
     last: () => readLog(store, '1', {}).entries[0] as any,
   };
 }
-/** What a form starts with: the text, the member who is picked, and the name. */
+/** What a form starts with: the text, the member who is picked, the name, and the date. */
 const filled = (form: any) => form.components.map(({ component: c }: any) => c.value ?? c.default_values?.[0].id ?? null);
-/** The text, the footer, and whether there is a picture. */
+/** The text without its date, the footer, and whether there is a picture. */
 const shown = (m: any) => {
   const { description, footer, thumbnail } = m.embeds[0].toJSON();
-  return [description, footer.text, !!thumbnail];
+  return [description.replace(/, <t:-?\d+:D>$/, ''), footer.text, !!thumbnail];
 };
+/** The date, in milliseconds. */
+const dated = (m: any) => Number(/<t:(-?\d+):D>$/.exec(m.embeds[0].toJSON().description)![1]) * 1000;
 
 test('quotes are added for a member or for any name, and get a number', async () => {
   const t = setup();
@@ -71,10 +76,10 @@ test('quotes are added for a member or for any name, and get a number', async ()
 
 test('a form asks for whatever is missing', async () => {
   const t = setup();
-  assert.deepEqual(filled(await t.add()), [null, null, null]);
-  assert.deepEqual(filled(await t.add('Hello')), ['Hello', null, null]);
-  assert.deepEqual(filled(await t.add(undefined, ADMIN)), [null, ADMIN, null]);
-  assert.deepEqual(filled(await t.add(undefined, 'Oscar')), [null, null, 'Oscar']);
+  assert.deepEqual(filled(await t.add()), [null, null, null, null]);
+  assert.deepEqual(filled(await t.add('Hello')), ['Hello', null, null, null]);
+  assert.deepEqual(filled(await t.add(undefined, ADMIN)), [null, ADMIN, null, null]);
+  assert.deepEqual(filled(await t.add(undefined, 'Oscar', 'May 4, 2020')), [null, null, 'Oscar', 'May 4, 2020']);
 
   assert.equal(shown(await t.send('Hello', ADMIN))[0], '"Hello"\n— <@101>');
   assert.equal(shown(await t.send('Hello', '', 'Oscar'))[0], '"Hello"\n— Oscar');
@@ -85,13 +90,41 @@ test('a form asks for whatever is missing', async () => {
   for (const answer of [await strict.add(), await strict.send('Hello', ADMIN)]) assert.match(answer.content, /can't add quotes/);
 });
 
-test('a message is quoted from its menu', async () => {
+test('the menu of a message opens the form with everything in it', async () => {
   const t = setup();
-  assert.deepEqual(shown(await t.pick({})), ['"Hello"\n— <@101>', 'Quote 1 | Quoted by: user102', true]);
-  assert.deepEqual(shown(await t.pick({ webhookId: '9', author: { id: '9', displayName: 'News' } })), ['"Hello"\n— News', 'Quote 2 | Quoted by: user102', false]);
+  const form = await t.pick({ content: 'Ask <@101>' });
+  assert.deepEqual([form.custom_id, filled(form)], [`quotes:add:${SENT}`, ['Ask @user101', ADMIN, null, dayOf(SENT)]]);
+  assert.match((await t.show()).content, /no quotes yet/, 'nothing is added before it is sent');
+  const added = await t.send('Ask @user101', ADMIN, '', dayOf(SENT), form.custom_id);
+  assert.deepEqual([...shown(added), dated(added)], ['"Ask @user101"\n— <@101>', 'Quote 1 | Quoted by: user102', true, SENT], 'to the second, as long as nobody changes the day');
+  assert.equal(dated(await t.send('Hello', ADMIN, '', '2026-03-01', form.custom_id)), Date.UTC(2026, 2, 1, 12));
+
+  assert.deepEqual(filled(await t.pick({ author: { id: '9', displayName: 'News' } })), ['Hello', null, 'News', dayOf(SENT)], 'a webhook or someone who left has only a name');
   assert.match((await t.pick({ content: '' })).content, /no text to quote/);
-  assert.match(shown(await t.pick({ content: 'x'.repeat(4000) }))[0] as string, /x…"\n— <@101>$/, 'whoever said it is never cut off');
+  assert.match(filled(await t.pick({ content: 'x'.repeat(4000) }))[0], /^x{1499}…$/);
+  assert.match((await setup({ allowedRoles: ['11'] }).pick({})).content, /can't add quotes/);
   assert.match((await setup({}, false).pick({})).content, /turned off/);
+});
+
+test('a date can be typed in many ways, and none means now', async () => {
+  const t = setup();
+  const now = dated(await t.add('Hello', 'Oscar'));
+  assert.ok(Math.abs(now - Date.now()) < 5000);
+  for (const date of ['2020-05-04', 'May 4, 2020', '4 May 2020', '5/4/2020', ' 2020-05-04 ']) assert.equal(dated(await t.add('Hello', 'Oscar', date)), Date.UTC(2020, 4, 4, 12), date);
+  assert.equal(dated(await t.add('Hello', 'Oscar', 'March 15, 1865')), Date.UTC(1865, 2, 15, 12));
+  for (const date of ['yesterday', 'May 4', '2020', 'Feb 31, 2020', '31/12/2020', '2199-01-01']) assert.match((await t.send('Hello', '', 'Oscar', date)).content, /^Write the date like.+You wrote:\n>>> Hello$/s, date);
+
+  staffIs(t.store, ['12']);
+  assert.equal(filled(await t.edit(2, ADMIN))[3], dayOf(Date.UTC(2020, 4, 4, 12)));
+  assert.equal(dated(await t.save(1, 'Hello', '', 'Oscar', ADMIN, dayOf(now))), now, 'an edit that leaves the day alone leaves the time alone');
+  assert.equal(dated(await t.save(1, 'Hello', '', 'Oscar', ADMIN, '2019-01-02')), Date.UTC(2019, 0, 2, 12));
+});
+
+test('a message from before there were dates gets one, unless it was changed', () => {
+  const store = openStore();
+  const text = (postText: string) => (store.save('1', { id: 'quotes' }, { enabled: true, settings: { postText } }), store.get('1', feature('quotes')).settings.postText);
+  assert.equal(text('"{quote}"\n— {author}'), '"{quote}"\n— {author}, {date}');
+  assert.equal(text('{quote}!'), '{quote}!');
 });
 
 test('/quote shows one by its number, or any', async () => {
@@ -107,7 +140,7 @@ test('/quote shows one by its number, or any', async () => {
   t.guild.members.cache.clear();
   assert.deepEqual(shown(await t.show(2)), ['"Two"\n— <@101>', 'Quote 2 | Quoted by: user102', false], 'also of someone who left');
   t.members[MEMBER].permissions = new PermissionsBitField(PermissionFlagsBits.Administrator);
-  assert.deepEqual(filled(await t.edit(2)), ['Two', null, 'user101']);
+  assert.deepEqual(filled(await t.edit(2)).slice(0, 3), ['Two', null, 'user101']);
   assert.equal(shown(await t.save(2, 'Too', '', 'user101', MEMBER))[0], '"Too"\n— <@101>', 'and it stays theirs');
 });
 
@@ -117,12 +150,12 @@ test('only staff edit and delete, and a number is never used again', async () =>
   await t.add('Helo', 'Oscar');
   for (const answer of [await t.edit(1), await t.save(1, 'x', '', 'y', MEMBER), await t.drop(1)]) assert.match(answer.content, /Only staff/);
   t.members[MEMBER].roles.cache.set('12', {});
-  assert.deepEqual(filled(await t.edit(1)), ['Helo', null, 'Oscar'], 'staff by role is enough, and the form is filled in');
+  assert.deepEqual(filled(await t.edit(1)).slice(0, 3), ['Helo', null, 'Oscar'], 'staff by role is enough, and the form is filled in');
 
   assert.equal(shown(await t.save(1, 'Hello', '', 'Oscar'))[0], '"Hello"\n— Oscar');
   assert.partialDeepStrictEqual(t.last(), { title: 'Quote Edited', userId: ADMIN, text: 'Before:\nHelo\n\nAfter:\nHello' });
   assert.equal(shown(await t.save(1, 'Hello', ADMIN))[0], '"Hello"\n— <@101>');
-  assert.deepEqual(filled(await t.edit(1)), ['Hello', ADMIN, null], 'the member is picked already');
+  assert.deepEqual(filled(await t.edit(1)).slice(0, 3), ['Hello', ADMIN, null], 'the member is picked already');
   assert.match((await t.save(1, 'Hello you')).content, /Pick the member.+You wrote:\n>>> Hello you/s);
 
   await t.add('Second', 'Oscar');

@@ -1,6 +1,7 @@
 import { messageFields } from '../../core/embed.ts';
 import type { Fields } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
+import type { Settings } from '../../core/store.ts';
 
 const quote = { label: 'Quote', help: 'What was said.' };
 const number = { label: 'Quote Number', help: 'The number to find it by, such as 12.' };
@@ -14,11 +15,11 @@ export const settings = {
 
   ...messageFields('post', 'Message', {
     type: 'embed',
-    text: '"{quote}"\n— {author}',
+    text: '"{quote}"\n— {author}, {date}',
     footer: 'Quote {number} | Quoted by: {username}',
     thumbnail: '{avatar}',
     placeholders: {
-      Quote: { quote, author: { label: 'Said By', help: 'Whoever said it. Members are linked to their profile, and not notified.' }, authorname, number },
+      Quote: { quote, author: { label: 'Said By', help: 'Whoever said it. Members are linked to their profile, and not notified.' }, authorname, date: { label: 'Date', help: "When it was said, in each reader's own language." }, number },
       'Quoted By': common('user', 'username'),
       Server: common('server'),
     },
@@ -26,3 +27,6 @@ export const settings = {
     pictures: { Quote: { avatar: { label: 'Profile Picture', help: 'The picture of whoever said it. Typed names have none.' } } },
   }),
 } as const satisfies Fields;
+
+/** Quotes had no date at first. Whoever kept the message as it was gets the new one. */
+export const upgrade = (saved: Settings): Settings => (saved.postText === '"{quote}"\n— {author}' ? { ...saved, postText: settings.postText.default } : saved);
