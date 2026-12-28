@@ -25,6 +25,11 @@ const isDirty = () => draft && JSON.stringify(draft) !== saved;
 
 // ---------- Frame ----------
 
+/** Names the browser tab. What sets it apart comes first, because a narrow tab cuts off the end. */
+const nameTab = (...parts) => {
+  document.title = [...parts, brand.name].join(' | ');
+};
+
 function frame(...content) {
   if (!draft) applyTheme(null);
   app.replaceChildren(
@@ -93,6 +98,7 @@ async function toggle(module) {
 // ---------- Log in ----------
 
 function loginPage() {
+  nameTab('Log In');
   const to = location.hash.slice(1).split('/')[0];
   frame(
     h(
@@ -121,6 +127,7 @@ function loginPage() {
 // ---------- Servers ----------
 
 function serversPage() {
+  nameTab('Your Servers');
   const byName = (a, b) => b.hasBot - a.hasBot || a.name.localeCompare(b.name);
   frame(
     h(
@@ -185,7 +192,7 @@ function logsPage() {
   frame(h('div', { className: 'editor' }, sidebar(), drawLogs(server)));
   // frame() goes back to the bot's own colors when no settings are open.
   applyTheme(server.theme);
-  document.title = `Logs in ${server.name}`;
+  nameTab('Logs', server.name);
 }
 
 function serverPage(moduleId) {
@@ -313,7 +320,7 @@ function serverPage(moduleId) {
     ),
     bar,
   );
-  document.title = `${module.name} in ${server.name}`;
+  nameTab(module.name, server.name);
   changed();
 }
 
@@ -363,7 +370,6 @@ async function route() {
   if (location.hash !== shownHash) scrollTo(0, 0);
   shownHash = location.hash;
   draft = null;
-  document.title = brand.name;
   const [serverId, moduleId] = location.hash.slice(1).split('/');
   try {
     me ??= await api('me');
@@ -381,6 +387,7 @@ async function route() {
       me = server = null;
       return loginPage();
     }
+    nameTab("Can't Open That Server");
     frame(h('main', { className: 'servers' }, h('h1', {}, "Can't Open That Server"), h('p', {}, error.message), h('a', { className: 'button', href: '#' }, 'Your Servers')));
   }
 }
