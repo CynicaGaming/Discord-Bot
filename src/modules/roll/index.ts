@@ -7,7 +7,7 @@ export default defineModule({
   name: 'Dice Roller',
   description: 'Adds a /roll command.',
   look: {
-    hue: 92,
+    hue: 95,
     icon: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z', 'M16 8h.01', 'M8 8h.01', 'M8 16h.01', 'M16 16h.01', 'M12 12h.01'],
     sample: { content: 'You rolled **5** (1 to 6).' },
   },

@@ -1,8 +1,9 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { AttachmentBuilder, AuditLogEvent, EmbedBuilder, GatewayIntentBits, type Guild, type GuildMember, type MessageCreateOptions, type User } from 'discord.js';
+import { AttachmentBuilder, AuditLogEvent, GatewayIntentBits, type EmbedBuilder, type Guild, type GuildMember, type User } from 'discord.js';
 import { cases, caseTables } from '../../core/cases.ts';
 import { deliver } from '../../core/deliver.ts';
-import { fill, isLink } from '../../core/fill.ts';
+import { buildMessage } from '../../core/embed.ts';
+import { fill } from '../../core/fill.ts';
 import { fetchAvatar } from '../../core/image.ts';
 import { lacking } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
@@ -27,21 +28,7 @@ const values = (user: User, guild: Guild) => ({
 });
 
 /** The message of an event, as set in its tab. */
-function build(settings: AnnouncementSettings, event: Event, user: User, guild: Guild, why?: Why): MessageCreateOptions {
-  const names = { ...values(user, guild), ...why };
-  // Titles and footers can't hold a mention, only the name.
-  const plain = { ...names, user: names.username };
-  const text = fill(settings[`${event}Text`], names);
-  if (settings[`${event}Type`] !== 'embed') return { content: text };
-  const link = (key: 'Image' | 'Thumbnail') => {
-    const url = fill(settings[`${event}${key}`], names);
-    return isLink(url) ? url : null;
-  };
-  const embed = new EmbedBuilder().setDescription(text).setColor(Number.parseInt(settings[`${event}Color`].slice(1), 16)).setImage(link('Image')).setThumbnail(link('Thumbnail'));
-  if (settings[`${event}Title`]) embed.setTitle(fill(settings[`${event}Title`], plain, 256));
-  if (settings[`${event}Footer`]) embed.setFooter({ text: fill(settings[`${event}Footer`], plain) });
-  return { embeds: [embed] };
-}
+const build = (settings: AnnouncementSettings, event: Event, user: User, guild: Guild, why?: Why) => buildMessage(settings, event, { ...values(user, guild), ...why });
 
 /** The join message, with its card. */
 async function greeting({ settings, store }: Desk, { user, guild }: GuildMember) {

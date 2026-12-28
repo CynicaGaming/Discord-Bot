@@ -14,6 +14,7 @@ import {
   type OverwriteData,
   type VoiceChannel,
 } from 'discord.js';
+import { editChannel, LATE, reach } from '../../core/channels.ts';
 import { fill } from '../../core/fill.ts';
 import { log, logFailure } from '../../core/log.ts';
 import { hasWords } from '../../core/messages.ts';
@@ -28,7 +29,7 @@ export interface Desk {
   guild: Guild;
 }
 
-const { Administrator, ViewChannel, Connect, ManageChannels, ManageRoles, MoveMembers, SendMessages, EmbedLinks, ReadMessageHistory } = PermissionFlagsBits;
+const { Administrator, ViewChannel, Connect, ManageChannels, MoveMembers, SendMessages, EmbedLinks, ReadMessageHistory } = PermissionFlagsBits;
 const JOIN = ViewChannel | Connect;
 /** What the bot needs for itself, also in a channel that is hidden from everyone. */
 const RUN = JOIN | ManageChannels | MoveMembers | SendMessages | EmbedLinks | ReadMessageHistory;
@@ -43,12 +44,6 @@ export const channelOf = (guild: Guild, id: string | undefined) => {
 /** Someone the bot doesn't know yet counts as a person: better an empty channel for a moment than one deleted around them. */
 export const peopleIn = (guild: Guild, channelId: string) => guild.voiceStates.cache.filter((v) => v.channelId === channelId && !v.member?.user.bot);
 export const isIn = (guild: Guild, userId: string, channelId: string) => guild.voiceStates.cache.get(userId)?.channelId === channelId;
-
-/** Discord only lets a bot hand out, or take away, permissions that it has itself. */
-export function reach(guild: Guild) {
-  const { permissions } = guild.members.me!;
-  return permissions.has(Administrator) ? PermissionsBitField.All : permissions.bitfield & ~ManageRoles;
-}
 
 export const permissionsOf = (channel: { permissionOverwrites: VoiceChannel['permissionOverwrites'] }): Overwrite[] =>
   channel.permissionOverwrites.cache.map(({ id, type, allow, deny }) => ({ id, type, allow: String(allow.bitfield), deny: String(deny.bitfield) }));
@@ -242,10 +237,8 @@ export async function publish(desk: Desk, enabled: boolean): Promise<string | un
     }
     for (const o of permissionsOf(channel)) lost |= (BigInt(o.allow) | BigInt(o.deny)) & ~reach(guild);
     if (channel.name === name && (!category || channel.parentId === category)) continue;
-    const edit = channel.edit({ name, ...(category && { parent: category, lockPermissions: false }) });
-    // Discord allows two new names in ten minutes. A third one waits, and the admin shouldn't have to.
-    isLate = await Promise.race([edit.then(() => isLate), new Promise<true>((resolve) => setTimeout(resolve, 5000, true).unref())]);
+    isLate = (await editChannel(channel, name, category)) || isLate;
   }
   if (lost & PermissionsBitField.All) return `Saved, but new channels won't have all of their creator channel's permissions. The bot can only copy those its own role has too: ${new PermissionsBitField(lost & PermissionsBitField.All).toArray().join(', ').replace(/(?<=[a-z])(?=[A-Z])/g, ' ')}.`;
-  if (isLate) return 'Saved. Discord only allows two new names in ten minutes, so a creator channel gets its new name a bit later.';
+  if (isLate) return LATE;
 }

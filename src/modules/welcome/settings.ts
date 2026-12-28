@@ -1,5 +1,6 @@
+import { messageFields } from '../../core/embed.ts';
 import type { Fields, Values } from '../../core/module.ts';
-import { common, type Placeholders } from '../../core/placeholders.ts';
+import { common } from '../../core/placeholders.ts';
 import type { Settings } from '../../core/store.ts';
 import { CARD } from './card.ts';
 
@@ -17,32 +18,8 @@ const punished = {
   Server,
 };
 
-type Named<E extends string, F> = { [K in keyof F & string as `${E}${Capitalize<K>}`]: F[K] };
-
-/** The fields of one message, plain or in an embed. */
-function message<const E extends Event, P extends Placeholders, Q extends Placeholders>(event: E, text: string, color: string, placeholders: P, asNames: Q) {
-  const showIf = { field: `${event}Type`, is: ['embed'] };
-  const fields = {
-    type: {
-      type: 'choice',
-      label: 'Message Type',
-      default: 'plain',
-      options: [
-        { value: 'plain', label: 'Plain Message' },
-        { value: 'embed', label: 'Embed' },
-      ],
-      tab: EVENTS[event],
-      section: EVENTS[event],
-    },
-    title: { type: 'text', label: 'Title', default: '', maxLength: 200, optional: true, placeholders: asNames, showIf },
-    text: { type: 'text', label: 'Message', default: text, maxLength: 1500, multiline: true, placeholders },
-    color: { type: 'color', label: 'Color', default: color, showIf },
-    image: { type: 'text', label: 'Image Link', default: '', maxLength: 500, optional: true, placeholders: { User: common('avatar') }, showIf },
-    thumbnail: { type: 'text', label: 'Small Image Link', default: '{avatar}', maxLength: 500, optional: true, placeholders: { User: common('avatar') }, showIf },
-    footer: { type: 'text', label: 'Footer', default: '', maxLength: 500, optional: true, placeholders: asNames, showIf },
-  } as const satisfies Fields;
-  return Object.fromEntries(Object.entries(fields).map(([key, field]) => [event + key[0].toUpperCase() + key.slice(1), field])) as Named<E, typeof fields>;
-}
+const pictures = { User: common('avatar') };
+const thumbnail = '{avatar}';
 
 export const settings = {
   channel: { type: 'channel', label: 'Announcement Channel', tab: 'General', section: 'General' },
@@ -51,7 +28,7 @@ export const settings = {
   kick: { type: 'toggle', label: 'Kick Message', default: false },
   ban: { type: 'toggle', label: 'Ban Message', default: false },
 
-  ...message('join', 'Welcome to {server}, {user}!', '#8fdcb0', joined, plain),
+  ...messageFields('join', EVENTS.join, { text: 'Welcome to {server}, {user}!', color: '#8fdcb0', thumbnail, placeholders: joined, plain, pictures }),
   card: { type: 'toggle', header: true, label: 'Add An Image Card', section: 'Image Card', default: false },
   cardTitle: { type: 'text', label: 'Title', default: 'Welcome, {username}!', maxLength: 100, placeholders: plain, showIf: 'card' },
   cardSubtitle: { type: 'text', label: 'Subtitle', default: 'Member {count} of {server}', maxLength: 100, placeholders: plain, optional: true, showIf: 'card' },
@@ -61,9 +38,9 @@ export const settings = {
   dm: { type: 'toggle', header: true, label: 'Send A Private Message', section: 'Private Message', default: false },
   dmMessage: { type: 'text', label: 'Message', default: 'Thanks for joining {server}!', maxLength: 1500, multiline: true, placeholders: joined, showIf: 'dm' },
 
-  ...message('leave', '{username} has left the server.', '#99aab5', plain, plain),
-  ...message('kick', '{username} was kicked from the server.', '#f07a6a', punished, punished),
-  ...message('ban', '{username} was banned from the server.', '#b3261e', punished, punished),
+  ...messageFields('leave', EVENTS.leave, { text: '{username} has left the server.', color: '#99aab5', thumbnail, placeholders: plain, pictures }),
+  ...messageFields('kick', EVENTS.kick, { text: '{username} was kicked from the server.', color: '#f07a6a', thumbnail, placeholders: punished, pictures }),
+  ...messageFields('ban', EVENTS.ban, { text: '{username} was banned from the server.', color: '#b3261e', thumbnail, placeholders: punished, pictures }),
 } as const satisfies Fields;
 
 export type AnnouncementSettings = Values<typeof settings>;
