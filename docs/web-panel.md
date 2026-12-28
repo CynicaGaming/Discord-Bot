@@ -61,7 +61,7 @@ under `/rank` leads here, and a server can still turn background images off unde
 
 ### XP curve
 
-Pick **Even** or **Steeper**, or draw your own by dragging points. It says what a level takes in XP, messages and time. There is no highest level.
+Pick **Linear** or **Exponential**, or **Custom** to draw your own by dragging points. It says what a level takes in XP, messages and time. There is no highest level.
 
 ![The editor for the XP curve](images/xp-curve.webp)
 

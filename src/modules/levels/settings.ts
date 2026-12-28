@@ -43,9 +43,9 @@ export const settings = {
     partOf: 'curvePoints',
     default: 'exponential',
     options: [
-      { value: 'linear', label: 'Even' },
-      { value: 'exponential', label: 'Steeper' },
-      { value: 'custom', label: 'My Own' },
+      { value: 'linear', label: 'Linear' },
+      { value: 'exponential', label: 'Exponential' },
+      { value: 'custom', label: 'Custom' },
     ],
   },
   levelXp: { type: 'number', label: 'XP For Level 1', partOf: 'curvePoints', default: 100, min: 10, max: 100_000, unit: 'XP' },

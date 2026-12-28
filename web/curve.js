@@ -43,7 +43,7 @@ export function curveEditor(settings, changed) {
   const knobs = s('g');
   const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'curve', role: 'group', 'aria-label': 'XP Curve' }, grid, area, beyond, line, hair, dot, knobs);
   const facts = h('dl', { className: 'curve-facts', 'aria-live': 'polite' });
-  const kinds = segments({ label: 'Start From', value: settings.curve, options: [{ value: 'linear', label: 'Even' }, { value: 'exponential', label: 'Steeper' }, { value: 'custom', label: 'My Own' }], onchange: (v) => {
+  const kinds = segments({ label: 'Start From', value: settings.curve, options: [{ value: 'linear', label: 'Linear' }, { value: 'exponential', label: 'Exponential' }, { value: 'custom', label: 'Custom' }], onchange: (v) => {
     if (v === 'custom') own();
     settings.curve = v;
     fly();
