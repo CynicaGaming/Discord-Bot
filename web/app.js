@@ -34,7 +34,6 @@ function frame(...content) {
         h(
           'div',
           { className: 'account' },
-          h('a', { href: '#' }, 'Servers'),
           picture('avatars', me.user),
           h('span', {}, me.user.name),
           h('button', { className: 'quiet', onclick: logOut }, 'Log Out'),
