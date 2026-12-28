@@ -59,7 +59,9 @@ export function refusal({ settings, store, guild }: Desk, type: TicketType, memb
   if (type.memberAge && memberLeft > 0) return `You joined too recently for this. You can open a ticket ${wait(memberLeft)}.`;
   if (type.hoursMode === 'closed' && !isOpen(settings)) return settings.closedNotice || 'Support is closed right now.';
 
-  const mine = data.ofMember(guild.id, member.id, type.id);
+  // The server's limits count every ticket that follows them together. A type with its own rules counts alone.
+  const counts = (id: string) => (type.ownRules ? id === type.id : !typeById(settings, id)?.ownRules);
+  const mine = data.ofMember(guild.id, member.id).filter((t) => counts(t.type_id));
   const open = mine.filter((t) => t.status === 'open' && t.channel_id);
   if (open.length >= type.maxOpen) return `You already have ${open.length === 1 ? 'a ticket' : 'tickets'} open: ${open.map((t) => `<#${t.channel_id}>`).join(' ')}`;
   const cooldownLeft = (mine[0]?.opened_at ?? 0) + type.cooldown * 60_000 - Date.now();

@@ -4,12 +4,12 @@ import { FormError } from '../../core/form.ts';
 import { defineModule } from '../../core/module.ts';
 import { claim, close, comment, rate, reasonForm, remove, reopen, requireCloser, requireStaff, staffReplied, unclaim } from './actions.ts';
 import { gone, lookAfter } from './automation.ts';
-import { channelOf, header, isStaff, names, typeOf, type Desk } from './channel.ts';
+import { channelOf, header, isStaff, names, syncAccess, typeOf, type Desk } from './channel.ts';
 import { autocomplete, data, run } from './command.ts';
 import { tables, tickets, type Ticket } from './data.ts';
 import { continueForm, start, submitForm } from './open.ts';
 import { panelMessage, publishPanels } from './panels.ts';
-import { allTypes, settings, type TicketSettings } from './settings.ts';
+import { allTypes, settings, upgrade, type TicketSettings } from './settings.ts';
 
 let lastLook = 0;
 
@@ -36,7 +36,11 @@ const module = defineModule({
   commands: [{ data, run, autocomplete }],
   noTest: true,
 
-  saved: ({ settings, store, enabled }, guild) => publishPanels(settings, store, enabled, guild),
+  upgrade,
+  async saved({ settings, store, enabled }, guild) {
+    if (enabled) void syncAccess({ settings, store, guild });
+    return publishPanels(settings, store, enabled, guild);
+  },
 
   async messages({ settings }, member) {
     const [example] = allTypes(settings);

@@ -58,7 +58,9 @@ export function openStore(path: string, modules: AnyModule[]) {
   return {
     get(guildId: string, module: AnyModule): ModuleState {
       const row = select.get(guildId, module.id);
-      return { enabled: !!row?.enabled, settings: withDefaults(module.settings, row && JSON.parse(row.settings as string)) };
+      const parsed = row && JSON.parse(row.settings as string);
+      const saved = parsed && module.upgrade ? module.upgrade(parsed) : parsed;
+      return { enabled: !!row?.enabled, settings: withDefaults(module.settings, saved) };
     },
     save(guildId: string, module: AnyModule, state: ModuleState) {
       upsert.run(guildId, module.id, state.enabled ? 1 : 0, JSON.stringify(state.settings));

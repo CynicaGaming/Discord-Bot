@@ -114,8 +114,8 @@ export const tickets = ({ db }: Store) => {
     open: (guildId: string) => many("SELECT * FROM ticket WHERE guild_id = ? AND status = 'open' AND channel_id IS NOT NULL ORDER BY number", guildId),
     /** Everything the automation has to look at, in every server. */
     live: () => many('SELECT * FROM ticket WHERE channel_id IS NOT NULL'),
-    ofMember: (guildId: string, userId: string, typeId: string) =>
-      many('SELECT * FROM ticket WHERE guild_id = ? AND opener_id = ? AND type_id = ? ORDER BY number DESC LIMIT 50', guildId, userId, typeId),
+    ofMember: (guildId: string, userId: string) =>
+      many('SELECT * FROM ticket WHERE guild_id = ? AND opener_id = ? ORDER BY number DESC LIMIT 200', guildId, userId),
     since: (guildId: string, from: number) => many('SELECT * FROM ticket WHERE guild_id = ? AND opened_at >= ?', guildId, from),
 
     isBlocked: (guildId: string, userId: string) =>

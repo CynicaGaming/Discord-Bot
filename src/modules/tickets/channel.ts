@@ -4,6 +4,7 @@ import {
   ButtonStyle,
   EmbedBuilder,
   OverwriteType,
+  PermissionOverwrites,
   PermissionFlagsBits,
   type Guild,
   type GuildMember,
@@ -13,7 +14,7 @@ import {
 import { FormError } from '../../core/form.ts';
 import { withDefaults, type Store } from '../../core/store.ts';
 import { tickets, type Ticket } from './data.ts';
-import { typeById, typeFields, type TicketSettings, type TicketType } from './settings.ts';
+import { resolve, typeById, typeFields, type TicketSettings, type TicketType } from './settings.ts';
 
 export interface Desk {
   settings: TicketSettings;
@@ -25,7 +26,8 @@ export const PRIORITIES = { low: '🟢 Low', normal: '🔵 Normal', high: '🟠 
 
 export const typeOf = (settings: TicketSettings, ticket: Ticket): TicketType =>
   typeById(settings, ticket.type_id) ??
-  ({ ...withDefaults(typeFields), id: ticket.type_id, name: ticket.type_name } as unknown as TicketType);
+  // ownStaff with nobody in it: the deleted type may have been hidden from the server's usual staff.
+  resolve(settings, { ...withDefaults(typeFields), id: ticket.type_id, name: ticket.type_name, ownStaff: true } as unknown as TicketType);
 
 export const isStaff = (member: GuildMember, type: TicketType) =>
   member.permissions.has(PermissionFlagsBits.Administrator) || type.staff.some((id) => member.roles.cache.has(id));
@@ -62,6 +64,20 @@ export function overwrites(guild: Guild, type: TicketType, ticket: Ticket): Over
   // Closed tickets are for staff only.
   if (ticket.status === 'open') for (const id of [ticket.opener_id, ...(JSON.parse(ticket.added) as string[])]) people.add(id);
   return [...list, ...[...people].map(person)];
+}
+
+/** Brings every ticket's access in line after the settings changed, so a removed staff role loses it at once. */
+export async function syncAccess(desk: Desk) {
+  const { guild, settings, store } = desk;
+  for (const ticket of tickets(store).live().filter((t) => t.guild_id === guild.id)) {
+    const channel = channelOf(guild, ticket);
+    if (!channel) continue;
+    const wanted = overwrites(guild, typeOf(settings, ticket), ticket);
+    const bits = wanted.map((o) => PermissionOverwrites.resolve(o, guild));
+    const { cache } = channel.permissionOverwrites;
+    const same = cache.size === bits.length && bits.every((o) => cache.get(o.id)?.allow.equals(BigInt(o.allow)) && cache.get(o.id)?.deny.equals(BigInt(o.deny)));
+    if (!same) await channel.permissionOverwrites.set(wanted).catch((error) => console.error(`Updating ticket ${ticket.number} in ${guild.id} failed:`, error));
+  }
 }
 
 export function header(type: TicketType, ticket: Ticket) {

@@ -12,7 +12,7 @@ import type {
   PermissionsString,
   RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from 'discord.js';
-import type { Store } from './store.ts';
+import type { Settings, Store } from './store.ts';
 
 export type Field = {
   label: string;
@@ -99,6 +99,8 @@ export interface Module<S extends Fields> {
   settings: S;
   /** SQL that creates the module's own tables, reached through store.db. Runs at every start. */
   tables?: string;
+  /** Turns settings saved by an older version into today's shape. Runs whenever they are read. */
+  upgrade?(saved: Settings): Settings;
   commands?: {
     data: RESTPostAPIChatInputApplicationCommandsJSONBody;
     run(interaction: ChatInputCommandInteraction<'cached'>, context: Context<S>): Promise<unknown>;

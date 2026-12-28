@@ -6,10 +6,10 @@ import { modules } from '../../core/modules.ts';
 import { withDefaults } from '../../core/store.ts';
 import { fakeServer, feature, openStore, website } from '../../../test/fake.ts';
 import { check } from './automation.ts';
-import { typeOf } from './channel.ts';
+import { syncAccess, typeOf } from './channel.ts';
 import { tickets } from './data.ts';
 import { answerMessages, nextQuestions } from './open.ts';
-import { isOpen, settings as fields } from './settings.ts';
+import { isOpen, settings as fields, typeById, upgrade } from './settings.ts';
 import { statsEmbed } from './stats.ts';
 import { makeTranscript } from './transcript.ts';
 
@@ -24,7 +24,10 @@ function setup(type: any = {}, more: any = {}) {
   const store = openStore();
   const settings: any = withDefaults(fields, {
     log: '21',
-    panels: [{ id: 'p', channel: '21', types: [{ id: 't', name: 'Support', staff: [STAFF], ...type }] }],
+    staff: [STAFF],
+    // Given to both: the type ignores shared settings unless it is told to use its own.
+    ...type,
+    panels: [{ id: 'p', channel: '21', types: [{ id: 't', name: 'Support', ...type }] }],
     ...more,
   } as any);
   store.save('1', feature('tickets'), { enabled: true, settings });
@@ -47,7 +50,7 @@ function setup(type: any = {}, more: any = {}) {
       ...options, id, access: options.permissionOverwrites, sent: [], history: new Collection(), deleted: false,
       isTextBased: () => true, isSendable: () => true, isThread: () => false,
       send: async (m: any) => (channel.sent.push(typeof m === 'string' ? { content: m } : m), { id: `m${channel.sent.length}` }),
-      permissionOverwrites: { set: async (list: any) => void (channel.access = list) },
+      permissionOverwrites: { cache: new Map(), set: async (list: any) => void (channel.access = list) },
       messages: { edit: async () => {}, fetch: async () => channel.history },
       delete: async () => void ((channel.deleted = true), guild.channels.cache.delete(id)),
     };
@@ -359,6 +362,53 @@ test('a channel deleted by hand closes its ticket', async () => {
   assert.equal(t.latest().channel_id, null);
   await t.open();
   assert.equal(t.data.open('1').length, 1, 'the member can open a new one');
+});
+
+test('types share the server settings, and can use their own instead', async () => {
+  const types = [
+    { id: 't', name: 'Support' },
+    { id: 'u', name: 'Billing' },
+    { id: 'r', name: 'Staff Report', ownStaff: true, staff: [], ownRules: true, maxOpen: 2 },
+  ];
+  const t = setup({}, { panels: [{ id: 'p', channel: '21', types }] });
+  await t.press(MEMBER, 'tickets:open:t');
+  assert.deepEqual(t.canSee(t.room()), [MEMBER, STAFF]);
+  assert.match((await t.press(MEMBER, 'tickets:open:u'))[0].content, /already have a ticket open/, 'shared limits count together');
+  await t.press(MEMBER, 'tickets:open:r');
+  assert.deepEqual(t.canSee(t.room()), [MEMBER], 'usual staff cannot see a type with its own');
+  assert.match((await t.press(HELPER, 'tickets:claim:2'))[0].content, /Only staff/);
+  await t.press(MEMBER, 'tickets:open:r');
+  assert.equal(t.data.open('1').length, 3, 'its own limit counts only its own tickets');
+  assert.match((await t.press(MEMBER, 'tickets:open:r'))[0].content, /already have tickets open/);
+});
+
+test('removing a staff role takes away access to open tickets', async () => {
+  const t = setup();
+  await t.open();
+  t.settings.staff = ['12'];
+  await syncAccess(t.desk);
+  assert.deepEqual(t.canSee(t.room()), [MEMBER, '12']);
+});
+
+test('settings saved when every type had its own keep working the same', () => {
+  const full = (more: any) => {
+    const { ownStaff, ownChannel, ownRules, ...type } = withDefaults((fields.panels.fields as any).types.fields, more) as any;
+    return type;
+  };
+  const saved: any = {
+    log: '21',
+    panels: [
+      { types: [full({ id: 'a', staff: ['11'], cooldown: 5 }), full({ id: 'b', staff: ['11'], cooldown: 60 })] },
+      { types: [full({ id: 'c', staff: ['12'], cooldown: 5 })] },
+    ],
+  };
+  const settings: any = withDefaults(fields, upgrade(saved));
+  assert.deepEqual([settings.staff, settings.cooldown], [['11'], 5]);
+  const effective = ['a', 'b', 'c'].map((id) => typeById(settings, id)!);
+  assert.deepEqual(effective.map((x) => [x.staff[0], x.cooldown]), [['11', 5], ['11', 60], ['12', 5]]);
+  assert.deepEqual(effective.map((x) => [x.ownStaff, x.ownChannel, x.ownRules]), [[false, false, false], [false, false, true], [true, false, false]]);
+  assert.deepEqual(upgrade(settings), settings, 'done only once');
+  assert.deepEqual(upgrade({}), {});
 });
 
 test('tickets of a deleted type stay with administrators', () => {
