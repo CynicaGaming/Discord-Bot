@@ -76,7 +76,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 async function fail(error: unknown): Promise<never> {
   console.error(error);
   if (/invalid token|disallowed intents/i.test(String(error))) {
-    console.error('Check DISCORD_TOKEN in .env, and that Server Members Intent is on in the Developer Portal. Then restart me.');
+    console.error('Check DISCORD_TOKEN, and that Server Members Intent is on in the Developer Portal. Then restart me.');
     // Docker restarts the bot on exit, and Discord resets the token of a bot that logs in 1000 times a day.
     await sleep(5 * 60_000);
   }

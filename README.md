@@ -10,10 +10,13 @@ One bot, many servers. Each server picks its own features and settings with `/se
 
 ## Run it on the NAS
 
-1. Put `compose.yaml` and a copy of `.env.example` named `.env` in a folder on the NAS. No other files are needed.
-2. Paste the token after `DISCORD_TOKEN=` in `.env`.
-3. Over SSH, in that folder: `sudo docker compose up -d`
-4. Run `sudo docker compose logs bot` and open the invite link it prints.
+The image is `ghcr.io/cynicagaming/discord-bot:latest`. It needs two things:
+
+- An environment variable `DISCORD_TOKEN` with the token.
+- A folder or volume mounted at `/data`, writable by user id 1000. It holds the settings.
+
+With Compose: put `compose.yaml` and a copy of `.env.example` named `.env` (with the token) in a folder,
+then run `sudo docker compose up -d`. The log prints an invite link.
 
 The bot only makes outgoing connections. Don't open a port or add it to a reverse proxy.
 
@@ -23,9 +26,8 @@ Push to `main`, then restart the container. Every start installs the latest `mai
 If any of that fails, the last good version runs instead and the log says `UPDATE FAILED`.
 
 Anything on `main` runs on the NAS, so only give push access to people you trust with it.
-Changes to `compose.yaml` itself still have to be copied over by hand.
 
-Settings live in the `data` Docker volume and survive updates; `docker compose down -v` deletes them.
+Each push also publishes a new image. Pull it only when `Dockerfile` or `start.sh` changes, or to get a newer Node.
 
 ## Work on it
 
