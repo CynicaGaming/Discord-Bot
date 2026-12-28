@@ -16,8 +16,13 @@ export const feature = (id: string) => modules.find((m) => m.id === id)!;
 /** Settings before anyone changes them, of a feature or another page. */
 export const defaults = (page: string | AnyModule) => openStore().get('1', typeof page === 'string' ? feature(page) : page).settings;
 
+/** Changes what is set for the whole server. */
+const forAll = (store: ReturnType<typeof openStore>, changes: any, guildId: string) =>
+  store.save(guildId, { id: 'dashboard' }, { enabled: true, settings: { ...store.get(guildId, { id: 'dashboard', settings: {} } as any).settings, ...changes } });
 /** Picks the server's log channel. */
-export const logTo = (store: ReturnType<typeof openStore>, channel: string, guildId = '1') => store.save(guildId, { id: 'dashboard' }, { enabled: true, settings: { log: channel } });
+export const logTo = (store: ReturnType<typeof openStore>, log: string, guildId = '1') => forAll(store, { log }, guildId);
+/** Picks the server's staff roles. */
+export const staffIs = (store: ReturnType<typeof openStore>, staff: string[], guildId = '1') => forAll(store, { staff }, guildId);
 
 /** Triggers one of a feature's events. */
 export const run = (id: string, event: string, settings: any, store: any, ...args: any[]) =>

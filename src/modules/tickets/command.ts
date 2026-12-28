@@ -16,7 +16,7 @@ import { claim, close, move, remove, reopen, requireCloser, requireStaff, setMem
 import { change, channelOf, isStaff, names, PRIORITIES, typeOf, type Desk } from './channel.ts';
 import { tickets, type Ticket } from './data.ts';
 import { requireStaffFor, start } from './open.ts';
-import { allTypes, typeById, type settings } from './settings.ts';
+import { allTypes, typeById, withStaff, type settings } from './settings.ts';
 import { statsEmbed } from './stats.ts';
 import { makeTranscript } from './transcript.ts';
 
@@ -91,9 +91,9 @@ export const data = new SlashCommandBuilder()
 
 type Command = ChatInputCommandInteraction<'cached'>;
 
-export async function autocomplete(interaction: AutocompleteInteraction<'cached'>, { settings }: Context<typeof import('./settings.ts').settings>) {
+export async function autocomplete(interaction: AutocompleteInteraction<'cached'>, { settings, store }: Context<typeof import('./settings.ts').settings>) {
   const { name, value } = interaction.options.getFocused(true);
-  const all = name === 'type' ? allTypes(settings) : settings.replies;
+  const all = name === 'type' ? allTypes(withStaff(settings, store, interaction.guildId)) : settings.replies;
   await interaction.respond(
     all
       .filter((entry) => entry.name.toLowerCase().includes(value.toLowerCase()))
@@ -104,7 +104,7 @@ export async function autocomplete(interaction: AutocompleteInteraction<'cached'
 
 export async function run(interaction: Command, context: Context<typeof settings>) {
   const { member, guild, user } = interaction;
-  const desk: Desk = { ...context, guild };
+  const desk: Desk = { settings: withStaff(context.settings, context.store, guild.id), store: context.store, guild };
   const db = tickets(desk.store);
   const answer = (content: string) => interaction.editReply(content);
   const command = interaction.options.getSubcommand();
@@ -136,7 +136,7 @@ export async function run(interaction: Command, context: Context<typeof settings
     // The same list as on the website.
     const { blockedMembers } = desk.settings;
     const save = (list: string[]) =>
-      desk.store.save(guild.id, { id: 'tickets' }, { enabled: true, settings: { ...desk.settings, blockedMembers: list } as unknown as Settings });
+      desk.store.save(guild.id, { id: 'tickets' }, { enabled: true, settings: { ...context.settings, blockedMembers: list } as unknown as Settings });
     if (command === 'unblock') {
       if (!blockedMembers.includes(target.id)) return answer(`${target} wasn't blocked.`);
       save(blockedMembers.filter((id) => id !== target.id));

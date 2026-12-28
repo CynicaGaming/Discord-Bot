@@ -1,7 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { Fields, Item, Values } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
-import type { Settings } from '../../core/store.ts';
+import { staffOf } from '../../core/staff.ts';
+import type { Settings, Store } from '../../core/store.ts';
 
 const ticket = {
   type: { label: 'Ticket Type', help: 'The type of ticket the member opened.' },
@@ -37,9 +38,9 @@ const question = {
   ifAnswer: { type: 'text', label: 'Answer', default: '', maxLength: 100, showIf: 'conditional' },
 } as const satisfies Fields;
 
-// Set once for the whole server. A ticket type can switch to its own version of either group.
+// Set once for the whole server, staff in the dashboard's settings. A ticket type can switch to its own version of either group.
 const staff = {
-  staff: { type: 'roles', label: 'Staff Roles', tab: 'General', section: 'Staff' },
+  staff: { type: 'roles', label: 'Staff Roles' },
   ping: { type: 'toggle', label: 'Notify Staff Of New Tickets', default: true },
 } as const satisfies Fields;
 
@@ -146,7 +147,7 @@ const panel = {
 } as const satisfies Fields;
 
 export const settings = {
-  ...staff,
+  ping: { ...staff.ping, help: 'Pick your Staff Roles in Dashboard Settings.', tab: 'General', section: 'Staff' },
 
   ...channel,
 
@@ -190,7 +191,9 @@ export const settings = {
   },
 } as const satisfies Fields;
 
-export type TicketSettings = Values<typeof settings>;
+/** With the server's staff, who are set for all modules at once. */
+export type TicketSettings = Values<typeof settings> & { staff: string[] };
+export const withStaff = (own: Values<typeof settings>, store: Store, guildId: string): TicketSettings => ({ ...own, staff: staffOf(store, guildId) });
 export type Panel = Item<typeof panel>;
 export type TicketType = Item<typeof type>;
 export type Question = Item<typeof question>;
@@ -225,7 +228,8 @@ export function upgrade(saved: Settings): Settings {
     for (const [toggle, fields] of Object.entries(groups)) {
       const shared = pick(types[0], Object.keys(fields));
       Object.assign(upgraded, shared);
-      for (const type of panels(upgraded).flatMap((p) => p.types as Settings[])) type[toggle] = !isDeepStrictEqual(pick(type, Object.keys(fields)), shared);
+      // The server's staff aren't part of these settings anymore, so each type keeps its own.
+      for (const type of panels(upgraded).flatMap((p) => p.types as Settings[])) type[toggle] = toggle === 'ownStaff' || !isDeepStrictEqual(pick(type, Object.keys(fields)), shared);
     }
   }
   // Then 0 meant off, where a section has a switch today.

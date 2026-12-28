@@ -60,6 +60,7 @@ Use a second bot token for development, so it doesn't answer alongside the live 
 - Slash commands only.
 - Match or beat what other bots charge for.
 - Permissions and exclusions (ignored roles and channels) go in a tab called General, which comes first.
+- Staff roles are set once, in the dashboard's settings. Modules ask `src/core/staff.ts` and have no staff setting of their own.
 - What a module does goes through `src/core/log.ts`: it lands on the Logs page, and in the server's one log channel, which is picked in the dashboard's settings. Modules have no log channel of their own. What people wrote is stored encrypted. Each server decides how long its logs are kept.
 - Nothing is tied to one server. Every choice is a setting, saved per server.
 - Every module stands alone in its own folder. It may use `src/core`, never another module. A test checks this.

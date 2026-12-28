@@ -17,6 +17,7 @@ import {
 import { editChannel, LATE, reach } from '../../core/channels.ts';
 import { fill } from '../../core/fill.ts';
 import { log, logFailure } from '../../core/log.ts';
+import { isStaff, staffOf } from '../../core/staff.ts';
 import { inTurn } from '../../core/turns.ts';
 import type { Settings, Store } from '../../core/store.ts';
 import { voices, type Overwrite, type Voice } from './data.ts';
@@ -32,8 +33,6 @@ const { Administrator, ViewChannel, Connect, ManageChannels, MoveMembers, SendMe
 const JOIN = ViewChannel | Connect;
 /** What the bot needs for itself, also in a channel that is hidden from everyone. */
 const RUN = JOIN | ManageChannels | MoveMembers | SendMessages | EmbedLinks | ReadMessageHistory;
-
-export const isStaff = (settings: VoiceSettings, member: GuildMember) => member.permissions.has(Administrator) || settings.staff.some((id) => member.roles.cache.has(id));
 
 export const channelOf = (guild: Guild, id: string | undefined) => {
   const channel = guild.channels.cache.get(id ?? '');
@@ -64,16 +63,16 @@ export function permissionsFrom(guild: Guild, base: Overwrite[], shut = 0n, more
 }
 
 /** Who can do what in a temporary channel, worked out from its record alone, so the two can't drift apart. */
-export function overwrites({ guild, settings }: Desk, voice: Pick<Voice, 'base' | 'choices' | 'owner_id'>) {
+export function overwrites({ guild, store }: Desk, voice: Pick<Voice, 'base' | 'choices' | 'owner_id'>) {
   const { access, invited, removed } = voice.choices;
   const shut = { open: 0n, locked: Connect, hidden: JOIN }[access];
   return permissionsFrom(guild, voice.base, shut, (add) => {
-    for (const id of settings.staff) if (guild.roles.cache.has(id)) add(id, OverwriteType.Role, JOIN);
+    for (const id of staffOf(store, guild.id)) if (guild.roles.cache.has(id)) add(id, OverwriteType.Role, JOIN);
     for (const id of invited) add(id, OverwriteType.Member, JOIN);
     for (const id of removed) {
       const member = guild.members.cache.get(id);
       // They may have become staff since.
-      if (!member || !isStaff(settings, member)) add(id, OverwriteType.Member, 0n, Connect);
+      if (!member || !isStaff(store, member)) add(id, OverwriteType.Member, 0n, Connect);
     }
     add(voice.owner_id, OverwriteType.Member, JOIN);
   });

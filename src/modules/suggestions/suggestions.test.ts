@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { withDefaults } from '../../core/store.ts';
-import { fakeServer, feature, logTo, openStore } from '../../../test/fake.ts';
+import { fakeServer, feature, logTo, openStore, staffIs } from '../../../test/fake.ts';
 import { suggestions } from './data.ts';
 
 const module = feature('suggestions');
@@ -11,6 +11,7 @@ async function setup(more: any = {}) {
   const { guild, members } = fakeServer();
   const store = openStore();
   logTo(store, '22');
+  staffIs(store, ['12']);
   const sentTo: any[] = [];
   guild.client = { users: { cache: new Map(), send: async (id: string, m: any) => void sentTo.push([id, m.content]) } };
   // A helper is staff by role, not an administrator.
@@ -38,7 +39,7 @@ async function setup(more: any = {}) {
     delete: async (id: string) => (messages.delete(id) ? undefined : gone()),
   };
   const save = async (changes: any, enabled = true) => {
-    const settings: any = withDefaults(module.settings, { channel: '21', staff: ['12'], ...more, ...changes });
+    const settings: any = withDefaults(module.settings, { channel: '21', ...more, ...changes });
     store.save('1', module, { enabled, settings });
     return module.saved!({ settings, store, enabled } as any, guild);
   };

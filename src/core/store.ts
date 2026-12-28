@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import type { GuildMember } from 'discord.js';
+import { moveStaff } from './staff.ts';
 import type { AnyModule, Field, Fields } from './module.ts';
 
 export type Value = string | number | boolean | null | string[] | Settings[];
@@ -101,6 +102,7 @@ export function openStore(path: string, modules: AnyModule[], secret = '') {
   // So that a search can look inside.
   db.function('unseal', (sealed) => lock.unseal(sealed as Uint8Array | null));
   for (const module of modules) if (module.tables) db.exec(module.tables);
+  moveStaff(db);
   const select = db.prepare('SELECT enabled, settings FROM module_state WHERE guild_id = ? AND module_id = ?');
   const upsert = db.prepare('INSERT OR REPLACE INTO module_state VALUES (?, ?, ?, ?)');
   const selectImage = db.prepare('SELECT png FROM image WHERE guild_id = ? AND hash = ?');

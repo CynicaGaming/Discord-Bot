@@ -9,7 +9,7 @@ import { autocomplete, data, run } from './command.ts';
 import { tables, tickets, type Ticket } from './data.ts';
 import { continueForm, start, submitForm } from './open.ts';
 import { panelMessage, publishPanels } from './panels.ts';
-import { allTypes, settings, upgrade, type TicketSettings } from './settings.ts';
+import { allTypes, settings, upgrade, withStaff, type TicketSettings } from './settings.ts';
 
 let lastLook = 0;
 
@@ -42,14 +42,19 @@ const module = defineModule({
   noTest: true,
 
   upgrade,
-  async saved({ settings, store, enabled }, guild) {
+  async staffChanged({ settings, store }, guild) {
+    await syncAccess({ settings: withStaff(settings, store, guild.id), store, guild });
+  },
+  async saved({ settings: own, store, enabled }, guild) {
+    const settings = withStaff(own, store, guild.id);
     if (enabled) void syncAccess({ settings, store, guild }).catch(console.error);
     const problem = await publishPanels(settings, store, enabled, guild);
     if (problem || !enabled || !settings.transcripts || settings.transcriptChannel || settings.sendTranscript) return problem;
     return 'Saved. Transcripts are on, but there is no channel to keep them in.';
   },
 
-  async messages({ settings }, member) {
+  async messages({ settings: own, store }, member) {
+    const settings = withStaff(own, store, member.guild.id);
     const [example] = allTypes(settings);
     const panels = settings.panels.map((panel) => ({ label: `Panel: ${panel.title}`, channel: panel.channel ?? '', message: panelMessage(panel) }));
     if (!example) return panels;
@@ -65,7 +70,7 @@ const module = defineModule({
   },
 
   async component(interaction, { settings, store, guild }, action, id, extra) {
-    const desk: Desk = { settings, store, guild };
+    const desk: Desk = { settings: withStaff(settings, store, guild.id), store, guild };
     const data = tickets(store);
 
     if (interaction.isModalSubmit() && action === 'form') return submitForm(desk, interaction, id);
@@ -125,7 +130,7 @@ const module = defineModule({
       if (ticket?.status !== 'open') return;
       const member = message.member ?? (await message.guild.members.fetch(message.author.id).catch(() => null));
       const now = message.createdTimestamp;
-      if (member && member.id !== ticket.opener_id && isStaff(member, typeOf(settings, ticket))) staffReplied({ store }, ticket, now);
+      if (member && member.id !== ticket.opener_id && isStaff(member, typeOf(withStaff(settings, store, message.guild.id), ticket))) staffReplied({ store }, ticket, now);
       else data.update(ticket, { waiting_since: ticket.waiting_since ?? now });
     },
     async channelDelete({ store }, channel) {
@@ -144,7 +149,7 @@ const module = defineModule({
     lastLook = Date.now();
     await lookAfter(client, store, (guildId) => {
       const { enabled, settings } = store.get(guildId, module);
-      return enabled ? (settings as unknown as TicketSettings) : null;
+      return enabled ? withStaff(settings as unknown as TicketSettings, store, guildId) : null;
     });
   },
 });

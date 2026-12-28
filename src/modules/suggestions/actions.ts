@@ -6,7 +6,6 @@ import {
   LabelBuilder,
   MessageFlags,
   ModalBuilder,
-  PermissionFlagsBits,
   StringSelectMenuBuilder,
   TextInputBuilder,
   TextInputStyle,
@@ -17,12 +16,12 @@ import {
 } from 'discord.js';
 import { FormError } from '../../core/form.ts';
 import { log, logFailure } from '../../core/log.ts';
+import { isStaff } from '../../core/staff.ts';
 import { inTurn } from '../../core/turns.ts';
 import { suggestions, type Status, type Suggestion } from './data.ts';
 import { buildSuggestion, controls, lowerBox, STATUS, textChannel, unlessGone, type Desk } from './post.ts';
 import type { SuggestionSettings } from './settings.ts';
 
-const isStaff = (settings: SuggestionSettings, member: GuildMember) => member.permissions.has(PermissionFlagsBits.Administrator) || settings.staff.some((id) => member.roles.cache.has(id));
 const isIgnored = (settings: SuggestionSettings, member: GuildMember) => settings.ignoredRoles.some((id) => member.roles.cache.has(id));
 
 const field = (id: string, label: string, style: TextInputStyle, max: number, required: boolean, hint?: string) => {
@@ -32,7 +31,7 @@ const field = (id: string, label: string, style: TextInputStyle, max: number, re
 
 /** Throws if a member can't make a suggestion now. */
 function requireMay({ settings, store, guild }: Desk, member: GuildMember) {
-  if (isStaff(settings, member)) return;
+  if (isStaff(store, member)) return;
   if (isIgnored(settings, member) || (settings.allowedRoles.length && !settings.allowedRoles.some((id) => member.roles.cache.has(id)))) throw new FormError("You can't make suggestions in this server.");
   const next = suggestions(store).lastBy(guild.id, member.id) + settings.wait * 60_000;
   if (next > Date.now()) throw new FormError(`You made a suggestion recently. You can make another one <t:${Math.ceil(next / 1000)}:R>.`);
@@ -79,7 +78,7 @@ async function submit(desk: Desk, interaction: ModalSubmitInteraction<'cached'>)
 }
 
 /** What someone gets to see behind Manage: staff decide, and whoever suggested it can take it back while it is open. */
-function manage({ settings }: Desk, suggestion: Suggestion, member: GuildMember) {
+function manage({ store }: Desk, suggestion: Suggestion, member: GuildMember) {
   const menu = new StringSelectMenuBuilder()
     .setCustomId(`suggestions:status:${suggestion.number}`)
     .addOptions(Object.entries(STATUS).map(([value, { label }]) => ({ value, label, default: value === suggestion.status })));
@@ -87,7 +86,7 @@ function manage({ settings }: Desk, suggestion: Suggestion, member: GuildMember)
   return {
     content: `Suggestion ${suggestion.number} by <@${suggestion.author_id}>`,
     components: [
-      ...(isStaff(settings, member) ? [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)] : []),
+      ...(isStaff(store, member) ? [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)] : []),
       new ActionRowBuilder<ButtonBuilder>().addComponents(remove),
     ],
   };
@@ -116,7 +115,7 @@ export async function act(desk: Desk, interaction: MessageComponentInteraction |
     return (interaction as MessageComponentInteraction).update({ components: [controls(number, data.votes(guild.id, number), 'open')] });
   }
 
-  const staff = isStaff(settings, member);
+  const staff = isStaff(store, member);
   if (!staff && member.id !== suggestion.author_id) throw new FormError('Only staff and whoever suggested it can do that.');
   if (!staff && (suggestion.status !== 'open' || !['manage', 'delete'].includes(action))) throw new FormError('Only staff can do that now.');
   if (action === 'manage') return (interaction as MessageComponentInteraction).reply({ ...manage(desk, suggestion, member), flags: MessageFlags.Ephemeral });

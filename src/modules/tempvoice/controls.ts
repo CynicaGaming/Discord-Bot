@@ -13,8 +13,9 @@ import {
   type ModalSubmitInteraction,
 } from 'discord.js';
 import { FormError } from '../../core/form.ts';
+import { isStaff } from '../../core/staff.ts';
 import { inTurn } from '../../core/turns.ts';
-import { channelOf, isIn, isStaff, note, overwrites, panel, peopleIn, refresh, type Desk } from './channel.ts';
+import { channelOf, isIn, note, overwrites, panel, peopleIn, refresh, type Desk } from './channel.ts';
 import { voices, type Choices, type Voice } from './data.ts';
 import { ACCESS, type Access } from './settings.ts';
 
@@ -27,8 +28,8 @@ const RENAME_WINDOW = 10 * 60_000;
 /** When channels were renamed lately. */
 const renamed = new Map<string, number[]>();
 
-function requireOwner({ settings }: Desk, voice: Voice, member: GuildMember) {
-  if (member.id !== voice.owner_id && !isStaff(settings, member)) throw new FormError(`Only <@${voice.owner_id}> can do that here.`);
+function requireOwner({ store }: Desk, voice: Voice, member: GuildMember) {
+  if (member.id !== voice.owner_id && !isStaff(store, member)) throw new FormError(`Only <@${voice.owner_id}> can do that here.`);
 }
 
 const form = (id: string, title: string, label: string, hint: string, value: string, maxLength: number) =>
@@ -44,7 +45,7 @@ const form = (id: string, title: string, label: string, hint: string, value: str
 
 /** Handles the channel's buttons and menus, and the forms and menus those open. */
 export async function control(desk: Desk, interaction: MessageComponentInteraction | ModalSubmitInteraction, action: string, channelId: string) {
-  const { settings, guild } = desk;
+  const { settings, store, guild } = desk;
   if (!interaction.inCachedGuild()) throw new FormError('Use this in the server.');
   const { member } = interaction;
   const find = () => {
@@ -86,7 +87,7 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
           flags: MessageFlags.Ephemeral,
         });
       case 'kick': {
-        const others = guild.voiceStates.cache.filter((v) => v.channelId === channelId && v.member && v.id !== voice.owner_id && !isStaff(settings, v.member)).first(MOST_PICKED);
+        const others = guild.voiceStates.cache.filter((v) => v.channelId === channelId && v.member && v.id !== voice.owner_id && !isStaff(store, v.member)).first(MOST_PICKED);
         if (!others.length) throw new FormError('There is nobody here you can kick.');
         const menu = new StringSelectMenuBuilder().setCustomId(id('kicked')).setPlaceholder('Pick People To Kick').setMaxValues(others.length).addOptions(others.map((v) => ({ label: v.member!.displayName, value: v.id })));
         return interaction.reply({
@@ -171,7 +172,7 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
       // They may have become staff or the owner while the menu was open.
       const kicked = await kick(interaction.values.filter((id) => {
         const target = guild.members.cache.get(id);
-        return target && id !== voice.owner_id && !isStaff(settings, target);
+        return target && id !== voice.owner_id && !isStaff(store, target);
       }));
       if (!kicked.length) throw new FormError('They have already left the channel.');
       const names = kicked.map((id) => `<@${id}>`).join(', ');
@@ -183,7 +184,7 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
       const ids = interaction.values.filter((id) => id !== voice.owner_id && id !== guild.client.user.id);
       const isInvite = action === 'invited';
       if (!isInvite) {
-        const staff = interaction.members.find((m) => ids.includes(m.id) && isStaff(settings, m));
+        const staff = interaction.members.find((m) => ids.includes(m.id) && isStaff(store, m));
         if (staff) throw new FormError(`${staff.displayName} is staff, so you can't block them.`);
       }
       const { invited, removed } = voice.choices;

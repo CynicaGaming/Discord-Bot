@@ -21,7 +21,7 @@ import { isTaken, syncCommands } from './commands.ts';
 import { dashboard, hasAccess, isAdmin, isShared, theme } from './dashboard.ts';
 import { deliver } from './deliver.ts';
 import { FormError, readSettings, spaced } from './form.ts';
-import { log, readLog } from './log.ts';
+import { log, logFailure, readLog } from './log.ts';
 import type { AnyModule, Field, Fields } from './module.ts';
 import { modules } from './modules.ts';
 import { outranks, roleProblem } from './roles.ts';
@@ -409,6 +409,12 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
         console.error(`${module.id} failed after saving:`, error);
         return "Saved, but something didn't work. Check the bot's permissions and save again.";
       });
+      if (module === dashboard && !isDeepStrictEqual(before.settings.staff, settings.staff)) {
+        for (const other of modules) {
+          const state = store.get(guildId, other);
+          if (state.enabled) void other.staffChanged?.({ settings: state.settings, store }, member.guild).catch((error) => logFailure(store, member.guild, other.id, error));
+        }
+      }
       if (module.custom || module.commands?.some((c) => c.adapt) || (module.commands && enabled !== before.enabled)) {
         await syncCommands(member.guild, store).catch((error) => {
           console.error(`Publishing commands in ${guildId} failed:`, error);

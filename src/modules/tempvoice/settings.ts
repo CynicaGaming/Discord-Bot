@@ -33,7 +33,6 @@ const creator = {
 export const settings = {
   allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Only members with one of these can make a channel. Leave empty for everyone.', tab: 'General', section: 'Permissions' },
   ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: "Members with any of these can't make a channel, even if they also have an allowed role." },
-  staff: { type: 'roles', label: 'Staff Roles', help: "They can see, join and manage every temporary channel, and its owner can't kick or block them." },
   rename: { type: 'toggle', label: 'Rename Their Channel', section: 'Owner Permissions', default: true },
   resize: { type: 'toggle', label: 'Change The Member Limit', default: true },
   kick: { type: 'toggle', label: 'Kick People From Their Channel', default: true },

@@ -7,7 +7,6 @@ export const settings = {
 
   allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Only members with one of these can make suggestions. Leave empty for everyone. Anyone who sees a suggestion can vote.', section: 'Permissions' },
   ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: "Members with any of these can't make suggestions or vote." },
-  staff: { type: 'roles', label: 'Staff Roles', help: 'They can approve, deny and delete suggestions. Administrators always can.' },
 
   threads: { type: 'toggle', label: 'Discussion Threads', help: 'Opens a thread under each suggestion, so members can talk about it.', section: 'Suggestions', default: true },
   anonymous: { type: 'toggle', label: 'Hide Who Suggested It', help: 'Staff can still see who it was, with the Manage button and in the logs.', default: false },

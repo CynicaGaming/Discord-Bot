@@ -182,6 +182,8 @@ export interface Module<S extends Fields> {
   actions?: { [key: string]: (context: Context<S>, member: GuildMember) => Promise<string> };
   /** Runs after an admin saves. Returns a warning for them if something didn't work. */
   saved?(context: Context<S> & { enabled: boolean }, guild: Guild): Promise<string | undefined>;
+  /** Runs when the server's staff roles change, for access that was given to them. */
+  staffChanged?(context: Context<S>, guild: Guild): Promise<unknown>;
   /** Hides the Send Test button. */
   noTest?: true;
   /** What the module would post, as shown on the website and sent by its Send Test button. */

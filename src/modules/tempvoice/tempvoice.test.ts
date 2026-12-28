@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ChannelType, Collection, OverwriteType, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 import { withDefaults } from '../../core/store.ts';
-import { fakeServer, feature, openStore } from '../../../test/fake.ts';
+import { fakeServer, feature, openStore, staffIs } from '../../../test/fake.ts';
 import { voices } from './data.ts';
 
 const module = feature('tempvoice');
@@ -162,7 +162,8 @@ test('members without permission are sent away', async () => {
 });
 
 test('a new channel copies the permissions of the creator channel, as far as the bot may', async () => {
-  const t = setup({ staff: ['12'] }, [{ ...CREATOR, access: 'locked' }]);
+  const t = setup({}, [{ ...CREATOR, access: 'locked' }]);
+  staffIs(t.store, ['12']);
   await t.publish();
   const home = t.named('Join Me');
   const at = (id: string, allow: bigint, deny: bigint) => home.permissionOverwrites.cache.set(id, { id, type: OverwriteType.Role, allow: new PermissionsBitField(allow), deny: new PermissionsBitField(deny) });

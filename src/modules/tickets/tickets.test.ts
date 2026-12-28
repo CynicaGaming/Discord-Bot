@@ -7,12 +7,12 @@ import { ChannelType, Collection, MessageType, PermissionFlagsBits as P } from '
 import { handleInteraction } from '../../core/interactions.ts';
 import { modules } from '../../core/modules.ts';
 import { openStore as open, withDefaults } from '../../core/store.ts';
-import { fakeServer, feature, openStore, website } from '../../../test/fake.ts';
+import { fakeServer, feature, openStore, staffIs, website } from '../../../test/fake.ts';
 import { check } from './automation.ts';
-import { syncAccess, typeOf } from './channel.ts';
+import { typeOf } from './channel.ts';
 import { tickets } from './data.ts';
 import { answerMessages, nextQuestions } from './open.ts';
-import { settings as fields, typeById, upgrade } from './settings.ts';
+import { settings as fields, typeById, upgrade, withStaff } from './settings.ts';
 import { statsEmbed } from './stats.ts';
 import { makeTranscript } from './transcript.ts';
 
@@ -27,13 +27,13 @@ function setup(type: any = {}, more: any = {}) {
   const store = openStore();
   const settings: any = withDefaults(fields, {
     transcriptChannel: '21',
-    staff: [STAFF],
     // Given to both: the type ignores shared settings unless it is told to use its own.
     ...type,
     panels: [{ id: 'p', channel: '21', types: [{ id: 't', name: 'Support', ...type }] }],
     ...more,
   } as any);
   store.save('1', feature('tickets'), { enabled: true, settings });
+  staffIs(store, [STAFF]);
 
   const base = members[MEMBER];
   for (const id of [HELPER, OUTSIDER]) members[id] = { ...base, id, user: { ...base.user, id, displayName: `user${id}` }, roles: { ...base.roles, cache: new Map() } };
@@ -79,7 +79,7 @@ function setup(type: any = {}, more: any = {}) {
     return said;
   }
   const data = tickets(store);
-  const desk: any = { settings, store, guild };
+  const desk: any = { get settings() { return withStaff(settings, store, '1'); }, store, guild };
   const latest = () => data.since('1', 0).at(-1)!;
   const room = () => guild.channels.cache.get(latest().channel_id!);
   const open = async (who = MEMBER) => (await press(who, 'tickets:open:t'), latest());
@@ -379,8 +379,8 @@ test('types share the server settings, and can have their own staff', async () =
 test('removing a staff role takes away access to open tickets', async () => {
   const t = setup();
   await t.open();
-  t.settings.staff = ['12'];
-  await syncAccess(t.desk);
+  staffIs(t.store, ['12']);
+  await feature('tickets').staffChanged!({ settings: t.settings, store: t.store }, t.guild);
   assert.deepEqual(t.canSee(t.room()), [MEMBER, '12']);
 });
 
@@ -389,7 +389,7 @@ test('settings from both earlier versions carry over', () => {
   const place = { category: null, channelName: 'x', opening: 'Hi' };
   const read = (saved: any): any => withDefaults(fields, upgrade(structuredClone(saved)));
   const check = (now: any) => {
-    assert.deepEqual([now.staff, now.cooldown, now.deleteAfter, now.rating], [['11'], 5, 2, false]);
+    assert.deepEqual([now.cooldown, now.deleteAfter, now.rating], [5, 2, false]);
     assert.deepEqual([now.spam, now.reminders], [true, false]);
     assert.equal(now.replyTarget, 30, 'a 0 that meant off becomes the switch, and a value that can be saved');
     assert.deepEqual([now.transcripts, now.transcriptChannel], [true, '21']);
@@ -424,8 +424,8 @@ test('members blocked before it was a setting stay blocked', () => {
 test('tickets of a deleted type stay with administrators', () => {
   const t = setup();
   const ticket: any = { type_id: 'gone', type_name: 'Old' };
-  assert.deepEqual(typeOf(t.settings, ticket).staff, []);
-  assert.equal(typeOf(t.settings, ticket).name, 'Old');
+  assert.deepEqual(typeOf(t.desk.settings, ticket).staff, []);
+  assert.equal(typeOf(t.desk.settings, ticket).name, 'Old');
 });
 
 test('stats add up', () => {
