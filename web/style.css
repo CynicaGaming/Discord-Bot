@@ -269,8 +269,9 @@ button.color { display: flex; align-items: center; gap: 0.625rem; padding: 0.312
 
 /* Command palette */
 kbd { padding: 0.0625rem 0.375rem; border: 1px solid var(--line); border-radius: 4px; color: var(--soft); font: inherit; font-size: 0.8125rem; }
-.find { display: flex; align-items: center; gap: 0.625rem; padding: 0.375rem 0.75rem; border: 1px solid var(--line); border-radius: 6px; background: none; color: var(--soft); }
-.find:hover { color: var(--text); border-color: var(--soft); }
+.find { display: flex; align-items: center; gap: 0.625rem; flex: 0 1 420px; min-height: 40px; margin: 0 1.5rem; padding: 0 0.875rem; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--soft); text-align: left; cursor: text; }
+.find::before { content: ''; flex: none; width: 16px; height: 16px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M15.5 15.5 21 21'/%3E%3C/svg%3E") center / contain no-repeat; }
+.find:hover { border-color: var(--soft); }
 .palette { width: min(640px, calc(100vw - 2rem)); margin: 12vh auto auto; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--text); box-shadow: 0 24px 60px rgb(0 0 0 / 0.45); }
 .palette::backdrop { background: rgb(0 0 0 / 0.5); }
 .palette .field { padding: 0.5rem; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; outline: none; }
@@ -335,7 +336,9 @@ aside { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow
   .editor aside { grid-column: 2; position: static; max-height: none; padding: 0; }
 }
 @media (max-width: 760px) {
-  .find kbd, .keys { display: none; }
+  .keys { display: none; }
+  .top { flex-wrap: wrap; row-gap: 0.75rem; padding-block: 0.875rem; }
+  .find { order: 1; flex: 1 0 100%; margin: 0; }
   .editor:has(> .wide) { grid-template-columns: minmax(0, 1fr); }
   .logs thead { position: absolute; clip-path: inset(50%); }
   .logs tr { display: block; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }

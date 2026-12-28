@@ -4,10 +4,6 @@ import { entryTitle } from './fields.js';
 import { h } from './lib.js';
 import { picker } from './picker.js';
 
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
-export const SHORTCUT = isMac ? '⌘K' : 'Ctrl K';
-export const isShortcut = (event) => (isMac ? event.metaKey : event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k';
-
 /** Everything there is to do. run is what happens when it's picked. */
 function commands({ guilds, server, settingsOf, go, toggle, logOut }) {
   const all = [];
@@ -65,7 +61,7 @@ export function openPalette(context) {
     h(
       'div',
       { className: 'palette-body' },
-      picker({ id: 'palette-search', label: 'Search Everything', options, values: [], single: true, placeholder: 'Search pages, settings and actions', onchange: pick }),
+      picker({ id: 'palette-search', label: 'Search Everything', options, values: [], single: true, placeholder: 'Search or jump to…', onchange: pick }),
       h('p', { className: 'keys' }, h('kbd', {}, '↑'), h('kbd', {}, '↓'), ' Move ', h('kbd', {}, 'Enter'), ' Open ', h('kbd', {}, 'Esc'), ' Close'),
     ),
   );

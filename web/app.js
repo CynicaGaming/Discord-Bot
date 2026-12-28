@@ -2,7 +2,7 @@ import { drawForm } from './fields.js';
 import { api, h, say } from './lib.js';
 import { drawLogs } from './logs.js';
 import { drawMessage } from './message.js';
-import { isShortcut, openPalette, reveal, SHORTCUT } from './palette.js';
+import { openPalette, reveal } from './palette.js';
 import { applyTheme } from './theme.js';
 
 const app = document.getElementById('app');
@@ -32,11 +32,12 @@ function frame(...content) {
       'header',
       { className: 'top' },
       h('a', { href: '#', className: 'brand' }, brand.name),
+      // Looks like the search box it opens, which needs more room than the bar has.
+      me && h('button', { type: 'button', className: 'find', 'aria-haspopup': 'dialog', onclick: search }, 'Search or jump to…'),
       me &&
         h(
           'div',
           { className: 'account' },
-          h('button', { type: 'button', className: 'find', 'aria-keyshortcuts': 'Control+K Meta+K', onclick: search }, 'Search', h('kbd', {}, SHORTCUT)),
           picture('avatars', me.user),
           h('span', {}, me.user.name),
           h('button', { className: 'quiet', onclick: logOut }, 'Log Out'),
@@ -86,12 +87,6 @@ async function toggle(module) {
     say(`${module.name}: ${error.message}`, true);
   }
 }
-
-window.addEventListener('keydown', (event) => {
-  if (!isShortcut(event) || !me) return;
-  event.preventDefault();
-  search();
-});
 
 // ---------- Log in ----------
 
