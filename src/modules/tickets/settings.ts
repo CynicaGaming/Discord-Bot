@@ -94,7 +94,7 @@ const type = {
 
   application: { type: 'toggle', header: true, label: 'Approve Or Reject', section: 'Approve Or Reject', default: false },
   approvedRoles: { type: 'roles', give: true, label: 'Roles Given On Approval', showIf: 'application' },
-  tellApproved: { type: 'toggle', label: 'Send An Approval Message', default: true, showIf: 'application' },
+  tellApproved: { type: 'toggle', label: 'Send Approval Message', default: true, showIf: 'application' },
   approvedMessage: {
     type: 'text',
     label: 'Approval Message',
@@ -104,7 +104,7 @@ const type = {
     placeholders: inTicket,
     showIf: 'tellApproved',
   },
-  tellDenied: { type: 'toggle', label: 'Send A Rejection Message', default: true, showIf: 'application' },
+  tellDenied: { type: 'toggle', label: 'Send Rejection Message', default: true, showIf: 'application' },
   deniedMessage: {
     type: 'text',
     label: 'Rejection Message',
