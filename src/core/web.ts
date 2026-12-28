@@ -271,6 +271,10 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
         .filter((c) => c.type === ChannelType.GuildText || c.type === ChannelType.GuildAnnouncement)
         .sort((a, b) => (a.parent?.rawPosition ?? -1) - (b.parent?.rawPosition ?? -1) || a.rawPosition - b.rawPosition)
         .map((c) => ({ id: c.id, name: c.name, category: c.parent?.name ?? null })),
+      voiceChannels: guild.channels.cache
+        .filter((c) => c.isVoiceBased())
+        .sort((a, b) => (a.parent?.rawPosition ?? -1) - (b.parent?.rawPosition ?? -1) || a.rawPosition - b.rawPosition)
+        .map((c) => ({ id: c.id, name: c.name })),
       categories: guild.channels.cache
         .filter((c) => c.type === ChannelType.GuildCategory)
         .sort((a, b) => a.rawPosition - b.rawPosition)

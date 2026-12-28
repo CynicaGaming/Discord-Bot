@@ -16,6 +16,7 @@ import {
 } from 'discord.js';
 import { FormError } from '../../core/form.ts';
 import { roleProblem } from '../../core/roles.ts';
+import type { Store } from '../../core/store.ts';
 import { isLink, type Command, type Input } from './settings.ts';
 import { addMember, baseVariables, harmless, render, roleNamed, type Variables } from './variables.ts';
 
@@ -111,18 +112,18 @@ function requireAllowed(command: Command, member: GuildMember, channelId: string
   ready.set(key, now + command.cooldown * 1000);
 }
 
-export async function runCommand(interaction: ChatInputCommandInteraction<'cached'>, command: Command) {
+export async function runCommand(interaction: ChatInputCommandInteraction<'cached'>, command: Command, store: Store) {
   const { member, guild } = interaction;
   requireAllowed(command, member, interaction.channelId);
 
-  const variables = baseVariables(member, interaction.channelId);
+  const variables = baseVariables(member, interaction.channelId, store.facts(member));
   let entered: GuildMember | null = null;
   for (const input of inputsOf(command)) {
     if (input.kind === 'member') {
       const found = interaction.options.getMember(input.name);
       if (!found && interaction.options.getUser(input.name)) throw new FormError('That person is not in this server.');
       entered ??= found;
-      addMember(variables, input.name, found);
+      addMember(variables, input.name, found, store.facts(found ?? member));
     } else if (input.kind === 'role') {
       // By name, so that entering a role can't ping it.
       variables.set(input.name, interaction.options.getRole(input.name)?.name ?? '');

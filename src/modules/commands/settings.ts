@@ -10,6 +10,9 @@ const placeholders = {
     'user.id': 'Their ID',
     'user.joined': 'When they joined the server',
     'user.created': 'When they made their account',
+    'user.level': 'Their level, if Levels is on',
+    'user.xp': 'Their XP, if Levels is on',
+    'user.rank': 'Their rank, if Levels is on',
   },
   Server: {
     server: 'The server name',

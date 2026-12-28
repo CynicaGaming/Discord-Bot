@@ -14,20 +14,20 @@ export default defineModule({
   check,
   custom: {
     commands: ({ commands }) => commands.map(register),
-    async run(interaction, { settings }) {
+    async run(interaction, { settings, store }) {
       const command = settings.commands.find((c) => c.name === interaction.commandName);
       if (!command) throw new FormError('That command is no longer available.');
-      await runCommand(interaction, command);
+      await runCommand(interaction, command, store);
     },
   },
 
   /** Shows the command being edited, with every reply it can give, as if this admin used it. */
-  async messages({ settings }, member, focus = 0) {
+  async messages({ settings, store }, member, focus = 0) {
     const command = settings.commands[focus] ?? settings.commands[0];
     if (!command) return [];
-    const variables = baseVariables(member, member.guild.systemChannelId ?? '0');
+    const variables = baseVariables(member, member.guild.systemChannelId ?? '0', store.facts(member));
     for (const input of command.asks ? command.inputs : []) {
-      if (input.kind === 'member') addMember(variables, input.name, member);
+      if (input.kind === 'member') addMember(variables, input.name, member, store.facts(member));
       else variables.set(input.name, input.kind === 'number' ? '5' : input.name);
     }
     const all = templates(command);

@@ -133,7 +133,10 @@ function drawField(key, field, value, set, context, values) {
       return row(
         picker({
           id,
-          options: server.channels.map((c) => ({ value: c.id, label: `#${c.name}`, group: c.category })),
+          options: [
+            ...server.channels.map((c) => ({ value: c.id, label: `#${c.name}`, group: c.category })),
+            ...(field.voice ? server.voiceChannels.map((c) => ({ value: c.id, label: `🔊 ${c.name}`, group: 'Voice' })) : []),
+          ],
           values: value,
           placeholder: 'Find Channels',
           onchange: set,
@@ -181,7 +184,7 @@ const chips = (field, insert) =>
     field.placeholders.map((name) => h('button', { type: 'button', 'aria-label': `Insert {${name}} in ${field.label}`, onclick: () => insert(`{${name}}`) }, `{${name}}`)),
   );
 
-const ofMember = { '': 'Mentions the member they enter', '.username': 'Their name', '.account': 'Their account name', '.id': 'Their ID', '.avatar': 'Their picture', '.joined': 'When they joined', '.created': 'When they made their account' };
+const ofMember = { '': 'Mentions the member they enter', '.username': 'Their name', '.account': 'Their account name', '.id': 'Their ID', '.avatar': 'Their picture', '.joined': 'When they joined', '.created': 'When they made their account', '.level': 'Their level, if Levels is on', '.xp': 'Their XP, if Levels is on', '.rank': 'Their rank, if Levels is on' };
 
 /** A button that opens a list to search: what the field offers, the entries of a list next to it, channels and roles. */
 function variables(field, values, server, insert) {
@@ -284,7 +287,7 @@ function listEditor(field, items, set, context, parent) {
   const titleOf = (item, index) => {
     const title = item[titleKey];
     const { options } = field.fields[titleKey];
-    return (options ? options.find((o) => o.value === title)?.label : title && `${field.prefix ?? ''}${title.slice(0, 80)}`) || `${field.item} ${index + 1}`;
+    return (options ? options.find((o) => o.value === title)?.label : title && `${field.prefix ?? ''}${String(title).slice(0, 80)}`) || `${field.item} ${index + 1}`;
   };
   // The preview follows the entry being edited, for lists of the feature itself.
   const look = (item) => {

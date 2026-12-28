@@ -27,14 +27,16 @@ export async function handleInteraction(interaction: Interaction, modules: AnyMo
       return;
     }
     if (!(interaction.isChatInputCommand() || interaction.isAutocomplete()) || !interaction.inCachedGuild()) return;
+    let isOff = false;
     for (const module of modules) {
       const command = module.commands?.find((c) => c.data.name === interaction.commandName);
       if (!command) continue;
       const { enabled, settings } = store.get(interaction.guildId, module);
-      if (interaction.isAutocomplete()) {
-        if (enabled) await command.autocomplete?.(interaction, { settings, store });
-      } else if (enabled) await command.run(interaction, { settings, store });
-      else await quietly(interaction, OFF);
+      // While it's off, the server may have a command of its own with this name.
+      isOff = !enabled;
+      if (isOff) break;
+      if (interaction.isAutocomplete()) await command.autocomplete?.(interaction, { settings, store });
+      else await command.run(interaction, { settings, store });
       return;
     }
     if (!interaction.isChatInputCommand()) return;
@@ -44,7 +46,7 @@ export async function handleInteraction(interaction: Interaction, modules: AnyMo
       await module.custom.run(interaction, { settings, store });
       return;
     }
-    await quietly(interaction, 'That command is no longer available.');
+    await quietly(interaction, isOff ? OFF : 'That command is no longer available.');
   } catch (error) {
     // A FormError is an answer for the person, such as "You can't do that". Anything else is a fault.
     const expected = error instanceof FormError;

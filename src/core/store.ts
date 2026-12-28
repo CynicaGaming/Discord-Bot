@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import type { GuildMember } from 'discord.js';
 import type { AnyModule, Field, Fields } from './module.ts';
 
 export type Value = string | number | boolean | null | string[] | Settings[];
@@ -32,6 +33,8 @@ export function openStore(path: string, modules: AnyModule[]) {
   const db = new DatabaseSync(path);
   db.exec(`
     PRAGMA journal_mode = WAL;
+    -- Safe with WAL. A power cut may lose the last moments, but the bot doesn't wait for the disk at every message.
+    PRAGMA synchronous = NORMAL;
     CREATE TABLE IF NOT EXISTS module_state (
       guild_id  TEXT NOT NULL,
       module_id TEXT NOT NULL,
@@ -55,7 +58,7 @@ export function openStore(path: string, modules: AnyModule[]) {
     DELETE FROM image WHERE guild_id = ?1 AND hash <> ?2 AND NOT EXISTS (
       SELECT 1 FROM module_state WHERE guild_id = ?1 AND instr(settings, image.hash))`);
 
-  return {
+  const store = {
     get(guildId: string, module: AnyModule): ModuleState {
       const row = select.get(guildId, module.id);
       const parsed = row && JSON.parse(row.settings as string);
@@ -76,8 +79,18 @@ export function openStore(path: string, modules: AnyModule[]) {
       return hash;
     },
 
+    /** What the features that are on know about a member. */
+    facts(member: GuildMember): Record<string, string> {
+      return Object.assign({}, ...modules.map((module) => {
+        if (!module.facts) return {};
+        const { enabled, settings } = store.get(member.guild.id, module);
+        return enabled ? module.facts({ settings, store }, member) : {};
+      }));
+    },
+
     /** For a module's own tables. */
     db,
     close: () => db.close(),
   };
+  return store;
 }

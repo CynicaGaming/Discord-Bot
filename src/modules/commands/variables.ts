@@ -20,7 +20,7 @@ const ofMember: Record<string, (member: GuildMember) => string> = {
   '.created': (member) => date(member.user.createdTimestamp),
 };
 
-export function baseVariables(member: GuildMember, channelId: string, now = Date.now()): Variables {
+export function baseVariables(member: GuildMember, channelId: string, facts: Record<string, string>, now = Date.now()): Variables {
   const { guild } = member;
   const variables: Variables = new Map([
     ['username', ofMember['.username'](member)],
@@ -37,12 +37,13 @@ export function baseVariables(member: GuildMember, channelId: string, now = Date
     ['date', date(now)],
     ['time', `<t:${Math.floor(now / 1000)}:t>`],
   ]);
-  addMember(variables, 'user', member);
+  addMember(variables, 'user', member, facts);
   return variables;
 }
 
 /** Adds {name}, {name.username} and the rest. Without a member they are empty, not leftover {names}. */
-export function addMember(variables: Variables, name: string, member: GuildMember | null) {
+export function addMember(variables: Variables, name: string, member: GuildMember | null, facts: Record<string, string>) {
+  for (const [key, value] of Object.entries(facts)) variables.set(`${name}.${key}`, member ? value : '');
   for (const [key, of] of Object.entries(ofMember)) variables.set(name + key, member ? of(member) : '');
 }
 

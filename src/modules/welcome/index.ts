@@ -8,6 +8,7 @@ import {
 } from 'discord.js';
 import { deliver } from '../../core/deliver.ts';
 import { fill } from '../../core/fill.ts';
+import { fetchAvatar } from '../../core/image.ts';
 import { defineModule } from '../../core/module.ts';
 import { CARD, drawCard } from './card.ts';
 
@@ -17,17 +18,6 @@ const values = (user: User, guild: Guild) => ({
   server: guild.name,
   count: guild.memberCount.toLocaleString('en-US'),
 });
-
-async function avatar(user: User) {
-  try {
-    const url = user.displayAvatarURL({ extension: 'png', size: 256, forceStatic: true });
-    const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
-    return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
-  } catch {
-    // A card without a picture beats no welcome.
-    return null;
-  }
-}
 
 const placeholders = ['user', 'username', 'server', 'count'];
 
@@ -110,7 +100,7 @@ const welcome = defineModule({
     }
     if (settings.card) {
       const png = await drawCard({
-        avatar: await avatar(user),
+        avatar: await fetchAvatar(user),
         background: store.image(guild.id, settings.cardImage) ?? null,
         backgroundColor: settings.cardColor,
         textColor: settings.cardTextColor,

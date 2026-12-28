@@ -60,7 +60,7 @@ export function fakeServer() {
   };
   const channel = (id: string, allowed: bigint) => ({
     id, name: `channel${id}`, type: ChannelType.GuildText, parent: null, rawPosition: 0,
-    isTextBased: () => true, isSendable: () => true,
+    isTextBased: () => true, isSendable: () => true, isVoiceBased: () => false, isThread: () => false,
     permissionsFor: () => new PermissionsBitField(allowed),
     sent: [] as any[],
     async send(message: any) { this.sent.push(message); },

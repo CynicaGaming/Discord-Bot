@@ -3,13 +3,13 @@ import { modules } from './modules.ts';
 import type { Store } from './store.ts';
 
 /** Gives a server the commands of the modules it has turned on, and no others. */
-export const syncCommands = (guild: Guild, store: Store) =>
-  guild.commands.set(
-    modules.flatMap((m) => {
-      const { enabled, settings } = store.get(guild.id, m);
-      return enabled ? [...(m.commands ?? []).map((c) => c.data), ...(m.custom?.commands(settings) ?? [])] : [];
-    }),
-  );
+export function syncCommands(guild: Guild, store: Store) {
+  const on = modules.map((module) => ({ module, ...store.get(guild.id, module) })).filter((m) => m.enabled);
+  const own = on.flatMap(({ module }) => (module.commands ?? []).map((c) => c.data));
+  // Discord refuses the whole list if a name is in it twice. The bot's own command wins.
+  const custom = on.flatMap(({ module, settings }) => module.custom?.commands(settings) ?? []).filter((c) => !own.some(({ name }) => name === c.name));
+  return guild.commands.set([...own, ...custom]);
+}
 
 /** Names taken by the bot's own commands, also while they are turned off. */
 export const isTaken = (name: string) => modules.some((m) => m.commands?.some((c) => c.data.name === name));

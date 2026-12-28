@@ -51,13 +51,14 @@ export type Field = {
   | { type: 'choice'; default: string; options: { value: string; label: string }[] }
   // Unless optional, a module can't be turned on until its channel is picked.
   | { type: 'channel'; optional?: boolean; category?: boolean }
-  | { type: 'channels' }
+  // voice: voice channels can be picked too.
+  | { type: 'channels'; voice?: true }
   | { type: 'members' }
   // give: the bot hands these roles out, so only harmless ones are allowed.
   | { type: 'roles'; give?: boolean }
   // The website crops uploads to exactly this size.
   | { type: 'image'; width: number; height: number }
-  // Any number of entries with settings of their own. Each gets a lasting id. titleKey names the text that titles it,
+  // Any number of entries with settings of their own. Each gets a lasting id. titleKey names the field that titles it,
   // and prefix goes in front of that title.
   | { type: 'list'; item: string; titleKey: string; prefix?: string; max: number; fields: Fields }
 );
@@ -136,6 +137,8 @@ export interface Module<S extends Fields> {
    * isTaken says whether one of the bot's own commands has a name.
    */
   check?(settings: Values<S>, isTaken: (name: string) => boolean): void;
+  /** What the feature knows about a member, for custom commands: { level: '5' } is used as {user.level}. */
+  facts?(context: Context<S>, member: GuildMember): Record<string, string>;
   /** Commands that a server makes for itself. */
   custom?: {
     commands(settings: Values<S>): RESTPostAPIChatInputApplicationCommandsJSONBody[];
