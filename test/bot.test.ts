@@ -207,7 +207,7 @@ test('only people the settings mention can be looked up by id', async () => {
   const { logIn, call, store, guild } = await website();
   const admin = await logIn('101');
   guild.members.cache ??= new Map();
-  store.save('1', { id: 'tickets' }, { enabled: false, settings: { blockedMembers: ['102'] } });
+  store.save('1', { id: 'dashboard' }, { enabled: true, settings: { members: ['102'] } });
   const names = (await (await call(admin, 'GET', 'servers/1/members?ids=102,555')).json()) as any[];
   assert.deepEqual(names.map((n) => n.id), ['102']);
 });

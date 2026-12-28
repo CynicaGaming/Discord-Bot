@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import { ChannelType, Collection, MessageType, PermissionFlagsBits as P } from 'discord.js';
 import { handleInteraction } from '../../core/interactions.ts';
 import { modules } from '../../core/modules.ts';
-import { openStore as open, withDefaults } from '../../core/store.ts';
+import { withDefaults } from '../../core/store.ts';
 import { fakeServer, feature, openStore, staffIs, website } from '../../../test/fake.ts';
 import { check } from './automation.ts';
 import { typeOf } from './channel.ts';
@@ -161,7 +158,6 @@ test('limits are enforced, also against double clicks', async () => {
     assert.equal(s.data.open('1').length, 0);
     return answer.content;
   };
-  assert.match(await refused({ blockedMembers: [MEMBER] }), /can't open tickets/);
   assert.match(await refused({ blockedRoles: ['12'] }, {}, (s) => s.members[MEMBER].roles.cache.set('12', {})), /can't open tickets/);
   assert.match(await refused({ allowedRoles: ['13'] }), /can't open tickets/);
   assert.match(await refused({ allowedRoles: ['12'], blockedRoles: ['12'] }, {}, (s) => s.members[MEMBER].roles.cache.set('12', {})), /can't open tickets/);
@@ -434,22 +430,6 @@ test('settings from both earlier versions carry over', () => {
   check(read(second));
 
   assert.deepEqual(upgrade({}), {});
-});
-
-test('members blocked before it was a setting stay blocked', () => {
-  const path = join(mkdtempSync(join(tmpdir(), 'bot-')), 'bot.db');
-  const before = open(path, modules);
-  before.save('1', { id: 'tickets' }, { enabled: true, settings: { maxOpen: 3 } });
-  before.db.exec("CREATE TABLE ticket_block (guild_id TEXT, user_id TEXT); INSERT INTO ticket_block VALUES ('1', '102'), ('1', '103'), ('2', '104')");
-  before.close();
-  const read = () => {
-    const store = open(path, modules);
-    const { settings } = store.get('1', feature('tickets'));
-    store.close();
-    return [settings.blockedMembers, settings.maxOpen];
-  };
-  assert.deepEqual(read(), [['102', '103'], 3]);
-  assert.deepEqual(read(), [['102', '103'], 3], 'and again after the next start');
 });
 
 test('tickets of a deleted type stay with administrators', () => {

@@ -52,7 +52,7 @@ const wait = (ms: number) => `<t:${Math.ceil((Date.now() + ms) / 1000)}:R>`;
 export function refusal({ settings, store, guild }: Desk, member: GuildMember): string | null {
   const data = tickets(store);
   const has = (id: string) => member.roles.cache.has(id);
-  if (settings.blockedMembers.includes(member.id) || settings.blockedRoles.some(has) || (settings.allowedRoles.length && !settings.allowedRoles.some(has))) {
+  if (settings.blockedRoles.some(has) || (settings.allowedRoles.length && !settings.allowedRoles.some(has))) {
     return "You can't open tickets in this server.";
   }
   const mine = data.ofMember(guild.id, member.id);

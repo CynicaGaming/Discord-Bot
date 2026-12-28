@@ -11,7 +11,6 @@ import {
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import type { Context } from '../../core/module.ts';
-import type { Settings } from '../../core/store.ts';
 import { claim, close, move, remove, reopen, requireCloser, requireStaff, setMember, staffReplied, unclaim } from './actions.ts';
 import { change, channelOf, isStaff, names, PRIORITIES, typeOf, type Desk } from './channel.ts';
 import { tickets, type Ticket } from './data.ts';
@@ -79,14 +78,6 @@ export const data = new SlashCommandBuilder()
     s.setName('stats').setDescription('See how support is doing')
       .addIntegerOption((o) => o.setName('days').setDescription('How far back, 30 if left out').setMinValue(1).setMaxValue(365)),
   )
-  .addSubcommand((s) =>
-    s.setName('block').setDescription('Stop someone from opening tickets')
-      .addUserOption((o) => o.setName('member').setDescription('Who to block').setRequired(true)),
-  )
-  .addSubcommand((s) =>
-    s.setName('unblock').setDescription('Let someone open tickets again')
-      .addUserOption((o) => o.setName('member').setDescription('Who to unblock').setRequired(true)),
-  )
   .toJSON();
 
 type Command = ChatInputCommandInteraction<'cached'>;
@@ -120,31 +111,16 @@ export async function run(interaction: Command, context: Context<typeof settings
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   // These work anywhere in the server.
-  if (['list', 'stats', 'block', 'unblock'].includes(command)) {
+  if (command === 'list' || command === 'stats') {
     const mine = new Set(allTypes(desk.settings).filter((type) => isStaff(member, type)).map((type) => type.id));
     const admin = member.permissions.has(PermissionFlagsBits.Administrator);
     if (!mine.size && !admin) throw new FormError('Only ticket staff can do that.');
     const visible = (ticket: Ticket) => admin || mine.has(ticket.type_id);
 
     if (command === 'list') return interaction.editReply({ embeds: [listEmbed(db.open(guild.id).filter(visible))] });
-    if (command === 'stats') {
-      const days = interaction.options.getInteger('days') ?? 30;
-      const found = db.since(guild.id, Date.now() - days * 24 * 60 * 60_000).filter(visible);
-      return interaction.editReply({ embeds: [statsEmbed(found, days, desk.settings.reminders ? desk.settings.replyTarget : 0)] });
-    }
-    const target = interaction.options.getUser('member', true);
-    // The same list as on the website.
-    const { blockedMembers } = desk.settings;
-    const save = (list: string[]) =>
-      desk.store.save(guild.id, { id: 'tickets' }, { enabled: true, settings: { ...context.settings, blockedMembers: list } as unknown as Settings });
-    if (command === 'unblock') {
-      if (!blockedMembers.includes(target.id)) return answer(`${target} wasn't blocked.`);
-      save(blockedMembers.filter((id) => id !== target.id));
-      return answer(`${target} can open tickets again.`);
-    }
-    if (blockedMembers.includes(target.id)) return answer(`${target} is already blocked.`);
-    save([...blockedMembers, target.id]);
-    return answer(`${target} can't open tickets anymore.`);
+    const days = interaction.options.getInteger('days') ?? 30;
+    const found = db.since(guild.id, Date.now() - days * 24 * 60 * 60_000).filter(visible);
+    return interaction.editReply({ embeds: [statsEmbed(found, days, desk.settings.reminders ? desk.settings.replyTarget : 0)] });
   }
 
   const ticket = db.inChannel(interaction.channelId);
