@@ -12,7 +12,8 @@ import { openStore } from './core/store.ts';
 import { createWeb } from './core/web.ts';
 
 const { DISCORD_TOKEN, DISCORD_CLIENT_SECRET } = process.env;
-const publicUrl = process.env.PUBLIC_URL?.replace(/\/+$/, '');
+// Browsers write addresses in small letters, and compare them exactly.
+const publicUrl = process.env.PUBLIC_URL?.trim().replace(/\/+$/, '').toLowerCase();
 const path = process.env.DATABASE_PATH ?? 'bot.db';
 // Before opening it, because that brings an older database up to date.
 if (existsSync(path)) {

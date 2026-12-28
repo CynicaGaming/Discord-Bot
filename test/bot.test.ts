@@ -48,6 +48,17 @@ test('only current administrators reach a server', async () => {
   assert.equal((await realFetch(`${base}/..%2fsrc/index.ts`)).status, 404);
 });
 
+test('strangers cannot make the bot ask Discord about logins without end', async (t) => {
+  const { base, realFetch } = await website();
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const attempt = async () => (await realFetch(`${base}/callback?code=101&state=x`, { redirect: 'manual', headers: { cookie: 'login=x.' } })).headers.get('location');
+  const answers: (string | null)[] = [];
+  for (let i = 0; i < 62; i++) answers.push(await attempt());
+  assert.deepEqual([answers.lastIndexOf('/'), answers.indexOf('/?login=failed')], [59, 60]);
+  t.mock.timers.tick(60_000);
+  assert.equal(await attempt(), '/', 'a minute later it goes on');
+});
+
 test('people who were let in can change features, but not who gets in', async () => {
   const { logIn, call, members } = await website();
   const admin = await logIn('101');

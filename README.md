@@ -25,16 +25,27 @@ The image is `ghcr.io/cynicagaming/discord-bot:latest`. It needs:
 | `PUBLIC_URL` | The website's address, such as `https://bot.example.com` |
 | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`, `YOUTUBE_API_KEY` | Optional, for [Social Alerts](#keys-for-social-alerts) |
 | `/data` | A folder or volume, writable by user id 1000. It holds every server's settings |
-| Port 8080 | The website. Only the tunnel needs to reach it |
+| Port 8080 | The website. Only the tunnel or web server in front needs to reach it, so don't open it to the internet |
 
 Without `DISCORD_CLIENT_SECRET` and `PUBLIC_URL` the bot runs, but nobody can change settings.
 
 To try it on a home network without a tunnel, set `PUBLIC_URL` to the host's address and published port, such as
 `http://10.0.0.10:8090`, and add the same address with `/callback` as a redirect. It only works at home, and isn't encrypted.
 
-For everyone else, the website must be reached over HTTPS. In Cloudflare, create a Tunnel with a public hostname that points to
-`http://bot:8080` when using `compose.yaml`, or to the host's address and published port otherwise.
-For Compose, copy `.env.example` to `.env`, fill it in, and run `sudo docker compose up -d`.
+For everyone else, the website must be reached over HTTPS. There are two ways:
+
+- **A web server you already have**, such as Caddy, which takes care of HTTPS by itself. Point the address at your home, and add this to the `Caddyfile`:
+
+  ```
+  bot.example.com {
+      reverse_proxy 10.0.0.10:8090
+  }
+  ```
+
+- **A Cloudflare Tunnel**, which opens no port and doesn't give away your home's address. Give it a public hostname that points to
+  `http://bot:8080` when using `compose.yaml`, or to the host's address and published port otherwise. In Cloudflare, turn on
+  **Always Use HTTPS**, and set **Browser Cache TTL** to **Respect Existing Headers** so that updates show at once.
+  For Compose, copy `.env.example` to `.env`, fill it in, and run `sudo docker compose up -d`.
 
 ## Backups
 

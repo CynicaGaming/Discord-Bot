@@ -31,6 +31,15 @@ const SESSION_MS = 7 * 24 * 60 * 60_000;
 const MAX_BODY = 4 * 1024 * 1024;
 /** Requests a session may make per minute, so nobody can keep the host busy drawing cards. */
 const MAX_PER_MINUTE = 120;
+/** Logins per minute, by everyone together. Discord shuts out an address that keeps sending it bad requests, and the bot shares that address. */
+const MAX_LOGINS = 60;
+
+/** Counts a request. False once there were too many in this minute. */
+function isWithin(most: number, counter: { minute: number; requests: number }) {
+  const minute = Math.floor(Date.now() / 60_000);
+  if (counter.minute !== minute) Object.assign(counter, { minute, requests: 0 });
+  return ++counter.requests <= most;
+}
 
 interface Session {
   user: { id: string; name: string; avatar: string | null };
@@ -108,6 +117,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
 
   // shortcut: sessions live in memory, so a restart means one more click on Log In. Store them if that annoys people.
   const sessions = new Map<string, Session>();
+  const logins = { minute: 0, requests: 0 };
 
   function invite(guild?: string) {
     const permissions = new PermissionsBitField(['ViewChannel', 'SendMessages']);
@@ -170,6 +180,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     const code = url.searchParams.get('code');
     // No match means the login wasn't started in this browser. No code means the user pressed Cancel.
     if (!state || state !== url.searchParams.get('state') || !code) return redirect(res, '/', [clear]);
+    if (!isWithin(MAX_LOGINS, logins)) return redirect(res, '/?login=failed', [clear]);
 
     const signal = AbortSignal.timeout(15_000);
     const tokenResponse = await fetch(`${api}/oauth2/token`, {
@@ -219,9 +230,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     const id = readCookie(req, 'session');
     const session = id && sessions.get(id);
     if (!session || session.expires < Date.now()) throw new HttpError(401, 'Log in to continue.');
-    const minute = Math.floor(Date.now() / 60_000);
-    if (session.minute !== minute) Object.assign(session, { minute, requests: 0 });
-    if (++session.requests > MAX_PER_MINUTE) throw new HttpError(429, 'Too many requests. Wait a minute and try again.');
+    if (!isWithin(MAX_PER_MINUTE, session)) throw new HttpError(429, 'Too many requests. Wait a minute and try again.');
     return { id, session };
   }
 
@@ -470,7 +479,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const found = Object.hasOwn(files, url.pathname) && files[url.pathname];
       if (!found) throw new HttpError(404, 'Not found.');
       // no-cache: browsers and Cloudflare check for a new version after every update.
-      const about = { ...headers, 'Cache-Control': found.type === 'font/woff2' ? 'max-age=604800' : 'no-cache', ETag: found.tag, Vary: 'Accept-Encoding' };
+      const about = { ...headers, 'Cache-Control': found.type === 'font/woff2' ? 'max-age=604800' : 'no-cache', ETag: found.tag, Vary: 'Accept-Encoding', ...(secure && { 'Strict-Transport-Security': 'max-age=31536000' }) };
       if (req.headers['if-none-match']?.replace(/^W\//, '') === found.tag) return res.writeHead(304, about).end();
       const packed = /\bgzip\b/.test(req.headers['accept-encoding']?.toString() ?? '') && found.packed;
       res.writeHead(200, { ...about, 'Content-Type': found.type, ...(packed && { 'Content-Encoding': 'gzip' }) }).end(packed || found.body);
