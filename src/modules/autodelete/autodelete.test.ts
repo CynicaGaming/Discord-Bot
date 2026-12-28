@@ -58,6 +58,18 @@ test('a delay is kept through a restart, and a pin saves a message', async () =>
   assert.equal(t.deleted.length, 1);
 });
 
+test('a rule that is off deletes nothing, not even what it had planned', async () => {
+  const off = setup({ enabled: false });
+  await off.say();
+  assert.equal(off.deleted.length, 0);
+
+  const t = setup({ delay: 1, unit: 'hours' });
+  await t.say();
+  t.store.save('1', feature('autodelete'), { enabled: true, settings: { ...t.settings, rules: [{ ...(t.settings.rules as any)[0], enabled: false }] } });
+  await sweep(t.client, t.store, Date.now() + 2 * 3_600_000);
+  assert.equal(t.deleted.length, 0);
+});
+
 test('the website checks rules and warns about missing permissions', async () => {
   const { logIn, call, guild } = await website();
   const admin = await logIn('101');

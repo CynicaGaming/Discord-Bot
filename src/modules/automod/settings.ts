@@ -1,5 +1,5 @@
 import type { Fields, Item, Values } from '../../core/module.ts';
-import { kindFields, kinds } from '../../core/messages.ts';
+import { kindFields, kinds, ruleSwitch } from '../../core/messages.ts';
 import { common } from '../../core/placeholders.ts';
 
 const none = { value: 'none', label: 'None' };
@@ -44,6 +44,7 @@ const tell = {
 const name = { type: 'text', label: 'Name', default: '', maxLength: 60 } as const;
 
 const rule = {
+  enabled: ruleSwitch,
   name,
   kind: {
     type: 'choice',
@@ -85,6 +86,7 @@ const rule = {
 } as const satisfies Fields;
 
 const joinRule = {
+  enabled: ruleSwitch,
   name,
   kind: {
     type: 'choice',

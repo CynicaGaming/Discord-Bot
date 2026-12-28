@@ -1,6 +1,6 @@
 import { GatewayIntentBits, type Guild, type Message } from 'discord.js';
 import { FormError } from '../../core/form.ts';
-import { erase, filters, lacking, lengthOf, LENGTHS, picks, units } from '../../core/messages.ts';
+import { erase, filters, lacking, lengthOf, LENGTHS, picks, ruleSwitch, units } from '../../core/messages.ts';
 import { defineModule, type Context, type Fields } from '../../core/module.ts';
 import { states, tables, type State } from './data.ts';
 
@@ -13,6 +13,7 @@ const settings = {
     section: 'Purges',
     max: 50,
     fields: {
+      enabled: ruleSwitch,
       name: { type: 'text', label: 'Name', default: '', maxLength: 60, optional: true },
       channels: { type: 'channels', label: 'Channels' },
       when: {
@@ -79,6 +80,7 @@ export function look(guild: Guild, { settings, store }: Desk, now = Date.now()) 
   const data = states(store);
   const started: Promise<void>[] = [];
   for (const rule of settings.rules) {
+    if (!rule.enabled) continue;
     for (const channelId of rule.channels) {
       const state = data.get(guild.id, rule.id, channelId);
       const basis = basisOf(rule);
@@ -115,6 +117,7 @@ const module = defineModule({
   async saved({ settings, store, enabled }, guild) {
     // Turned off, the clocks stop. Otherwise turning it on again months later would purge everything at once.
     if (!enabled) return void states(store).forget(guild.id);
+    for (const rule of settings.rules) if (!rule.enabled) states(store).forget(guild.id, rule.id);
     void look(guild, { settings, store });
     return lacking(guild, [...NEEDED]);
   },

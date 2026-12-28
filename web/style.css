@@ -325,7 +325,9 @@ aside { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow
 .item .body > fieldset:first-child { margin-top: 0; border: 0; }
 .item .body fieldset { margin-top: 1.5rem; }
 .item .body legend { font-size: 1rem; }
-.tools { position: absolute; top: 4px; right: 4px; display: flex; }
+.tools { position: absolute; top: 4px; right: 4px; display: flex; align-items: center; gap: 0.25rem; }
+.item.switchable > details > summary { padding-right: 6.75rem; }
+.item.is-off > details > summary .name { color: var(--soft); }
 .tools button { width: 40px; height: 40px; padding: 0; font-size: 1.125rem; line-height: 1; }
 
 .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }

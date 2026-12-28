@@ -63,6 +63,12 @@ test('the first fitting rule decides', async () => {
   assert.deepEqual(t.did.map((d) => d[0]), ['dm']);
 });
 
+test('a rule that is off is passed over', async () => {
+  const t = setup([{ enabled: false, punish: 'ban' }, { punish: 'kick' }]);
+  await t.say('bad');
+  assert.deepEqual(t.did, [['kick']]);
+});
+
 test('a punishment can wait for repeat offenders, and forgets old ones', async () => {
   const t = setup([{ punish: 'kick', strikes: 3, window: 1 }]);
   const start = Date.now();
@@ -138,6 +144,7 @@ test('new members are checked by age, picture and name', async () => {
   };
   assert.equal(await join({ kind: 'age', days: 7 }, {}), 0);
   assert.equal(await join({ kind: 'age', days: 11 }, {}), 2);
+  assert.equal(await join({ kind: 'age', days: 11, enabled: false }, {}), 0);
   assert.equal(await join({ kind: 'picture' }, {}), 0);
   assert.equal(await join({ kind: 'picture' }, { avatar: null }), 2);
   assert.equal(await join({ kind: 'words', words: 'free nitro' }, { displayName: 'FREE Nitro here' }), 2);

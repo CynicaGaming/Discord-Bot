@@ -28,6 +28,8 @@ export function drawForm(fields, values, changed, context, parent = {}) {
   const sections = [];
   let tab;
   for (const [key, field] of Object.entries(fields)) {
+    // The list draws these itself.
+    if (field.entry) continue;
     const set = (value) => {
       values[key] = value;
       for (const each of context.updates) each();
@@ -284,6 +286,7 @@ function drag(event, from, move) {
 function listEditor(field, items, set, context, parent) {
   const box = h('div', { className: 'items' });
   const { titleKey } = field;
+  const switchKey = Object.keys(field.fields).find((key) => field.fields[key].entry);
   const titleOf = (item, index) => {
     const title = item[titleKey];
     const { options } = field.fields[titleKey];
@@ -310,7 +313,10 @@ function listEditor(field, items, set, context, parent) {
     };
     box.replaceChildren(
       ...items.map((item, index) => {
-        const title = h('span', { className: 'name' }, titleOf(item, index));
+        const id = `entry-${++fieldCount}`;
+        const title = h('span', { className: 'name', id }, titleOf(item, index));
+        // Named after the title, so a new title counts at once.
+        const labels = (what) => ({ id: `${id}-${what}`, 'aria-label': what, 'aria-labelledby': `${id}-${what} ${id}` });
         const changed = () => {
           title.textContent = titleOf(item, index);
           set(items);
@@ -323,9 +329,9 @@ function listEditor(field, items, set, context, parent) {
           fill();
           details.open = true;
         }
-        return h(
+        const row = h(
           'div',
-          { className: items.length > 1 ? 'item movable' : 'item' },
+          { className: `item${items.length > 1 ? ' movable' : ''}${switchKey ? ' switchable' : ''}` },
           items.length > 1 &&
             h('button', {
               type: 'button',
@@ -345,12 +351,28 @@ function listEditor(field, items, set, context, parent) {
           h(
             'div',
             { className: 'tools' },
+            switchKey &&
+              h(
+                'span',
+                { className: 'switch' },
+                h('input', {
+                  type: 'checkbox',
+                  role: 'switch',
+                  checked: item[switchKey],
+                  ...labels('Enable'),
+                  onchange: (event) => {
+                    item[switchKey] = event.target.checked;
+                    row.classList.toggle('is-off', !item[switchKey]);
+                    set(items);
+                  },
+                }),
+              ),
             h(
               'button',
               {
                 type: 'button',
                 className: 'quiet',
-                'aria-label': `Remove ${titleOf(item, index)}`,
+                ...labels('Remove'),
                 title: 'Remove',
                 onclick: () => change(items.filter((other) => other !== item), null, 'add'),
               },
@@ -358,6 +380,8 @@ function listEditor(field, items, set, context, parent) {
             ),
           ),
         );
+        row.classList.toggle('is-off', !!switchKey && !item[switchKey]);
+        return row;
       }),
       h(
         'button',

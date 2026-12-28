@@ -55,6 +55,19 @@ test('turning it off forgets the clocks', async () => {
   assert.equal(t.gone.length, 0);
 });
 
+test('a purge that was off starts its clock over', async () => {
+  const t = setup({ every: 1, unit: 'hours' }, 3);
+  await t.at(0);
+  t.settings.rules[0].enabled = false;
+  await feature('autopurge').saved!({ settings: t.settings, store: t.store, enabled: true } as any, t.guild);
+  await t.at(100 * HOUR);
+  t.settings.rules[0].enabled = true;
+  await t.at(200 * HOUR);
+  assert.equal(t.gone.length, 0);
+  await t.at(201 * HOUR);
+  assert.equal(t.gone.length, 3);
+});
+
 test('it can wait for a number of messages, or for quiet', async () => {
   const count = setup({ when: 'count', count: 3 }, 4);
   await count.at(Date.now());

@@ -44,6 +44,9 @@ export const kindFields = {
 
 export type Kind = Values<typeof kindFields> & { kind: string };
 
+/** Turns a single rule on or off. */
+export const ruleSwitch = { type: 'toggle', entry: true, label: 'Rule On', default: true } as const;
+
 /** What picks messages in Auto Delete and Auto Purge. */
 export const filters = {
   filters: {

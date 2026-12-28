@@ -27,15 +27,16 @@ export async function judge({ settings, store }: Desk, message: Message, isEdit 
   if (settings.ignoredRoles.some((id) => member.roles.cache.has(id))) return;
   if (settings.ignoredChannels.includes(channel.id) || (channel.isThread() && settings.ignoredChannels.includes(channel.parentId ?? ''))) return;
 
+  const rules = settings.rules.filter((r) => r.enabled);
   const key = `${guild.id}:${member.id}`;
   let seen: Seen[] = [];
-  if (!isEdit && settings.rules.some(isSpeed)) {
+  if (!isEdit && rules.some(isSpeed)) {
     seen = [...(recent.get(key) ?? []).filter((m) => now - m.at <= LENGTHS.minutes), { at: now, id: message.id, channelId: channel.id, text: textOf(message).trim().toLowerCase() }].slice(-30);
     recent.set(key, seen);
   }
 
   // The first rule that fits decides, so the order in the list matters.
-  for (const rule of settings.rules) {
+  for (const rule of rules) {
     let caught: Pick<Seen, 'id' | 'channelId'>[] = [];
     if (!isSpeed(rule)) caught = matches(rule, message) ? [{ id: message.id, channelId: channel.id }] : [];
     else if (seen.length) caught = burst(rule, seen);
@@ -92,8 +93,9 @@ export default defineModule({
     });
   },
   async saved({ settings, enabled }: Desk & { enabled: boolean }, guild) {
-    const used = [...settings.rules, ...settings.joinRules].map((r) => FOR[r.punish]).filter(Boolean);
-    return enabled ? lacking(guild, [...new Set([...(settings.rules.some((r) => r.remove) ? BASIC : []), ...used])]) : undefined;
+    const rules = settings.rules.filter((r) => r.enabled);
+    const used = [...rules, ...settings.joinRules.filter((r) => r.enabled)].map((r) => FOR[r.punish]).filter(Boolean);
+    return enabled ? lacking(guild, [...new Set([...(rules.some((r) => r.remove) ? BASIC : []), ...used])]) : undefined;
   },
   events: {
     messageCreate: (desk, message) => judge(desk, message),
@@ -104,7 +106,7 @@ export default defineModule({
     },
     async guildMemberAdd({ settings }, member) {
       if (member.user.bot) return;
-      const rule = settings.joinRules.find((r) => breaks(r, member, Date.now()));
+      const rule = settings.joinRules.find((r) => r.enabled && breaks(r, member, Date.now()));
       if (!rule) return;
       await tell(rule, member);
       await log(settings, rule, member, [await punish(rule, member)]);

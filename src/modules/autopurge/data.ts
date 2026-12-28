@@ -23,5 +23,7 @@ export const states = ({ db }: Store) => ({
     void db.prepare('INSERT OR REPLACE INTO purge_state (guild_id, rule_id, channel_id, basis, since) VALUES (?, ?, ?, ?, ?)').run(guildId, ruleId, channelId, basis, now),
   count: (guildId: string, channelId: string, now: number) =>
     void db.prepare('UPDATE purge_state SET messages = messages + 1, last_message = ? WHERE guild_id = ? AND channel_id = ?').run(now, guildId, channelId),
-  forget: (guildId: string) => void db.prepare('DELETE FROM purge_state WHERE guild_id = ?').run(guildId),
+  /** Of one rule, or of all. */
+  forget: (guildId: string, ruleId: string | null = null) =>
+    void db.prepare('DELETE FROM purge_state WHERE guild_id = ?1 AND (?2 IS NULL OR rule_id = ?2)').run(guildId, ruleId),
 });
