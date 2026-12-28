@@ -1,6 +1,7 @@
 import { drawForm } from './fields.js';
 import { api, h, say } from './lib.js';
 import { drawMessage } from './message.js';
+import { applyTheme } from './theme.js';
 
 const app = document.getElementById('app');
 
@@ -23,6 +24,7 @@ const isDirty = () => draft && JSON.stringify(draft) !== saved;
 // ---------- Frame ----------
 
 function frame(...content) {
+  if (!draft) applyTheme(null);
   app.replaceChildren(
     h(
       'header',
@@ -103,7 +105,7 @@ function serversPage() {
               ),
             ),
           )
-        : h('p', {}, "You aren't an administrator of any server. Ask a server's owner for the Administrator permission, then log in again."),
+        : h('p', {}, "You don't have access to any server's dashboard. Ask an administrator of your server to add you, or to add the bot."),
     ),
   );
 }
@@ -123,12 +125,15 @@ function serverPage(moduleId) {
     h('button', { className: 'quiet', onclick: () => serverPage(module.id) }, 'Reset'),
     h('button', { className: 'button', onclick: save }, 'Save Changes'),
   );
-  const state = h('span', { className: module.enabled ? 'state on' : 'state' }, module.enabled ? 'On' : 'Off');
+  const stateOf = ({ enabled, alwaysOn }) => !alwaysOn && h('span', { className: enabled ? 'state on' : 'state' }, enabled ? 'On' : 'Off');
+  const state = stateOf(module);
   const testButton = h('button', { className: 'button plain', onclick: sendTest }, 'Send Test');
 
   let previewTimer;
   let previewRun = 0;
   function changed() {
+    // Colors show while they are being picked. Leaving without saving brings the old ones back.
+    applyTheme(module.id === 'dashboard' ? themeOf(draft.settings) : server.theme);
     bar.hidden = !isDirty();
     testButton.disabled = isDirty();
     if (!module.canPreview) return;
@@ -163,8 +168,11 @@ function serverPage(moduleId) {
       // The page stays as it is, with the same entries open. New ones only need the ids they were given.
       adoptIds(draft.settings, updated.settings);
       saved = JSON.stringify(draft);
-      state.className = updated.enabled ? 'state on' : 'state';
-      state.textContent = updated.enabled ? 'On' : 'Off';
+      if (state) {
+        state.className = updated.enabled ? 'state on' : 'state';
+        state.textContent = updated.enabled ? 'On' : 'Off';
+      }
+      if (module.id === 'dashboard') server.theme = themeOf(draft.settings);
       changed();
       say(warning ?? 'Changes Saved', !!warning);
     } catch (error) {
@@ -205,7 +213,7 @@ function serverPage(moduleId) {
             'a',
             { href: `#${server.id}/${m.id}`, className: 'module', 'aria-current': m === module && 'page' },
             h('span', {}, m.name),
-            m === module ? state : h('span', { className: m.enabled ? 'state on' : 'state' }, m.enabled ? 'On' : 'Off'),
+            m === module ? state : stateOf(m),
           ),
         ),
       ),
@@ -216,7 +224,7 @@ function serverPage(moduleId) {
           'div',
           { className: 'title' },
           h('div', {}, h('h1', {}, module.name), h('p', {}, module.description)),
-          h('label', { className: 'switch big' }, h('span', { className: 'hidden' }, `Turn On ${module.name}`), h('input', {
+          !module.alwaysOn && h('label', { className: 'switch big' }, h('span', { className: 'hidden' }, `Turn On ${module.name}`), h('input', {
             type: 'checkbox',
             role: 'switch',
             checked: draft.enabled,
@@ -255,6 +263,8 @@ function adoptIds(shown, stored) {
     });
   }
 }
+
+const themeOf = ({ colors, accent, background }) => (colors ? { accent, background } : null);
 
 function drawTabs(names, sections) {
   const open = (name, focus) => {

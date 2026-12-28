@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { globSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { PermissionsBitField } from 'discord.js';
+import { contrast, dashboard } from '../src/core/dashboard.ts';
 import type { Fields } from '../src/core/module.ts';
 import { broken, modules } from '../src/core/modules.ts';
 import { isAllowedUrl } from '../src/core/web.ts';
@@ -44,6 +45,43 @@ test('only current administrators reach a server', async () => {
   const forged = await realFetch(`${base}/callback?code=101&state=made-up`, { redirect: 'manual', headers: { cookie: 'login=other.' } });
   assert.ok(!forged.headers.getSetCookie().some((c) => c.startsWith('session=')), 'a login started elsewhere is refused');
   assert.equal((await realFetch(`${base}/..%2fsrc/index.ts`)).status, 404);
+});
+
+test('people who were let in can change features, but not who gets in', async () => {
+  const { logIn, call, members } = await website();
+  const admin = await logIn('101');
+  const helper = await logIn('102');
+  const share = async (settings: any) =>
+    (await call(admin, 'PUT', 'servers/1/modules/dashboard', { enabled: false, settings: { ...defaults(dashboard), ...settings } })).status;
+  const servers = async () => ((await (await call(helper, 'GET', 'me')).json()) as any).guilds.map((g: any) => g.id);
+  const pages = async (cookie: string) => ((await (await call(cookie, 'GET', 'servers/1')).json()) as any).modules.map((m: any) => m.id);
+
+  assert.equal(await share({ members: ['102'] }), 200);
+  assert.deepEqual(await servers(), ['1', '2'], 'without logging in again');
+  assert.ok((await pages(admin)).includes('dashboard'));
+  assert.ok(!(await pages(helper)).includes('dashboard'));
+  assert.equal((await call(helper, 'PUT', 'servers/1/modules/roll', { enabled: true, settings: { sides: 6 } })).status, 200);
+  assert.equal((await call(helper, 'PUT', 'servers/1/modules/dashboard', { enabled: true, settings: { ...defaults(dashboard), members: ['102', '103'] } })).status, 404);
+  const give = await call(helper, 'PUT', 'servers/1/modules/autorole', { enabled: true, settings: { ...defaults('autorole'), roles: ['12'] } });
+  assert.match(((await give.json()) as any).error, /Above Your Role/, 'their own rank still limits them');
+
+  await share({ roles: ['11'] });
+  assert.equal((await call(helper, 'GET', 'servers/1')).status, 404);
+  assert.deepEqual(await servers(), ['2'], 'removed at once');
+  members[102].roles.cache.set('11', {});
+  assert.equal((await call(helper, 'GET', 'servers/1')).status, 200);
+});
+
+test('colors are used once they can be told apart', async () => {
+  const { logIn, call } = await website();
+  const admin = await logIn('101');
+  const save = (settings: any) => call(admin, 'PUT', 'servers/1/modules/dashboard', { settings: { ...defaults(dashboard), ...settings } });
+  const theme = async () => ((await (await call(admin, 'GET', 'servers/1')).json()) as any).theme;
+  assert.equal(await theme(), null);
+  assert.equal((await save({ colors: true, accent: '#203040', background: '#14242c' })).status, 400);
+  assert.equal((await save({ colors: true, accent: '#0044cc', background: '#ffffff' })).status, 200);
+  assert.deepEqual(await theme(), { accent: '#0044cc', background: '#ffffff' });
+  assert.equal(Math.round(contrast('#000000', '#ffffff')), 21);
 });
 
 test('changes from other websites are refused, and floods are slowed', async () => {
@@ -99,7 +137,7 @@ test('module ids, command names and showIf keys are sound', () => {
   const commands = modules.flatMap((m) => (m.commands ?? []).map((c) => c.data.name));
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(new Set(commands).size, commands.length);
-  for (const m of modules) {
+  for (const m of [...modules, dashboard]) {
     const check = (fields: Fields, parent: Fields = {}) => {
       for (const field of Object.values(fields)) {
         if (typeof field.showIf === 'string') assert.equal(fields[field.showIf]?.type, 'toggle');

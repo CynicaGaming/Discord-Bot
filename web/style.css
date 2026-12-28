@@ -6,16 +6,27 @@
 }
 
 :root {
-  --accent: #f2b84b; /* also in src/brand.ts */
+  --accent: #f2b84b; /* also in src/brand.ts and src/core/dashboard.ts */
   --on-accent: #1c1503;
   --ground: #14242c;
-  --raised: #1c313b;
-  --field: #0e1b22;
-  --line: #34505d;
   --text: #edf3f4;
-  --soft: #a9bec6;
+  --raised: color-mix(in oklab, var(--ground), var(--text) 7%);
+  --field: color-mix(in oklab, var(--ground), #000 26%);
+  --line: color-mix(in oklab, var(--ground), var(--text) 22%);
+  --soft: color-mix(in oklab, var(--ground), var(--text) 70%);
   --bad: #ff9d8a;
   --good: #8fdcb0;
+  --on-status: #1b0d08;
+  color-scheme: dark;
+}
+:root[data-light] {
+  --text: #10191d;
+  --field: color-mix(in oklab, var(--ground), #fff 55%);
+  --soft: color-mix(in oklab, var(--ground), var(--text) 78%);
+  --bad: #a3231a;
+  --good: #17653a;
+  --on-status: #fff;
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -253,12 +264,12 @@ aside { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow
   padding: 0.75rem 1.25rem;
   border-radius: 8px;
   background: var(--good);
-  color: #06210f;
+  color: var(--on-status);
   font-weight: 600;
   visibility: hidden;
 }
 #toast.show { visibility: visible; }
-#toast.error { background: var(--bad); color: #330b03; }
+#toast.error { background: var(--bad); }
 
 @media (max-width: 1100px) {
   .editor.with-preview { grid-template-columns: 200px minmax(0, 1fr); }

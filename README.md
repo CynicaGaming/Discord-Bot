@@ -1,6 +1,6 @@
 # Discord bot
 
-One bot, many servers. Administrators customize it for their server on its website, logging in with Discord.
+One bot, many servers. Administrators, and anyone they let in, customize it for their server on its website, logging in with Discord.
 
 ## Create the bot (once)
 
@@ -72,7 +72,8 @@ everything a feature can do. If a feature can't load, the bot runs without it an
 
 ## Change the name
 
-Edit `src/brand.ts`, and `--accent` in `web/style.css` for the color. The bot's name and picture inside Discord are set
+Edit `src/brand.ts`. The standard colors are `--accent` and `--ground` in `web/style.css`, and again as the defaults in
+`src/core/dashboard.ts`. The bot's name and picture inside Discord are set
 in the Developer Portal.
 
 `web/emoji.json` comes from emojibase, under the license in `web/emoji-LICENSE.txt`.

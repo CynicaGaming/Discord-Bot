@@ -15,6 +15,7 @@ import {
 } from 'discord.js';
 import { brand } from '../brand.ts';
 import { isTaken, syncCommands } from './commands.ts';
+import { dashboard, hasAccess, isAdmin, isShared, theme } from './dashboard.ts';
 import { deliver } from './deliver.ts';
 import { FormError, readSettings, spaced } from './form.ts';
 import type { AnyModule, Field } from './module.ts';
@@ -29,8 +30,8 @@ const MAX_PER_MINUTE = 120;
 
 interface Session {
   user: { id: string; name: string; avatar: string | null };
-  /** Servers the user administers, as Discord said at login. Only for the list: access is checked live. */
-  guilds: { id: string; name: string; icon: string | null }[];
+  /** The user's servers, as Discord said at login. Only for the list: access is checked live. */
+  guilds: { id: string; name: string; icon: string | null; admin: boolean }[];
   expires: number;
   minute: number;
   requests: number;
@@ -193,9 +194,12 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     const id = randomBytes(32).toString('base64url');
     sessions.set(id, {
       user: { id: user.id, name: user.global_name ?? user.username, avatar: user.avatar },
-      guilds: guilds
-        .filter((g: any) => g.owner || BigInt(g.permissions) & PermissionFlagsBits.Administrator)
-        .map((g: any) => ({ id: g.id, name: g.name, icon: g.icon })),
+      guilds: guilds.map((g: any) => ({
+        id: g.id,
+        name: g.name,
+        icon: g.icon,
+        admin: g.owner || !!(BigInt(g.permissions) & PermissionFlagsBits.Administrator),
+      })),
       expires: now + SESSION_MS,
       minute: 0,
       requests: 0,
@@ -213,16 +217,19 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     return { id, session };
   }
 
-  /** The gate in front of every server: is this user an administrator there, right now? */
-  async function requireAdmin(guildId: string, userId: string): Promise<GuildMember> {
+  /** The gate in front of every server: may this user in, right now? */
+  async function requireAccess(guildId: string, userId: string): Promise<GuildMember> {
     const guild = client.guilds.cache.get(guildId);
     const member = await guild?.members.fetch(userId).catch(() => null);
     // One answer for every case, so this can't be used to find out which servers have the bot.
-    if (!member?.permissions.has(PermissionFlagsBits.Administrator)) {
-      throw new HttpError(404, "That server doesn't have the bot, or you aren't an administrator there.");
+    if (!member || !hasAccess(store, member)) {
+      throw new HttpError(404, "That server doesn't have the bot, or you don't have access to its dashboard.");
     }
     return member;
   }
+
+  /** What this person can open. Someone who was let in must not be able to let in others. */
+  const pagesFor = (member: GuildMember) => (isAdmin(member) ? [...modules, dashboard] : modules);
 
   function describeModule(module: AnyModule, { guild }: GuildMember) {
     const missing = guild.members.me!.permissions.missing(module.permissions ?? []);
@@ -232,6 +239,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       name,
       description,
       fields: module.settings,
+      alwaysOn: module === dashboard,
       canPreview: !!module.messages,
       canTest: !!module.messages && !module.noTest,
       missing: missing.length ? spaced(missing) : null,
@@ -277,7 +285,8 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
           color: role.hexColor,
           problem: roleProblem(role) ?? (outranks(member, role) ? null : 'Above Your Role'),
         })),
-      modules: modules.map((module) => describeModule(module, member)),
+      theme: theme(store, guild.id),
+      modules: pagesFor(member).map((module) => describeModule(module, member)),
     };
   }
 
@@ -326,21 +335,26 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       return res.writeHead(204, { ...headers, 'Set-Cookie': cookie('session', '', 0) }).end();
     }
     if (route === 'GET me') {
-      const guilds = session.guilds.map((g) => ({ ...g, hasBot: client.guilds.cache.has(g.id), invite: invite(g.id) }));
+      const allowed = await Promise.all(
+        session.guilds.map(async ({ id, admin }) => admin || (client.guilds.cache.has(id) && isShared(store, id) && requireAccess(id, session.user.id).then(() => true, () => false))),
+      );
+      const guilds = session.guilds
+        .filter((_, i) => allowed[i])
+        .map(({ id, name, icon }) => ({ id, name, icon, hasBot: client.guilds.cache.has(id), invite: invite(id) }));
       return json(res, 200, { user: session.user, guilds });
     }
     if (root !== 'servers' || !guildId) throw new HttpError(404, 'Not found.');
 
-    const member = await requireAdmin(guildId, session.user.id);
+    const member = await requireAccess(guildId, session.user.id);
     if (req.method === 'GET' && what === 'members') return json(res, 200, await findMembers(member.guild, url.searchParams));
     if (req.method === 'GET' && !moduleId) return json(res, 200, describeGuild(member));
-    const module = modules.find((m) => m.id === moduleId);
+    const module = pagesFor(member).find((m) => m.id === moduleId);
     if (!module) throw new HttpError(404, 'Not found.');
     const before = store.get(guildId, module);
 
     if (req.method === 'PUT' && !action) {
       const body = await readJson(req);
-      const enabled = body.enabled === true;
+      const enabled = body.enabled === true || module === dashboard;
       const settings = readSettings(module, body.settings, { member, before, store, enabled, isTaken });
       store.save(guildId, module, { enabled, settings });
       console.log(`${session.user.name} (${session.user.id}) saved ${module.id} in ${guildId}, ${enabled ? 'on' : 'off'}`);

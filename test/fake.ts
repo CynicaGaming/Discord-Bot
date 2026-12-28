@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { after } from 'node:test';
 import { ChannelType, Collection, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
+import type { AnyModule } from '../src/core/module.ts';
 import { modules } from '../src/core/modules.ts';
 import { openStore as open } from '../src/core/store.ts';
 import { createWeb } from '../src/core/web.ts';
@@ -12,8 +13,8 @@ const { Administrator, ManageRoles, SendMessages } = PermissionFlagsBits;
 
 export const openStore = () => open(':memory:', modules);
 export const feature = (id: string) => modules.find((m) => m.id === id)!;
-/** A feature's settings before anyone changes them. */
-export const defaults = (id: string) => openStore().get('1', feature(id)).settings;
+/** Settings before anyone changes them, of a feature or another page. */
+export const defaults = (page: string | AnyModule) => openStore().get('1', typeof page === 'string' ? feature(page) : page).settings;
 
 /** Triggers one of a feature's events. */
 export const run = (id: string, event: string, settings: any, store: any, ...args: any[]) =>
