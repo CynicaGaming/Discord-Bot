@@ -27,21 +27,19 @@ function setup(rule: any, more: any = {}) {
   return { guild, members, store, settings, channel, deleted, client, say };
 }
 
-test('fitting messages go, except by moderators, bots and ignored roles', async () => {
-  const t = setup({}, { ignoredRoles: ['12'] });
-  const id = await t.say();
-  assert.deepEqual(t.deleted, [id]);
+test('fitting messages go, by anyone, except in ignored channels and by ignored roles', async () => {
+  const t = setup({ channels: ['21', '22'] }, { ignoredRoles: ['12'], ignoredChannels: ['22'] });
+  await t.say();
   await t.say('101');
-  await t.say('102', { author: { id: '7', bot: true } });
+  await t.say('102', { member: null, webhookId: '5', author: { id: '7', bot: true } });
+  assert.equal(t.deleted.length, 3, 'moderators and bots are not special');
   await t.say('102', { channel: { id: '22', isThread: () => false } });
+  await t.say('102', { channel: { id: '30', parentId: '22', isThread: () => true } });
+  await t.say('102', { channel: { id: '23', isThread: () => false } });
+  await t.say('102', { author: { id: '999', bot: true } });
   t.members[102].roles.cache.set('12', {});
   await t.say();
-  assert.equal(t.deleted.length, 1);
-
-  const bots = setup({}, { skipBots: false });
-  await bots.say('102', { member: null, webhookId: '5', author: { id: '7', bot: true } });
-  await bots.say('102', { author: { id: '999', bot: true } });
-  assert.equal(bots.deleted.length, 1, "never the bot's own messages");
+  assert.equal(t.deleted.length, 3, "never the bot's own messages");
 });
 
 test('a delay is kept through a restart, and a pin saves a message', async () => {

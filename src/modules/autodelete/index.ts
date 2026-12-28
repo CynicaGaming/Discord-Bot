@@ -1,6 +1,6 @@
 import { GatewayIntentBits, type Client } from 'discord.js';
 import { FormError } from '../../core/form.ts';
-import { erase, filters, isModerator, lacking, lengthOf, LENGTHS, picks, ruleSwitch, units } from '../../core/messages.ts';
+import { erase, filters, lacking, lengthOf, LENGTHS, picks, ruleSwitch, units } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
 import type { Settings, Store } from '../../core/store.ts';
 import { doomed, tables } from './doomed.ts';
@@ -30,11 +30,14 @@ const module = defineModule({
   permissions: [...NEEDED],
   tables,
   settings: {
+    ignoredChannels: { type: 'channels', half: true, label: 'Ignored Channels', help: 'Nothing is deleted in these channels and their threads.', tab: 'General', section: 'Ignored' },
+    ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: 'Messages by members and bots with any of these roles are kept.' },
     rules: {
       type: 'list',
       item: 'Rule',
       titleKey: 'name',
       label: 'Rules',
+      tab: 'Rules',
       section: 'Rules',
       max: 50,
       fields: {
@@ -46,9 +49,6 @@ const module = defineModule({
         ...filters,
       },
     },
-    skipModerators: { type: 'toggle', label: 'Skip Moderators', help: 'Leaves messages by anyone who can manage messages.', section: 'Exceptions', default: true },
-    skipBots: { type: 'toggle', label: 'Skip Bots', default: true },
-    ignoredRoles: { type: 'roles', label: 'Ignored Roles', help: 'Messages by members with any of these roles are kept.' },
   },
   check({ rules }) {
     rules.forEach(({ channels, delay, unit }, i) => {
@@ -63,9 +63,10 @@ const module = defineModule({
       const { member, channel, guild, client } = message;
       if (!guild || message.system) return;
       // The bot's own messages are its other features at work.
-      if (message.author.id === client.user.id || (settings.skipBots && (message.author.bot || message.webhookId))) return;
-      if (member && ((settings.skipModerators && isModerator(member)) || settings.ignoredRoles.some((id) => member.roles.cache.has(id)))) return;
+      if (message.author.id === client.user.id) return;
+      if (settings.ignoredRoles.some((id) => member?.roles.cache.has(id))) return;
       const place = (channel.isThread() && channel.parentId) || channel.id;
+      if (settings.ignoredChannels.includes(place)) return;
       const waits = settings.rules
         .filter((r) => r.enabled && r.channels.includes(place) && picks(r, message))
         .map((r) => ({ id: r.id, wait: lengthOf(r.delay, r.unit) }))

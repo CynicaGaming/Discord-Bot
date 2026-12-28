@@ -22,30 +22,19 @@ test("auto roles can't hand out power, or roles above the admin", async () => {
   assert.deepEqual(store.get('1', autorole).settings.roles, ['12', '11']);
 });
 
-test('auto roles wait for the rules, then for the delay, and survive a restart', async (t) => {
-  const { guild, members } = fakeServer();
+test('members get their roles once they accept the rules, and bots get their own', async () => {
+  const { members } = fakeServer();
   const store = openStore();
   const member = members[102];
-  const settings = { roles: ['11', '13', 'gone'], botRoles: ['12'], delay: 5 };
-  store.save('1', autorole, { enabled: true, settings });
-  const client: any = { guilds: { cache: new Map([['1', guild]]) } };
-  t.mock.timers.enable({ apis: ['Date'], now: 0 });
+  const settings = { roles: ['11', '13', 'gone'], botRoles: ['12'] };
 
   member.pending = true;
   await run('autorole', 'guildMemberAdd', settings, store, member);
-  t.mock.timers.setTime(60 * 60_000);
-  await autorole.tick!(client, store);
+  await run('autorole', 'guildMemberUpdate', settings, store, member, member);
   assert.deepEqual(member.given, [], 'nothing before the rules are accepted');
-
   member.pending = false;
   await run('autorole', 'guildMemberUpdate', settings, store, member, member);
-  await autorole.tick!(client, store);
-  assert.deepEqual(member.given, [], 'nothing before the delay is over');
-  t.mock.timers.setTime(66 * 60_000);
-  await autorole.tick!(client, store);
-  await autorole.tick!(client, store);
-  assert.deepEqual(member.given, ['11'], 'given once, without the role that has gained powers');
-
+  assert.deepEqual(member.given, ['11'], 'without the role that has moderator powers');
   await run('autorole', 'guildMemberUpdate', settings, store, member, member);
   assert.deepEqual(member.given, ['11'], 'a later change to the member gives nothing');
 

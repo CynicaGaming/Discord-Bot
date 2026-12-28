@@ -1,5 +1,5 @@
 // What Auto Delete, Auto Purge and Auto Mod share: recognizing messages and removing them.
-import { PermissionFlagsBits, type Guild, type GuildMember, type Message, type PermissionsString } from 'discord.js';
+import type { Guild, Message, PermissionsString } from 'discord.js';
 import { spaced } from './form.ts';
 import type { Fields, Values } from './module.ts';
 
@@ -137,9 +137,6 @@ export function picks(rule: Values<typeof filters>, message: Message) {
   const fits = (filter: (typeof rule.filters)[number]) => matches(filter, message) !== filter.not;
   return rule.matchAll === 'any' && rule.filters.length ? rule.filters.some(fits) : rule.filters.every(fits);
 }
-
-/** Administrators have every permission, so they count too. */
-export const isModerator = (member: GuildMember) => member.permissions.has(PermissionFlagsBits.ManageMessages);
 
 export const LENGTHS = { seconds: 1000, minutes: 60_000, hours: 3_600_000, days: 86_400_000 };
 export const units = [
