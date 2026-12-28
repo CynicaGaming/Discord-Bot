@@ -123,6 +123,7 @@ function serverPage(moduleId) {
     h('button', { className: 'quiet', onclick: () => serverPage(module.id) }, 'Reset'),
     h('button', { className: 'button', onclick: save }, 'Save Changes'),
   );
+  const state = h('span', { className: module.enabled ? 'state on' : 'state' }, module.enabled ? 'On' : 'Off');
   const testButton = h('button', { className: 'button plain', onclick: sendTest }, 'Send Test');
 
   let previewTimer;
@@ -138,7 +139,7 @@ function serverPage(moduleId) {
   async function drawPreview() {
     const run = ++previewRun;
     try {
-      const messages = await api(`servers/${server.id}/modules/${module.id}/preview`, 'POST', { settings: draft.settings });
+      const messages = await api(`servers/${server.id}/modules/${module.id}/preview`, 'POST', { settings: draft.settings, focus: context.focus });
       if (run !== previewRun) return;
       const names = Object.fromEntries([
         [me.user.id, me.user.name],
@@ -159,7 +160,12 @@ function serverPage(moduleId) {
     try {
       const { warning, ...updated } = await api(`servers/${server.id}/modules/${module.id}`, 'PUT', draft);
       Object.assign(module, updated);
-      serverPage(module.id);
+      // The page stays as it is, with the same entries open. New ones only need the ids they were given.
+      adoptIds(draft.settings, updated.settings);
+      saved = JSON.stringify(draft);
+      state.className = updated.enabled ? 'state on' : 'state';
+      state.textContent = updated.enabled ? 'On' : 'Off';
+      changed();
       say(warning ?? 'Changes Saved', !!warning);
     } catch (error) {
       say(error.message, true);
@@ -180,7 +186,11 @@ function serverPage(moduleId) {
     }
   }
 
-  const form = drawForm(module.fields, draft.settings, changed, { server, module, updates: new Set() });
+  const context = { server, module, updates: new Set(), root: draft.settings, changed };
+  const form = drawForm(module.fields, draft.settings, changed, context);
+  const sections = form.filter((section) => section.dataset.tab);
+  const tabs = [...new Set(sections.map((section) => section.dataset.tab))];
+  const tabBar = tabs.length > 0 && drawTabs(tabs, sections);
 
   frame(
     h(
@@ -195,7 +205,7 @@ function serverPage(moduleId) {
             'a',
             { href: `#${server.id}/${m.id}`, className: 'module', 'aria-current': m === module && 'page' },
             h('span', {}, m.name),
-            h('span', { className: m.enabled ? 'state on' : 'state' }, m.enabled ? 'On' : 'Off'),
+            m === module ? state : h('span', { className: m.enabled ? 'state on' : 'state' }, m.enabled ? 'On' : 'Off'),
           ),
         ),
       ),
@@ -223,6 +233,7 @@ function serverPage(moduleId) {
             `The bot is missing permissions: ${module.missing}. `,
             h('a', { href: server.invite, target: '_blank', rel: 'noopener' }, 'Grant Them'),
           ),
+        tabBar,
         form,
       ),
       module.canPreview &&
@@ -232,6 +243,37 @@ function serverPage(moduleId) {
   );
   document.title = `${module.name} in ${server.name}`;
   changed();
+}
+
+/** Copies the ids of saved list entries into the same entries on screen, at every depth. */
+function adoptIds(shown, stored) {
+  for (const [key, value] of Object.entries(stored)) {
+    if (!Array.isArray(value) || typeof value[0] !== 'object') continue;
+    value.forEach((entry, i) => {
+      shown[key][i].id = entry.id;
+      adoptIds(shown[key][i], entry);
+    });
+  }
+}
+
+function drawTabs(names, sections) {
+  const open = (name, focus) => {
+    for (const section of sections) section.classList.toggle('other-tab', section.dataset.tab !== name);
+    for (const tab of bar.children) {
+      const isOpen = tab.textContent === name;
+      tab.setAttribute('aria-selected', isOpen);
+      tab.tabIndex = isOpen ? 0 : -1;
+      if (isOpen && focus) tab.focus();
+    }
+  };
+  const onkeydown = (event) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    const next = step && names[names.indexOf(event.target.textContent) + step];
+    if (next) open(next, true);
+  };
+  const bar = h('div', { role: 'tablist', className: 'tabs', onkeydown }, names.map((name) => h('button', { type: 'button', role: 'tab', onclick: () => open(name) }, name)));
+  open(names[0]);
+  return bar;
 }
 
 // ---------- Routing ----------

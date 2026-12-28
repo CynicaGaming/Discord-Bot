@@ -51,8 +51,9 @@ const wait = (ms: number) => `<t:${Math.ceil((Date.now() + ms) / 1000)}:R>`;
 /** Why this member can't open a ticket now, as a message for them. */
 export function refusal({ settings, store, guild }: Desk, member: GuildMember): string | null {
   const data = tickets(store);
-  if (data.isBlocked(guild.id, member.id)) return "You can't open tickets in this server.";
-  if (settings.allowed.length && !settings.allowed.some((id) => member.roles.cache.has(id))) return "You don't have a role that can open tickets.";
+  if (settings.blockedMembers.includes(member.id) || settings.blockedRoles.some((id) => member.roles.cache.has(id))) {
+    return "You can't open tickets in this server.";
+  }
   const mine = data.ofMember(guild.id, member.id);
   const open = mine.filter((t) => t.status === 'open' && t.channel_id);
   if (open.length >= settings.maxOpen) return `You already have ${open.length === 1 ? 'a ticket' : 'tickets'} open: ${open.map((t) => `<#${t.channel_id}>`).join(' ')}`;

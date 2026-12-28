@@ -9,11 +9,12 @@ import {
   PermissionFlagsBits,
   PermissionsBitField,
   type Client,
+  type Guild,
   type GuildMember,
   type MessageCreateOptions,
 } from 'discord.js';
 import { brand } from '../brand.ts';
-import { syncCommands } from './commands.ts';
+import { isTaken, syncCommands } from './commands.ts';
 import { deliver } from './deliver.ts';
 import { FormError, readSettings, spaced } from './form.ts';
 import type { AnyModule, Field } from './module.ts';
@@ -48,6 +49,7 @@ const types: Record<string, string> = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.woff2': 'font/woff2',
+  '.json': 'application/json',
 };
 const webFolder = new URL('../../web/', import.meta.url);
 /** Everything in web/ that a browser can use, read once at startup. */
@@ -237,6 +239,19 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     };
   }
 
+  /** Members by the start of their name, or the names behind ids that were picked earlier. */
+  async function findMembers(guild: Guild, params: URLSearchParams) {
+    const query = params.get('q')?.trim().slice(0, 100);
+    if (query) return (await guild.members.search({ query, limit: 25 })).map((m) => ({ id: m.id, name: m.displayName, detail: m.user.username }));
+    const ids = (params.get('ids') ?? '').split(',').filter((id) => /^\d{1,20}$/.test(id)).slice(0, 100);
+    return Promise.all(
+      ids.map(async (id) => {
+        const user = await client.users.fetch(id).catch(() => null);
+        return { id, name: guild.members.cache.get(id)?.displayName ?? user?.displayName ?? id, detail: user?.username ?? '' };
+      }),
+    );
+  }
+
   function describeGuild(member: GuildMember) {
     const { guild } = member;
     return {
@@ -252,6 +267,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
         .filter((c) => c.type === ChannelType.GuildCategory)
         .sort((a, b) => a.rawPosition - b.rawPosition)
         .map((c) => ({ id: c.id, name: c.name })),
+      emojis: guild.emojis.cache.filter((e) => e.available !== false).map((e) => ({ value: e.toString(), name: e.name })),
       roles: guild.roles.cache
         .filter((role) => role.id !== guild.id)
         .sort((a, b) => b.comparePositionTo(a))
@@ -282,7 +298,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   function describeButtons(message: MessageCreateOptions) {
     return (message.components ?? []).flatMap((row) => {
       const { components = [] } = ('toJSON' in row ? row.toJSON() : row) as { components?: any[] };
-      return components.map((c) => ({ label: c.label ?? c.placeholder, emoji: c.emoji?.name ?? null, style: c.style ?? 0 }));
+      return components.map((c) => ({ label: c.label ?? c.placeholder, emoji: c.emoji?.id ? `<:${c.emoji.name}:${c.emoji.id}>` : (c.emoji?.name ?? null), style: c.style ?? 0 }));
     });
   }
 
@@ -300,7 +316,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   async function handleApi(url: URL, req: IncomingMessage, res: ServerResponse) {
     // With SameSite cookies, a second lock against other websites sending requests as the user.
     if (req.method !== 'GET' && req.headers.origin !== publicUrl) throw new HttpError(403, 'Wrong origin.');
-    const [, , root, guildId, , moduleId, action, key] = url.pathname.split('/');
+    const [, , root, guildId, what, moduleId, action, key] = url.pathname.split('/');
     const route = `${req.method} ${root}`;
     if (route === 'GET brand') return json(res, 200, { name: brand.name, tagline: brand.tagline, invite: invite() });
 
@@ -316,6 +332,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     if (root !== 'servers' || !guildId) throw new HttpError(404, 'Not found.');
 
     const member = await requireAdmin(guildId, session.user.id);
+    if (req.method === 'GET' && what === 'members') return json(res, 200, await findMembers(member.guild, url.searchParams));
     if (req.method === 'GET' && !moduleId) return json(res, 200, describeGuild(member));
     const module = modules.find((m) => m.id === moduleId);
     if (!module) throw new HttpError(404, 'Not found.');
@@ -324,20 +341,25 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     if (req.method === 'PUT' && !action) {
       const body = await readJson(req);
       const enabled = body.enabled === true;
-      const settings = readSettings(module, body.settings, { member, before, store, enabled });
+      const settings = readSettings(module, body.settings, { member, before, store, enabled, isTaken });
       store.save(guildId, module, { enabled, settings });
       console.log(`${session.user.name} (${session.user.id}) saved ${module.id} in ${guildId}, ${enabled ? 'on' : 'off'}`);
-      if (module.commands && enabled !== before.enabled) await syncCommands(member.guild, store);
-      const warning = await module.saved?.({ settings, store, enabled }, member.guild).catch((error) => {
+      let warning = await module.saved?.({ settings, store, enabled }, member.guild).catch((error) => {
         console.error(`${module.id} failed after saving:`, error);
         return "Saved, but something didn't work. Check the bot's permissions and save again.";
       });
+      if (module.custom || (module.commands && enabled !== before.enabled)) {
+        await syncCommands(member.guild, store).catch((error) => {
+          console.error(`Publishing commands in ${guildId} failed:`, error);
+          warning = "Saved, but Discord didn't accept the commands. Try saving again in a minute.";
+        });
+      }
       return json(res, 200, { ...describeModule(module, member), warning });
     }
     if (req.method === 'POST' && action === 'preview' && module.messages) {
-      const { settings: draft } = await readJson(req);
-      const settings = readSettings(module, draft, { member, before, store, enabled: false });
-      const messages = await module.messages({ settings, store }, member);
+      const { settings: draft, focus } = await readJson(req);
+      const settings = readSettings(module, draft, { member, before, store, enabled: false, isTaken });
+      const messages = await module.messages({ settings, store }, member, Number.isInteger(focus) ? (focus as number) : undefined);
       return json(res, 200, messages.map(describeMessage));
     }
     if (req.method === 'POST' && action === 'test' && module.messages && !module.noTest) {

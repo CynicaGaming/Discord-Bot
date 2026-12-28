@@ -1,18 +1,24 @@
 // A text field that suggests matches as you type and holds what you picked. Used for roles, channels and long lists.
 
-import { h } from './lib.js';
+import { emojiIcon, h, say } from './lib.js';
 
 const MAX_SHOWN = 100;
 let count = 0;
 
 /**
  * options: [{ value, label, group, color, problem }]. One with a problem is shown with it, but can't be picked.
+ * Instead of options, a long or remote list gives search(text), and names(values) for what is already picked. Both may
+ * be async.
  * values: what is picked now. single: a new pick replaces the old one. fixed: there is always a pick, so no removing.
  */
-export function picker({ id, options, values, single = false, fixed = false, placeholder, onchange }) {
+export function picker({ id, options = [], search, names, values, single = false, fixed = false, placeholder, onchange }) {
   const listId = `picker-${++count}`;
   let matches = [];
   let active = -1;
+  let run = 0;
+  let timer;
+  /** Everything seen so far, to name what is picked. */
+  const known = new Map(options.map((o) => [o.value, o]));
 
   const input = h('input', {
     id,
@@ -23,7 +29,12 @@ export function picker({ id, options, values, single = false, fixed = false, pla
     'aria-expanded': 'false',
     'aria-controls': listId,
     'aria-autocomplete': 'list',
-    oninput: open,
+    oninput: () => {
+      clearTimeout(timer);
+      // A search waits for a pause in typing.
+      if (search) timer = setTimeout(open, 200);
+      else open();
+    },
     onclick: open,
     onfocus: open,
     onblur: close,
@@ -34,7 +45,7 @@ export function picker({ id, options, values, single = false, fixed = false, pla
   const box = h('div', { className: 'field', onmousedown: (e) => e.target === box && (e.preventDefault(), input.focus(), open()) });
 
   function draw() {
-    const picked = values.map((value) => options.find((o) => o.value === value)).filter(Boolean);
+    const picked = values.map((value) => known.get(value) ?? (search && { value, label: '…' })).filter(Boolean);
     box.replaceChildren(
       ...picked.map((option) =>
         h(
@@ -50,7 +61,8 @@ export function picker({ id, options, values, single = false, fixed = false, pla
     input.placeholder = picked.length ? '' : placeholder;
   }
 
-  const dot = ({ color }) => {
+  const dot = ({ color, emoji }) => {
+    if (emoji) return emojiIcon(emoji);
     if (color === undefined) return null;
     const element = h('span', { className: 'dot' });
     if (color !== '#000000') element.style.background = color;
@@ -76,14 +88,31 @@ export function picker({ id, options, values, single = false, fixed = false, pla
   }
 
   function open() {
-    const wanted = input.value.trim().toLowerCase().replace(/^[#@]/, '');
+    const wanted = input.value.trim().toLowerCase().replace(/^[#@:]/, '');
+    if (!search) return show(filter(wanted), wanted);
+    const current = ++run;
+    Promise.resolve(search(wanted)).then(
+      (found) => {
+        for (const option of found) known.set(option.value, option);
+        // Only the newest search counts, and only while the field is still in use.
+        if (current === run && document.activeElement === input) show(found.filter((o) => !values.includes(o.value)), wanted);
+      },
+      (error) => say(error.message, true),
+    );
+  }
+
+  function filter(wanted) {
     const rank = (option) => {
       const label = option.label.toLowerCase().replace(/^#/, '');
       return label.startsWith(wanted) ? 0 : label.includes(wanted) ? 1 : 2;
     };
     // Without a search, everything keeps its order in Discord. With one, names that start with it come first.
     const found = options.filter((o) => !values.includes(o.value) && rank(o) < 2);
-    matches = (wanted ? found.sort((a, b) => rank(a) - rank(b)) : found).slice(0, MAX_SHOWN);
+    return wanted ? found.sort((a, b) => rank(a) - rank(b)) : found;
+  }
+
+  function show(found, wanted) {
+    matches = found.slice(0, MAX_SHOWN);
     let group;
     list.replaceChildren(
       ...matches.flatMap((option, index) => {
@@ -93,11 +122,11 @@ export function picker({ id, options, values, single = false, fixed = false, pla
           { id: `${listId}-${index}`, role: 'option', 'aria-selected': 'false', 'aria-disabled': option.problem ? 'true' : null, onclick: () => pick(option) },
           dot(option),
           h('span', { className: 'name' }, option.label),
-          (option.problem || (wanted && option.group)) && h('small', {}, option.problem || option.group),
+          (option.problem || option.detail || (wanted && option.group)) && h('small', {}, option.problem || option.detail || option.group),
         );
         return heading ? [heading, item] : [item];
       }),
-      ...(matches.length ? [] : [h('li', { role: 'presentation', className: 'group' }, options.length > values.length ? 'No Matches' : 'Nothing Left To Add')]),
+      ...(matches.length ? [] : [h('li', { role: 'presentation', className: 'group' }, search && !wanted ? 'Type A Name' : wanted ? 'No Matches' : 'Nothing Left To Add')]),
     );
     list.hidden = false;
     input.setAttribute('aria-expanded', 'true');
@@ -106,6 +135,8 @@ export function picker({ id, options, values, single = false, fixed = false, pla
   }
 
   function close() {
+    clearTimeout(timer);
+    run++;
     list.hidden = true;
     input.value = '';
     active = -1;
@@ -145,5 +176,14 @@ export function picker({ id, options, values, single = false, fixed = false, pla
   }
 
   draw();
+  if (names && values.length) {
+    Promise.resolve(names(values)).then(
+      (found) => {
+        for (const option of found) known.set(option.value, option);
+        draw();
+      },
+      () => {},
+    );
+  }
   return h('div', { className: 'picker' }, box, list);
 }

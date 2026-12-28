@@ -1,0 +1,183 @@
+import { randomInt } from 'node:crypto';
+import {
+  ActionRowBuilder,
+  ApplicationCommandOptionType,
+  ButtonBuilder,
+  ButtonStyle,
+  EmbedBuilder,
+  MessageFlags,
+  PermissionFlagsBits,
+  type APIApplicationCommandBasicOption,
+  type ChatInputCommandInteraction,
+  type Guild,
+  type GuildMember,
+  type MessageMentionOptions,
+  type RESTPostAPIChatInputApplicationCommandsJSONBody,
+} from 'discord.js';
+import { FormError } from '../../core/form.ts';
+import { roleProblem } from '../../core/roles.ts';
+import { isLink, type Command, type Input } from './settings.ts';
+import { addMember, baseVariables, harmless, render, type Variables } from './variables.ts';
+
+const TYPES = {
+  text: ApplicationCommandOptionType.String,
+  number: ApplicationCommandOptionType.Number,
+  member: ApplicationCommandOptionType.User,
+  role: ApplicationCommandOptionType.Role,
+  channel: ApplicationCommandOptionType.Channel,
+  choice: ApplicationCommandOptionType.String,
+} as const;
+
+const inputsOf = (command: Command): Input[] => (command.asks ? command.inputs : []);
+const lines = (text: string) => [...new Set(text.split('\n').map((l) => l.trim().slice(0, 100)).filter(Boolean))].slice(0, 25);
+
+/** The command as Discord wants it. */
+export function register(command: Command): RESTPostAPIChatInputApplicationCommandsJSONBody {
+  // Discord insists on required inputs first.
+  const inputs = inputsOf(command).toSorted((a, b) => Number(b.required) - Number(a.required));
+  return {
+    name: command.name,
+    description: command.description,
+    options: inputs.map(
+      (input) =>
+        ({
+          type: TYPES[input.kind as keyof typeof TYPES],
+          name: input.name,
+          description: input.description,
+          required: input.required,
+          ...(input.kind === 'choice' && { choices: lines(input.choices).map((c) => ({ name: c, value: c })) }),
+          ...(input.kind === 'text' && { max_length: 1000 }),
+        }) as APIApplicationCommandBasicOption,
+    ),
+  };
+}
+
+/** The reply, plus what it may ping: people, and any role or everyone that the admin wrote into it. */
+export function reply(command: Command, variables: Variables, guild: Guild, template: string) {
+  const fill = (text: string, limit?: number) => render(text, variables, guild, limit);
+  const link = (text: string) => {
+    const url = fill(text, 1000);
+    return isLink(url) ? url : null;
+  };
+  const embeds = [];
+  if (command.embed) {
+    const embed = new EmbedBuilder().setColor(Number.parseInt(command.embedColor.slice(1), 16));
+    if (command.embedTitle) embed.setTitle(fill(command.embedTitle, 256));
+    if (command.embedText) embed.setDescription(fill(command.embedText, 4000));
+    if (command.embedFooter) embed.setFooter({ text: fill(command.embedFooter, 1000) });
+    embed.setImage(link(command.embedImage)).setThumbnail(link(command.embedThumbnail));
+    embeds.push(embed);
+  }
+  const buttons = (command.buttons ? command.links : []).map((b) => {
+    const button = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(b.label).setURL(b.url);
+    return b.emoji ? button.setEmoji(b.emoji) : button;
+  });
+  return {
+    content: fill(template),
+    embeds,
+    components: buttons.length ? [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)] : [],
+    allowedMentions: pings(template),
+  };
+}
+
+/** Read from what the admin wrote, never from the filled text, where a member could have typed anything. */
+function pings(template: string): MessageMentionOptions {
+  const roles = [...template.matchAll(/<@&(\d+)>/g)].map((m) => m[1]);
+  return { parse: /@(everyone|here)/.test(template) ? ['users', 'everyone'] : ['users'], roles: [...new Set(roles)].slice(0, 100) };
+}
+
+export const templates = (command: Command) =>
+  [command.message, ...(command.random ? command.replies.map((r) => r.message) : [])].filter(Boolean);
+
+/** When each command may be used again. Forgotten at a restart, which only means one early use. */
+const ready = new Map<string, number>();
+
+function requireAllowed(command: Command, member: GuildMember, channelId: string) {
+  if (command.limited && !member.permissions.has(PermissionFlagsBits.Administrator)) {
+    const has = (id: string) => member.roles.cache.has(id);
+    if (command.blockedRoles.some(has) || (command.allowedRoles.length && !command.allowedRoles.some(has))) {
+      throw new FormError("You can't use this command.");
+    }
+    if (command.channels.length && !command.channels.includes(channelId)) {
+      throw new FormError(`Use this in ${command.channels.map((id) => `<#${id}>`).join(' or ')}.`);
+    }
+  }
+  if (!command.cools) return;
+  const now = Date.now();
+  for (const [key, at] of ready) if (at <= now) ready.delete(key);
+  const key = `${command.id}:${command.cooldownFor === 'member' ? member.id : ''}`;
+  const until = ready.get(key);
+  if (until) throw new FormError(`You can use this again <t:${Math.ceil(until / 1000)}:R>.`);
+  ready.set(key, now + command.cooldown * 1000);
+}
+
+export async function runCommand(interaction: ChatInputCommandInteraction<'cached'>, command: Command) {
+  const { member, guild } = interaction;
+  requireAllowed(command, member, interaction.channelId);
+
+  const variables = baseVariables(member, interaction.channelId);
+  let entered: GuildMember | null = null;
+  for (const input of inputsOf(command)) {
+    if (input.kind === 'member') {
+      const found = interaction.options.getMember(input.name);
+      if (!found && interaction.options.getUser(input.name)) throw new FormError('That person is not in this server.');
+      entered ??= found;
+      if (found) addMember(variables, input.name, found);
+    } else if (input.kind === 'role') {
+      // By name, so that entering a role can't ping it.
+      variables.set(input.name, interaction.options.getRole(input.name)?.name ?? '');
+    } else {
+      const value = interaction.options.get(input.name)?.value;
+      variables.set(input.name, value === undefined ? '' : input.kind === 'channel' ? `<#${value}>` : harmless(String(value)));
+    }
+    // An optional input that was left out is empty, not a leftover {name}.
+    for (const key of [input.name, ...(input.kind === 'member' ? [`${input.name}.username`, `${input.name}.avatar`] : [])]) {
+      if (!variables.has(key)) variables.set(key, '');
+    }
+  }
+
+  const options = templates(command);
+  const answer = reply(command, variables, guild, options.length ? options[randomInt(options.length)] : '');
+  const flags = command.hidden ? MessageFlags.Ephemeral : undefined;
+  // Discord wants an answer within 3 seconds, so the reply comes before the slower actions.
+  if (answer.content || answer.embeds.length) await interaction.reply({ ...answer, flags });
+  else await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+  const problems: string[] = [];
+  for (const action of command.acts ? command.actions : []) {
+    try {
+      const { message, channel, roles, target, kind } = action;
+      const content = render(message, variables, guild);
+      if (kind === 'post') {
+        const to = guild.channels.cache.get(channel ?? '');
+        if (!to?.isSendable()) throw new Error('No such channel');
+        await to.send({ content, allowedMentions: pings(message) });
+      } else if (kind === 'dm') {
+        await member.send(`${content.slice(0, 1800)}\n-# Sent from ${guild.name}`).catch(() => problems.push("You don't accept private messages from this server."));
+      } else {
+        const who = target === 'member' ? entered : member;
+        if (who) await changeRoles(who, roles, kind, `/${command.name} by ${member.user.username}`);
+      }
+    } catch (error) {
+      console.error(`Action ${action.kind} of /${command.name} in ${guild.id} failed:`, error);
+      problems.push(action.kind === 'post' ? "The message couldn't be posted." : "Some roles couldn't be changed. Check the bot's permissions.");
+    }
+  }
+  const result = [...new Set(problems)].join('\n');
+  if (interaction.deferred) await interaction.editReply(result || 'Done.');
+  else if (result) await interaction.followUp({ content: result, flags: MessageFlags.Ephemeral });
+}
+
+async function changeRoles(member: GuildMember, ids: string[], kind: string, reason: string) {
+  // Checked again: a role may have gained powers or been moved since it was picked.
+  const usable = ids.filter((id) => {
+    const role = member.guild.roles.cache.get(id);
+    return role && !roleProblem(role);
+  });
+  const has = (id: string) => member.roles.cache.has(id);
+  const add = kind === 'remove' ? [] : usable.filter((id) => !has(id));
+  const remove = kind === 'give' ? [] : usable.filter(has);
+  if (add.length) await member.roles.add(add, reason);
+  if (remove.length) await member.roles.remove(remove, reason);
+  if (usable.length < ids.length) throw new Error('Some roles are out of reach');
+}

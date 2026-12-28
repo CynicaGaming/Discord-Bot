@@ -39,7 +39,7 @@ export function fakeServer() {
   const member = (id: string, permissions: bigint, highest: any) => {
     const given: string[] = [];
     return {
-      id, guild, given, pending: false,
+      id, guild, given, pending: false, displayName: `user${id}`, displayAvatarURL: () => 'http://127.0.0.1:1/none.png',
       user: {
         id, bot: false, displayName: `user${id}`, toString: () => `<@${id}>`,
         displayAvatarURL: () => 'http://127.0.0.1:1/none.png',
@@ -67,6 +67,7 @@ export function fakeServer() {
   guild.channels = {
     cache: new Collection([['21', channel('21', PermissionsBitField.All)], ['22', channel('22', 0n)]] as [string, any][]),
   };
+  guild.emojis = { cache: new Collection() };
   guild.commands = { published: [] as string[][], async set(c: any[]) { this.published.push(c.map((x) => x.name)); } };
   return { guild, members };
 }

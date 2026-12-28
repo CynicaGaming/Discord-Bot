@@ -16,6 +16,8 @@ import type { Settings, Store } from './store.ts';
 
 export type Field = {
   label: string;
+  /** Starts a new tab on the website. */
+  tab?: string;
   /** Starts a new titled group on the website. */
   section?: string;
   /**
@@ -33,6 +35,8 @@ export type Field = {
       optional?: boolean;
       /** Names usable as {name}. The website offers them as buttons. */
       placeholders?: string[];
+      /** Key of a list next to this field whose entries' names can be used the same way. */
+      placeholdersFrom?: string;
     }
   | { type: 'emoji' }
   | { type: 'number'; default: number; min: number; max: number; unit?: string }
@@ -42,12 +46,15 @@ export type Field = {
   | { type: 'choice'; default: string; options: { value: string; label: string }[] }
   // Unless optional, a module can't be turned on until its channel is picked.
   | { type: 'channel'; optional?: boolean; category?: boolean }
+  | { type: 'channels' }
+  | { type: 'members' }
   // give: the bot hands these roles out, so only harmless ones are allowed.
   | { type: 'roles'; give?: boolean }
   // The website crops uploads to exactly this size.
   | { type: 'image'; width: number; height: number }
-  // Any number of entries with settings of their own. Each gets a lasting id. titleKey names the text that titles it.
-  | { type: 'list'; item: string; titleKey: string; max: number; fields: Fields }
+  // Any number of entries with settings of their own. Each gets a lasting id. titleKey names the text that titles it,
+  // and prefix goes in front of that title.
+  | { type: 'list'; item: string; titleKey: string; prefix?: string; max: number; fields: Fields }
 );
 
 export interface Fields {
@@ -62,6 +69,8 @@ interface ValueOf {
   color: string;
   choice: string;
   channel: string | null;
+  channels: string[];
+  members: string[];
   roles: string[];
   image: string | null;
 }
@@ -118,6 +127,16 @@ export interface Module<S extends Fields> {
     ...args: string[]
   ): Promise<unknown>;
   events?: { [E in keyof GuildEvents]?: (context: Context<S>, ...args: GuildEvents[E]) => Promise<unknown> };
+  /**
+   * Checks what single fields can't, such as names that must differ. Throws a FormError.
+   * isTaken says whether one of the bot's own commands has a name.
+   */
+  check?(settings: Values<S>, isTaken: (name: string) => boolean): void;
+  /** Commands that a server makes for itself. */
+  custom?: {
+    commands(settings: Values<S>): RESTPostAPIChatInputApplicationCommandsJSONBody[];
+    run(interaction: ChatInputCommandInteraction<'cached'>, context: Context<S>): Promise<unknown>;
+  };
   /** Runs after an admin saves. Returns a warning for them if something didn't work. */
   saved?(context: Context<S> & { enabled: boolean }, guild: Guild): Promise<string | undefined>;
   /** Hides the Send Test button. */
@@ -126,6 +145,8 @@ export interface Module<S extends Fields> {
   messages?(
     context: Context<S>,
     member: GuildMember,
+    /** Position of the list entry being edited, if any. */
+    focus?: number,
   ): Promise<{ label: string; channel: string | null; message: MessageCreateOptions }[]>;
   /** Runs every few seconds, for work that has to survive a restart. */
   tick?(client: Client<true>, store: Store): Promise<unknown>;

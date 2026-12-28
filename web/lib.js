@@ -35,3 +35,9 @@ export async function api(path, method = 'GET', body) {
   if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status });
   return data;
 }
+
+/** Shows an emoji: a character as it is, one of the server's own as its picture. */
+export function emojiIcon(value) {
+  const [, id] = /^<a?:\w+:(\d+)>$/.exec(value) ?? [];
+  return id ? h('img', { className: 'emoji-icon', src: `https://cdn.discordapp.com/emojis/${id}.webp?size=48`, alt: '' }) : h('span', { className: 'emoji-icon', 'aria-hidden': 'true' }, value);
+}

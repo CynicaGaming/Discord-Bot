@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { ChannelType, Collection, MessageType, PermissionFlagsBits as P } from 'discord.js';
 import { handleInteraction } from '../../core/interactions.ts';
 import { modules } from '../../core/modules.ts';
-import { withDefaults } from '../../core/store.ts';
+import { openStore as open, withDefaults } from '../../core/store.ts';
 import { fakeServer, feature, openStore, website } from '../../../test/fake.ts';
 import { check } from './automation.ts';
 import { syncAccess, typeOf } from './channel.ts';
@@ -158,8 +161,8 @@ test('limits are enforced, also against double clicks', async () => {
     assert.equal(s.data.open('1').length, 0);
     return answer.content;
   };
-  assert.match(await refused({}, {}, (s) => s.data.block('1', MEMBER)), /can't open tickets/);
-  assert.match(await refused({ allowed: ['12'] }), /don't have a role/);
+  assert.match(await refused({ blockedMembers: [MEMBER] }), /can't open tickets/);
+  assert.match(await refused({ blockedRoles: ['12'] }, {}, (s) => s.members[MEMBER].roles.cache.set('12', {})), /can't open tickets/);
   assert.match(await refused({ spam: true, accountAge: 7 }, {}, (s) => (s.members[MEMBER].user.createdTimestamp = Date.now())), /too new/);
   assert.match(await refused({ spam: true, memberAge: 7 }, {}, (s) => (s.members[MEMBER].joinedTimestamp = Date.now())), /too recently/);
 
@@ -408,10 +411,23 @@ test('settings from both earlier versions carry over', () => {
   const second = { log: '21', staff: ['11'], ...shared, ...rules, panels: [{ types: [{ id: 'a', ownStaff: false }, { id: 'b', ownStaff: true, staff: ['12'] }] }] };
   check(read(second));
 
-  const allowed = (...roles: string[][]) => read({ log: null, maxOpen: 1, panels: [{ types: roles.map((r) => ({ allowed: r })) }] }).allowed;
-  assert.deepEqual(allowed(['11'], ['12']), ['11', '12']);
-  assert.deepEqual(allowed(['11'], []), []);
   assert.deepEqual(upgrade({}), {});
+});
+
+test('members blocked before it was a setting stay blocked', () => {
+  const path = join(mkdtempSync(join(tmpdir(), 'bot-')), 'bot.db');
+  const before = open(path, modules);
+  before.save('1', { id: 'tickets' }, { enabled: true, settings: { maxOpen: 3 } });
+  before.db.exec("CREATE TABLE ticket_block (guild_id TEXT, user_id TEXT); INSERT INTO ticket_block VALUES ('1', '102'), ('1', '103'), ('2', '104')");
+  before.close();
+  const read = () => {
+    const store = open(path, modules);
+    const { settings } = store.get('1', feature('tickets'));
+    store.close();
+    return [settings.blockedMembers, settings.maxOpen];
+  };
+  assert.deepEqual(read(), [['102', '103'], 3]);
+  assert.deepEqual(read(), [['102', '103'], 3], 'and again after the next start');
 });
 
 test('tickets of a deleted type stay with administrators', () => {
@@ -460,7 +476,7 @@ test('saving posts the panel once, keeps ids, and names the entry with a problem
   assert.equal(edits.length, 1, 'the same message is edited');
 
   assert.match((await save(settings({ name: '' }))).error, /^Panel 1: Ticket Type 1: Name can't be empty/);
-  assert.match((await save(settings({ emoji: 'x"><b>' }))).error, /must be one emoji/);
+  assert.match((await save(settings({ emoji: 'x"><b>' }))).error, /must be an emoji/);
   assert.match((await save(settings({ approvedRoles: ['13'] }))).error, /Moderator Powers/);
   assert.match((await save(settings({ buttonColor: '9' }))).error, /one of the choices/);
   // A role id typed as a name must not count as a role that was already picked.

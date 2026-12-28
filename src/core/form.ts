@@ -8,7 +8,9 @@ import type { ModuleState, Settings, Store, Value } from './store.ts';
 export class FormError extends Error {}
 
 const POSTING: PermissionsString[] = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles'];
-const EMOJI = /^(<a?:\w{2,32}:\d{17,20}>|\p{RGI_Emoji})$/v;
+const STANDARD_EMOJI = /^\p{RGI_Emoji}$/v;
+/** A list of ids longer than this isn't something a person picked. */
+const MAX_IDS = 1000;
 
 type Raw = Record<string, unknown>;
 
@@ -32,11 +34,19 @@ const givenRoles = (fields: Fields, settings: Settings): string[] =>
 export function readSettings(
   module: AnyModule,
   input: unknown,
-  { member, before, store, enabled }: { member: GuildMember; before: ModuleState; store: Store; enabled: boolean },
+  { member, before, store, enabled, isTaken }: {
+    member: GuildMember;
+    before: ModuleState;
+    store: Store;
+    enabled: boolean;
+    isTaken: (name: string) => boolean;
+  },
 ): Settings {
   const { guild } = member;
   const already = new Set(givenRoles(module.settings, before.settings));
-  return readFields(module.settings, input, '', {});
+  const checked = readFields(module.settings, input, '', {});
+  module.check?.(checked, isTaken);
+  return checked;
 
   /** `where` says which list entry a problem is in, such as "Panel 2: ". */
   function readFields(fields: Fields, input: unknown, where: string, parent: Raw): Settings {
@@ -61,8 +71,10 @@ export function readSettings(
       }
       case 'emoji': {
         if (value === null || value === '') return null;
-        if (typeof value !== 'string' || !EMOJI.test(value.trim())) throw invalid('must be one emoji');
-        return value.trim();
+        const custom = typeof value === 'string' && /^<a?:\w+:(\d+)>$/.exec(value);
+        if (custom && guild.emojis.cache.has(custom[1])) return guild.emojis.cache.get(custom[1])!.toString();
+        if (typeof value !== 'string' || !STANDARD_EMOJI.test(value)) throw invalid('must be an emoji this server can use');
+        return value;
       }
       case 'number':
         if (!Number.isInteger(value) || (value as number) < field.min || (value as number) > field.max) {
@@ -98,6 +110,13 @@ export function readSettings(
           );
         }
         return channel.id;
+      }
+      case 'members':
+      case 'channels': {
+        if (!Array.isArray(value) || value.length > MAX_IDS) throw invalid('must be a list');
+        // Members may have left, and stay on the list. A deleted channel is dropped.
+        const isKnown = (id: unknown) => (field.type === 'channels' ? guild.channels.cache.has(id as string) : /^\d{1,20}$/.test(id as string));
+        return [...new Set(value)].filter((id) => typeof id === 'string' && isKnown(id));
       }
       case 'roles': {
         if (!Array.isArray(value)) throw invalid('must be a list');

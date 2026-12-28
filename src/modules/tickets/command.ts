@@ -11,6 +11,7 @@ import {
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import type { Context } from '../../core/module.ts';
+import type { Settings } from '../../core/store.ts';
 import { claim, close, move, remove, reopen, requireCloser, requireStaff, setMember, staffReplied, unclaim } from './actions.ts';
 import { change, channelOf, isStaff, names, PRIORITIES, typeOf, type Desk } from './channel.ts';
 import { tickets, type Ticket } from './data.ts';
@@ -132,10 +133,18 @@ export async function run(interaction: Command, context: Context<typeof settings
       return interaction.editReply({ embeds: [statsEmbed(found, days, desk.settings.reminders ? desk.settings.replyTarget : 0)] });
     }
     const target = interaction.options.getUser('member', true);
+    // The same list as on the website.
+    const { blockedMembers } = desk.settings;
+    const save = (list: string[]) =>
+      desk.store.save(guild.id, { id: 'tickets' }, { enabled: true, settings: { ...desk.settings, blockedMembers: list } as unknown as Settings });
     if (command === 'unblock') {
-      return answer(db.unblock(guild.id, target.id) ? `${target} can open tickets again.` : `${target} wasn't blocked.`);
+      if (!blockedMembers.includes(target.id)) return answer(`${target} wasn't blocked.`);
+      save(blockedMembers.filter((id) => id !== target.id));
+      return answer(`${target} can open tickets again.`);
     }
-    return answer(db.block(guild.id, target.id) ? `${target} can't open tickets anymore.` : `${target} is already blocked.`);
+    if (blockedMembers.includes(target.id)) return answer(`${target} is already blocked.`);
+    save([...blockedMembers, target.id]);
+    return answer(`${target} can't open tickets anymore.`);
   }
 
   const ticket = db.inChannel(interaction.channelId);

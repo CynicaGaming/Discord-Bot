@@ -1,0 +1,163 @@
+import { FormError } from '../../core/form.ts';
+import type { Fields, Item, Values } from '../../core/module.ts';
+
+/** What {names} stand for is in variables.ts. */
+const placeholders = ['user', 'username', 'server', 'count', 'channel', 'date', 'time', 'random:1-100', 'choose:heads|tails'];
+const text = { placeholders, placeholdersFrom: 'inputs' } as const;
+
+const input = {
+  name: { type: 'text', label: 'Name', default: '', maxLength: 32 },
+  description: { type: 'text', label: 'Description', default: '', maxLength: 100 },
+  kind: {
+    type: 'choice',
+    label: 'What They Enter',
+    default: 'text',
+    options: [
+      { value: 'text', label: 'Text' },
+      { value: 'number', label: 'Number' },
+      { value: 'member', label: 'Member' },
+      { value: 'role', label: 'Role' },
+      { value: 'channel', label: 'Channel' },
+      { value: 'choice', label: 'Pick From A List' },
+    ],
+  },
+  choices: { type: 'text', label: 'Choices, One Per Line', default: '', maxLength: 2500, multiline: true, showIf: { field: 'kind', is: ['choice'] } },
+  required: { type: 'toggle', label: 'Required', default: true },
+} as const satisfies Fields;
+
+const link = {
+  label: { type: 'text', label: 'Text', default: '', maxLength: 80 },
+  url: { type: 'text', label: 'Link', default: '', maxLength: 500 },
+  emoji: { type: 'emoji', label: 'Emoji' },
+} as const satisfies Fields;
+
+const action = {
+  kind: {
+    type: 'choice',
+    label: 'Action',
+    default: 'give',
+    options: [
+      { value: 'give', label: 'Give Roles' },
+      { value: 'remove', label: 'Remove Roles' },
+      { value: 'toggle', label: 'Give Or Remove Roles, Whichever Applies' },
+      { value: 'post', label: 'Post In A Channel' },
+      { value: 'dm', label: 'Send Them A Private Message' },
+    ],
+  },
+  roles: { type: 'roles', give: true, label: 'Roles', showIf: { field: 'kind', is: ['give', 'remove', 'toggle'] } },
+  target: {
+    type: 'choice',
+    label: 'For',
+    default: 'user',
+    options: [
+      { value: 'user', label: 'Whoever Uses The Command' },
+      { value: 'member', label: 'The Member They Enter' },
+    ],
+    showIf: { field: 'kind', is: ['give', 'remove', 'toggle'] },
+  },
+  channel: { type: 'channel', label: 'Channel', showIf: { field: 'kind', is: ['post'] } },
+  message: { type: 'text', label: 'Message', default: '', maxLength: 2000, multiline: true, placeholders, showIf: { field: 'kind', is: ['post', 'dm'] } },
+} as const satisfies Fields;
+
+const command = {
+  name: { type: 'text', label: 'Name', default: '', maxLength: 32 },
+  description: { type: 'text', label: 'Description', default: '', maxLength: 100 },
+  message: { type: 'text', label: 'Reply', default: '', maxLength: 2000, multiline: true, optional: true, ...text },
+  hidden: { type: 'toggle', label: 'Only They Can See The Reply', default: false },
+
+  embed: { type: 'toggle', header: true, label: 'Embed', section: 'Embed', default: false },
+  embedTitle: { type: 'text', label: 'Title', default: '', maxLength: 200, optional: true, showIf: 'embed', ...text },
+  embedText: { type: 'text', label: 'Text', default: '', maxLength: 3500, multiline: true, optional: true, showIf: 'embed', ...text },
+  embedColor: { type: 'color', label: 'Color', default: '#f2b84b', showIf: 'embed' },
+  embedImage: { type: 'text', label: 'Image Link', default: '', maxLength: 500, optional: true, showIf: 'embed', placeholders: ['avatar'] },
+  embedThumbnail: { type: 'text', label: 'Small Image Link', default: '', maxLength: 500, optional: true, showIf: 'embed', placeholders: ['avatar'] },
+  embedFooter: { type: 'text', label: 'Footer', default: '', maxLength: 500, optional: true, showIf: 'embed', ...text },
+
+  random: { type: 'toggle', header: true, label: 'Random Replies', section: 'Random Replies', default: false },
+  replies: {
+    type: 'list',
+    item: 'Reply',
+    titleKey: 'message',
+    label: 'Other Replies',
+    max: 50,
+    showIf: 'random',
+    fields: { message: { type: 'text', label: 'Reply', default: '', maxLength: 2000, multiline: true, placeholders } },
+  },
+
+  buttons: { type: 'toggle', header: true, label: 'Link Buttons', section: 'Link Buttons', default: false },
+  links: { type: 'list', item: 'Button', titleKey: 'label', label: 'Buttons', max: 5, showIf: 'buttons', fields: link },
+
+  asks: { type: 'toggle', header: true, label: 'Ask For Input', section: 'Ask For Input', default: false },
+  inputs: { type: 'list', item: 'Input', titleKey: 'name', label: 'Inputs', max: 25, showIf: 'asks', fields: input },
+
+  acts: { type: 'toggle', header: true, label: 'More Actions', section: 'More Actions', default: false },
+  actions: { type: 'list', item: 'Action', titleKey: 'kind', label: 'Actions', max: 10, showIf: 'acts', fields: action },
+
+  limited: { type: 'toggle', header: true, label: 'Who Can Use It', section: 'Who Can Use It', default: false },
+  allowedRoles: { type: 'roles', label: 'Only These Roles', showIf: 'limited' },
+  blockedRoles: { type: 'roles', label: 'Blocked Roles', showIf: 'limited' },
+  channels: { type: 'channels', label: 'Only In These Channels', showIf: 'limited' },
+
+  cools: { type: 'toggle', header: true, label: 'Cooldown', section: 'Cooldown', default: false },
+  cooldown: { type: 'number', label: 'Wait Between Uses', unit: 'seconds', default: 30, min: 1, max: 86400, showIf: 'cools' },
+  cooldownFor: {
+    type: 'choice',
+    label: 'Counted For',
+    default: 'member',
+    options: [
+      { value: 'member', label: 'Each Member' },
+      { value: 'server', label: 'The Whole Server' },
+    ],
+    showIf: 'cools',
+  },
+} as const satisfies Fields;
+
+export const settings = {
+  // Discord allows 100 commands per server, and the bot's own need a few.
+  commands: { type: 'list', item: 'Command', titleKey: 'name', prefix: '/', label: 'Commands', section: 'Commands', max: 90, fields: command },
+} as const satisfies Fields;
+
+export type CommandSettings = Values<typeof settings>;
+export type Command = Item<typeof command>;
+export type Input = Item<typeof input>;
+
+/** What Discord accepts as the name of a command or input. */
+const NAME = /^[-_\p{L}\p{N}\p{sc=Deva}\p{sc=Thai}]{1,32}$/u;
+
+/** Checks that need more than one field. `isTaken` says if one of the bot's own commands has a name. */
+export function check({ commands }: CommandSettings, isTaken: (name: string) => boolean) {
+  const names = new Set<string>();
+  commands.forEach((command, index) => {
+    const fail = (problem: string) => new FormError(`Command ${index + 1}: ${problem}`);
+    const checkName = (name: string, what: string) => {
+      if (!NAME.test(name) || name !== name.toLowerCase()) throw fail(`${what} can only have lowercase letters, numbers, - and _, without spaces.`);
+    };
+    checkName(command.name, 'Name');
+    if (isTaken(command.name)) throw fail(`/${command.name} is already one of the bot's own commands.`);
+    if (names.has(command.name)) throw fail(`There are two commands called /${command.name}.`);
+    names.add(command.name);
+
+    const inputs = command.asks ? command.inputs : [];
+    const seen = new Set<string>();
+    for (const { name } of inputs) {
+      checkName(name, `Input name "${name}"`);
+      if (seen.has(name)) throw fail(`There are two inputs called ${name}.`);
+      seen.add(name);
+    }
+    if (command.embed && !command.embedTitle && !command.embedText && !command.embedImage) throw fail('The embed needs a title, a text or an image.');
+    if (command.buttons) {
+      for (const { label, url } of command.links) if (!isLink(url)) throw fail(`The link of "${label}" must start with https://.`);
+    }
+    const actions = command.acts ? command.actions : [];
+    for (const { kind, roles, target } of actions) {
+      if (!['give', 'remove', 'toggle'].includes(kind)) continue;
+      if (!roles.length) throw fail('An action has no roles.');
+      if (target === 'member' && !inputs.some((i) => i.kind === 'member')) throw fail('An action is for the member they enter, so add an input for a member.');
+    }
+    if (!command.message && !command.embed && !(command.random && command.replies.length) && !actions.length) throw fail('It needs a reply or an action.');
+  });
+}
+
+export function isLink(text: string) {
+  return /^https?:\/\//i.test(text) && URL.canParse(text);
+}

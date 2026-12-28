@@ -37,6 +37,14 @@ export async function handleInteraction(interaction: Interaction, modules: AnyMo
       else await quietly(interaction, OFF);
       return;
     }
+    if (!interaction.isChatInputCommand()) return;
+    for (const module of modules) {
+      const { enabled, settings } = store.get(interaction.guildId, module);
+      if (!enabled || !module.custom?.commands(settings).some((c) => c.name === interaction.commandName)) continue;
+      await module.custom.run(interaction, { settings, store });
+      return;
+    }
+    await quietly(interaction, 'That command is no longer available.');
   } catch (error) {
     // A FormError is an answer for the person, such as "You can't do that". Anything else is a fault.
     const expected = error instanceof FormError;

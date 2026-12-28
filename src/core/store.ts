@@ -16,7 +16,7 @@ export interface ModuleState {
 export type Store = ReturnType<typeof openStore>;
 
 const emptyValue = (field: Field): Value =>
-  'default' in field ? field.default : field.type === 'roles' || field.type === 'list' ? [] : null;
+  'default' in field ? field.default : ['roles', 'channels', 'members', 'list'].includes(field.type) ? [] : null;
 
 /** Puts defaults under saved settings, so a setting added later works for servers that saved before it existed. */
 export function withDefaults(fields: Fields, saved: Settings = {}): Settings {
@@ -62,7 +62,7 @@ export function openStore(path: string, modules: AnyModule[]) {
       const saved = parsed && module.upgrade ? module.upgrade(parsed) : parsed;
       return { enabled: !!row?.enabled, settings: withDefaults(module.settings, saved) };
     },
-    save(guildId: string, module: AnyModule, state: ModuleState) {
+    save(guildId: string, module: Pick<AnyModule, 'id'>, state: ModuleState) {
       upsert.run(guildId, module.id, state.enabled ? 1 : 0, JSON.stringify(state.settings));
     },
 

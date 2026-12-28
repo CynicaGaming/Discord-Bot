@@ -35,7 +35,7 @@ const question = {
 
 // Set once for the whole server. A ticket type can switch to its own version of either group.
 const staff = {
-  staff: { type: 'roles', label: 'Staff Roles', section: 'Staff' },
+  staff: { type: 'roles', label: 'Staff Roles', tab: 'General', section: 'Staff' },
   ping: { type: 'toggle', label: 'Notify Staff Of New Tickets', default: true },
 } as const satisfies Fields;
 
@@ -60,7 +60,7 @@ const channel = {
 
 /** The same fields inside a ticket type, shown only while it uses its own. */
 const only = <F extends Fields>(toggle: string, fields: F) =>
-  Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, { ...field, section: undefined, showIf: toggle }])) as unknown as F;
+  Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, { ...field, tab: undefined, section: undefined, showIf: toggle }])) as unknown as F;
 
 const type = {
   name: { type: 'text', label: 'Name', default: '', maxLength: 50 },
@@ -135,7 +135,7 @@ const panel = {
     default: 'buttons',
     options: [
       { value: 'buttons', label: 'Buttons' },
-      { value: 'menu', label: 'A Menu' },
+      { value: 'menu', label: 'Menu' },
     ],
   },
   // 25 is what one Discord message can hold.
@@ -143,14 +143,14 @@ const panel = {
 } as const satisfies Fields;
 
 export const settings = {
-  panels: { type: 'list', item: 'Panel', titleKey: 'title', label: 'Panels', section: 'Panels', max: 100, fields: panel },
-
   ...staff,
 
   ...channel,
 
-  allowed: { type: 'roles', label: 'Only These Roles Can Open', section: 'Who Can Open' },
   maxOpen: { type: 'number', label: 'Open Tickets Per Person', default: 1, min: 1, max: 20 },
+
+  blockedRoles: { type: 'roles', label: 'Blocked Roles', section: 'Blocked From Tickets' },
+  blockedMembers: { type: 'members', label: 'Blocked Members' },
 
   spam: { type: 'toggle', header: true, label: 'Spam Protection', section: 'Spam Protection', default: false },
   cooldown: { type: 'number', label: 'Wait Between Tickets', unit: 'minutes', default: 10, min: 0, max: 43200, showIf: 'spam' },
@@ -161,7 +161,9 @@ export const settings = {
   replyTarget: { type: 'number', label: 'Remind When Unanswered For', unit: 'minutes', default: 30, min: 1, max: 10080, showIf: 'reminders' },
   escalate: { type: 'roles', label: 'Also Notify These Roles', showIf: 'reminders' },
 
-  autoClose: { type: 'toggle', header: true, label: 'Close Quiet Tickets', section: 'Close Quiet Tickets', default: false },
+  panels: { type: 'list', item: 'Panel', titleKey: 'title', label: 'Panels', tab: 'Panels', section: 'Panels', max: 100, fields: panel },
+
+  autoClose: { type: 'toggle', header: true, tab: 'Closing', label: 'Close Quiet Tickets', section: 'Close Quiet Tickets', default: false },
   closeAfter: { type: 'number', label: 'Close When The Member Is Silent For', unit: 'hours', default: 48, min: 1, max: 720, showIf: 'autoClose' },
   closeWarning: { type: 'number', label: 'Warn Them Before Closing By', unit: 'hours', default: 12, min: 0, max: 168, showIf: 'autoClose' },
 
@@ -179,6 +181,7 @@ export const settings = {
     item: 'Saved Reply',
     titleKey: 'name',
     label: 'Saved Replies',
+    tab: 'Saved Replies',
     section: 'Saved Replies',
     max: 100,
     fields: {
@@ -235,9 +238,6 @@ export function upgrade(saved: Settings): Settings {
     transcriptChannel: upgraded.log ?? null,
   });
   for (const key of ['replyTarget', 'closeAfter']) if (!upgraded[key]) delete upgraded[key];
-  // Roles were set per type. They only carry over if every type was limited, or a type open to all would close.
-  const allowed = types.map((type) => (type.allowed as string[] | undefined) ?? []);
-  if (allowed.length && allowed.every((roles) => roles.length)) upgraded.allowed = [...new Set(allowed.flat())];
   return upgraded;
 }
 

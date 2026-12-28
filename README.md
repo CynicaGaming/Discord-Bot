@@ -75,4 +75,5 @@ everything a feature can do. If a feature can't load, the bot runs without it an
 Edit `src/brand.ts`, and `--accent` in `web/style.css` for the color. The bot's name and picture inside Discord are set
 in the Developer Portal.
 
+`web/emoji.json` comes from emojibase, under the license in `web/emoji-LICENSE.txt`.
 `web/font.woff2` is Bricolage Grotesque, under the license in `web/font-LICENSE.txt`.

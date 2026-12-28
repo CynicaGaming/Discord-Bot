@@ -179,6 +179,9 @@ input[type='color'] { width: 56px; height: 36px; padding: 3px; border: 1px solid
 .switch input:checked::after { translate: 20px; background: var(--on-accent); }
 .switch.big input { scale: 1.25; margin: 6px; }
 
+.variables { position: absolute; top: 0; right: 0; padding: 0 0.5rem; border: 1px solid var(--line); border-radius: 4px; background: none; color: var(--soft); font-size: 0.875rem; }
+.variables:hover, .variables[aria-expanded='true'] { color: var(--text); border-color: var(--soft); }
+.row.text { position: relative; }
 .placeholders { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .placeholders button { padding: 0.125rem 0.5rem; border: 1px solid var(--line); border-radius: 4px; background: none; color: var(--soft); font-size: 0.875rem; }
 .placeholders button:hover { color: var(--text); border-color: var(--soft); }
@@ -285,7 +288,7 @@ aside { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow
 .tools button:disabled { opacity: 0.35; cursor: default; }
 
 .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
-.buttons span { padding: 0.375rem 0.875rem; border-radius: 6px; background: #4e5058; color: #fff; font-size: 0.875rem; font-weight: 500; }
+.buttons > span { padding: 0.375rem 0.875rem; border-radius: 6px; background: #4e5058; color: #fff; font-size: 0.875rem; font-weight: 500; }
 .buttons .blue { background: #4752c4; }
 .buttons .green { background: #1f7d43; }
 .buttons .red { background: #c23338; }
@@ -293,3 +296,16 @@ aside { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow
 .message dl { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0.5rem 0 0; font-size: 0.875rem; }
 .message dt { font-weight: 600; color: #f2f3f5; }
 .message dd { margin: 0; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-top: 1.5rem; border-bottom: 1px solid var(--line); }
+.tabs button { margin-bottom: -1px; padding: 0.5rem 0; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--soft); font-weight: 600; }
+.tabs button:hover { color: var(--text); }
+.tabs [aria-selected='true'] { border-color: var(--accent); color: var(--text); }
+.other-tab { display: none; }
+
+.emoji-icon { flex: none; display: inline-block; width: 1.375em; text-align: center; vertical-align: -0.3em; }
+img.emoji-icon { height: 1.375em; object-fit: contain; }
+.buttons .emoji-icon { margin-right: 0.375rem; }
+.when { padding: 0 3px; border-radius: 3px; background: #3b3d44; }
+.card.small { max-width: 80px; }
+.embed > small { display: block; margin-top: 0.5rem; color: #b5bac1; }

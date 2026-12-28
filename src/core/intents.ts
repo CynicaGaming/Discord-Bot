@@ -11,7 +11,7 @@ const SWITCHES = new Map([
 /** What the features want, minus what is switched off. Asking Discord for that would stop the whole bot from starting. */
 export async function usableIntents(token: string, modules: AnyModule[]) {
   const app = (await new REST().setToken(token).get(Routes.currentApplication())) as RESTGetCurrentApplicationResult;
-  const wanted = new Set([GatewayIntentBits.Guilds, ...modules.flatMap((m) => m.intents ?? [])]);
+  const wanted = new Set([GatewayIntentBits.Guilds, GatewayIntentBits.GuildExpressions, ...modules.flatMap((m) => m.intents ?? [])]);
   for (const [intent, { name, flags }] of SWITCHES) {
     if (!wanted.has(intent) || (app.flags ?? 0) & flags) continue;
     wanted.delete(intent);

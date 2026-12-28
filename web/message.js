@@ -1,11 +1,11 @@
 // Draws Discord messages for previews.
 
-import { h } from './lib.js';
+import { emojiIcon, h } from './lib.js';
 
 /** Draws a message as Discord would. `names` maps ids of people, roles and channels to their names. */
 export function drawMessage({ content, embed, image, buttons = [] }, names, botName) {
   const picture = image && h('img', { src: image, alt: 'Image card', className: 'card' });
-  const box = embed && h('div', { className: 'embed' }, embed.title && h('strong', {}, ...format(embed.title, names)), h('p', {}, ...format(embed.description ?? '', names)), drawFields(embed.fields, names), picture);
+  const box = embed && h('div', { className: 'embed' }, embed.title && h('strong', {}, ...format(embed.title, names)), h('p', {}, ...format(embed.description ?? '', names)), drawFields(embed.fields, names), linked(embed.image), linked(embed.thumbnail, 'small'), picture, embed.footer && h('small', {}, embed.footer.text));
   if (box) box.style.borderColor = `#${embed.color.toString(16).padStart(6, '0')}`;
   return h(
     'div',
@@ -15,6 +15,13 @@ export function drawMessage({ content, embed, image, buttons = [] }, names, botN
   );
 }
 
+// The site only loads pictures from Discord, so others are named instead of shown.
+const linked = (image, className = '') => {
+  if (!image || image.url.startsWith('attachment:')) return null;
+  const { hostname } = new URL(image.url);
+  return hostname === 'cdn.discordapp.com' ? h('img', { src: image.url, alt: 'Image', className: `card ${className}` }) : h('p', { className: 'when' }, `Image from ${hostname}`);
+};
+
 const drawFields = (fields, names) =>
   fields?.length > 0 &&
   h('dl', {}, fields.map((f) => h('div', {}, h('dt', {}, f.name), h('dd', {}, ...format(f.value, names)))));
@@ -23,18 +30,23 @@ const drawFields = (fields, names) =>
 const styles = ['menu', 'blue', 'gray', 'green', 'red'];
 
 const drawButtons = (buttons) =>
-  h('div', { className: 'buttons' }, buttons.map(({ label, emoji, style }) => h('span', { className: styles[style] }, emoji && `${emoji} `, label)));
+  h('div', { className: 'buttons' }, buttons.map(({ label, emoji, style }) => h('span', { className: styles[style] }, emoji && emojiIcon(emoji), label)));
+
+const showTime = (ms, look) =>
+  new Intl.DateTimeFormat(undefined, look === 't' ? { timeStyle: 'short' } : look === 'D' ? { dateStyle: 'long' } : { dateStyle: 'long', timeStyle: 'short' }).format(ms);
 
 /** The parts of Discord's formatting people use in greetings. */
 function format(text, names) {
-  const pattern = /<(@&?|#)!?(\d+)>|\*\*([^]+?)\*\*|\*([^*]+?)\*|__([^]+?)__|~~([^]+?)~~|`([^`]+)`|^-# (.+)$/gm;
+  const pattern = /(<a?:\w+:\d+>)|<t:(\d+)(?::(\w))?>|<(@&?|#)!?(\d+)>|\*\*([^]+?)\*\*|\*([^*]+?)\*|__([^]+?)__|~~([^]+?)~~|`([^`]+)`|^-# (.+)$/gm;
   const parts = [];
   let end = 0;
   for (const match of text.matchAll(pattern)) {
     parts.push(text.slice(end, match.index));
     end = match.index + match[0].length;
-    const [, sigil, id, bold, italic, underline, strike, code, small] = match;
-    if (id) parts.push(h('span', { className: 'mention' }, sigil[0] + (names[id] ?? 'unknown')));
+    const [, emoji, time, look, sigil, id, bold, italic, underline, strike, code, small] = match;
+    if (emoji) parts.push(emojiIcon(emoji));
+    else if (time) parts.push(h('span', { className: 'when' }, showTime(Number(time) * 1000, look)));
+    else if (id) parts.push(h('span', { className: 'mention' }, sigil[0] + (names[id] ?? 'unknown')));
     else if (code) parts.push(h('code', {}, code));
     else {
       const [tag, inner] = bold ? ['strong', bold] : italic ? ['em', italic] : underline ? ['u', underline] : strike ? ['s', strike] : ['small', small];

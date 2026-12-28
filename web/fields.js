@@ -1,6 +1,7 @@
 // The controls for each type of setting.
 
 import { api, h, say } from './lib.js';
+import { findEmoji, nameEmoji } from './emoji.js';
 import { picker } from './picker.js';
 
 /** A list longer than this is easier to search than to scroll. */
@@ -8,7 +9,7 @@ const LONG = 20;
 
 let fieldCount = 0;
 
-const emptyValue = (field) => ('default' in field ? field.default : field.type === 'roles' || field.type === 'list' ? [] : null);
+const emptyValue = (field) => ('default' in field ? field.default : ['roles', 'channels', 'members', 'list'].includes(field.type) ? [] : null);
 const newItem = (fields) => Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, structuredClone(emptyValue(field))]));
 
 /**
@@ -26,13 +27,15 @@ export function drawForm(fields, values, changed, context, parent = {}) {
   // A choice can show or hide fields inside the lists next to it, so every form on the page is checked after a change.
   context.updates.add(update);
   const sections = [];
+  let tab;
   for (const [key, field] of Object.entries(fields)) {
     const set = (value) => {
       values[key] = value;
       for (const each of context.updates) each();
       changed();
     };
-    if (field.section || !sections.length) sections.push({ title: field.section, rows: [] });
+    tab = field.tab ?? tab;
+    if (field.section || !sections.length) sections.push({ title: field.section, rows: [], tab });
     if (field.header) {
       sections.at(-1).toggle = h('input', { type: 'checkbox', role: 'switch', checked: values[key], onchange: (e) => set(e.target.checked) });
       continue;
@@ -42,11 +45,13 @@ export function drawForm(fields, values, changed, context, parent = {}) {
     sections.at(-1).rows.push(row);
   }
   update();
-  return sections.map(({ title, rows, toggle }) =>
-    toggle
+  return sections.map(({ title, rows, toggle, tab }) => {
+    const section = toggle
       ? h('fieldset', { 'aria-label': title }, h('label', { className: 'switch section' }, h('span', {}, title), toggle), rows)
-      : h('fieldset', {}, title && h('legend', {}, title), rows),
-  );
+      : h('fieldset', {}, title && h('legend', {}, title), rows);
+    if (tab) section.dataset.tab = tab;
+    return section;
+  });
 }
 
 /** Draws one setting. A new setting type needs a case here and in src/core: module.ts and form.ts. */
@@ -54,7 +59,7 @@ function drawField(key, field, value, set, context, values) {
   const { server, module } = context;
   const id = `field-${++fieldCount}`;
   const label = h('label', { htmlFor: id }, field.label);
-  const row = (...content) => h('div', { className: `row ${field.type}` }, label, ...content);
+  const row = (...content) => h('div', { className: `row ${field.type}` }, label, ...content.flat());
 
   switch (field.type) {
     case 'toggle':
@@ -81,18 +86,21 @@ function drawField(key, field, value, set, context, values) {
       };
       return row(
         input,
-        field.placeholders &&
-          h(
-            'div',
-            { className: 'placeholders' },
-            field.placeholders.map((name) =>
-              h('button', { type: 'button', 'aria-label': `Insert {${name}} in ${field.label}`, onclick: () => insert(name) }, `{${name}}`),
-            ),
-          ),
+        (field.placeholders || field.placeholdersFrom) && chips(field, values, context, insert),
       );
     }
     case 'emoji':
-      return row(h('input', { id, value: value ?? '', maxLength: 60, oninput: (e) => set(e.target.value.trim() || null) }));
+      return row(
+        picker({
+          id,
+          search: (text) => findEmoji(text, server.emojis),
+          names: (values) => nameEmoji(values, server.emojis),
+          values: value ? [value] : [],
+          single: true,
+          placeholder: 'Find An Emoji',
+          onchange: ([v]) => set(v ?? null),
+        }),
+      );
     case 'choice':
       if (field.options.length > LONG) {
         return row(picker({ id, options: field.options, values: [value], single: true, fixed: true, onchange: ([v]) => set(v) }));
@@ -107,6 +115,30 @@ function drawField(key, field, value, set, context, values) {
     case 'list':
       // The entries have labels of their own, so this one is a heading.
       return h('div', { className: 'row list' }, field.label !== field.section && h('h3', {}, field.label), listEditor(field, value, set, context, values));
+    case 'members': {
+      const toOption = ({ id, name, detail }) => ({ value: id, label: name, detail });
+      const find = async (query) => (await api(`servers/${server.id}/members?${new URLSearchParams(query)}`)).map(toOption);
+      return row(
+        picker({
+          id,
+          search: (text) => (text ? find({ q: text }) : []),
+          names: (ids) => find({ ids: ids.join(',') }),
+          values: value,
+          placeholder: 'Find Members',
+          onchange: set,
+        }),
+      );
+    }
+    case 'channels':
+      return row(
+        picker({
+          id,
+          options: server.channels.map((c) => ({ value: c.id, label: `#${c.name}`, group: c.category })),
+          values: value,
+          placeholder: 'Find Channels',
+          onchange: set,
+        }),
+      );
     case 'channel':
       return row(
         picker({
@@ -141,6 +173,42 @@ function drawField(key, field, value, set, context, values) {
   }
 }
 
+/** Buttons that insert a {name}. The names of a list next to the field are kept up to date. */
+function chips(field, values, context, insert) {
+  const box = h('div', { className: 'placeholders' });
+  // Under every text field, a long list would bury the fields themselves.
+  const toggle = h(
+    'button',
+    {
+      type: 'button',
+      className: 'variables',
+      title: 'Variables',
+      'aria-label': `Variables For ${field.label}`,
+      'aria-expanded': 'false',
+      onclick: () => {
+        box.hidden = !box.hidden;
+        toggle.setAttribute('aria-expanded', !box.hidden);
+      },
+    },
+    '{ }',
+  );
+  const isLong = !!field.placeholdersFrom || field.placeholders.length > 5;
+  box.hidden = isLong;
+  let shown;
+  const draw = () => {
+    const own = (values[field.placeholdersFrom] ?? []).flatMap(({ name, kind }) => (!name ? [] : kind === 'member' ? [name, `${name}.username`] : [name]));
+    const names = [...(field.placeholders ?? []), ...own];
+    if (names.join() === shown) return;
+    shown = names.join();
+    box.replaceChildren(
+      ...names.map((name) => h('button', { type: 'button', 'aria-label': `Insert {${name}} in ${field.label}`, onclick: () => insert(name) }, `{${name}}`)),
+    );
+  };
+  draw();
+  if (field.placeholdersFrom) context.updates.add(draw);
+  return isLong ? [toggle, box] : [box];
+}
+
 /** Entries that open and close, each with a form of its own. */
 function listEditor(field, items, set, context, parent) {
   const box = h('div', { className: 'items' });
@@ -148,7 +216,13 @@ function listEditor(field, items, set, context, parent) {
   const titleOf = (item, index) => {
     const title = item[titleKey];
     const { options } = field.fields[titleKey];
-    return (options ? options.find((o) => o.value === title)?.label : title) || `${field.item} ${index + 1}`;
+    return (options ? options.find((o) => o.value === title)?.label : title && `${field.prefix ?? ''}${title.slice(0, 80)}`) || `${field.item} ${index + 1}`;
+  };
+  // The preview follows the entry being edited, for lists of the feature itself.
+  const look = (item) => {
+    if (parent !== context.root) return;
+    context.focus = items.indexOf(item);
+    context.changed();
   };
 
   function draw(openItem, focus) {
@@ -174,7 +248,7 @@ function listEditor(field, items, set, context, parent) {
         const body = h('div', { className: 'body' });
         // Drawn when first opened: a big setup can hold hundreds of forms.
         const fill = () => !body.firstChild && body.append(...drawForm(field.fields, item, changed, context, parent));
-        const details = h('details', { ontoggle: () => details.open && fill() }, h('summary', {}, title), body);
+        const details = h('details', { ontoggle: () => details.open && (fill(), look(item)) }, h('summary', {}, title), body);
         if (item === openItem) {
           fill();
           details.open = true;

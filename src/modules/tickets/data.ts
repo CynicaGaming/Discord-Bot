@@ -32,11 +32,12 @@ export const tables = `
   );
   CREATE UNIQUE INDEX IF NOT EXISTS ticket_channel ON ticket (channel_id);
   CREATE INDEX IF NOT EXISTS ticket_status ON ticket (status);
-  CREATE TABLE IF NOT EXISTS ticket_block (
-    guild_id TEXT NOT NULL,
-    user_id  TEXT NOT NULL,
-    PRIMARY KEY (guild_id, user_id)
-  );
+  -- Blocked members used to have a table. They are a setting now, so move them there, once.
+  CREATE TABLE IF NOT EXISTS ticket_block (guild_id TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY (guild_id, user_id));
+  UPDATE module_state SET settings = json_set(settings, '$.blockedMembers', json((
+    SELECT json_group_array(user_id) FROM ticket_block b WHERE b.guild_id = module_state.guild_id
+  ))) WHERE module_id = 'tickets' AND guild_id IN (SELECT guild_id FROM ticket_block);
+  DROP TABLE ticket_block;
   CREATE TABLE IF NOT EXISTS ticket_panel (
     guild_id   TEXT NOT NULL,
     panel_id   TEXT NOT NULL,
@@ -117,11 +118,6 @@ export const tickets = ({ db }: Store) => {
     ofMember: (guildId: string, userId: string) =>
       many('SELECT * FROM ticket WHERE guild_id = ? AND opener_id = ? ORDER BY number DESC LIMIT 200', guildId, userId),
     since: (guildId: string, from: number) => many('SELECT * FROM ticket WHERE guild_id = ? AND opened_at >= ?', guildId, from),
-
-    isBlocked: (guildId: string, userId: string) =>
-      !!db.prepare('SELECT 1 FROM ticket_block WHERE guild_id = ? AND user_id = ?').get(guildId, userId),
-    block: (guildId: string, userId: string) => run('INSERT OR IGNORE INTO ticket_block VALUES (?, ?)', guildId, userId) > 0,
-    unblock: (guildId: string, userId: string) => run('DELETE FROM ticket_block WHERE guild_id = ? AND user_id = ?', guildId, userId) > 0,
 
     panels: (guildId: string) =>
       db.prepare('SELECT panel_id, channel_id, message_id FROM ticket_panel WHERE guild_id = ?').all(guildId) as unknown as PanelMessage[],

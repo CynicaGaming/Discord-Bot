@@ -1,0 +1,40 @@
+import { FormError } from '../../core/form.ts';
+import { defineModule } from '../../core/module.ts';
+import { register, reply, runCommand, templates } from './run.ts';
+import { check, settings } from './settings.ts';
+import { addMember, baseVariables } from './variables.ts';
+
+export default defineModule({
+  id: 'commands',
+  name: 'Custom Commands',
+  description: 'Slash commands you make yourself.',
+  permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'ManageRoles'],
+  settings,
+  noTest: true,
+  check,
+  custom: {
+    commands: ({ commands }) => commands.map(register),
+    async run(interaction, { settings }) {
+      const command = settings.commands.find((c) => c.name === interaction.commandName);
+      if (!command) throw new FormError('That command is no longer available.');
+      await runCommand(interaction, command);
+    },
+  },
+
+  /** Shows the command being edited, with every reply it can give, as if this admin used it. */
+  async messages({ settings }, member, focus = 0) {
+    const command = settings.commands[focus] ?? settings.commands[0];
+    if (!command) return [];
+    const variables = baseVariables(member, member.guild.systemChannelId ?? '0');
+    for (const input of command.asks ? command.inputs : []) {
+      if (input.kind === 'member') addMember(variables, input.name, member);
+      else variables.set(input.name, input.kind === 'number' ? '5' : input.name);
+    }
+    const all = templates(command);
+    return (all.length ? all : ['']).map((template, i) => ({
+      label: `/${command.name}${all.length > 1 ? `, Reply ${i + 1}` : ''}`,
+      channel: '',
+      message: reply(command, variables, member.guild, template),
+    }));
+  },
+});
