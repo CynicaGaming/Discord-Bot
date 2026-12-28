@@ -181,11 +181,12 @@ function dragDown(dialog, grip, close) {
     if (e.target.closest('button')) return;
     start = own(e.clientY);
     by = 0;
-    grip.setPointerCapture(e.pointerId);
   });
   grip.addEventListener('pointermove', (e) => {
-    if (start === null) return;
+    if (start === null || !e.buttons) return;
     by = own(e.clientY) - start;
+    // Not before it really moves: a captured mouse sends its click here, and not to what was pressed.
+    if (Math.abs(by) > 5) grip.setPointerCapture(e.pointerId);
     // Pulling up gives a little, like rubber.
     dialog.style.translate = `0 ${by > 0 ? by : by / 6}px`;
   });
