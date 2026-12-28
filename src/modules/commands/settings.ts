@@ -1,3 +1,4 @@
+import { isLink } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import type { Fields, Item, Values } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
@@ -204,8 +205,4 @@ export function check({ commands }: CommandSettings, isTaken: (name: string) => 
     }
     if (!command.message && !command.embed && !(command.random && command.replies.length) && !actions.length) throw fail('It needs a reply or an action.');
   });
-}
-
-export function isLink(text: string) {
-  return /^https?:\/\//i.test(text) && URL.canParse(text);
 }

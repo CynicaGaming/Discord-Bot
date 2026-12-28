@@ -27,6 +27,8 @@ export type Field = {
   relabel?: { parent: string; is: string[]; label: string };
   /** Starts a new tab on the website. */
   tab?: string;
+  /** Goes with tab: the toggle that has to be on for the tab to be there. Until then nothing in it is required. */
+  tabIf?: string;
   /** Starts a new titled group on the website. */
   section?: string;
   /**

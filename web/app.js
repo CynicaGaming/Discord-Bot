@@ -209,6 +209,8 @@ function serverPage(moduleId) {
   let previewTimer;
   let previewRun = 0;
   function changed() {
+    // Some tabs are only there while their switch in General is on.
+    for (const tab of tabBar ? tabBar.children : []) tab.hidden = tab.textContent in switches && !draft.settings[switches[tab.textContent]];
     // Colors show while they are being picked. Leaving without saving brings the old ones back.
     applyTheme(module.id === 'dashboard' ? themeOf(draft.settings) : server.theme, module.look?.hue !== undefined && colorOf(module.look));
     bar.hidden = !isDirty();
@@ -276,6 +278,7 @@ function serverPage(moduleId) {
   const tabs = [...new Set(sections.map((section) => section.dataset.tab))];
   for (const tab of tabs) sections.find((section) => section.dataset.tab === tab).classList.add('first');
   const tabBar = tabs.length > 0 && drawTabs(tabs, sections);
+  const switches = Object.fromEntries(Object.values(module.fields).filter((f) => f.tabIf).map((f) => [f.tab, f.tabIf]));
 
   frame(
     h(
@@ -353,8 +356,9 @@ function drawTabs(names, sections) {
   };
   const onkeydown = (event) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    const next = step && names[names.indexOf(event.target.textContent) + step];
-    if (next) open(next, true);
+    const shown = [...bar.children].filter((tab) => !tab.hidden);
+    const next = step && shown[shown.indexOf(event.target) + step];
+    if (next) open(next.textContent, true);
   };
   const bar = h('div', { role: 'tablist', className: 'tabs', onkeydown }, names.map((name) => h('button', { type: 'button', role: 'tab', onclick: () => open(name) }, name)));
   open(names[0]);
