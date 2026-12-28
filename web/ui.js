@@ -70,7 +70,7 @@ export function say(text, { detail, bad = false, sign, action } = {}) {
   for (const [other, top] of old) enter(other, { y: top - other.getBoundingClientRect().top, kind: 'soft', fade: false });
   if (toast.children.length > 3) toast.firstChild.remove();
   enter(note, { y: 50, scale: 0.92, kind: 'pop' });
-  enter(note.querySelector('.note-sign'), { scale: 0.2, delay: 120, kind: 'pop' });
+  enter(note.querySelector('.note-sign'), { scale: 0.2, delay: 50, kind: 'pop' });
   wait();
 }
 
@@ -89,7 +89,7 @@ export function openSheet({ title, content, className = '', middle = false, foot
     closing = true;
     overlays.delete(close);
     dialog.classList.add('closing');
-    exit(dialog, { ...away, duration: middle && !low ? 140 : 190 }).then(() => dialog.close());
+    exit(dialog, { ...away, duration: middle && !low ? 90 : 120 }).then(() => dialog.close());
   };
   const head = h('header', { className: 'sheet-head' }, low && h('span', { className: 'handle' }), h('h2', {}, title));
   const dialog = h('dialog', { className: `sheet ${low ? 'low' : middle ? 'middle' : 'side'} ${className}`, 'aria-label': title, onclose: () => (dialog.remove(), onclose?.()), oncancel: (e) => (e.preventDefault(), close()), onclick: (e) => e.target === dialog && close() },
@@ -100,7 +100,7 @@ export function openSheet({ title, content, className = '', middle = false, foot
   dialog.showModal();
   notch(dialog, low);
   enter(dialog, low ? { y: 320, kind: 'soft' } : middle ? { y: 36, scale: 0.92, kind: 'pop' } : { x: 320, kind: 'soft' });
-  enter(dialog.querySelector('.bite-button'), { scale: 0.2, delay: 160, kind: 'pop' });
+  enter(dialog.querySelector('.bite-button'), { scale: 0.2, delay: 50, kind: 'pop' });
   if (low) dragDown(dialog, head, close);
   return close;
 }
@@ -119,7 +119,7 @@ export function openPop({ anchor, title, content, width = 300, onclose }) {
     closing = true;
     overlays.delete(close);
     anchor.setAttribute?.('aria-expanded', 'false');
-    exit(box, { y: -6, scale: 0.97, duration: 110 }).then(() => dialog.close());
+    exit(box, { y: -6, scale: 0.97, duration: 80 }).then(() => dialog.close());
   };
   const box = h('div', { className: 'menu-box pop' }, content);
   box.style.width = `${width}px`;
@@ -159,7 +159,7 @@ function dragDown(dialog, grip, close) {
     if (by > 110) return close();
     const from = dialog.style.translate;
     dialog.style.translate = '';
-    if (!isQuiet()) dialog.animate([{ translate: from }, { translate: '0 0' }], { duration: 480, easing: getComputedStyle(document.documentElement).getPropertyValue('--spring') });
+    if (!isQuiet()) dialog.animate([{ translate: from }, { translate: '0 0' }], { duration: 280, easing: getComputedStyle(document.documentElement).getPropertyValue('--spring') });
   };
   grip.addEventListener('pointerup', end);
   grip.addEventListener('pointercancel', end);
@@ -219,7 +219,7 @@ export function openMenu({ anchor, at: point, title, options, selected = [], mul
     overlays.delete(close);
     dialog.classList.add('closing');
     anchor?.setAttribute?.('aria-expanded', 'false');
-    return exit(box, low ? { y: 300, duration: 170 } : { y: -6, scale: 0.97, duration: 110 }).then(() => dialog.close());
+    return exit(box, low ? { y: 300, duration: 110 } : { y: -6, scale: 0.97, duration: 80 }).then(() => dialog.close());
   }
   const count = () => foot && (foot.firstChild.textContent = picked.length ? `${picked.length} picked` : 'Nothing picked');
 

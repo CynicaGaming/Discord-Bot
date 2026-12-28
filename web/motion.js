@@ -1,6 +1,17 @@
 // One place for how things move: a damped spring, so what slides in goes a touch too far and settles.
-const quiet = matchMedia('(prefers-reduced-motion: reduce)');
-export const isQuiet = () => quiet.matches;
+const { dataset } = document.documentElement;
+/** Whether nothing should move: picked in this browser, or else the device's own setting. look.js reads both at the start. */
+export const isQuiet = () => 'still' in dataset;
+/** Turns the animations on or off, and remembers it in this browser. */
+export function setMotion(on) {
+  try {
+    localStorage.setItem('motion', on ? 'on' : 'off');
+  } catch {
+    // Not remembered, then.
+  }
+  dataset.still = '';
+  if (on) delete dataset.still;
+}
 
 /** The path of a damped spring as an easing for CSS. damping: 1 never overshoots, 0.7 by about 5%, 0.58 by about 11%. */
 function spring(damping) {
@@ -9,28 +20,28 @@ function spring(damping) {
   const at = (t) => 1 - Math.exp(-damping * speed * t) * (Math.cos(wave * t) + ((damping * speed) / wave) * Math.sin(wave * t));
   return `linear(${Array.from({ length: 41 }, (_, i) => (i === 40 ? 1 : at(i / 40).toFixed(4))).join(', ')})`;
 }
-export const SPRING = { soft: [spring(0.8), 520], slide: [spring(0.7), 620], pop: [spring(0.58), 640] };
+export const SPRING = { soft: [spring(0.8), 280], slide: [spring(0.7), 320], pop: [spring(0.58), 360] };
 document.documentElement.style.setProperty('--spring', SPRING.slide[0]);
 document.documentElement.style.setProperty('--pop', SPRING.pop[0]);
 
 /** Fades and slides an element in, from x and y pixels away. */
 export function enter(element, { x = 0, y = 0, scale = 1, delay = 0, kind = 'slide', fade = true } = {}) {
-  if (!element) return;
-  if (fade) element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay, easing: 'ease-out', fill: 'backwards' });
-  if (isQuiet()) return;
+  if (!element || isQuiet()) return;
+  if (fade) element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 110, delay, easing: 'ease-out', fill: 'backwards' });
   const [easing, duration] = SPRING[kind];
   return element.animate([{ transform: `translate(${x}px, ${y}px) scale(${scale})` }, { transform: 'none' }], { duration, delay, easing, fill: 'backwards' });
 }
 /** Leaves faster than it came, and never blocks: it is out of reach from the start. */
-export function exit(element, { x = 0, y = 0, scale = 1, duration = 150 } = {}) {
+export function exit(element, { x = 0, y = 0, scale = 1, duration = 80 } = {}) {
   element.inert = true;
-  const to = isQuiet() ? 'none' : `translate(${x}px, ${y}px) scale(${scale})`;
+  if (isQuiet()) return Promise.resolve();
+  const to = `translate(${x}px, ${y}px) scale(${scale})`;
   const { finished } = element.animate([{}, { opacity: 0, transform: to }], { duration, easing: 'ease-in', fill: 'forwards' });
   // A busy device may draw late. What follows doesn't wait for that.
   return Promise.race([finished.catch(() => {}), new Promise((resolve) => setTimeout(resolve, duration + 40))]);
 }
-/** One after another, but the last never waits long. */
-export const stagger = (elements, from) => [...elements].slice(0, 14).forEach((element, i) => enter(element, { ...from, delay: (from.delay ?? 0) + i * 32 }));
+/** One after another, but so close that nobody waits for the last. */
+export const stagger = (elements, from) => [...elements].slice(0, 14).forEach((element, i) => enter(element, { ...from, delay: (from.delay ?? 0) + Math.min(i, 6) * 12 }));
 
 /** Moves an element from where it was to where it is now. */
 export function flip(element, before, kind = 'slide') {
@@ -45,7 +56,7 @@ export function flip(element, before, kind = 'slide') {
  * A spring for what CSS can't animate, such as the outline of the bar. It keeps its speed when its goal changes halfway.
  * draw(values, speeds) runs on every frame until all of them rest.
  */
-export function springs(start, draw, { stiffness = 260, damping = 24 } = {}) {
+export function springs(start, draw, { stiffness = 560, damping = 34 } = {}) {
   let [at, goal, speed] = [[...start], [...start], start.map(() => 0)];
   let [frame, last] = [0, 0];
   function tick(now) {

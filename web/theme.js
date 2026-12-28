@@ -1,5 +1,6 @@
 // Light or dark, and a server's own colors. Everything else on the page is mixed from the few in style.css.
 import { repaint } from './backdrop.js';
+import { isQuiet, setMotion } from './motion.js';
 
 const { dataset, style } = document.documentElement;
 /** What this visitor picked, or their system does. Set by look.js. */
@@ -45,4 +46,12 @@ export function switchLook() {
   if (isLight) dataset.light = '';
   else delete dataset.light;
   repaint();
+}
+/** Turns everything that moves on or off, the background too. */
+export function switchMotion(on = isQuiet()) {
+  setMotion(on);
+  repaint();
+  // The same switch in Settings, when that is open.
+  const box = document.getElementById('animations');
+  if (box) box.checked = on;
 }

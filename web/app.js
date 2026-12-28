@@ -10,7 +10,7 @@ import { flick, libraryPage, modulePage, modulesPage, overviewPage } from './pag
 import { round, skin } from './shape.js';
 import { landingPage, loginPage, problemPage, serversPage } from './start.js';
 import { draftOf, forget, forgetAll, isDirty, refreshDrafts, unsaved } from './state.js';
-import { applyTheme, isLightNow, isOwn, switchLook } from './theme.js';
+import { applyTheme, isLightNow, isOwn, switchLook, switchMotion } from './theme.js';
 import './eyes.js';
 import { ask, avatar, chip, closeAll, colorOf, contextMenu, openMenu, say } from './ui.js';
 
@@ -68,7 +68,7 @@ const biteSpring = springs(bite, (at, speed) => {
   pill.style.transform = `translateY(${at[0] - 19}px) scaleY(${1 + Math.min(0.3, Math.abs(rush) / 4000)})`;
   pill.style.opacity = Math.max(0, Math.min(1, at[1]));
   paintNav();
-}, { stiffness: 230, damping: 22 });
+}, { stiffness: 620, damping: 36 });
 let current = null;
 function aim(isInstant) {
   if (!current?.offsetHeight) return biteSpring.to([bite[0], 0], isInstant);
@@ -92,7 +92,7 @@ const paintBar = skin(bar, (w, tall) => {
   const c = 45;
   return round([[0, 0, 26], [Math.max(8, x - c), 0, 17], [x, c, 30], [Math.min(w - 8, x + c), 0, 17], [w, 0, 26], [w, tall, 0], [0, tall, 0]]);
 });
-const dipSpring = springs(dip, (at) => ((dip = at), (ball.style.translate = `${at[0] - 24}px 0`), paintBar()), { stiffness: 240, damping: 21 });
+const dipSpring = springs(dip, (at) => ((dip = at), (ball.style.translate = `${at[0] - 24}px 0`), paintBar()), { stiffness: 620, damping: 35 });
 const aimBar = (isInstant) => {
   const spot = bar.querySelector('[aria-current]');
   if (spot?.offsetWidth) dipSpring.to([spot.offsetLeft + spot.offsetWidth / 2], isInstant);
@@ -160,8 +160,9 @@ export function drawNav() {
 // ---------- Menus of the frame ----------
 
 const lookOption = () => !isOwn() && { label: isLightNow() ? 'Dark Look' : 'Light Look', icon: isLightNow() ? 'moon' : 'sun', run: switchLook };
+const motionOption = () => ({ label: isQuiet() ? 'Turn On Animations' : 'Turn Off Animations', icon: isQuiet() ? 'play' : 'pause', run: () => switchMotion() });
 export function account(anchor) {
-  openMenu({ anchor, title: server.name, search: false, options: [{ run: () => (location.hash = 'servers'), label: 'All Servers', icon: 'swap' }, lookOption(), { run: leave, label: 'Log Out', icon: 'leave' }].filter(Boolean).map(({ run, ...o }) => ({ ...o, value: run })), onpick: (run) => run() });
+  openMenu({ anchor, title: server.name, search: false, options: [{ run: () => (location.hash = 'servers'), label: 'All Servers', icon: 'swap' }, lookOption(), motionOption(), { run: leave, label: 'Log Out', icon: 'leave' }].filter(Boolean).map(({ run, ...o }) => ({ ...o, value: run })), onpick: (run) => run() });
 }
 export function leave() {
   const open = unsaved();
@@ -264,14 +265,14 @@ let here = null;
 
 /** Which way the next page comes from: deeper from the right, back from the left, and what is beside it from its side. */
 function way(from, to) {
-  if (!from) return { x: 0, y: 24 };
-  if (!from.serverId || !to.serverId || (to.depth !== from.depth && to.section === from.section && (to.rest.length || from.rest.length || isPhone()))) return { x: to.depth > from.depth ? 56 : -56, y: 0 };
+  if (!from) return { x: 0, y: 14 };
+  if (!from.serverId || !to.serverId || (to.depth !== from.depth && to.section === from.section && (to.rest.length || from.rest.length || isPhone()))) return { x: to.depth > from.depth ? 30 : -30, y: 0 };
   if (isPhone() && to.section !== from.section) {
     const at = (r) => SECTIONS.findIndex(([path]) => path === r.section);
-    return { x: 40 * Math.sign(at(to) - at(from)), y: 0 };
+    return { x: 26 * Math.sign(at(to) - at(from)), y: 0 };
   }
   const order = ['', 'logs', 'dashboard', 'library', ...features.map((m) => m.id)];
-  return { x: 0, y: 44 * Math.sign(order.indexOf(to.page) - order.indexOf(from.page)) };
+  return { x: 0, y: 24 * Math.sign(order.indexOf(to.page) - order.indexOf(from.page)) };
 }
 
 /** A line at the top while the next page takes longer than a moment. */
@@ -375,13 +376,13 @@ function show(to, make, isStill) {
   // Whole blocks come in one after another. What is inside them stays still.
   const blocks = page.querySelectorAll('[data-in]');
   if (isStill) enter(page);
-  else if (blocks.length) stagger(blocks, { x, y: y || (x ? 0 : 24) });
+  else if (blocks.length) stagger(blocks, { x, y: y || (x ? 0 : 14) });
   else enter(page, { x, y });
   // With a preview there is less room. The settings grow or shrink to it instead of jumping.
   const column = page.querySelector('.column');
   const isWide = column?.offsetWidth;
-  if (wasWide && isWide && Math.abs(wasWide - isWide) > 20 && !isQuiet()) column.animate([{ width: `${wasWide}px` }, { width: `${isWide}px` }], { duration: 460, easing: 'cubic-bezier(0.3, 1.15, 0.4, 1)' });
-  drive(x * 5, y * 5);
+  if (wasWide && isWide && Math.abs(wasWide - isWide) > 20 && !isQuiet()) column.animate([{ width: `${wasWide}px` }, { width: `${isWide}px` }], { duration: 220, easing: 'cubic-bezier(0.3, 1.15, 0.4, 1)' });
+  drive(x * 9, y * 9);
   document.title = [page.dataset.title, !isFull && server.name, brand.name].filter(Boolean).join(' | ');
   if (from && !isStill) page.querySelector('h1')?.focus({ preventScroll: true });
   if (find) reveal();

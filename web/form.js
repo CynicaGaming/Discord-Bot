@@ -210,7 +210,7 @@ function stepper(id, field, value, set, describe) {
   const by = (n) => {
     input.valueAsNumber = Math.min(field.max ?? Infinity, Math.max(field.min ?? 0, (input.valueAsNumber || 0) + n));
     set(input.valueAsNumber);
-    if (!isQuiet()) input.animate([{ transform: `translateY(${n > 0 ? 8 : -8}px)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: SPRING.pop[0] });
+    if (!isQuiet()) input.animate([{ transform: `translateY(${n > 0 ? 8 : -8}px)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: SPRING.pop[0] });
   };
   return h('span', { className: 'stepper' },
     h('button', { type: 'button', 'aria-label': `Less, ${field.label}`, onclick: () => by(-1) }, icon('minus')), input, field.unit && h('span', { className: 'unit' }, field.unit),

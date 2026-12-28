@@ -9,9 +9,13 @@ import { previewPanel } from './message.js';
 import { enter, exit, flip, isQuiet, stagger } from './motion.js';
 import { exampleOf, problemPage } from './start.js';
 import { draftOf, forget, isDirty, keep, keepSwitch, openTabs } from './state.js';
-import { applyTheme, themeOf } from './theme.js';
+import { applyTheme, switchMotion, themeOf } from './theme.js';
 import { since } from './time.js';
 import { avatar, chip, colorOf, contextMenu, openSheet, say, segments, tabs, toggle } from './ui.js';
+
+/** What everyone picks for themselves. It counts at once, so it is not part of what Save sends. */
+const justHere = () => h('section', { className: 'group' }, h('div', { className: 'section-head' }, h('h2', {}, 'Only For You')), h('div', { className: 'body' },
+  h('label', { className: 'row inline tappable' }, h('div', { className: 'words' }, h('span', { className: 'label' }, 'Animations'), h('p', { className: 'help' }, 'Off, pages change at once and the background stands still. Saved in this browser.')), toggle({ checked: !isQuiet(), id: 'animations', label: 'Animations', onchange: switchMotion }))));
 
 export const title = (text) => h('h1', { tabIndex: -1 }, text);
 export const page = (name, className, ...content) => h('div', { className, 'data-title': name }, ...content);
@@ -103,8 +107,8 @@ function activity(perDay) {
     h('div', { className: 'spark-plot' }, svg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { d: `${d}V${H * 2}H0Z`, class: 'spark-area' }), line), dots),
     h('div', { className: 'spark-days' }, days));
   if (!isQuiet()) {
-    line.animate([{ strokeDasharray: '0 1' }, { strokeDasharray: '1 0' }], { duration: 1300, easing: 'cubic-bezier(.3, 0, .1, 1)' });
-    dots.forEach((dot, i) => dot.animate([{ scale: 0 }, { scale: 1 }], { duration: 420, delay: 160 + i * 60, fill: 'backwards', easing: 'cubic-bezier(.3, 1.7, .5, 1)' }));
+    line.animate([{ strokeDasharray: '0 1' }, { strokeDasharray: '1 0' }], { duration: 480, easing: 'cubic-bezier(.3, 0, .1, 1)' });
+    dots.forEach((dot, i) => dot.animate([{ scale: 0 }, { scale: 1 }], { duration: 260, delay: 40 + i * 12, fill: 'backwards', easing: 'cubic-bezier(.3, 1.7, .5, 1)' }));
   }
   chart.style.setProperty('--days', n);
   return h('section', { className: 'pulse', 'data-in': '' }, h('div', { className: 'pulse-words' }, h('h2', {}, 'Activity'), h('p', { 'aria-live': 'polite' }, number, ' ', label)), chart);
@@ -367,7 +371,8 @@ export function modulePage(module, path, base) {
       h('header', { className: 'head', 'data-in': '' }, !isEntry && sign, h('div', {}, heading, !isEntry && h('p', { className: 'soft' }, words(module.description))), h('div', { className: 'head-tools' }, module.canPreview && h('button', { type: 'button', className: 'button plain small preview-button', onclick: showPreview }, icon('eye'), 'Preview'), power && h('label', { className: 'power' }, word, power))),
       module.missing && !isEntry && h('div', { className: 'alert', 'data-in': '' }, icon('warning'), h('div', {}, h('strong', {}, 'The bot is missing permissions'), h('p', {}, module.missing)), grant('Grant Them')),
       tabBar && h('div', { className: 'tabs-row', 'data-in': '' }, tabBar),
-      form),
+      form,
+      module.alwaysOn && !isEntry && h('div', { className: 'form', 'data-in': '' }, justHere())),
     splitter,
     module.canPreview && h('aside', { className: 'preview', 'aria-label': 'Preview', 'data-in': '' }, h('div', { className: 'section-head' }, h('h2', {}, 'Preview'), test), shown.element),
   ].filter(Boolean));

@@ -82,15 +82,18 @@ export function toRgb(css) {
 }
 /** More than this many pixels look the same here, and only cost. */
 const MOST = 2_300_000;
+/** Goes down on a device that can't keep up, so that the page stays quick. */
+let detail = 1;
+let pace = 8;
 function draw(now) {
-  const ratio = Math.min(devicePixelRatio, 1.5, Math.sqrt(MOST / (innerWidth * innerHeight)));
+  const ratio = Math.min(devicePixelRatio, 1.5, Math.sqrt(MOST / (innerWidth * innerHeight))) * detail;
   const [w, h] = [Math.round(innerWidth * ratio), Math.round(innerHeight * ratio)];
   if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
   gl.viewport(0, 0, w, h);
   gl.uniform2f(spot.size, w, h);
   gl.uniform2f(spot.pan, ...pan);
   gl.uniform2f(spot.pointer, ...pointer);
-  gl.uniform2f(spot.turn, Math.cos((now / 1000) * 0.11), Math.sin((now / 1000) * 0.11));
+  gl.uniform2f(spot.turn, Math.cos((now / 1000) * 0.15), Math.sin((now / 1000) * 0.15));
   gl.uniform1f(spot.ratio, ratio);
   gl.uniform1f(spot.light, colors[9]);
   gl.uniform3f(spot.ground, ...colors.slice(0, 3));
@@ -98,22 +101,26 @@ function draw(now) {
   gl.uniform3f(spot.second, ...colors.slice(6, 9));
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
-let last = 0;
+let [last, seen] = [0, 0];
 let isRunning = false;
 const apart = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
 function tick(now) {
   if (isQuiet()) return void (isRunning = false);
   requestAnimationFrame(tick);
-  // 30 pictures a second are plenty for something this slow, and half of that while it only drifts by itself.
-  // Everything see-through on the page is drawn again with each of them.
+  const gap = now - seen;
+  seen = now;
+  // Single long ones are the page being busy, not a slow graphics card.
+  if (gap < 100) pace += (gap - pace) * 0.04;
+  if (pace > 21 && detail > 0.5) (detail -= 0.25), (pace = 12);
+  // While it only drifts by itself, 60 pictures a second look the same as more. The slowest devices get 30.
   const isBusy = apart(pan, drift) > 1 || apart(pointer, aim) > 2 || apart(colors, goal) > 0.004;
-  if (now - last < (isBusy ? 30 : 62)) return;
+  if (now - last < (detail <= 0.5 ? 30 : isBusy ? 0 : 14)) return;
   const passed = Math.min(0.1, (now - last) / 1000);
   last = now;
   const toward = (a, b, speed) => a.map((v, i) => v + (b[i] - v) * (1 - Math.exp(-speed * passed)));
-  colors = toward(colors, goal, 2.8);
-  pan = toward(pan, drift, 1.9);
-  pointer = toward(pointer, aim, 3.2);
+  colors = toward(colors, goal, 8);
+  pan = toward(pan, drift, 6);
+  pointer = toward(pointer, aim, 10);
   draw(now);
 }
 /** Drifts by this many pixels. */
