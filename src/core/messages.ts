@@ -53,7 +53,7 @@ export const filters = {
     type: 'list',
     item: 'Filter',
     titleKey: 'kind',
-    label: 'Filters, Or None For Every Message',
+    label: 'Filters',
     max: 10,
     fields: {
       kind: { type: 'choice', label: 'Filter', default: 'words', options: [...kinds, { value: 'bots', label: 'Sent By A Bot' }] },
