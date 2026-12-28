@@ -26,12 +26,6 @@ export const settings = {
       { value: '604800', label: 'Last 7 Days' },
     ],
   },
-  recordOthers: {
-    type: 'toggle',
-    label: 'Record What Is Done Without The Bot',
-    help: "Bans, kicks and time outs from Discord's own menus, or by other bots, are added to the member's history too. The bot needs View Audit Log for this.",
-    default: true,
-  },
 
   tell: { type: 'toggle', header: true, label: 'Private Message', tab: 'Private Message', section: 'Private Message', default: true },
   message: {

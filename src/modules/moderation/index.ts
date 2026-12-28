@@ -74,9 +74,9 @@ const module = defineModule({
       // Someone lifted a temporary ban by hand, or banned them again for good.
       if (found.kind === 'unban' || (found.kind === 'ban' && executorId !== guild.client.user.id)) bans(desk.store).set(guild.id, targetId, null);
       // What the bot does itself is on record already.
-      if (executorId === guild.client.user.id || !desk.settings.recordOthers) return;
+      if (executorId === guild.client.user.id) return;
       const person = async (id: string) => ({ id, displayName: guild.members.cache.get(id)?.displayName ?? (await guild.client.users.fetch(id).catch(() => null))?.displayName ?? id });
-      // Only on the record: writing down what others do is what Activity Logs is for.
+      // Only for /history: Activity Logs writes it to the log.
       cases(desk.store).add(guild.id, found.kind, await person(targetId), executorId ? await person(executorId) : 'Discord', reason ?? '', found.length ?? null);
     },
   },
