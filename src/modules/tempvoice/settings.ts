@@ -21,23 +21,24 @@ const creator = {
   channelName: {
     type: 'text',
     label: 'Channel Name',
+    help: 'What each new channel is called.',
     section: 'New Channels',
     default: "{username}'s Channel",
     maxLength: 100,
     placeholders: { User: common('username'), Channel: { number: { label: 'Channel Number', help: 'The lowest number that is free, such as 2.' } } },
   },
   limit: { type: 'number', half: true, label: 'Member Limit', help: '0 means no limit.', default: 0, min: 0, max: 99 },
-  access: { type: 'choice', half: true, label: 'Who Can Join', default: 'open', options: ACCESS.map(({ value, label }) => ({ value, label })) },
+  access: { type: 'choice', half: true, label: 'Who Can Join', help: 'How a channel starts out. Its owner may change it, if allowed.', default: 'open', options: ACCESS.map(({ value, label }) => ({ value, label })) },
 } as const satisfies Fields;
 
 export const settings = {
   allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Only members with one of these can make a channel. Leave empty for everyone.', tab: 'General', section: 'Permissions' },
   ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: "Members with any of these can't make a channel, even if they also have an allowed role." },
-  rename: { type: 'toggle', label: 'Rename Their Channel', section: 'Owner Permissions', default: true },
-  resize: { type: 'toggle', label: 'Change Member Limit', default: true },
-  kick: { type: 'toggle', label: 'Kick People From Their Channel', default: true },
+  rename: { type: 'toggle', label: 'Rename Their Channel', help: 'They can give it a name of their own.', section: 'Owner Permissions', default: true },
+  resize: { type: 'toggle', label: 'Change Member Limit', help: 'They can set how many people fit in.', default: true },
+  kick: { type: 'toggle', label: 'Kick People From Their Channel', help: 'They can send someone out of it.', default: true },
   guard: { type: 'toggle', label: 'Decide Who Can Join', help: 'They can lock or hide their channel, invite people and block people.', default: true },
-  creators: { type: 'list', item: 'Creator Channel', titleKey: 'name', label: 'Creator Channels', tab: 'Creator Channels', section: 'Creator Channels', max: 20, fields: creator },
+  creators: { type: 'list', item: 'Creator Channel', titleKey: 'name', label: 'Creator Channels', help: 'Joining one of these makes a new channel.', tab: 'Creator Channels', section: 'Creator Channels', max: 20, fields: creator },
 } as const satisfies Fields;
 
 export type VoiceSettings = Values<typeof settings>;

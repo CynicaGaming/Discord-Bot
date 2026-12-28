@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Client, Events, Guild, Partials } from 'discord.js';
+import { publicUrl as websiteUrl } from './core/address.ts';
 import { backUp } from './core/backup.ts';
 import { syncCommands } from './core/commands.ts';
 import { usableIntents } from './core/intents.ts';
@@ -12,7 +13,7 @@ import { openStore } from './core/store.ts';
 import { createWeb } from './core/web.ts';
 
 const { DISCORD_TOKEN, DISCORD_CLIENT_SECRET } = process.env;
-const publicUrl = process.env.PUBLIC_URL?.replace(/\/+$/, '');
+const publicUrl = websiteUrl();
 const path = process.env.DATABASE_PATH ?? 'bot.db';
 // Before opening it, because that brings an older database up to date.
 if (existsSync(path)) {

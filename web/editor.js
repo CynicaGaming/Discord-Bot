@@ -1,6 +1,6 @@
 // Text fields that know what is written in them: variables, mentions, commands and Discord's formatting light up while typing,
 // "{" suggests variables, and the toolbar does the rest. The real textarea lies on top, so typing, undo and screen readers work as always.
-import { h, mine } from './dom.js';
+import { h, mine, rectOf, view } from './dom.js';
 import { emojiMark, icon } from './icons.js';
 import { enter } from './motion.js';
 import { sampleOf } from './message.js';
@@ -153,9 +153,13 @@ export function editor({ id, field, value, set, values, describe = {} }) {
     if (!box.isConnected) root.append(box);
     if (!box.matches(':popover-open')) (box.showPopover(), enter(box, { y: -8, kind: 'soft' }));
     const c = caret(from);
-    box.style.left = `${Math.max(8, Math.min(c.left - 8, innerWidth - box.offsetWidth - 8))}px`;
-    const under = c.bottom + 6 + box.offsetHeight < innerHeight - 8;
-    box.style.top = `${under ? c.bottom + 6 : c.top - box.offsetHeight - 6}px`;
+    box.style.left = `${Math.max(8, Math.min(c.left - 8, view.width - box.offsetWidth - 8))}px`;
+    // Under the line, or over it when there is more room. Never taller than that.
+    const [under, over] = [view.height - c.bottom - 14, c.top - 14];
+    box.style.maxHeight = '';
+    const isUnder = box.offsetHeight <= under || under >= over;
+    box.style.maxHeight = `${Math.max(60, Math.min(268, isUnder ? under : over))}px`;
+    box.style.top = `${isUnder ? c.bottom + 6 : c.top - box.offsetHeight - 6}px`;
     light(0);
     // The rest of the best match stands behind the caret, for Tab.
     const rest = items[0].token.toLowerCase().startsWith(open.toLowerCase()) && !input.value.slice(at).split('\n')[0] ? items[0].token.slice(open.length) : '';
@@ -186,9 +190,9 @@ export function editor({ id, field, value, set, values, describe = {} }) {
       if (left > node.length) continue;
       const range = document.createRange();
       range.setStart(node, left);
-      return range.getBoundingClientRect();
+      return rectOf(range);
     }
-    return paint.getBoundingClientRect();
+    return rectOf(paint);
   }
 
   // ---------- Formatting ----------

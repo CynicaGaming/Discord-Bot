@@ -7,7 +7,7 @@ import { face, icon } from './icons.js';
 import { message } from './message.js';
 import { enter, exit, isQuiet, stagger } from './motion.js';
 import { bitten, skin } from './shape.js';
-import { leave, retry } from './app.js';
+import { leave, ownPages, retry } from './app.js';
 import { since } from './time.js';
 import { chip, colorOf, contextMenu, openMenu, openSheet, say, segments } from './ui.js';
 
@@ -135,11 +135,11 @@ export function landingPage() {
 
 // ---------- Logging in ----------
 
-/** to: the server to open afterwards. */
+/** to: the server to open afterwards, or "me" for the profile. */
 export function loginPage(to) {
   const mark = face();
   // Discord's own page comes next, so this only says what is happening until then.
-  const go = h('a', { className: 'button large wide', href: /^\d+$/.test(to ?? '') ? `/login?to=${to}` : '/login', onclick: () => {
+  const go = h('a', { className: 'button large wide', href: /^(\d+|me)$/.test(to ?? '') ? `/login?to=${to}` : '/login', onclick: () => {
     const line = h('li', { className: 'busy' }, h('span', { className: 'step' }), 'Waiting for Discord');
     setTimeout(() => (under.replaceChildren(h('ol', { className: 'steps', 'aria-live': 'polite' }, line)), stagger([line], { y: 12 })), 80);
     // Coming back with the browser's own button finds the page as it was left.
@@ -205,7 +205,8 @@ export function serversPage(isKnown) {
   if (isKnown) loadMe().then(() => list.isConnected && !list.contains(document.activeElement) && draw(true), () => {});
   return page('Your Servers', 'servers',
     h('header', { className: 'landing-top' }, wordmark('#'), h('button', { type: 'button', className: 'button plain', onclick: leave }, icon('leave'), 'Log Out')),
-    h('div', { className: 'servers-head', 'data-in': '' }, title('Your Servers'), h('p', { className: 'soft' }, 'Every server where you can manage the bot, or add it.')),
+    h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, title('Your Servers'), h('p', { className: 'soft' }, 'Every server where you can manage the bot, or add it.')),
+      ownPages().map(([name, sign, path]) => h('a', { className: 'own-page', href: `#${path}` }, icon(sign), h('span', {}, h('strong', {}, name), h('small', {}, 'The same in every server')), icon('next')))),
     h('div', { className: 'tools', 'data-in': '' }, h('span', { className: 'search-box' }, icon('search'), input), kinds, sort), list);
 }
 
@@ -233,7 +234,8 @@ export function problemPage(kind, { error, home = '#servers' } = {}) {
   const box = h('div', { className: 'login-box' });
   // Too many requests, or a page that is gone: the bot does answer then.
   const isSaid = kind === 'error' && error?.status === 429;
-  box.append(h('span', { className: 'bite-face' }, face(mood)), title(isSaid ? 'One moment' : name), h('p', { className: 'soft' }, isSaid ? error.message : text), ...(kind === 'error' ? [h('code', { className: 'error-code' }, codeOf(error))] : []), h('div', { className: 'actions' }, buttons(box, error, home)));
+  const says = isSaid ? 'One moment' : name;
+  box.append(h('span', { className: 'bite-face' }, face(mood)), title(says), h('p', { className: 'soft' }, isSaid ? error.message : text), ...(kind === 'error' ? [h('code', { className: 'error-code' }, codeOf(error))] : []), h('div', { className: 'actions' }, buttons(box, error, home)));
   requestAnimationFrame(() => skin(box, (w, tall) => bitten(w, tall, { r: 38, corner: 'left', radius: 10 })));
-  return page(name, 'login problem', h('header', { className: 'landing-top' }, wordmark('#')), box);
+  return page(says, 'login problem', h('header', { className: 'landing-top' }, wordmark('#')), box);
 }

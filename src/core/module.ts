@@ -10,6 +10,7 @@ import type {
   MessageCreateOptions,
   ModalSubmitInteraction,
   PermissionsString,
+  User,
   RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from 'discord.js';
 import type { Placeholders } from './placeholders.ts';
@@ -204,11 +205,33 @@ export interface Module<S extends Fields> {
     /** Whom the example is about, for modules that know more about a member than the name: someone with a long name, or someone new. */
     as?: 'long' | 'new',
   ): Promise<{ label: string; channel: string | null; message: MessageCreateOptions; reactions?: string[] }[]>;
+  /** What people set for themselves, in their profile. Reached with store.get(personOf(userId), page). */
+  personal?: Personal<any>;
   /** Runs every few seconds, for work that has to survive a restart. */
   tick?(client: Client<true>, store: Store): Promise<unknown>;
 }
 
 export type AnyModule = Module<any>;
+
+/**
+ * A page of everyone's profile on the website, for something they set for themselves. It is the same in every server, and anyone who
+ * logs in can open it.
+ */
+export interface Personal<S extends Fields> {
+  /** The module's. */
+  id: string;
+  name: string;
+  description: string;
+  look?: Look;
+  /** Only types that work without a server: text, number, toggle, color, choice and image. */
+  settings: S;
+  /** Brings what someone saved before up to date. */
+  upgrade?(saved: Settings): Settings;
+  /** What it looks like, as shown next to the settings. */
+  preview(context: Context<S>, user: User): Promise<{ label: string; message: MessageCreateOptions }[]>;
+}
+
+export const definePersonal = <const S extends Fields>(page: Personal<S>): Personal<S> => page;
 
 /** Gives each module's code typed settings. */
 export const defineModule = <const S extends Fields>(module: Module<S>): AnyModule => module;

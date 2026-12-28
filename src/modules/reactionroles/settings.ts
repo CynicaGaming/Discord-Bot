@@ -7,8 +7,8 @@ import type { Settings } from '../../core/store.ts';
 
 const option = {
   // On a message it's a reaction. On a button or in a menu, Discord calls it an emoji.
-  emoji: { type: 'emoji', label: 'Reaction', default: '', relabel: { parent: 'style', is: ['buttons', 'menu'], label: 'Emoji' } },
-  roles: { type: 'roles', give: true, label: 'Roles' },
+  emoji: { type: 'emoji', label: 'Reaction', help: 'What members click to get the role.', default: '', relabel: { parent: 'style', is: ['buttons', 'menu'], label: 'Emoji' } },
+  roles: { type: 'roles', give: true, label: 'Roles', help: 'What they get. You can pick several.' },
   label: { type: 'text', label: 'Display Name', help: "What members see. Leave empty to use the role's name.", default: '', maxLength: 80, optional: true },
   description: {
     type: 'text',
@@ -22,6 +22,7 @@ const option = {
   color: {
     type: 'choice',
     label: 'Button Color',
+    help: 'How the button looks in Discord.',
     default: '2',
     options: [
       { value: '1', label: 'Blue' },
@@ -41,6 +42,7 @@ const post = {
   source: {
     type: 'choice',
     label: 'Message Type',
+    help: 'A new message by the bot, or one that is already there.',
     default: 'embed',
     options: [
       { value: 'embed', label: 'Embed' },
@@ -56,10 +58,10 @@ const post = {
     maxLength: 200,
     showIf: { field: 'source', is: ['existing'] },
   },
-  channel: { type: 'channel', label: 'Channel', showIf: NEW },
-  title: { type: 'text', label: 'Title', default: 'Pick Your Roles', maxLength: 200, optional: true, showIf: { field: 'source', is: ['embed'] } },
-  message: { type: 'text', label: 'Message', default: 'Choose the roles you want.', maxLength: 1500, multiline: true, optional: true, showIf: NEW },
-  embedColor: { type: 'color', label: 'Color', default: '#f2b84b', showIf: { field: 'source', is: ['embed'] } },
+  channel: { type: 'channel', label: 'Channel', help: 'Where the message is posted.', showIf: NEW },
+  title: { type: 'text', label: 'Title', help: 'The bold line at the top.', default: 'Pick Your Roles', maxLength: 200, optional: true, showIf: { field: 'source', is: ['embed'] } },
+  message: { type: 'text', label: 'Message', help: 'What members read above the choices.', default: 'Choose the roles you want.', maxLength: 1500, multiline: true, optional: true, showIf: NEW },
+  embedColor: { type: 'color', label: 'Color', help: 'The line along the left side of the message.', default: '#f2b84b', showIf: { field: 'source', is: ['embed'] } },
   list: { type: 'toggle', label: 'List Roles', help: 'Adds a line for each choice under your message, with its role and description.', default: true, showIf: NEW },
 
   style: {
@@ -75,7 +77,7 @@ const post = {
     ],
     showIf: NEW,
   },
-  options: { type: 'list', item: 'Role', titleKey: 'roles', label: 'Choices', max: 25, fields: option },
+  options: { type: 'list', item: 'Role', titleKey: 'roles', label: 'Choices', help: 'What members can pick, in this order.', max: 25, fields: option },
   multiple: { type: 'toggle', label: 'Allow Multiple Roles', help: 'When this is off, picking another choice takes away the one before it.', default: true },
   removable: { type: 'toggle', label: 'Members Can Remove Them', help: 'Turn this off for something like accepting your rules, where a role should stay.', default: true },
   reset: {
@@ -91,7 +93,7 @@ const post = {
 export const settings = {
   allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Only members with one of these can pick roles. Leave empty for everyone.', tab: 'General', section: 'Permissions' },
   ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: "Members with any of these can't pick roles, even if they also have an allowed role." },
-  posts: { type: 'list', item: 'Message', titleKey: 'name', label: 'Messages', tab: 'Messages', section: 'Messages', max: 50, fields: post },
+  posts: { type: 'list', item: 'Message', titleKey: 'name', label: 'Messages', help: 'Each one is a message where members pick roles.', tab: 'Messages', section: 'Messages', max: 50, fields: post },
 } as const satisfies Fields;
 
 export type RoleSettings = Values<typeof settings>;

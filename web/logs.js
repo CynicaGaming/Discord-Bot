@@ -1,6 +1,6 @@
 // The log: search and filters that say what they are set to, and a table everyone can arrange for themselves.
 import { ask, link, moduleOf, nameOf, server, settingsPage } from './data.js';
-import { clamp, h, mine, words } from './dom.js';
+import { clamp, h, mine, own, rectOf, view, words } from './dom.js';
 import { icon } from './icons.js';
 import { enter, exit, stagger } from './motion.js';
 import { page, title } from './pages.js';
@@ -92,7 +92,7 @@ export function logsPage() {
     }, onpointerdown: (e) => {
       const [x, from] = [e.clientX, widthOf(id)];
       edge.setPointerCapture(e.pointerId);
-      edge.onpointermove = (move) => to(from + (move.clientX - x) * side);
+      edge.onpointermove = (move) => to(from + own(move.clientX - x) * side);
       edge.onlostpointercapture = () => ((edge.onpointermove = null), keepSet());
     } });
     return edge;
@@ -278,8 +278,9 @@ export function logsPage() {
     hints.replaceChildren(...offered.map((o, i) => h('div', { className: 'option', role: 'option', onpointerdown: (e) => (e.preventDefault(), take(o)), onpointermove: () => lit !== i && light(i) }, o.mark(), h('span', { className: 'option-text' }, h('span', { className: 'option-label' }, o.label)), h('small', {}, `Only this ${o.kind.toLowerCase()}`))));
     const isNew = !hints.matches(':popover-open');
     if (isNew) hints.showPopover();
-    const at = input.getBoundingClientRect();
-    Object.assign(hints.style, { left: `${at.left}px`, top: `${at.bottom + 8}px`, width: `${Math.max(at.width, 280)}px` });
+    const at = rectOf(input);
+    const width = Math.max(at.width, 280);
+    Object.assign(hints.style, { left: `${Math.max(8, Math.min(at.left, view.width - width - 8))}px`, top: `${at.bottom + 8}px`, width: `${width}px`, maxHeight: `${Math.max(100, view.height - at.bottom - 20)}px` });
     if (isNew) enter(hints, { y: -8, kind: 'soft' });
   }
   const input = h('input', { type: 'search', placeholder: innerWidth < 1100 ? 'Member, module or level' : 'Search, or type a member, module or level', 'aria-label': 'Search Logs', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'log-hints', autocomplete: 'off', oninput: () => (offer(), clearTimeout(timer), (timer = setTimeout(() => ((query.search = input.value.trim()), start(), askPeople(query.search)), 250))), onblur: () => setTimeout(hideHints, 120), onkeydown: (e) => {

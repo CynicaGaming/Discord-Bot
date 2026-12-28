@@ -11,9 +11,9 @@ const punishments = [
 
 export const settings = {
   name: { type: 'text', half: true, label: 'Channel Name', help: 'The bot makes this channel, where everyone can post.', default: 'do-not-post', maxLength: 100, tab: 'General', section: 'General' },
-  category: { type: 'channel', category: true, optional: true, half: true, label: 'Category' },
-  onPost: { type: 'choice', half: true, label: 'When Someone Posts', section: 'Punishment', default: 'kick', options: punishments },
-  onReact: { type: 'choice', half: true, label: 'When Someone Reacts', default: 'warn', options: punishments },
+  category: { type: 'channel', category: true, optional: true, half: true, label: 'Category', help: 'Where the channel goes in your list.' },
+  onPost: { type: 'choice', half: true, label: 'When Someone Posts', help: 'What happens to anyone who writes in the channel.', section: 'Punishment', default: 'kick', options: punishments },
+  onReact: { type: 'choice', half: true, label: 'When Someone Reacts', help: 'What happens to anyone who clicks a reaction there.', default: 'warn', options: punishments },
   purge: {
     type: 'choice',
     label: 'Delete Their Recent Messages',
@@ -42,10 +42,11 @@ export const settings = {
 
   reaction: { type: 'emoji', label: 'Reaction', help: 'The bot adds it to the message, as something for spam bots to click.', default: '🍯', showIf: { field: 'onReact', is: ['warn', 'kick', 'ban'] } },
 
-  dm: { type: 'toggle', header: true, label: 'Private Message', tab: 'Private Message', section: 'Private Message', default: true },
+  dm: { type: 'toggle', header: true, label: 'Private Message', help: 'Tells them why, so someone whose account was stolen knows.', tab: 'Private Message', section: 'Private Message', default: true },
   dmMessage: {
     type: 'text',
     label: 'Message',
+    help: "Many members don't accept private messages, and won't get it.",
     default: "You were {action} in {server} because of a post or reaction in #{channel}, a channel that catches spam bots. If that wasn't you, someone else is using your account: change your password and turn on two-factor authentication.",
     maxLength: 1500,
     multiline: true,

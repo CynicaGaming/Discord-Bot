@@ -1,9 +1,9 @@
 // The frame around every page, and the way from one to the next.
 import { drive } from './backdrop.js';
-import { api, brand, byId, features, forgetMe, iconOf, isAdmin, link, loadBrand, loadMe, me, nameOf, openServer, server } from './data.js';
+import { api, brand, byId, features, forgetMe, iconOf, isAdmin, isProfile, link, loadBrand, loadMe, me, nameOf, openServer, pictureOf, server } from './data.js';
 import { h, isPhone, mine, onDevice } from './dom.js';
 import { entryTitle } from './form.js';
-import { face, icon } from './icons.js';
+import { face, icon, MODULE_ICONS } from './icons.js';
 import { logsPage } from './logs.js';
 import { enter, exit, glide, isQuiet, springs, stagger } from './motion.js';
 import { flick, libraryPage, modulePage, modulesPage, overviewPage } from './pages.js';
@@ -17,7 +17,7 @@ import { ask, avatar, chip, closeAll, closeNotes, colorOf, contextMenu, openMenu
 const app = document.getElementById('app');
 /** [part of the address, name, icon]. The last two are for administrators only. */
 const SECTIONS = [['', 'Overview', 'overview'], ['modules', 'Modules', 'modules'], ['logs', 'Logs', 'logs'], ['dashboard', 'Settings', 'settings']];
-const sections = () => SECTIONS.slice(0, isAdmin() ? 4 : 2);
+const sections = () => (isProfile() ? [] : SECTIONS.slice(0, isAdmin() ? 4 : 2));
 let lastModule = null;
 const copyLink = (hash) => navigator.clipboard.writeText(`${location.href.split('#')[0]}${hash}`).then(() => say('Link Copied'));
 
@@ -41,7 +41,7 @@ scroller.addEventListener('pointerleave', () => hover(null));
 /** Everything there is to do with a module, for right clicks. */
 export const moduleActions = (m, after) => [
   { label: `Open ${m.name}`, icon: 'next', run: () => (location.hash = link(m.id)) },
-  { label: m.enabled ? 'Turn Off' : 'Add And Turn On', icon: m.enabled ? 'power' : 'plus', run: () => flick(m, !m.enabled, after) },
+  !isProfile() && { label: m.enabled ? 'Turn Off' : 'Add And Turn On', icon: m.enabled ? 'power' : 'plus', run: () => flick(m, !m.enabled, after) },
   isAdmin() && { label: 'Show In Logs', icon: 'logs', run: () => (mine.set('logs-once', { modules: [m.id] }), (location.hash = link('logs'))) },
   { label: 'Copy Link', icon: 'link', run: () => copyLink(link(m.id)) },
   isDirty(m) && { label: 'Drop Unsaved Changes', icon: 'refresh', bad: true, run: () => (forget(m), drawNav(), refresh(), say('Changes Reset')) },
@@ -116,18 +116,21 @@ setFold(mine.get('folded', innerWidth < 1100), true);
 function dressFrame() {
   const role = me.guilds.find((g) => g.id === server.id)?.role;
   home.href = link();
-  home.setAttribute('aria-label', `${brand.name}, Overview`);
+  home.setAttribute('aria-label', `${brand.name}, ${isProfile() ? 'Your Profile' : 'Overview'}`);
   bot.textContent = brand.name;
-  self.replaceChildren(avatar(server.name, 'square', iconOf(server)), h('span', { className: 'nav-name' }, h('strong', {}, server.name), h('small', {}, [me.user.name, role].filter(Boolean).join(', '))), icon('swap'));
+  self.replaceChildren(isProfile() ? avatar(me.user.name, '', pictureOf(me.user)) : avatar(server.name, 'square', iconOf(server)), h('span', { className: 'nav-name' }, h('strong', {}, server.name), h('small', {}, isProfile() ? 'Your Profile' : [me.user.name, role].filter(Boolean).join(', '))), icon('swap'));
   for (const old of scroller.querySelectorAll(':scope > :not(.thumb)')) old.remove();
   scroller.append(
     ...sections().filter(([path]) => path !== 'modules').map(([path, name, sign]) => item(path, icon(sign), name)),
+    ...(isProfile() ? [item('', icon('swap'), 'Your Servers', { href: '#servers', 'data-path': 'servers' })] : []),
     h('button', { type: 'button', className: 'nav-item find', 'aria-haspopup': 'dialog', 'data-tip': 'Search', 'data-key': 'Ctrl K', onclick: search }, icon('search'), h('span', { className: 'nav-name' }, 'Search'), h('kbd', {}, 'Ctrl K')),
-    h('div', { className: 'nav-heading' }, h('h2', {}, 'Modules'), h('a', { href: link('library'), className: 'icon-button plus', 'data-path': 'library', 'aria-label': 'Add Modules', 'data-tip': 'Add Modules' }, icon('plus'))),
+    h('div', { className: 'nav-heading' }, h('h2', {}, isProfile() ? 'Your Profile' : 'Modules'), !isProfile() && h('a', { href: link('library'), className: 'icon-button plus', 'data-path': 'library', 'aria-label': 'Add Modules', 'data-tip': 'Add Modules' }, icon('plus'))),
     h('p', { className: 'nav-none nav-name', hidden: true }, 'None yet. Press + to add one.'));
-  spots = sections().map(([path, name, sign]) => h('a', { href: link(path), 'data-section': path }, icon(sign), h('span', {}, name)));
+  // The profile has its own pages there, and the way back to the servers.
+  const places = isProfile() ? [...features.map((m) => [link(m.id), m.name, m.sign, m.id]), ['#servers', 'Servers', 'swap', 'servers']] : sections().map(([path, name, sign]) => [link(path), name, sign, path]);
+  spots = places.map(([href, name, sign, path]) => h('a', { href, 'data-section': path }, icon(sign), h('span', {}, name)));
   const find = h('button', { type: 'button', 'aria-haspopup': 'dialog', onclick: search }, icon('search'), h('span', {}, 'Search'));
-  bar.replaceChildren(...[...bar.children].filter((e) => e === ball || e.matches('.skin, .skin-edge') || e.namespaceURI !== ball.namespaceURI), ...spots.toSpliced(2, 0, find));
+  bar.replaceChildren(...[...bar.children].filter((e) => e === ball || e.matches('.skin, .skin-edge') || e.namespaceURI !== ball.namespaceURI), ...spots.toSpliced(isProfile() ? -1 : 2, 0, find));
   bar.style.gridTemplateColumns = `repeat(${spots.length + 1}, 1fr)`;
 }
 
@@ -161,8 +164,10 @@ export function drawNav() {
 
 const lookOption = () => !isOwn() && { label: isLightNow() ? 'Dark Look' : 'Light Look', icon: isLightNow() ? 'moon' : 'sun', run: switchLook };
 const motionOption = () => ({ label: isQuiet() ? 'Turn On Animations' : 'Turn Off Animations', icon: isQuiet() ? 'play' : 'pause', run: () => switchMotion() });
+/** What everyone sets for themselves: [name, icon, part of the address]. */
+export const ownPages = () => me.pages.map(({ id, name }) => [`Your ${name}`, MODULE_ICONS[`me-${id}`] ? `me-${id}` : 'user', `me/${id}`]);
 export function account(anchor) {
-  openMenu({ anchor, title: server.name, search: false, options: [{ run: () => (location.hash = 'servers'), label: 'All Servers', icon: 'swap' }, lookOption(), motionOption(), { run: leave, label: 'Log Out', icon: 'leave' }].filter(Boolean).map(({ run, ...o }) => ({ ...o, value: run })), onpick: (run) => run() });
+  openMenu({ anchor, title: server.name, search: false, options: [{ run: () => (location.hash = 'servers'), label: 'All Servers', icon: 'swap' }, ...ownPages().map(([label, sign, path]) => ({ run: () => (location.hash = path), label, icon: sign })), lookOption(), motionOption(), { run: leave, label: 'Log Out', icon: 'leave' }].filter(Boolean).map(({ run, ...o }) => ({ ...o, value: run })), onpick: (run) => run() });
 }
 export function leave() {
   const open = unsaved();
@@ -203,9 +208,10 @@ function search() {
     '!out': leave, '!servers': () => (location.hash = 'servers'),
   };
   const all = [
-    ...sections().map(([value, label, sign]) => ({ value, label, icon: sign, group: 'Go To' })), { value: 'library', label: 'Module Library', detail: 'Add modules', icon: 'plus', group: 'Go To' },
-    ...[...features].sort((a, b) => b.enabled - a.enabled).map((m) => ({ value: m.id, label: m.name, detail: m.enabled ? m.description : 'Not added', group: 'Modules', mark: () => chip(m, 'mini') })),
-    ...features.map((m) => ({ value: `!${m.id}`, label: m.enabled ? `Turn Off ${m.name}` : `Add ${m.name}`, detail: 'Action', group: 'Actions', quiet: true, icon: m.enabled ? 'power' : 'plus' })),
+    ...sections().map(([value, label, sign]) => ({ value, label, icon: sign, group: 'Go To' })), ...(isProfile() ? [] : [{ value: 'library', label: 'Module Library', detail: 'Add modules', icon: 'plus', group: 'Go To' }]),
+    ...[...features].sort((a, b) => b.enabled - a.enabled).map((m) => ({ value: m.id, label: m.name, detail: m.enabled ? m.description : 'Not added', group: isProfile() ? 'Your Profile' : 'Modules', mark: () => chip(m, 'mini') })),
+    ...(isProfile() ? [] : features).map((m) => ({ value: `!${m.id}`, label: m.enabled ? `Turn Off ${m.name}` : `Add ${m.name}`, detail: 'Action', group: 'Actions', quiet: true, icon: m.enabled ? 'power' : 'plus' })),
+    ...(isProfile() ? [] : ownPages()).map(([label, sign, path]) => ({ value: `@${path}`, label, detail: 'Your profile', group: 'Go To', icon: sign })),
     { value: '!look', label: 'Switch Between Light And Dark', detail: 'Action', group: 'Actions', icon: 'moon' },
     { value: '!servers', label: 'All Servers', group: 'Servers', icon: 'swap' },
     ...me.guilds.filter((g) => g.hasBot && g.id !== server.id).map((g) => ({ value: `@${g.id}`, label: g.name, detail: 'Server', group: 'Servers', quiet: true, mark: () => avatar(g.name, 'square tiny', iconOf(g)) })),
@@ -254,10 +260,10 @@ app.addEventListener('contextmenu', (e) => {
 
 // ---------- Ways ----------
 
-/** #<server>/<page>/<list>/<position>…, or a page that has no server: nothing, login or servers. */
+/** #<server>/<page>/<list>/<position>…, or a page that has no server: nothing, login or servers. The profile is the server "me". */
 function parse(hash = location.hash) {
   const [first = '', page = '', ...rest] = hash.slice(1).split('/').filter(Boolean).map((part) => { try { return decodeURIComponent(part); } catch { return part; } });
-  if (!/^\d{5,}$/.test(first)) return { hash, outside: first, depth: { '': 0, login: 0.5 }[first] ?? 1 };
+  if (!/^(\d{5,}|me)$/.test(first)) return { hash, outside: first, depth: { '': 0, login: 0.5 }[first] ?? 1 };
   return { hash, serverId: first, page, rest, section: ['', 'logs', 'dashboard'].includes(page) ? page : 'modules', depth: 2 + (page ? 1 : 0) + rest.length + (page === 'modules' || page === 'library' ? -0.5 : 0) };
 }
 const scrolls = new Map();
@@ -288,14 +294,14 @@ async function route({ isStill = false, isFresh = false } = {}) {
   let make;
   try {
     const isKnown = !!me;
-    if (to.outside !== 'login' && (!me || (to.serverId && !me.guilds.some((g) => g.id === to.serverId)))) await loadMe();
+    if (to.outside !== 'login' && (!me || (to.serverId && to.serverId !== 'me' && !me.guilds.some((g) => g.id === to.serverId)))) await loadMe();
     if (id !== run) return;
     if (to.serverId) {
       if (server?.id !== to.serverId || isFresh) {
         await openServer(to.serverId);
         if (id !== run) return;
         refreshDrafts();
-        mine.set('last-server', server.id);
+        if (!isProfile()) mine.set('last-server', server.id);
         dressFrame();
       }
       make = () => insidePage(to);
@@ -313,8 +319,10 @@ async function route({ isStill = false, isFresh = false } = {}) {
     clearTimeout(slow);
     if (id === run) waiting.hidden = true;
   }
+  // The profile opens on its first page.
+  if (isProfile() && to.serverId && !to.page && features.length) return history.replaceState(null, '', link(features[0].id)), route();
   // A page of a module that is gone, or phones only.
-  if (server && to.page === 'modules' && !isPhone()) return history.replaceState(null, '', link(byId(lastModule)?.enabled ? lastModule : 'library')), route();
+  if (server && !isProfile() && to.page === 'modules' && !isPhone()) return history.replaceState(null, '', link(byId(lastModule)?.enabled ? lastModule : 'library')), route();
   show(to, make, isStill);
 }
 export const retry = () => route({ isFresh: true });
@@ -322,6 +330,7 @@ export const retry = () => route({ isFresh: true });
 export const refresh = (isFresh = false) => route({ isStill: true, isFresh });
 
 function insidePage({ page, rest }) {
+  if (isProfile()) return byId(page) ? modulePage(byId(page), rest, link(page)) : problemPage('missing');
   if (!page) return overviewPage();
   if (page === 'modules') return modulesPage();
   if (page === 'library') return libraryPage(rest[0]);
@@ -343,7 +352,7 @@ function show(to, make, isStill) {
   const from = here;
   here = to;
   const module = to.serverId && server ? byId(to.page) : null;
-  if (module && !module.alwaysOn) lastModule = module.id;
+  if (module && !module.alwaysOn && !isProfile()) lastModule = module.id;
   applyTheme(server?.theme ?? null, module && colorOf(module.look));
 
   const page = make();
@@ -361,7 +370,7 @@ function show(to, make, isStill) {
     const open = scroller.querySelector(`[data-path="${CSS.escape(to.page)}"]:not([inert])`);
     open?.setAttribute('aria-current', 'page');
     current = open?.matches('.nav-item') ? open : null;
-    spots.find((a) => a.dataset.section === to.section)?.setAttribute('aria-current', 'page');
+    spots.find((a) => a.dataset.section === (isProfile() ? to.page : to.section))?.setAttribute('aria-current', 'page');
     hover(null);
     if (current?.offsetHeight) {
       const at = current.offsetTop;

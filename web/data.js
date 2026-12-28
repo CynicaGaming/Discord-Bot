@@ -2,7 +2,7 @@
 
 /** The bot's name and its modules. There before anything is drawn. */
 export let brand;
-/** Who is logged in and which servers they can open: { user, guilds }. */
+/** Who is logged in, which servers they can open, and the pages of their profile: { user, guilds, pages }. */
 export let me = null;
 /** The open server, with its modules, roles and channels. */
 export let server = null;
@@ -31,11 +31,15 @@ export const forgetMe = () => (me = server = null);
 export async function openServer(id) {
   const found = id && (await api(`servers/${id}`));
   server = found || null;
+  // A page of the profile has the id of a module, but an icon of its own.
+  if (isProfile()) for (const m of server.modules) m.sign = `me-${m.id}`;
   features = server?.modules.filter((m) => !m.alwaysOn) ?? [];
   settingsPage = server?.modules.find((m) => m.alwaysOn);
   return server;
 }
 
+/** Whether someone's own profile is open. The bot calls it the server "me", with a module for each page. */
+export const isProfile = () => server?.id === 'me';
 /** Only administrators may read the logs and change who has access. */
 export const isAdmin = () => !!settingsPage;
 export const byId = (id) => server?.modules.find((m) => m.id === id);

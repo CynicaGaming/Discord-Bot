@@ -7,7 +7,7 @@ import { giveToExisting } from './existing.ts';
 import { pending, tables } from './pending.ts';
 
 const settings = {
-  roles: { type: 'roles', give: true, label: 'Roles', tab: 'Members', section: 'Members' },
+  roles: { type: 'roles', give: true, label: 'Roles', help: 'Given to every person as they join.', tab: 'Members', section: 'Members' },
   giveMembers: {
     type: 'button',
     label: 'Members Who Are Already Here',
@@ -15,10 +15,11 @@ const settings = {
     button: 'Give To Existing Members',
     confirm: 'Give these roles to every member who is missing them? In a big server this takes a while, and there is no button to undo it.',
   },
-  botRoles: { type: 'roles', give: true, label: 'Roles', tab: 'Bots', section: 'Bots' },
+  botRoles: { type: 'roles', give: true, label: 'Roles', help: 'Given to every bot as it is added.', tab: 'Bots', section: 'Bots' },
   giveBots: {
     type: 'button',
     label: 'Bots That Are Already Here',
+    help: 'Gives the same roles to bots that were added earlier.',
     button: 'Give To Existing Bots',
     confirm: 'Give these roles to every bot that is missing them?',
   },

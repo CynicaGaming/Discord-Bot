@@ -12,7 +12,7 @@ export default defineModule({
     sample: { content: 'You rolled **5** (1 to 6).' },
   },
   settings: {
-    sides: { type: 'number', label: 'Default Sides', default: 6, min: 2, max: 1000 },
+    sides: { type: 'number', label: 'Default Sides', help: 'For a roll where nobody says how many sides the dice have.', default: 6, min: 2, max: 1000 },
   },
   commands: [
     {

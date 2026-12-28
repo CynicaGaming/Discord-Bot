@@ -65,7 +65,7 @@ test('each command does its job, tells the member and is put on record', async (
   await t.use(ADMIN, 'ban', { member: MEMBER, length: '7d', delete: '3600', reason: 'Again' });
   assert.deepEqual(t.did, [['timeout', 2 * HOUR, 'user101: No reason given'], ['kick', 'user101: No reason given'], ['ban', MEMBER, 3600]]);
   assert.deepEqual(t.all().map((c) => [c.number, c.kind, c.by_id, c.reason, c.length]), [[4, 'ban', ADMIN, 'Again', 168 * HOUR], [3, 'kick', ADMIN, '', null], [2, 'timeout', ADMIN, '', 2 * HOUR], [1, 'warn', ADMIN, 'Spam', null]]);
-  assert.partialDeepStrictEqual(readLog(t.store, '1', {}).entries[0], { title: 'Banned', level: 2, action: 'Case 4\nFor 7 days\nBy @user101\nReason: Again', userId: MEMBER });
+  assert.partialDeepStrictEqual(readLog(t.store, '1', {}).entries[0], { title: 'User Banned', level: 2, action: 'Case 4\nFor 7 days\nBy @user101\nReason: Again', userId: MEMBER });
   const { description } = await t.use(ADMIN, 'history', { member: MEMBER });
   assert.match(description, /^1 ban, 1 kick, 1 time out, 1 warning\n\n\*\*4\. Banned\*\* for 7 days, <t:\d+:R> by <@101>\nAgain/);
 });

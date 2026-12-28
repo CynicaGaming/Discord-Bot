@@ -18,20 +18,31 @@ import {
   type MessageCreateOptions,
 } from 'discord.js';
 import { brand } from '../brand.ts';
+import { isAllowedUrl } from './address.ts';
 import { isTaken, syncCommands } from './commands.ts';
 import { dashboard, hasAccess, isAdmin, isShared, theme } from './dashboard.ts';
 import { deliver } from './deliver.ts';
 import { FormError, readSettings, spaced } from './form.ts';
+import { redraw } from './image.ts';
 import { countLog, findInLog, lastChange, log, logFailure, readLog } from './log.ts';
-import type { AnyModule, Field, Fields } from './module.ts';
+import type { AnyModule, Field, Fields, Personal } from './module.ts';
 import { modules } from './modules.ts';
 import { outranks, roleProblem } from './roles.ts';
-import type { Store } from './store.ts';
+import { personOf, type Store } from './store.ts';
 
 const SESSION_MS = 7 * 24 * 60 * 60_000;
 const MAX_BODY = 4 * 1024 * 1024;
 /** Requests a session may make per minute, so nobody can keep the host busy drawing cards. */
 const MAX_PER_MINUTE = 120;
+/** Logins per minute, by everyone together. Discord shuts out an address that keeps sending it bad requests, and the bot shares that address. */
+const MAX_LOGINS = 60;
+
+/** Counts a request. False once there were too many in this minute. */
+function isWithin(most: number, counter: { minute: number; requests: number }) {
+  const minute = Math.floor(Date.now() / 60_000);
+  if (counter.minute !== minute) Object.assign(counter, { minute, requests: 0 });
+  return ++counter.requests <= most;
+}
 
 interface Session {
   user: { id: string; name: string; avatar: string | null };
@@ -85,11 +96,6 @@ export interface WebOptions {
   clientSecret: string;
 }
 
-/** HTTPS anywhere, or plain HTTP on an address the internet can't reach. No path in either. */
-export const isAllowedUrl = (url: string) =>
-  /^https:\/\/[^/?#@]+$/.test(url) ||
-  /^http:\/\/(localhost|127\.0\.0\.1|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})(:\d+)?$/.test(url);
-
 export function createWeb(client: Client<true>, store: Store, { publicUrl, clientSecret }: WebOptions) {
   const secure = publicUrl.startsWith('https://');
   if (!isAllowedUrl(publicUrl)) {
@@ -110,6 +116,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
 
   // shortcut: sessions live in memory, so a restart means one more click on Log In. Store them if that annoys people.
   const sessions = new Map<string, Session>();
+  const logins = { minute: 0, requests: 0 };
 
   function invite(guild?: string) {
     const permissions = new PermissionsBitField(['ViewChannel', 'SendMessages']);
@@ -154,7 +161,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
 
   function login(url: URL, res: ServerResponse) {
     const state = randomBytes(24).toString('base64url');
-    const to = /^\d+$/.exec(url.searchParams.get('to') ?? '')?.[0] ?? '';
+    const to = /^(\d+|me)$/.exec(url.searchParams.get('to') ?? '')?.[0] ?? '';
     const query = new URLSearchParams({
       client_id: client.application.id,
       response_type: 'code',
@@ -172,6 +179,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     const code = url.searchParams.get('code');
     // No match means the login wasn't started in this browser. No code means the user pressed Cancel.
     if (!state || state !== url.searchParams.get('state') || !code) return redirect(res, '/', [clear]);
+    if (!isWithin(MAX_LOGINS, logins)) return redirect(res, '/?login=failed', [clear]);
 
     const signal = AbortSignal.timeout(15_000);
     const tokenResponse = await fetch(`${api}/oauth2/token`, {
@@ -223,9 +231,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     const id = readCookie(req, 'session');
     const session = id && sessions.get(id);
     if (!session || session.expires < Date.now()) throw new HttpError(401, 'Log in to continue.');
-    const minute = Math.floor(Date.now() / 60_000);
-    if (session.minute !== minute) Object.assign(session, { minute, requests: 0 });
-    if (++session.requests > MAX_PER_MINUTE) throw new HttpError(429, 'Too many requests. Wait a minute and try again.');
+    if (!isWithin(MAX_PER_MINUTE, session)) throw new HttpError(429, 'Too many requests. Wait a minute and try again.');
     return { id, session };
   }
 
@@ -272,15 +278,12 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   /** What this person can open. Someone who was let in must not be able to let in others. */
   const pagesFor = (member: GuildMember) => (isAdmin(member) ? [...modules, dashboard] : modules);
 
+  const introduce = ({ id, name, description, look, settings }: AnyModule | Personal<any>) => ({ id, name, description, look: look && { hue: look.hue, icon: look.icon }, fields: settings });
+
   function describeModule(module: AnyModule, { guild }: GuildMember) {
     const missing = guild.members.me!.permissions.missing(module.permissions ?? []);
-    const { id, name, description, look } = module;
     return {
-      id,
-      name,
-      description,
-      look: look && { hue: look.hue, icon: look.icon },
-      fields: module.settings,
+      ...introduce(module),
       alwaysOn: module === dashboard,
       canPreview: !!module.messages,
       canTest: !!module.messages && !module.noTest,
@@ -338,7 +341,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   }
 
   /** Turns a message into something the website can draw. Files become data URLs. */
-  function describeMessage({ label, channel, message, reactions = [] }: { label: string; channel: string | null; message: MessageCreateOptions; reactions?: string[] }) {
+  function describeMessage({ label, channel, message, reactions = [] }: { label: string; channel?: string | null; message: MessageCreateOptions; reactions?: string[] }) {
     const image = (message.files ?? []).find((f) => f instanceof AttachmentBuilder)?.attachment as Buffer | undefined;
     const embed = message.embeds?.[0];
     return {
@@ -377,19 +380,49 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   const STAND_INS = { long: 'Moonlit Wanderer Of The Tides', new: 'zed' };
 
   /** The website crops and converts uploads itself, so anything but a PNG of the exact size was tampered with. */
-  function checkPng(png: Buffer, field: Extract<Field, { type: 'image' }>) {
+  async function saveUpload(req: IncomingMessage, owner: string, field: Extract<Field, { type: 'image' }>) {
+    const png = await readBody(req);
     const signature = '89504e470d0a1a0a0000000d49484452';
-    const ok =
-      png.length > 33 &&
-      png.subarray(0, 16).toString('hex') === signature &&
-      png.readUInt32BE(16) === field.width &&
-      png.readUInt32BE(20) === field.height;
-    if (!ok) throw new HttpError(400, "That image can't be used.");
+    const fits = png.length > 33 && png.subarray(0, 16).toString('hex') === signature && png.readUInt32BE(16) === field.width && png.readUInt32BE(20) === field.height;
+    const picture = fits && (await redraw(png, field.width, field.height).catch(() => null));
+    if (!picture) throw new HttpError(400, "That image can't be used.");
+    return { value: store.saveImage(owner, picture) };
+  }
+
+  /** What everyone's profile has: a page for each module that lets people set something for themselves. */
+  const profile: Personal<any>[] = modules.flatMap((module) => module.personal ?? []);
+
+  /** Someone's profile. To the website it looks like one more server, called "me", with a module for each page. */
+  async function handlePersonal([pageId, action, key]: string[], req: IncomingMessage, session: Session) {
+    const { user } = session;
+    const owner = personOf(user.id);
+    const describe = (page: Personal<any>) => ({ ...introduce(page), canPreview: true, enabled: true, settings: store.get(owner, page).settings });
+    if (req.method === 'GET' && !pageId) return { id: 'me', name: user.name, channels: [], voiceChannels: [], categories: [], emojis: [], roles: [], theme: null, modules: profile.map(describe) };
+    const page = profile.find(({ id }) => id === pageId);
+    if (!page) throw new HttpError(404, 'Not found.');
+    const check = (input: unknown) =>
+      // There is no server here. The types of settings that a personal page can have don't ask for more than whose images to look in.
+      readSettings(page as unknown as AnyModule, input, { member: { guild: { id: owner } } as GuildMember, before: store.get(owner, page), store, enabled: false, isTaken });
+
+    if (req.method === 'PUT' && !action) {
+      const body = await readJson(req);
+      store.save(owner, page, { enabled: true, settings: check(body.settings) });
+      store.dropImages(owner);
+      console.log(`${user.name} (${user.id}) saved their own ${page.name}`);
+      return describe(page);
+    }
+    if (req.method === 'POST' && action === 'preview') {
+      const settings = check((await readJson(req)).settings);
+      return (await page.preview({ settings, store }, await client.users.fetch(user.id))).map(describeMessage);
+    }
+    const field = page.settings[key] as Field | undefined;
+    if (req.method === 'POST' && action === 'images' && field?.type === 'image') return saveUpload(req, owner, field);
+    throw new HttpError(404, 'Not found.');
   }
 
   async function handleApi(url: URL, req: IncomingMessage, res: ServerResponse) {
     // With SameSite cookies, a second lock against other websites sending requests as the user.
-    if (req.method !== 'GET' && req.headers.origin !== publicUrl) throw new HttpError(403, 'Wrong origin.');
+    if (req.method !== 'GET' && req.headers.origin !== publicUrl) throw new HttpError(403, `This page is open at an old address. Go to ${publicUrl} instead.`);
     const [, , root, guildId, what, moduleId, action, key] = url.pathname.split('/');
     const route = `${req.method} ${root}`;
     if (route === 'GET brand') {
@@ -410,9 +443,11 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
           return [{ id, name, icon, hasBot, invite: invite(id), members, role: owner ? 'Owner' : 'Administrator', ...(member && (await sumUp(member))) }];
         }),
       );
-      return json(res, 200, { user: session.user, guilds: guilds.flat() });
+      return json(res, 200, { user: session.user, guilds: guilds.flat(), pages: profile.map(({ id, name }) => ({ id, name })) });
     }
     if (root !== 'servers' || !guildId) throw new HttpError(404, 'Not found.');
+
+    if (guildId === 'me') return json(res, 200, await handlePersonal([moduleId, action, key], req, session));
 
     const member = await requireAccess(guildId, session.user.id);
     if (req.method === 'GET' && what === 'members') return json(res, 200, await findMembers(member.guild, url.searchParams));
@@ -497,11 +532,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       return json(res, 200, { done: await module.actions![key]({ settings: before.settings, store }, member) });
     }
     const field = key ? (module.settings[key] as Field | undefined) : undefined;
-    if (req.method === 'POST' && action === 'images' && field?.type === 'image') {
-      const png = await readBody(req);
-      checkPng(png, field);
-      return json(res, 200, { value: store.saveImage(guildId, png) });
-    }
+    if (req.method === 'POST' && action === 'images' && field?.type === 'image') return json(res, 200, await saveUpload(req, guildId, field));
     throw new HttpError(404, 'Not found.');
   }
 
@@ -520,7 +551,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const found = Object.hasOwn(files, url.pathname) && files[url.pathname];
       if (!found) throw new HttpError(404, 'Not found.');
       // no-cache: browsers and Cloudflare check for a new version after every update.
-      const about = { ...headers, 'Cache-Control': found.type === 'font/woff2' ? 'max-age=604800' : 'no-cache', ETag: found.tag, Vary: 'Accept-Encoding' };
+      const about = { ...headers, 'Cache-Control': found.type === 'font/woff2' ? 'max-age=604800' : 'no-cache', ETag: found.tag, Vary: 'Accept-Encoding', ...(secure && { 'Strict-Transport-Security': 'max-age=31536000' }) };
       if (req.headers['if-none-match']?.replace(/^W\//, '') === found.tag) return res.writeHead(304, about).end();
       const packed = /\bgzip\b/.test(req.headers['accept-encoding']?.toString() ?? '') && found.packed;
       res.writeHead(200, { ...about, 'Content-Type': found.type, ...(packed && { 'Content-Encoding': 'gzip' }) }).end(packed || found.body);

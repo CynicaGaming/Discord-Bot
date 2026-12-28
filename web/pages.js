@@ -1,8 +1,8 @@
 // The pages of one server: the overview, the list of modules, and the settings of a module.
-import { account, dock, drawNav, moduleActions, refresh } from './app.js';
+import { account, dock, drawNav, moduleActions, ownPages, refresh } from './app.js';
 import { drive } from './backdrop.js';
-import { ask, features, groupsOf, iconOf, isAdmin, link, moduleOf, server, settingsPage } from './data.js';
-import { clamp, h, mine, words } from './dom.js';
+import { ask, features, groupsOf, iconOf, isAdmin, isProfile, link, moduleOf, server, settingsPage } from './data.js';
+import { clamp, h, mine, own, pickSize, rectOf, sizePicked, words } from './dom.js';
 import { drawForm, entryTitle } from './form.js';
 import { icon } from './icons.js';
 import { previewPanel } from './message.js';
@@ -15,7 +15,9 @@ import { avatar, chip, colorOf, contextMenu, openSheet, say, segments, tabs, tog
 
 /** What everyone picks for themselves. It counts at once, so it is not part of what Save sends. */
 const justHere = () => h('section', { className: 'group' }, h('div', { className: 'section-head' }, h('h2', {}, 'Only For You')), h('div', { className: 'body' },
-  h('label', { className: 'row inline tappable' }, h('div', { className: 'words' }, h('span', { className: 'label' }, 'Animations'), h('p', { className: 'help' }, 'Off, pages change at once and the background stands still. Saved in this browser.')), toggle({ checked: !isQuiet(), id: 'animations', label: 'Animations', onchange: switchMotion }))));
+  h('label', { className: 'row inline tappable' }, h('div', { className: 'words' }, h('span', { className: 'label' }, 'Animations'), h('p', { className: 'help' }, 'Off, pages change at once and the background stands still. Saved in this browser.')), toggle({ checked: !isQuiet(), id: 'animations', label: 'Animations', onchange: switchMotion })),
+  h('div', { className: 'row' }, h('div', { className: 'words' }, h('span', { className: 'label' }, 'Size'), h('p', { className: 'help' }, 'Of the text and everything around it. Automatic is a bit smaller in a small window. Saved in this browser.')),
+    segments({ label: 'Size', value: String(sizePicked()), options: [['auto', 'Automatic'], ...[0.8, 0.9, 1, 1.1, 1.25].map((n) => [String(n), `${Math.round(n * 100)}%`])].map(([value, label]) => ({ value, label })), onchange: pickSize }))));
 
 export const title = (text) => h('h1', { tabIndex: -1 }, text);
 export const page = (name, className, ...content) => h('div', { className, 'data-title': name }, ...content);
@@ -143,7 +145,7 @@ export function overviewPage() {
   function draw(isFirst) {
     const on = features.filter((m) => m.enabled);
     count.textContent = `${on.length} of ${features.length} modules on`;
-    const before = new Map([...groups.querySelectorAll('.tile')].map((t) => [t.dataset.id, t.getBoundingClientRect()]));
+    const before = new Map([...groups.querySelectorAll('.tile')].map((t) => [t.dataset.id, rectOf(t)]));
     groups.replaceChildren(...groupsOf(features).map(([name, all]) => [name, all.filter((m) => m.enabled)]).map(([name, items]) => h('section', {},
       h('div', { className: 'group-head' }, h('h2', { className: 'group-name' }, name), plus(name)),
       items.length ? h('ul', { className: 'tiles' }, items.map(tile)) : h('a', { className: 'add-tile', href: link(`library/${encodeURIComponent(name)}`) }, icon('plus'), 'Add a module'))));
@@ -280,7 +282,7 @@ export function modulePage(module, path, base) {
       keep(module, sent, updated);
       if (module.alwaysOn) server.theme = themeOf(module.settings);
       drawNav();
-      say(warning ? 'Saved, But' : 'Changes Saved', { detail: warning ?? `${module.alwaysOn ? 'Settings' : module.name}, for everyone in ${server.name}`, bad: !!warning });
+      say(warning ? 'Saved, But' : 'Changes Saved', { detail: warning ?? (isProfile() ? `Your ${module.name}, in every server` : `${module.alwaysOn ? 'Settings' : module.name}, for everyone in ${server.name}`), bad: !!warning });
     } catch (error) {
       if (error.status !== 401) say('Not Saved Yet', { detail: error.message, bad: true });
     }
@@ -335,8 +337,10 @@ export function modulePage(module, path, base) {
     panel.update(tab, focus);
     openSheet({ title: 'Preview', content: panel.element, foot: test && [h('button', { type: 'button', className: 'button plain', onclick: () => test.click() }, icon('send'), 'Send Test')] });
   };
-  const back = crumbs.length > 1 ? crumbs.at(-2) : !module.alwaysOn && { name: 'Modules', href: link('modules') };
-  const power = !isEntry && !module.alwaysOn && toggle({ checked: draft.enabled, label: `Turn On ${module.name}`, onchange: (on) => {
+  const back = crumbs.length > 1 ? crumbs.at(-2) : isProfile() ? { name: 'Your Servers', href: '#servers' } : !module.alwaysOn && { name: 'Modules', href: link('modules') };
+  // What members set for themselves is on a page of their own, which is easy to miss from here.
+  const ownPage = !isEntry && !isProfile() && ownPages().find(([, , path]) => path === `me/${module.id}`);
+  const power = !isEntry && !module.alwaysOn && !isProfile() && toggle({ checked: draft.enabled, label: `Turn On ${module.name}`, onchange: (on) => {
     draft.enabled = on;
     const fresh = chip(module, 'big', on);
     sign.replaceWith(fresh);
@@ -359,7 +363,7 @@ export function modulePage(module, path, base) {
   }, onpointerdown: (e) => {
     const [x, from] = [e.clientX, wide];
     splitter.setPointerCapture(e.pointerId);
-    splitter.onpointermove = (move) => widen((wide = clamp(from + x - move.clientX, PREVIEW.least, PREVIEW.most)));
+    splitter.onpointermove = (move) => widen((wide = clamp(from + own(x - move.clientX), PREVIEW.least, PREVIEW.most)));
     splitter.onlostpointercapture = () => ((splitter.onpointermove = null), mine.set('preview-width', wide));
   } });
   widen(wide);
@@ -368,7 +372,7 @@ export function modulePage(module, path, base) {
   grid.append(...[
     h('div', { className: 'column' },
       back && h('nav', { className: `crumbs${isEntry ? '' : ' only-phone'}`, 'aria-label': 'Way Back' }, isEntry && crumbs.length > 2 && h('ol', {}, crumbs.slice(0, -2).map((c) => h('li', {}, h('a', { href: c.href }, c.name)))), h('a', { className: 'back', href: back.href }, icon('back'), h('span', {}, back.name))),
-      h('header', { className: 'head', 'data-in': '' }, !isEntry && sign, h('div', {}, heading, !isEntry && h('p', { className: 'soft' }, words(module.description))), h('div', { className: 'head-tools' }, module.canPreview && h('button', { type: 'button', className: 'button plain small preview-button', onclick: showPreview }, icon('eye'), 'Preview'), power && h('label', { className: 'power' }, word, power))),
+      h('header', { className: 'head', 'data-in': '' }, !isEntry && sign, h('div', {}, heading, !isEntry && h('p', { className: 'soft' }, words(module.description))), h('div', { className: 'head-tools' }, ownPage && h('a', { className: 'button plain small', href: `#${ownPage[2]}` }, icon(ownPage[1]), h('span', {}, h('span', { className: 'not-phone' }, 'Your '), ownPage[0].replace('Your ', ''))), module.canPreview && h('button', { type: 'button', className: 'button plain small preview-button', onclick: showPreview }, icon('eye'), 'Preview'), power && h('label', { className: 'power' }, word, power))),
       module.missing && !isEntry && h('div', { className: 'alert', 'data-in': '' }, icon('warning'), h('div', {}, h('strong', {}, 'The bot is missing permissions'), h('p', {}, module.missing)), grant('Grant Them')),
       tabBar && h('div', { className: 'tabs-row', 'data-in': '' }, tabBar),
       form,

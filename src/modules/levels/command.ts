@@ -1,6 +1,5 @@
 import {
   ActionRowBuilder,
-  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
@@ -9,12 +8,12 @@ import {
   type Guild,
   type GuildMember,
 } from 'discord.js';
+import { linkTo } from '../../core/address.ts';
 import { FormError } from '../../core/form.ts';
-import { fetchAvatar } from '../../core/image.ts';
 import type { Context } from '../../core/module.ts';
-import { drawRank } from './card.ts';
 import { levelAt, xpFor } from './curve.ts';
 import { levels } from './data.ts';
+import { memberCard } from './personal.ts';
 import type { settings } from './settings.ts';
 
 type Desk = Context<typeof settings>;
@@ -30,19 +29,7 @@ export const leaderboardData = new SlashCommandBuilder().setName('leaderboard').
 export async function rankCard({ settings, store }: Desk, member: GuildMember, xp: number, rank: number) {
   const level = levelAt(settings, xp);
   const from = xpFor(settings, level);
-  const png = await drawRank({
-    style: settings.cardStyle,
-    avatar: await fetchAvatar(member.user),
-    background: store.image(member.guild.id, settings.cardImage) ?? null,
-    backgroundColor: settings.cardColor,
-    accent: settings.cardAccent,
-    name: member.displayName,
-    level,
-    rank,
-    done: xp - from,
-    needed: xpFor(settings, level + 1) - from,
-  });
-  return new AttachmentBuilder(png, { name: 'rank.png', description: `${member.displayName}: level ${level}, rank ${rank}` });
+  return memberCard(store, member, settings.cardImages, { level, rank, done: xp - from, needed: xpFor(settings, level + 1) - from });
 }
 
 export async function showRank(interaction: ChatInputCommandInteraction<'cached'>, desk: Desk) {
@@ -53,7 +40,10 @@ export async function showRank(interaction: ChatInputCommandInteraction<'cached'
   await interaction.deferReply();
   const data = levels(desk.store);
   const xp = data.xp(interaction.guildId, member.id);
-  await interaction.editReply({ files: [await rankCard(desk, member, xp, data.rank(interaction.guildId, xp))] });
+  const files = [await rankCard(desk, member, xp, data.rank(interaction.guildId, xp))];
+  const page = member.id === interaction.user.id && linkTo('me');
+  const customize = page && new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Customize').setURL(page));
+  await interaction.editReply({ files, components: customize ? [customize] : [] });
 }
 
 const PAGE = 10;
@@ -73,7 +63,7 @@ export async function leaderboard({ settings, store }: Desk, guild: Guild, wante
   });
   const embed = new EmbedBuilder()
     .setTitle('Leaderboard')
-    .setColor(Number.parseInt(settings.cardAccent.slice(1), 16))
+    .setColor(0xf2b84b)
     .setDescription(lines.join('\n') || 'Nobody has earned XP yet.');
   if (pages === 1) return { embeds: [embed], components: [] };
   embed.setFooter({ text: `Page ${page + 1} of ${pages}` });

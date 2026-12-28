@@ -33,9 +33,9 @@ export const settings = {
     placeholders: { Server: common('server', 'count') },
   }),
 
-  tellApproved: { type: 'toggle', header: true, label: 'Private Message On Approval', tab: 'Private Messages', section: 'Private Message On Approval', default: true },
+  tellApproved: { type: 'toggle', header: true, label: 'Private Message On Approval', help: 'Tells members the good news.', tab: 'Private Messages', section: 'Private Message On Approval', default: true },
   approvedMessage: { ...told, label: 'Approval Message', default: 'Good news, {user}: your suggestion "{title}" in {server} was approved.', showIf: 'tellApproved' },
-  tellDenied: { type: 'toggle', header: true, label: 'Private Message On Rejection', section: 'Private Message On Rejection', default: true },
+  tellDenied: { type: 'toggle', header: true, label: 'Private Message On Rejection', help: 'Tells members it was turned down.', section: 'Private Message On Rejection', default: true },
   deniedMessage: { ...told, label: 'Rejection Message', default: 'Your suggestion "{title}" in {server} was not approved this time.', showIf: 'tellDenied' },
 } as const satisfies Fields;
 

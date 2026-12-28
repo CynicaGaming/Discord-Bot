@@ -8,7 +8,7 @@ import { contrast, dashboard } from '../src/core/dashboard.ts';
 import type { Fields } from '../src/core/module.ts';
 import { broken, modules } from '../src/core/modules.ts';
 import { withDefaults } from '../src/core/store.ts';
-import { isAllowedUrl } from '../src/core/web.ts';
+import { isAllowedUrl } from '../src/core/address.ts';
 import { defaults, feature, website, openStore } from './fake.ts';
 
 test('every feature loads, and none depends on another', () => {
@@ -46,6 +46,17 @@ test('only current administrators reach a server', async () => {
   const forged = await realFetch(`${base}/callback?code=101&state=made-up`, { redirect: 'manual', headers: { cookie: 'login=other.' } });
   assert.ok(!forged.headers.getSetCookie().some((c) => c.startsWith('session=')), 'a login started elsewhere is refused');
   assert.equal((await realFetch(`${base}/..%2fsrc/index.ts`)).status, 404);
+});
+
+test('strangers cannot make the bot ask Discord about logins without end', async (t) => {
+  const { base, realFetch } = await website();
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const attempt = async () => (await realFetch(`${base}/callback?code=101&state=x`, { redirect: 'manual', headers: { cookie: 'login=x.' } })).headers.get('location');
+  const answers: (string | null)[] = [];
+  for (let i = 0; i < 62; i++) answers.push(await attempt());
+  assert.deepEqual([answers.lastIndexOf('/'), answers.indexOf('/?login=failed')], [59, 60]);
+  t.mock.timers.tick(60_000);
+  assert.equal(await attempt(), '/', 'a minute later it goes on');
 });
 
 test('people who were let in can change features, but not who gets in', async () => {

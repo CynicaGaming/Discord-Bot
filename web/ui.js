@@ -1,6 +1,6 @@
 // Small shared parts: elements, chips, switches, toasts, menus and sheets.
 import { nextTone, toneNow } from './data.js';
-import { h, isPhone } from './dom.js';
+import { h, isPhone, own, rectOf, view } from './dom.js';
 import { emojiMark, glyph, icon } from './icons.js';
 import { enter, exit, glide, isQuiet, stagger } from './motion.js';
 import { bitten, skin } from './shape.js';
@@ -38,6 +38,18 @@ export function toggle({ checked, label, id, onchange, disabled }) {
 const overlays = new Set();
 /** Closes every menu, dialog and picker, for when the page under them changes. */
 export const closeAll = () => (hideTip(), overlays.forEach((close) => close()));
+/** Runs again whenever there is more or less room, or what is in the box grows. A phone that becomes wide, or the other way, closes it. */
+function stayInside(box, place, close) {
+  const low = isPhone();
+  const again = () => (isPhone() === low ? place() : close());
+  const watch = new ResizeObserver(place);
+  watch.observe(box);
+  addEventListener('resize', again);
+  return () => (watch.disconnect(), removeEventListener('resize', again));
+}
+/** How much of the screen the keyboard of a phone covers. What comes from below stands on top of it. */
+const underKeys = () => (visualViewport?.scale === 1 ? own(Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop)) : 0);
+visualViewport?.addEventListener('resize', () => document.documentElement.style.setProperty('--keys', `${Math.round(underKeys())}px`));
 /** A press next to an open menu closes it and still does what it was meant for, such as opening the next menu. On the menu's own button it only closes. */
 const closeAt = async ({ type, clientX, clientY }, close, anchor) => {
   await close();
@@ -63,10 +75,10 @@ export function say(text, { detail, bad = false, sign, action } = {}) {
   const hide = () => {
     clearTimeout(timer);
     if (note.inert) return;
-    const others = [...toast.children].filter((n) => n !== note).map((n) => [n, n.getBoundingClientRect().top]);
+    const others = [...toast.children].filter((n) => n !== note).map((n) => [n, rectOf(n).top]);
     exit(note, { x: 40, scale: 0.94 }).then(() => {
       note.remove();
-      for (const [other, top] of others) enter(other, { y: top - other.getBoundingClientRect().top, kind: 'soft', fade: false });
+      for (const [other, top] of others) enter(other, { y: top - rectOf(other).top, kind: 'soft', fade: false });
       if (!toast.children.length) toast.hidePopover();
     });
   };
@@ -82,10 +94,10 @@ export function say(text, { detail, bad = false, sign, action } = {}) {
   // Over an open dialog too.
   if (toast.matches(':popover-open')) toast.hidePopover();
   toast.showPopover();
-  const old = [...toast.children].map((n) => [n, n.getBoundingClientRect().top]);
+  const old = [...toast.children].map((n) => [n, rectOf(n).top]);
   toast.append(note);
   skin(note, (w, tall) => bitten(w, tall, { r: 24, corner: 'left', radius: 10 }));
-  for (const [other, top] of old) enter(other, { y: top - other.getBoundingClientRect().top, kind: 'soft', fade: false });
+  for (const [other, top] of old) enter(other, { y: top - rectOf(other).top, kind: 'soft', fade: false });
   if (toast.children.length > 3) toast.firstChild.remove();
   enter(note, { y: 50, scale: 0.92, kind: 'pop' });
   enter(note.querySelector('.note-sign'), { scale: 0.2, delay: 50, kind: 'pop' });
@@ -141,16 +153,22 @@ export function openPop({ anchor, title, content, width = 300, onclose }) {
   };
   const box = h('div', { className: 'menu-box pop' }, content);
   box.style.width = `${width}px`;
-  const dialog = h('dialog', { className: 'menu near', 'aria-label': title, oncancel: (e) => (e.preventDefault(), close()), onpointerdown: (e) => e.target === dialog && closeAt(e, close, anchor), onclose: () => (dialog.remove(), anchor.focus?.({ preventScroll: true }), onclose?.()) }, box);
+  const dialog = h('dialog', { className: 'menu near', 'aria-label': title, oncancel: (e) => (e.preventDefault(), close()), onpointerdown: (e) => e.target === dialog && closeAt(e, close, anchor), onclose: () => (stop(), dialog.remove(), anchor.focus?.({ preventScroll: true }), onclose?.()) }, box);
   document.body.append(dialog);
   overlays.add(close);
   anchor.setAttribute?.('aria-expanded', 'true');
   dialog.showModal();
-  const at = anchor.getBoundingClientRect();
-  const up = innerHeight - at.bottom < box.offsetHeight + 16 && at.top > innerHeight - at.bottom;
+  const at = rectOf(anchor);
+  // Stays on the side it opened on, also when it grows.
+  const up = view.height - at.bottom < box.offsetHeight + 16 && at.top > view.height - at.bottom;
   box.classList.toggle('up', up);
-  box.style.left = `${Math.max(12, Math.min(at.left, innerWidth - width - 12))}px`;
-  box.style.top = `${Math.max(12, Math.min(up ? at.top - box.offsetHeight - 8 : at.bottom + 8, innerHeight - box.offsetHeight - 12))}px`;
+  const place = () => {
+    const now = anchor.isConnected ? rectOf(anchor) : at;
+    box.style.left = `${Math.max(12, Math.min(now.left, view.width - width - 12))}px`;
+    box.style.top = `${Math.max(12, Math.min(up ? now.top - box.offsetHeight - 8 : now.bottom + 8, view.height - box.offsetHeight - 12))}px`;
+  };
+  place();
+  const stop = stayInside(box, place, close);
   enter(box, { y: up ? 14 : -14, scale: 0.94, kind: 'slide' });
   return close;
 }
@@ -161,13 +179,13 @@ function dragDown(dialog, grip, close) {
   let by = 0;
   grip.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button')) return;
-    start = e.clientY;
+    start = own(e.clientY);
     by = 0;
     grip.setPointerCapture(e.pointerId);
   });
   grip.addEventListener('pointermove', (e) => {
     if (start === null) return;
-    by = e.clientY - start;
+    by = own(e.clientY) - start;
     // Pulling up gives a little, like rubber.
     dialog.style.translate = `0 ${by > 0 ? by : by / 6}px`;
   });
@@ -212,7 +230,7 @@ export function openMenu({ anchor, at: point, title, options, selected = [], mul
   const searchRow = h('div', { className: 'menu-top' }, icon('search'), input, tool?.(() => options().then((found) => ((all = found), filter()))));
   const foot = multiple && h('footer', { className: 'menu-foot' }, h('span', {}), h('button', { type: 'button', className: 'button small', onclick: () => close() }, 'Done'));
   const box = h('div', { className: 'menu-box' }, low && h('span', { className: 'handle' }), low && h('h2', { className: 'menu-title' }, title), searchRow, scroller, empty, foot);
-  const dialog = h('dialog', { className: `menu ${low ? 'low' : anchor ? 'near' : 'middle'}`, 'aria-label': title, oncancel: (e) => (e.preventDefault(), close()), onclick: (e) => e.target === dialog && (low ? close() : closeAt(e, close, anchor)), oncontextmenu: (e) => (e.preventDefault(), e.target === dialog && (low ? close() : closeAt(e, close, anchor))), onclose: () => (list?.stop(), dialog.remove(), anchor?.focus?.({ preventScroll: true })), onkeydown: onKey });
+  const dialog = h('dialog', { className: `menu ${low ? 'low' : anchor ? 'near' : 'middle'}`, 'aria-label': title, oncancel: (e) => (e.preventDefault(), close()), onclick: (e) => e.target === dialog && (low ? close() : closeAt(e, close, anchor)), oncontextmenu: (e) => (e.preventDefault(), e.target === dialog && (low ? close() : closeAt(e, close, anchor))), onclose: () => (stop(), list?.stop(), dialog.remove(), anchor?.focus?.({ preventScroll: true })), onkeydown: onKey });
 
   // What is found somewhere else comes a moment after typing. Only the newest answer counts.
   let [asked, timer] = [0, 0];
@@ -331,19 +349,22 @@ export function openMenu({ anchor, at: point, title, options, selected = [], mul
   /** As tall as what is in it, up to the room there is, on the side with more of it. */
   function fit() {
     const wantedHeight = lines.length * size + 2;
-    if (low) return void (scroller.style.height = `${Math.min(wantedHeight, innerHeight * 0.62)}px`);
-    if (!anchor) return void (scroller.style.height = `${Math.min(wantedHeight, innerHeight * 0.55)}px`);
-    const at = anchor.getBoundingClientRect();
-    const [below, above] = [innerHeight - at.bottom - 20, at.top - 20];
-    const extra = (searchRow.hidden ? 0 : 43) + (foot ? 44 : 0) + 10;
+    if (low) return void (scroller.style.height = `${Math.max(50, Math.min(wantedHeight, view.height * 0.62, view.height - underKeys() - (box.offsetHeight - scroller.offsetHeight) - 24))}px`);
+    if (!anchor) return void (scroller.style.height = `${Math.min(wantedHeight, view.height * 0.55)}px`);
+    const at = rectOf(anchor);
+    const [below, above] = [view.height - at.bottom - 20, at.top - 20];
+    const extra = (searchRow.hidden ? 0 : 43) + (foot ? 44 : 0) + empty.offsetHeight + 10;
     const up = below < Math.min(wantedHeight + extra, 300) && above > below;
-    const tall = Math.max(100, Math.min(wantedHeight, 380, (up ? above : below) - extra));
+    // With hardly any room on either side it covers its button.
+    const room = Math.max((up ? above : below) - extra, Math.min(wantedHeight, 160));
+    const tall = !lines.length ? 0 : Math.max(size, Math.min(wantedHeight, 380, room, view.height - 24 - extra));
     scroller.style.height = `${tall}px`;
-    const width = Math.min(Math.max(at.width, wide ? 360 : point ? 200 : 284), innerWidth - 24);
+    const most = view.height - 12 - tall - extra;
+    const width = Math.min(Math.max(at.width, wide ? 360 : point ? 200 : 284), view.width - 24);
     box.style.width = `${width}px`;
-    box.style.left = `${Math.max(12, Math.min(at.left, innerWidth - width - 12))}px`;
-    if (up) (box.style.bottom = `${innerHeight - at.top + 6}px`), (box.style.top = 'auto');
-    else (box.style.top = `${at.bottom + 6}px`), (box.style.bottom = 'auto');
+    box.style.left = `${Math.max(12, Math.min(at.left, view.width - width - 12))}px`;
+    if (up) (box.style.bottom = `${Math.max(12, Math.min(view.height - at.top + 6, most))}px`), (box.style.top = 'auto');
+    else (box.style.top = `${Math.max(12, Math.min(at.bottom + 6, most))}px`), (box.style.bottom = 'auto');
     box.classList.toggle('up', up);
   }
   function fill(found) {
@@ -360,6 +381,10 @@ export function openMenu({ anchor, at: point, title, options, selected = [], mul
 
   dialog.append(box);
   document.body.append(dialog);
+  const resized = () => (isPhone() === low ? (fit(), list?.reveal(Math.max(0, active))) : close());
+  addEventListener('resize', resized);
+  visualViewport?.addEventListener('resize', resized);
+  const stop = () => (removeEventListener('resize', resized), visualViewport?.removeEventListener('resize', resized));
   overlays.add(close);
   anchor?.setAttribute?.('aria-expanded', 'true');
   dialog.showModal();
@@ -370,7 +395,7 @@ export function openMenu({ anchor, at: point, title, options, selected = [], mul
     options().then(fill);
   } else {
     fill(options);
-    if (find && !options.length) (empty.textContent = 'Type a name to search.');
+    if (find && !options.length) (empty.textContent = 'Type a name to search.'), fit();
   }
   enter(box, low ? { y: 260, kind: 'soft' } : { y: box.classList.contains('up') ? 14 : -14, scale: 0.95, kind: 'slide' });
   if (low) dragDown(dialog, box, close);

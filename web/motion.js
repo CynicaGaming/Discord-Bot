@@ -1,4 +1,6 @@
 // One place for how things move: a damped spring, so what slides in goes a touch too far and settles.
+import { rectOf } from './dom.js';
+
 const { dataset } = document.documentElement;
 /** Whether nothing should move: picked in this browser, or else the device's own setting. look.js reads both at the start. */
 export const isQuiet = () => 'still' in dataset;
@@ -46,7 +48,7 @@ export const stagger = (elements, from) => [...elements].slice(0, 14).forEach((e
 /** Moves an element from where it was to where it is now. */
 export function flip(element, before, kind = 'slide') {
   if (isQuiet() || !before) return;
-  const now = element.getBoundingClientRect();
+  const now = rectOf(element);
   if (!now.width) return;
   const [easing, duration] = SPRING[kind];
   element.animate([{ transform: `translate(${before.left - now.left}px, ${before.top - now.top}px) scale(${before.width / now.width}, ${before.height / now.height})` }, { transform: 'none' }], { duration, easing });

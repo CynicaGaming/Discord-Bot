@@ -47,6 +47,7 @@ export const MODULE_ICONS = {
   suggestions: { a: ['M12 1.300a8 8 0 0 0-4.900 14.300c.7.600 1 1.200 1 2h7.800c0-.8.300-1.400 1-2A8 8 0 0 0 12 1.300z'], b: [R(8, 18.700, 8, 4, 2)], c: [A(12, 9.300, 4.700, 185, 260, 1.900)] },
   tempvoice: { a: ['M12.500 4.200v15.600a1.600 1.600 0 0 1-2.700 1.200l-4.500-4.200H4A2.500 2.500 0 0 1 1.500 14.300V9.700A2.500 2.500 0 0 1 4 7.200h1.300L9.800 3a1.600 1.600 0 0 1 2.700 1.200z', A(12.700, 12, 4.600, -47, 47, 2.500)], b: [A(12.700, 12, 9, -45, 45, 2.400)], c: [L(5, 10.200, 8.300, 10.200, 1.600)] },
   tickets: { b: ['M8 2.300h12.300A2.200 2.200 0 0 1 22.500 4.500v7.300H5.800V4.500A2.200 2.200 0 0 1 8 2.300z'], a: [TICKET.replace('M5 5.500', 'M5 7.500')], c: [L(6.700, 12, 12.700, 12, 1.800), L(6.700, 16, 10.700, 16, 1.800), C(16.700, 11, 1.050), C(16.700, 14, 1.050), C(16.700, 17, 1.050)] },
+  'me-levels': { a: [`${R(1.500, 4, 21, 16, 4.500)}${C(7.700, 10, 2.500)}M4 16.300c.3-2 1.700-3.200 3.700-3.200s3.400 1.200 3.700 3.200z${R(13.500, 8.200, 6, 2.400, 1.200)}${R(13.500, 13, 4, 2.400, 1.200)}`] },
   dashboard: { a: [`${gear}${C(12, 12, 3.500)}`] },
 };
 const ICONS = {
@@ -138,9 +139,9 @@ export function emojiMark(value) {
   return mark;
 }
 /** The icon of a module, flat, in its own color: --hue. A module that has none here yet shows the lines of its look. */
-export function glyph({ id, look }) {
-  if (!MODULE_ICONS[id] && look?.icon) return make('svg', { viewBox: '0 0 24 24', class: 'glyph', 'aria-hidden': 'true' }, ...look.icon.map((d) => make('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
-  const { a = [], b = [], c = [] } = MODULE_ICONS[id] ?? MODULE_ICONS.dashboard;
+export function glyph({ id, sign = id, look }) {
+  if (!MODULE_ICONS[sign] && look?.icon) return make('svg', { viewBox: '0 0 24 24', class: 'glyph', 'aria-hidden': 'true' }, ...look.icon.map((d) => make('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
+  const { a = [], b = [], c = [] } = MODULE_ICONS[sign] ?? MODULE_ICONS.dashboard;
   return make('svg', { viewBox: '0 0 24 24', class: 'glyph', 'aria-hidden': 'true' },
     ...b.map((d) => make('path', { d, fill: 'currentColor', opacity: 0.55, 'fill-rule': 'evenodd' })),
     ...a.map((d) => make('path', { d, fill: 'currentColor', 'fill-rule': 'evenodd' })),

@@ -6,6 +6,7 @@ import { leaderboard, leaderboardData, rankCard, rankData, showRank } from './co
 import { levelAt, xpFor } from './curve.ts';
 import { levels, tables } from './data.ts';
 import { earn, factsOf, giveRewards, isDue, levelUpMessage, payVoice } from './earn.ts';
+import { personal } from './personal.ts';
 import { settings } from './settings.ts';
 
 type Desk = Context<typeof settings>;
@@ -28,11 +29,12 @@ const module = defineModule({
   permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ManageRoles'],
   tables,
   settings,
-  // Servers from before there were styles keep the card they know.
-  upgrade: (saved) => ('cardStyle' in saved ? saved : { ...saved, cardStyle: 'classic' }),
+  // Servers could once limit cards to colors, or to nothing of a member's own.
+  upgrade: ({ custom, ...saved }) => (custom && custom !== 'everything' ? { cardImages: false, ...saved } : saved),
   check({ curve, curvePoints }) {
     if (curve === 'custom' && curvePoints.length < 2) throw new FormError('XP Curve needs at least two points.');
   },
+  personal,
   noTest: true,
   facts: factsOf,
   commands: [

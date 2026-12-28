@@ -1,6 +1,6 @@
 // Tooltips of our own, instead of the browser's. data-tip: what it says. data-key: the keys that do the same.
 // data-clip: says the whole text of something that is cut off, and nothing when it fits.
-import { h } from './dom.js';
+import { h, rectOf, view } from './dom.js';
 import { isQuiet } from './motion.js';
 
 const tip = h('div', { id: 'tip', role: 'tooltip', popover: 'manual' });
@@ -21,12 +21,12 @@ function show(element) {
   // Again on top, also of a dialog that opened after it.
   if (tip.matches(':popover-open')) tip.hidePopover();
   tip.showPopover();
-  const at = element.getBoundingClientRect();
+  const at = rectOf(element);
   const [w, tall] = [tip.offsetWidth, tip.offsetHeight];
   const beside = element.closest('.nav') && innerWidth >= 700;
   const above = at.top - tall - 9 > 8;
-  const x = beside ? at.right + 14 : Math.max(8, Math.min(at.left + at.width / 2 - w / 2, innerWidth - w - 8));
-  const y = beside ? at.top + at.height / 2 - tall / 2 : above ? at.top - tall - 9 : at.bottom + 9;
+  const x = beside ? at.right + 14 : Math.max(8, Math.min(at.left + at.width / 2 - w / 2, view.width - w - 8));
+  const y = Math.max(8, Math.min(beside ? at.top + at.height / 2 - tall / 2 : above ? at.top - tall - 9 : at.bottom + 9, view.height - tall - 8));
   tip.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
   if (!isQuiet() && Date.now() - lastSeen > 300) tip.animate([{ opacity: 0, transform: beside ? 'translateX(-8px)' : `translateY(${above ? 6 : -6}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2, 1.4, .4, 1)' });
   // Read out with the element, unless that is already its name.
