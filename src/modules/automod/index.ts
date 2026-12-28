@@ -1,7 +1,7 @@
 import { GatewayIntentBits, type GuildMember, type Message, type PermissionsString } from 'discord.js';
 import { log } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
-import { erase, hasWords, kinds, lacking, LENGTHS, matches, recordOf, textOf } from '../../core/messages.ts';
+import { erase, hasWords, kinds, lacking, LENGTHS, matches, placeOf, recordOf, textOf } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
 import { punish, tell, warn } from './act.ts';
 import { tables as move, upgrade } from './autodelete.ts';
@@ -35,7 +35,7 @@ export async function judge({ settings, store }: Desk, message: Message, isEdit 
   const isBot = author.bot || !!message.webhookId;
   if (!isBot && !member) return;
   if (settings.ignoredRoles.some((id) => member?.roles.cache.has(id))) return;
-  const place = (channel.isThread() && channel.parentId) || channel.id;
+  const place = placeOf(channel);
   if (settings.ignoredChannels.includes(place)) return;
 
   const rules = settings.rules.filter((r) => r.enabled && isIn(r, place) && (seesBots(r) ? !isEdit : !isBot));

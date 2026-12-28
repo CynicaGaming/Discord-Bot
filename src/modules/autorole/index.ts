@@ -1,30 +1,67 @@
 import { GatewayIntentBits, type GuildMember } from 'discord.js';
+import { FormError } from '../../core/form.ts';
 import { log, logField } from '../../core/log.ts';
 import { defineModule, type Context, type Fields } from '../../core/module.ts';
 import { roleProblem } from '../../core/roles.ts';
+import { giveToExisting } from './existing.ts';
 import { pending, tables } from './pending.ts';
 
 const settings = {
   log: { ...logField, tab: 'General' },
   roles: { type: 'roles', give: true, label: 'Roles', tab: 'Members', section: 'Members' },
+  giveMembers: {
+    type: 'button',
+    label: 'Members Who Are Already Here',
+    help: 'Auto Roles only reaches people as they join. This gives the same roles to everyone who joined earlier.',
+    button: 'Give To Existing Members',
+    confirm: 'Give these roles to every member who is missing them? In a big server this takes a while, and there is no button to undo it.',
+  },
   botRoles: { type: 'roles', give: true, label: 'Roles', tab: 'Bots', section: 'Bots' },
+  giveBots: {
+    type: 'button',
+    label: 'Bots That Are Already Here',
+    button: 'Give To Existing Bots',
+    confirm: 'Give these roles to every bot that is missing them?',
+  },
 } as const satisfies Fields;
 
 type Desk = Context<typeof settings>;
 
-async function giveRoles({ settings, store }: Desk, member: GuildMember) {
+/** The roles a member should have and doesn't. */
+function missing({ settings }: Desk, member: GuildMember) {
   const ids = member.user.bot ? settings.botRoles : settings.roles;
   // Checked again here: a role may have gained powers or been moved since it was picked.
-  const roles = ids.filter((id) => {
+  return ids.filter((id) => {
     const role = member.guild.roles.cache.get(id);
     return role && !roleProblem(role) && !member.roles.cache.has(id);
   });
+}
+
+async function giveRoles(desk: Desk, member: GuildMember) {
+  const { settings, store } = desk;
+  const roles = missing(desk, member);
   if (!roles.length) return;
   await member.roles.add(roles, 'Auto Roles');
   log(store, member.guild, 'autorole', { title: 'Roles Given', action: roles.map((id) => `<@&${id}>`).join(' '), who: member }, settings.log);
 }
 
-export default defineModule({
+async function giveAll(desk: Desk, by: GuildMember, bots: boolean): Promise<string> {
+  const { guild } = by;
+  const { settings, store } = desk;
+  if (!(bots ? settings.botRoles : settings.roles).length) throw new FormError('Pick at least one role first.');
+  return giveToExisting({
+    guild,
+    by,
+    bots,
+    lacks: (member) => missing(desk, member).length > 0,
+    give: (member) => member.roles.add(missing(desk, member), 'Auto Roles, for existing members'),
+    goesOn: (): boolean => store.get(guild.id, module).enabled,
+    wait: (member) => pending(store).add(guild.id, member.id),
+    note: { store, channel: settings.log },
+  });
+}
+
+const module = defineModule({
   id: 'autorole',
   name: 'Auto Roles',
   description: 'Gives roles to everyone who joins.',
@@ -32,6 +69,10 @@ export default defineModule({
   permissions: ['ManageRoles'],
   tables,
   settings,
+  actions: {
+    giveMembers: (desk, by) => giveAll(desk, by, false),
+    giveBots: (desk, by) => giveAll(desk, by, true),
+  },
   events: {
     async guildMemberAdd(desk, member) {
       // Any role lets a member skip the server's rules screen, so wait until they accept it.
@@ -48,3 +89,5 @@ export default defineModule({
     },
   },
 });
+
+export default module;

@@ -69,7 +69,8 @@ export function drawForm(fields, values, changed, context, parent = {}) {
 function drawField(key, field, value, set, context, values) {
   const { server, module } = context;
   const id = `field-${++fieldCount}`;
-  const name = h('label', { htmlFor: id }, field.label);
+  // A button says itself what it does.
+  const name = field.type === 'button' ? h('span', {}, field.label) : h('label', { htmlFor: id }, field.label);
   // Shown while the icon is hovered or focused, and a tap focuses it.
   const label = field.help
     ? h(
@@ -80,7 +81,7 @@ function drawField(key, field, value, set, context, values) {
         h('span', { id: `${id}-help`, role: 'tooltip' }, field.help),
       )
     : name;
-  const row = (...content) => h('div', { className: `row ${field.type}` }, label, ...content.flat());
+  const row = (...content) => h('div', { className: `row ${field.type === 'button' ? 'starter' : field.type}` }, label, ...content.flat());
 
   switch (field.type) {
     case 'toggle':
@@ -206,6 +207,20 @@ function drawField(key, field, value, set, context, values) {
           onchange: set,
         }),
       );
+    case 'button': {
+      const button = h('button', { id, type: 'button', className: 'button plain', onclick: async () => {
+        if (context.isDirty()) return say('Save or reset your changes first.', true);
+        if (!confirm(field.confirm)) return;
+        button.disabled = true;
+        try {
+          say((await api(`servers/${server.id}/modules/${module.id}/run/${key}`, 'POST')).done);
+        } catch (error) {
+          say(error.message, true);
+        }
+        button.disabled = false;
+      } }, field.button);
+      return row(button);
+    }
     case 'image':
       return row(imagePicker(id, key, field, value, set, module, server));
   }

@@ -429,6 +429,10 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       }
       return json(res, 200, {});
     }
+    if (req.method === 'POST' && action === 'run' && Object.hasOwn(module.actions ?? {}, key)) {
+      if (!before.enabled) throw new FormError(`Turn on ${module.name} first.`);
+      return json(res, 200, { done: await module.actions![key]({ settings: before.settings, store }, member) });
+    }
     const field = key ? (module.settings[key] as Field | undefined) : undefined;
     if (req.method === 'POST' && action === 'images' && field?.type === 'image') {
       const png = await readBody(req);

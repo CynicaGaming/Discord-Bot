@@ -12,10 +12,10 @@ import { render } from './variables.ts';
 const [ADMIN, MEMBER, OTHER] = ['101', '102', '103'];
 const make = (command: any): any => (withDefaults(fields, { commands: [{ id: 'c', name: 'hey', description: 'x', ...command }] } as any) as any).commands[0];
 
-function setup(command: any) {
+function setup(command: any, more: any = {}) {
   const { guild, members } = fakeServer();
   const store = openStore();
-  store.save('1', feature('commands'), { enabled: true, settings: { commands: [make(command)] } });
+  store.save('1', feature('commands'), { enabled: true, settings: { ...withDefaults(fields), ...more, commands: [make(command)] } });
   members[OTHER] = { ...members[MEMBER], id: OTHER, given: [], user: { ...members[MEMBER].user, id: OTHER } };
   guild.emojis = { cache: new Collection([['7', { name: 'pog', toString: () => '<:pog:7>' }]]) };
   const dms: any[] = [];
@@ -28,7 +28,7 @@ function setup(command: any) {
     const said: any[] = [];
     const say = async (m: any) => void said.push(typeof m === 'string' ? { content: m } : m);
     const i: any = {
-      commandName: 'hey', guild, guildId: '1', channelId, member: members[who], user: members[who].user, deferred: false, replied: false, ephemeral: null,
+      commandName: 'hey', guild, guildId: '1', channelId, channel: { id: channelId, isThread: () => channelId === '30', parentId: '22' }, member: members[who], user: members[who].user, deferred: false, replied: false, ephemeral: null,
       isMessageComponent: () => false, isModalSubmit: () => false, isChatInputCommand: () => true, isAutocomplete: () => false, inCachedGuild: () => true, isRepliable: () => true,
       deferReply: async () => void ((i.deferred = true), (i.ephemeral = true)), reply: async (m: any) => (await say(m), (i.replied = true)), editReply: say, followUp: say,
       options: { get: (n: string) => (n in inputs ? { value: inputs[n] } : null), getMember: (n: string) => members[inputs[n]] ?? null, getUser: (n: string) => (n in inputs ? { id: inputs[n] } : null), getRole: () => null },
@@ -128,6 +128,17 @@ test('limits and cooldowns hold', async () => {
   assert.match((await all.use(OTHER))[0].content, /again/);
 });
 
+test('ignored channels and roles count for every command, but not for administrators', async () => {
+  const t = setup({ message: 'hi' }, { ignoredChannels: ['22'], ignoredRoles: ['12'] });
+  const said = async (who: string, channelId?: string) => (await t.use(who, {}, channelId))[0].content;
+  assert.equal(await said(MEMBER), 'hi');
+  assert.match(await said(MEMBER, '22'), /in this channel/);
+  assert.match(await said(MEMBER, '30'), /in this channel/, 'a thread belongs to its channel');
+  assert.equal(await said(ADMIN, '22'), 'hi');
+  t.members[MEMBER].roles.cache.set('12', {});
+  assert.match(await said(MEMBER), /can't use this command/);
+});
+
 test('messages are posted and sent, and one failed action does not stop the next', async () => {
   const t = setup({ message: 'ok', acts: true, actions: [{ kind: 'post', channel: 'gone', message: 'x' }, { kind: 'post', channel: '21', message: '{username} applied' }, { kind: 'dm', message: 'Thanks' }] });
   const said = await t.use(MEMBER);
@@ -147,7 +158,7 @@ test('the website publishes commands and explains what is wrong with them', asyn
   const { logIn, call, guild } = await website();
   const admin = await logIn('101');
   const save = async (...commands: any[]) => {
-    const response = await call(admin, 'PUT', 'servers/1/modules/commands', { enabled: true, settings: { commands: commands.map((c) => ({ ...make(c), id: undefined })) } });
+    const response = await call(admin, 'PUT', 'servers/1/modules/commands', { enabled: true, settings: { ...withDefaults(fields), commands: commands.map((c) => ({ ...make(c), id: undefined })) } });
     return response.ok ? 'ok' : ((await response.json()) as any).error;
   };
   assert.equal(await save({ message: 'hi' }, { name: 'größe', message: 'hi' }), 'ok');
@@ -163,11 +174,11 @@ test('the website publishes commands and explains what is wrong with them', asyn
   assert.match(await save({ message: 'x', asks: true, inputs: [{ name: 'a', description: 'a' }, { name: 'a', description: 'a' }] }), /two inputs called a/);
 
   const preview = async (focus?: number) =>
-    ((await (await call(admin, 'POST', 'servers/1/modules/commands/preview', { settings: { commands: [make({ message: 'one' }), make({ name: 'b', message: 'two' })] }, focus })).json()) as any)[0];
+    ((await (await call(admin, 'POST', 'servers/1/modules/commands/preview', { settings: { ...withDefaults(fields), commands: [make({ message: 'one' }), make({ name: 'b', message: 'two' })] }, focus })).json()) as any)[0];
   assert.equal((await preview()).content, 'one');
   assert.equal((await preview(1)).label, '/b');
   guild.commands.set = async () => Promise.reject(new Error('Rate limited'));
-  const response = await call(admin, 'PUT', 'servers/1/modules/commands', { enabled: false, settings: { commands: [] } });
+  const response = await call(admin, 'PUT', 'servers/1/modules/commands', { enabled: false, settings: withDefaults(fields) });
   assert.match(((await response.json()) as any).warning, /didn't accept/);
 });
 

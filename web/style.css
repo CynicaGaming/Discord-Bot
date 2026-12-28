@@ -258,6 +258,7 @@ button.color { display: flex; align-items: center; gap: 0.625rem; padding: 0.312
 .variables { position: absolute; top: 0; right: 0; padding: 0; border: 0; background: none; color: var(--soft); font-size: 0.875rem; text-decoration: underline; text-underline-offset: 3px; }
 .variables:hover, .variables[aria-expanded='true'] { color: var(--text); }
 .row.text { position: relative; }
+.row.starter .button { justify-self: start; width: auto; }
 
 .upload { display: flex; gap: 0.625rem; }
 .picker { position: relative; }

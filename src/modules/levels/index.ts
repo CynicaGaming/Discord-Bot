@@ -1,4 +1,5 @@
 import { GatewayIntentBits, type GuildMember } from 'discord.js';
+import { placeOf } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
 import { leaderboard, leaderboardData, rankCard, rankData, showRank } from './command.ts';
 import { levelAt, xpFor } from './curve.ts';
@@ -36,7 +37,7 @@ const module = defineModule({
       const { member, channel } = message;
       if (!member || message.author.bot || message.webhookId || message.system) return;
       const { ignoredChannels, xp, cooldown } = desk.settings;
-      if (ignoredChannels.includes(channel.id) || (channel.isThread() && ignoredChannels.includes(channel.parentId ?? ''))) return;
+      if (ignoredChannels.includes(placeOf(channel))) return;
       if (isDue(`${member.guild.id}:${member.id}`, cooldown)) await earn(desk, member, channel.id, xp);
     },
     /** XP outlasts leaving the server, so the roles come back too. */

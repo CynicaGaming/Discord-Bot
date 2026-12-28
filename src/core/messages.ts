@@ -1,5 +1,5 @@
 // What Auto Purge and Auto Mod share: recognizing messages and removing them.
-import type { Guild, Message, PermissionsString } from 'discord.js';
+import type { Channel, Guild, Message, PermissionsString } from 'discord.js';
 import { spaced } from './form.ts';
 import type { Fields, Values } from './module.ts';
 
@@ -170,6 +170,9 @@ export async function erase(guild: Guild, channelId: string, ids: string[], now 
   const isRecent = new Set(recent);
   for (const id of ids) if (!isRecent.has(id)) await channel.messages.delete(id).catch(gone);
 }
+
+/** The channel, or the one a thread is in: settings about a channel include its threads. */
+export const placeOf = (channel: Channel) => (channel.isThread() && channel.parentId) || channel.id;
 
 /** A warning for the admin when the bot lacks what a feature needs. */
 export function lacking(guild: Guild, needed: PermissionsString[]) {

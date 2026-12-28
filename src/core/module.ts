@@ -65,6 +65,8 @@ export type Field = {
   | { type: 'members' }
   // give: the bot hands these roles out, so only harmless ones are allowed.
   | { type: 'roles'; give?: boolean }
+  // Holds nothing: it starts the module's action of the same name. confirm is what the website asks first.
+  | { type: 'button'; button: string; confirm: string }
   // The website crops uploads to exactly this size.
   | { type: 'image'; width: number; height: number }
   // Any number of entries with settings of their own. Each gets a lasting id. titleKey names the field that titles it,
@@ -88,6 +90,7 @@ interface ValueOf {
   members: string[];
   roles: string[];
   image: string | null;
+  button: null;
 }
 
 export type Values<S extends Fields> = {
@@ -154,6 +157,8 @@ export interface Module<S extends Fields> {
     commands(settings: Values<S>): RESTPostAPIChatInputApplicationCommandsJSONBody[];
     run(interaction: ChatInputCommandInteraction<'cached'>, context: Context<S>): Promise<unknown>;
   };
+  /** What the buttons in the settings do, by their key. Returns what to tell the admin. */
+  actions?: { [key: string]: (context: Context<S>, member: GuildMember) => Promise<string> };
   /** Runs after an admin saves. Returns a warning for them if something didn't work. */
   saved?(context: Context<S> & { enabled: boolean }, guild: Guild): Promise<string | undefined>;
   /** Hides the Send Test button. */

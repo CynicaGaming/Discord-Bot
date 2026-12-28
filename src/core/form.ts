@@ -90,6 +90,8 @@ export function readSettings(
       case 'choice':
         if (!field.options.some((o) => o.value === value)) throw invalid('must be one of the choices');
         return value as string;
+      case 'button':
+        return null;
       case 'image':
         if (value !== null && (typeof value !== 'string' || !store.image(guild.id, value))) {
           throw invalid('is no longer available, upload it again');

@@ -142,7 +142,7 @@ const command = {
   limited: { type: 'toggle', header: true, label: 'Permissions', section: 'Permissions', default: false },
   allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Only these roles can use the command. Leave empty for everyone. Administrators always can.', showIf: 'limited' },
   blockedRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: "These roles can't use the command, even if they also have an allowed role.", showIf: 'limited' },
-  channels: { type: 'channels', half: true, label: 'Allowed Channels', help: 'The command only works in these channels. Leave empty for all of them.', showIf: 'limited' },
+  channels: { type: 'channels', half: true, label: 'Allowed Channels', help: 'The command only works in these channels. Leave empty for all of them. Their threads are included.', showIf: 'limited' },
   ignoredChannels: { type: 'channels', half: true, label: 'Ignored Channels', help: "The command doesn't work in these channels.", showIf: 'limited' },
 
   cools: { type: 'toggle', header: true, label: 'Cooldown', section: 'Cooldown', default: false },
@@ -160,7 +160,9 @@ const command = {
 } as const satisfies Fields;
 
 export const settings = {
-  log: { ...logField, tab: 'General' },
+  ignoredChannels: { type: 'channels', half: true, label: 'Ignored Channels', help: "None of your commands work in these channels and their threads. Administrators can always use them.", tab: 'General', section: 'Ignored' },
+  ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: "Members with any of these roles can't use any of your commands." },
+  log: logField,
   // Discord allows 100 commands per server, and the bot's own need a few.
   commands: { type: 'list', item: 'Command', titleKey: 'name', prefix: '/', label: 'Commands', tab: 'Commands', section: 'Commands', max: 90, fields: command },
 } as const satisfies Fields;

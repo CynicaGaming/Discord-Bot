@@ -277,7 +277,7 @@ function serverPage(moduleId) {
     }
   }
 
-  const context = { server, module, updates: new Set(), root: draft.settings, changed };
+  const context = { isDirty, server, module, updates: new Set(), root: draft.settings, changed };
   const form = drawForm(module.fields, draft.settings, changed, context);
   const sections = form.filter((section) => section.dataset.tab);
   const tabs = [...new Set(sections.map((section) => section.dataset.tab))];

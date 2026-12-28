@@ -15,9 +15,10 @@ import {
   type RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from 'discord.js';
 import { FormError } from '../../core/form.ts';
+import { placeOf } from '../../core/messages.ts';
 import { roleProblem } from '../../core/roles.ts';
 import type { Store } from '../../core/store.ts';
-import { isLink, type Command, type Input } from './settings.ts';
+import { isLink, type Command, type CommandSettings, type Input } from './settings.ts';
 import { addMember, baseVariables, harmless, render, roleNamed, type Variables } from './variables.ts';
 
 const TYPES = {
@@ -92,9 +93,12 @@ export const templates = (command: Command) =>
 /** When each command may be used again. Forgotten at a restart, which only means one early use. */
 const ready = new Map<string, number>();
 
-function requireAllowed(command: Command, member: GuildMember, channelId: string) {
-  if (command.limited && !member.permissions.has(PermissionFlagsBits.Administrator)) {
-    const has = (id: string) => member.roles.cache.has(id);
+function requireAllowed({ ignoredChannels, ignoredRoles }: CommandSettings, command: Command, member: GuildMember, channelId: string) {
+  const isFree = member.permissions.has(PermissionFlagsBits.Administrator);
+  const has = (id: string) => member.roles.cache.has(id);
+  if (!isFree && ignoredRoles.some(has)) throw new FormError("You can't use this command.");
+  if (!isFree && ignoredChannels.includes(channelId)) throw new FormError("You can't use this command in this channel.");
+  if (command.limited && !isFree) {
     if (command.blockedRoles.some(has) || (command.allowedRoles.length && !command.allowedRoles.some(has))) {
       throw new FormError("You can't use this command.");
     }
@@ -112,9 +116,9 @@ function requireAllowed(command: Command, member: GuildMember, channelId: string
   ready.set(key, now + command.cooldown * 1000);
 }
 
-export async function runCommand(interaction: ChatInputCommandInteraction<'cached'>, command: Command, store: Store) {
-  const { member, guild } = interaction;
-  requireAllowed(command, member, interaction.channelId);
+export async function runCommand(interaction: ChatInputCommandInteraction<'cached'>, settings: CommandSettings, command: Command, store: Store) {
+  const { member, guild, channel } = interaction;
+  requireAllowed(settings, command, member, channel ? placeOf(channel) : interaction.channelId);
 
   const variables = baseVariables(member, interaction.channelId, store.facts(member));
   let entered: GuildMember | null = null;
