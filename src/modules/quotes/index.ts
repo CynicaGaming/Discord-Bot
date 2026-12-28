@@ -43,7 +43,7 @@ export default defineModule({
         .addSubcommand((s) =>
           s.setName('add').setDescription('Add something a person said. Send it empty to get a form')
             .addStringOption((o) => o.setName('message').setDescription('What they said').setMaxLength(LONGEST))
-            .addUserOption((o) => o.setName('member').setDescription('Who said it'))
+            .addUserOption((o) => o.setName('source').setDescription('Who said it'))
             .addStringOption((o) => o.setName('name').setDescription("Who said it, if they aren't in this server").setMaxLength(LONGEST_NAME))
             .addStringOption((o) => o.setName('date').setDescription('When they said it, such as 2026-12-28. Leave it out for now').setMaxLength(40)),
         )
@@ -54,9 +54,9 @@ export default defineModule({
     },
   ],
   messageMenu: [{ name: 'Quote', run: async (interaction, desk) => addMessage(desk, interaction) }],
-  async component(interaction, desk, action, id) {
+  async component(interaction, desk, action, id, ...name) {
     if (!interaction.isModalSubmit() || !interaction.inCachedGuild()) return;
-    if (action === 'add') await addFilledIn(desk, interaction, id ? Number(id) : undefined);
+    if (action === 'add') await addFilledIn(desk, interaction, id ? Number(id) : undefined, name.join(':'));
     if (action === 'edit') await edited(desk, interaction, Number(id));
   },
 

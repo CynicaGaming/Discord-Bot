@@ -19,7 +19,7 @@ export const settings = {
     footer: 'Quote {number} | Quoted by: {username}',
     thumbnail: '{avatar}',
     placeholders: {
-      Quote: { quote, author: { label: 'Said By', help: 'Whoever said it. Members are linked to their profile, and not notified.' }, authorname, date: { label: 'Date', help: "When it was said, in each reader's own language." }, number },
+      Quote: { quote, author: { label: 'Source', help: 'Whoever said it. Members are linked to their profile, and not notified.' }, authorname, date: { label: 'Date', help: "When it was said, in each reader's own language." }, number },
       'Quoted By': common('user', 'username'),
       Server: common('server'),
     },
