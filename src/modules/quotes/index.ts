@@ -1,7 +1,7 @@
 import { SlashCommandBuilder } from 'discord.js';
 import { lacking } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
-import { addMessage, addTyped, build, drop, edit, edited, LONGEST, LONGEST_NAME, read } from './actions.ts';
+import { addFilledIn, addMessage, addTyped, build, drop, edit, edited, LONGEST, LONGEST_NAME, read } from './actions.ts';
 import { quotes, tables } from './data.ts';
 import { settings } from './settings.ts';
 
@@ -40,26 +40,22 @@ export default defineModule({
         .setName('quotes')
         .setDescription('Add, edit and delete quotes')
         .addSubcommand((s) =>
-          s.setName('add').setDescription('Add something a person said')
-            .addStringOption((o) => o.setName('message').setDescription('What they said').setRequired(true).setMaxLength(LONGEST))
-            .addStringOption((o) => o.setName('name').setDescription('Who said it: a member, or any name').setRequired(true).setMaxLength(LONGEST_NAME).setAutocomplete(true)),
+          s.setName('add').setDescription('Add something a person said. Send it empty to get a form')
+            .addStringOption((o) => o.setName('message').setDescription('What they said').setMaxLength(LONGEST))
+            .addUserOption((o) => o.setName('member').setDescription('Who said it'))
+            .addStringOption((o) => o.setName('name').setDescription("Who said it, if they aren't in this server").setMaxLength(LONGEST_NAME)),
         )
         .addSubcommand((s) => s.setName('edit').setDescription('Change a quote (staff only)').addIntegerOption((o) => o.setName('number').setDescription('Which one').setRequired(true).setMinValue(1)))
         .addSubcommand((s) => s.setName('delete').setDescription('Delete a quote (staff only)').addIntegerOption((o) => o.setName('number').setDescription('Which one').setRequired(true).setMinValue(1)))
         .toJSON(),
       run: async (interaction, desk) => ({ add: addTyped, edit, delete: drop })[interaction.options.getSubcommand() as 'add' | 'edit' | 'delete'](desk, interaction),
-      async autocomplete(interaction) {
-        const query = interaction.options.getFocused().trim().replace(/^@/, '').slice(0, LONGEST_NAME);
-        const found = query ? [...(await interaction.guild.members.search({ query, limit: 10 })).values()] : [];
-        const isThere = found.some((m) => m.displayName.toLowerCase() === query.toLowerCase());
-        // What was typed is a choice too, so that it's clear any name will do.
-        await interaction.respond([...found.map((m) => ({ name: m.displayName, value: `<@${m.id}>` })), ...(query && !isThere ? [{ name: query, value: query }] : [])]);
-      },
     },
   ],
   messageMenu: [{ name: 'Quote', run: async (interaction, desk) => addMessage(desk, interaction) }],
   async component(interaction, desk, action, number) {
-    if (action === 'edit' && interaction.isModalSubmit() && interaction.inCachedGuild()) await edited(desk, interaction, Number(number));
+    if (!interaction.isModalSubmit() || !interaction.inCachedGuild()) return;
+    if (action === 'add') await addFilledIn(desk, interaction);
+    if (action === 'edit') await edited(desk, interaction, Number(number));
   },
 
   list: {

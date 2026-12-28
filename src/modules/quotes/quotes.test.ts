@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ApplicationCommandType } from 'discord.js';
+import { ApplicationCommandType, Collection, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 import { syncCommands } from '../../core/commands.ts';
 import { handleInteraction } from '../../core/interactions.ts';
 import { readLog } from '../../core/log.ts';
@@ -13,7 +13,6 @@ function setup(settings: any = {}, enabled = true) {
   const { guild, members } = fakeServer();
   const store = openStore();
   store.save('1', feature('quotes'), { enabled, settings: { ...defaults('quotes'), ...settings } });
-  guild.members.search = async ({ query }: any) => new Map(Object.values(members).filter((m) => m.displayName.startsWith(query.toLowerCase())).map((m) => [m.id, m]));
   guild.members.cache = new Map([[ADMIN, members[ADMIN]]]);
   guild.client = { users: { fetch: async (id: string) => members[id]?.user ?? Promise.reject(new Error('Unknown User')) } };
   const channel = guild.channels.cache.get('21');
@@ -25,27 +24,33 @@ function setup(settings: any = {}, enabled = true) {
     const interaction: any = {
       guild, guildId: '1', channelId: '22', member: members[who], user: members[who].user, client: guild.client, deferred: false, replied: false,
       inCachedGuild: () => true, isRepliable: () => true, isMessageComponent: is(''), isModalSubmit: is('form'),
-      isChatInputCommand: is('command'), isAutocomplete: is('autocomplete'), isMessageContextMenuCommand: is('menu'),
+      isChatInputCommand: is('command'), isAutocomplete: is(''), isMessageContextMenuCommand: is('menu'),
       reply: async (m: any) => ((interaction.replied = true), answers.push(m)), deferReply: async () => (interaction.deferred = interaction.ephemeral = true),
-      editReply: async (m: any) => answers.push(m), respond: async (m: any) => answers.push(m), showModal: async (m: any) => answers.push(m.toJSON()),
+      editReply: async (m: any) => answers.push(m), showModal: async (m: any) => answers.push(m.toJSON()),
       ...more,
     };
     await handleInteraction(interaction, modules, store);
     return answers[0];
   };
   const command = (commandName: string, sub: string, given: any, who?: string) =>
-    start('command', { commandName, options: { getSubcommand: () => sub, getString: (key: string) => given[key], getInteger: (key: string) => given[key] ?? null } }, who);
+    start('command', { commandName, options: { getSubcommand: () => sub, getString: (key: string) => given[key] ?? null, getInteger: (key: string) => given[key] ?? null, getUser: (key: string) => members[given[key]]?.user ?? null } }, who);
+  const send = (customId: string, message: string, picked: string, name: string, who?: string) =>
+    start('form', { customId, fields: { getTextInputValue: (id: string) => ({ message, name })[id], getSelectedUsers: () => (picked ? new Collection([[picked, members[picked].user]]) : null) } }, who);
   return {
     guild, members, store, start, sent: channel.sent,
-    add: (message: string, name: string, who?: string) => command('quotes', 'add', { message, name }, who),
+    /** by: the id of a member, or any name. */
+    add: (message?: string, by?: string, who?: string) => command('quotes', 'add', { message, [by && by in members ? 'member' : 'name']: by }, who),
+    send: (message: string, picked = '', name = '') => send('quotes:add', message, picked, name),
     show: (number?: number) => command('quote', '', { number }),
     edit: (number: number, who?: string) => command('quotes', 'edit', { number }, who),
-    save: (number: number, message: string, name: string, who = ADMIN) => start('form', { customId: `quotes:edit:${number}`, fields: { getTextInputValue: (id: string) => ({ message, name })[id] } }, who),
+    save: (number: number, message: string, picked = '', name = '', who = ADMIN) => send(`quotes:edit:${number}`, message, picked, name, who),
     drop: (number: number, who?: string) => command('quotes', 'delete', { number }, who),
     pick: (targetMessage: any) => start('menu', { commandName: 'Quote', targetMessage: { content: 'Hello', author: members[ADMIN].user, webhookId: null, ...targetMessage } }),
     last: () => readLog(store, '1', {}).entries[0] as any,
   };
 }
+/** What a form starts with: the text, the member who is picked, and the name. */
+const filled = (form: any) => form.components.map(({ component: c }: any) => c.value ?? c.default_values?.[0].id ?? null);
 /** The text, the footer, and whether there is a picture. */
 const shown = (m: any) => {
   const { description, footer, thumbnail } = m.embeds[0].toJSON();
@@ -54,16 +59,30 @@ const shown = (m: any) => {
 
 test('quotes are added for a member or for any name, and get a number', async () => {
   const t = setup();
-  const answer = await t.add('I will be right back', '<@101>');
+  const answer = await t.add('I will be right back', ADMIN);
   assert.deepEqual(shown(answer), ['"I will be right back"\n— <@101>', 'Quote 1 | Quoted by: user102', true]);
   assert.deepEqual(answer.allowedMentions, { parse: [] }, 'nobody is notified');
   assert.partialDeepStrictEqual(t.last(), { title: 'Quote Added', userId: MEMBER, text: 'I will be right back', channel: 'channel22' });
   assert.deepEqual(shown(await t.add('"Be yourself {user}"', '@Oscar')), ['"Be yourself {user}"\n— Oscar', 'Quote 2 | Quoted by: user102', false], 'quotation marks are not doubled, and variables in a quote stay text');
-  assert.equal(shown(await t.add('Hi', 'User101'))[0], '"Hi"\n— <@101>', 'a whole name is enough');
   assert.equal(shown(await t.add('Ask <@101> in <#21>', 'Oscar'))[0], '"Ask @user101 in #channel21"\n— Oscar', 'names outlive their codes');
-  assert.match((await t.add('Hi', '<@555>')).content, /aren't in this server/);
   assert.match((await t.add('  ', 'Oscar')).content, /Write what they said/);
-  assert.match((await t.show(5)).content, /no quote 5/, 'none of those were kept');
+  assert.match((await t.show(4)).content, /no quote 4/, 'that one was not kept');
+});
+
+test('a form asks for whatever is missing', async () => {
+  const t = setup();
+  assert.deepEqual(filled(await t.add()), [null, null, null]);
+  assert.deepEqual(filled(await t.add('Hello')), ['Hello', null, null]);
+  assert.deepEqual(filled(await t.add(undefined, ADMIN)), [null, ADMIN, null]);
+  assert.deepEqual(filled(await t.add(undefined, 'Oscar')), [null, null, 'Oscar']);
+
+  assert.equal(shown(await t.send('Hello', ADMIN))[0], '"Hello"\n— <@101>');
+  assert.equal(shown(await t.send('Hello', '', 'Oscar'))[0], '"Hello"\n— Oscar');
+  assert.equal(shown(await t.send('Hello', ADMIN, 'Oscar'))[0], '"Hello"\n— <@101>', 'a member comes before a name');
+  const { content } = await t.send('A long story');
+  assert.match(content, /^Pick the member who said it, or type a name\.\n\nYou wrote:\n>>> A long story$/);
+  const strict = setup({ allowedRoles: ['11'] });
+  for (const answer of [await strict.add(), await strict.send('Hello', ADMIN)]) assert.match(answer.content, /can't add quotes/);
 });
 
 test('a message is quoted from its menu', async () => {
@@ -79,7 +98,7 @@ test('/quote shows one by its number, or any', async () => {
   const t = setup();
   assert.match((await t.show()).content, /no quotes yet/);
   await t.add('One', 'Oscar');
-  await t.add('Two', '<@101>');
+  await t.add('Two', ADMIN);
   assert.equal(shown(await t.show(1))[0], '"One"\n— Oscar');
   const seen = new Set<unknown>();
   for (let i = 0; i < 60; i++) seen.add(shown(await t.show())[0]);
@@ -87,25 +106,29 @@ test('/quote shows one by its number, or any', async () => {
   delete t.members[ADMIN];
   t.guild.members.cache.clear();
   assert.deepEqual(shown(await t.show(2)), ['"Two"\n— <@101>', 'Quote 2 | Quoted by: user102', false], 'also of someone who left');
+  t.members[MEMBER].permissions = new PermissionsBitField(PermissionFlagsBits.Administrator);
+  assert.deepEqual(filled(await t.edit(2)), ['Two', null, 'user101']);
+  assert.equal(shown(await t.save(2, 'Too', '', 'user101', MEMBER))[0], '"Too"\n— <@101>', 'and it stays theirs');
 });
 
 test('only staff edit and delete, and a number is never used again', async () => {
   const t = setup();
   staffIs(t.store, ['12']);
   await t.add('Helo', 'Oscar');
-  for (const answer of [await t.edit(1), await t.save(1, 'x', 'y', MEMBER), await t.drop(1)]) assert.match(answer.content, /Only staff/);
+  for (const answer of [await t.edit(1), await t.save(1, 'x', '', 'y', MEMBER), await t.drop(1)]) assert.match(answer.content, /Only staff/);
   t.members[MEMBER].roles.cache.set('12', {});
-  assert.deepEqual((await t.edit(1)).components.map((c: any) => c.component.value), ['Helo', 'Oscar'], 'staff by role is enough, and the form is filled in');
+  assert.deepEqual(filled(await t.edit(1)), ['Helo', null, 'Oscar'], 'staff by role is enough, and the form is filled in');
 
-  assert.equal(shown(await t.save(1, 'Hello', 'Oscar'))[0], '"Hello"\n— Oscar');
+  assert.equal(shown(await t.save(1, 'Hello', '', 'Oscar'))[0], '"Hello"\n— Oscar');
   assert.partialDeepStrictEqual(t.last(), { title: 'Quote Edited', userId: ADMIN, text: 'Before:\nHelo\n\nAfter:\nHello' });
-  assert.equal(shown(await t.save(1, 'Hello', 'user101'))[0], '"Hello"\n— <@101>');
-  assert.equal(shown(await t.save(1, 'Hello you', 'user101'))[0], '"Hello you"\n— <@101>', 'the member stays');
+  assert.equal(shown(await t.save(1, 'Hello', ADMIN))[0], '"Hello"\n— <@101>');
+  assert.deepEqual(filled(await t.edit(1)), ['Hello', ADMIN, null], 'the member is picked already');
+  assert.match((await t.save(1, 'Hello you')).content, /Pick the member.+You wrote:\n>>> Hello you/s);
 
   await t.add('Second', 'Oscar');
   assert.match((await t.drop(2)).content, /was deleted/);
   assert.partialDeepStrictEqual(t.last(), { title: 'Quote Deleted', text: 'Second' });
-  for (const answer of [await t.show(2), await t.edit(2), await t.save(2, 'x', 'y'), await t.drop(2)]) assert.match(answer.content, /no quote 2/);
+  for (const answer of [await t.show(2), await t.edit(2), await t.save(2, 'x', '', 'y'), await t.drop(2)]) assert.match(answer.content, /no quote 2/);
   assert.equal(shown(await t.add('Third', 'Oscar'))[1], 'Quote 3 | Quoted by: user102');
 });
 
@@ -137,12 +160,8 @@ test('not everyone may add quotes, and Auto Mod has a say', async () => {
   assert.match((await strict.show()).content, /no quotes yet/);
 });
 
-test('names are suggested, and the commands are only there while the module is on', async () => {
+test('the commands are only there while the module is on', async () => {
   const t = setup();
-  const type = (name: string) => t.start('autocomplete', { commandName: 'quotes', options: { getFocused: () => name } });
-  assert.deepEqual(await type('@user1'), [...['100', '101', '102'].map((id) => ({ name: `user${id}`, value: `<@${id}>` })), { name: 'user1', value: 'user1' }]);
-  assert.deepEqual(await type('user101'), [{ name: 'user101', value: '<@101>' }]);
-  assert.deepEqual(await type(''), []);
   const sets: any[] = [];
   t.guild.commands.set = async (list: any[]) => sets.push(list.filter((c) => /quote/i.test(c.name)).map((c) => [c.name, c.type]));
   await syncCommands(t.guild, t.store);
