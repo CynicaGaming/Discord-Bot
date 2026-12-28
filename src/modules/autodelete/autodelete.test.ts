@@ -4,7 +4,6 @@ import { Collection, SnowflakeUtil } from 'discord.js';
 import { readLog } from '../../core/log.ts';
 import { withDefaults } from '../../core/store.ts';
 import { fakeServer, feature, openStore, run, website } from '../../../test/fake.ts';
-import { sweep } from './index.ts';
 
 const fields = feature('autodelete').settings;
 
@@ -43,40 +42,22 @@ test('fitting messages go, by anyone, except in ignored channels and by ignored 
   assert.equal(t.deleted.length, 3, "never the bot's own messages");
 });
 
-test('a delay is kept through a restart, and a pin saves a message', async () => {
-  const t = setup({ delay: 2, unit: 'hours' });
-  const first = await t.say();
-  const pinned = await t.say();
-  await sweep(t.client, t.store);
-  assert.deepEqual(t.deleted, []);
-  t.channel.messages = { fetchPins: async () => ({ items: [{ message: { id: pinned } }] }) };
-  await run('autodelete', 'channelPinsUpdate', t.settings, t.store, t.channel);
-  await sweep(t.client, t.store, Date.now() + 3 * 3_600_000);
-  assert.deepEqual(t.deleted, [first]);
-  assert.partialDeepStrictEqual(readLog(t.store, '1', {}).entries, [{ title: 'Message Deleted', userId: '102', channel: 'channel21', text: 'hi' }]);
-  await sweep(t.client, t.store, Date.now() + 3 * 3_600_000);
-  assert.equal(t.deleted.length, 1);
-});
-
-test('messages that were waiting before the log knew their text still go', async () => {
-  const t = setup({ delay: 1, unit: 'hours' });
-  t.store.db.exec("CREATE TABLE doomed (channel_id TEXT, message_id TEXT, guild_id TEXT, rule_id TEXT, due INTEGER); INSERT INTO doomed VALUES ('21', '1449000000000000000', '1', 'r', 5)");
-  t.store.db.exec(feature('autodelete').tables!);
-  t.channel.messages = { delete: async (id: string) => void t.deleted.push(id) };
-  await sweep(t.client, t.store);
-  assert.deepEqual(t.deleted, ['1449000000000000000']);
-});
-
-test('a rule that is off deletes nothing, not even what it had planned', async () => {
+test('a rule that is off deletes nothing, and what goes is logged', async () => {
   const off = setup({ enabled: false });
   await off.say();
   assert.equal(off.deleted.length, 0);
-
-  const t = setup({ delay: 1, unit: 'hours' });
+  const t = setup({ name: 'Clean' });
   await t.say();
-  t.store.save('1', feature('autodelete'), { enabled: true, settings: { ...t.settings, rules: [{ ...(t.settings.rules as any)[0], enabled: false }] } });
-  await sweep(t.client, t.store, Date.now() + 2 * 3_600_000);
-  assert.equal(t.deleted.length, 0);
+  assert.partialDeepStrictEqual(readLog(t.store, '1', {}).entries, [{ title: 'Message Deleted', action: 'Clean', userId: '102', channel: 'channel21', text: 'hi' }]);
+});
+
+test('a rule that used to wait is off until someone looks at it', () => {
+  const store = openStore();
+  const rules = [{ id: 'a', channels: ['21'], delay: 24, unit: 'hours' }, { id: 'b', channels: ['21'], delay: 0, unit: 'seconds' }];
+  store.save('1', feature('autodelete'), { enabled: true, settings: { rules } as any });
+  const { settings } = store.get('1', feature('autodelete'));
+  assert.deepEqual((settings.rules as any[]).map((r) => [r.id, r.enabled, 'delay' in r]), [['a', false, false], ['b', true, false]]);
+  assert.deepEqual(store.get('2', feature('autodelete')).settings.rules, []);
 });
 
 test('the website checks rules and warns about missing permissions', async () => {
