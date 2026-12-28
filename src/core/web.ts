@@ -1,11 +1,13 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { gzipSync } from 'node:zlib';
 import {
   AttachmentBuilder,
   ChannelType,
+  GatewayIntentBits,
   OAuth2Scopes,
   PermissionFlagsBits,
   PermissionsBitField,
@@ -56,10 +58,14 @@ const types: Record<string, string> = {
 };
 const webFolder = new URL('../../web/', import.meta.url);
 /** Everything in web/ that a browser can use, read once at startup. */
-const files: Record<string, { type: string; body: Buffer }> = {};
+const files: Record<string, { type: string; body: Buffer; packed: Buffer | null; tag: string }> = {};
 for (const name of readdirSync(webFolder)) {
   const type = types[extname(name)];
-  if (type) files[name === 'index.html' ? '/' : `/${name}`] = { type, body: readFileSync(new URL(name, webFolder)) };
+  if (!type) continue;
+  const body = readFileSync(new URL(name, webFolder));
+  // Fonts are packed already.
+  const packed = type === 'font/woff2' ? null : gzipSync(body);
+  files[name === 'index.html' ? '/' : `/${name}`] = { type, body, packed, tag: `"${createHash('sha256').update(body).digest('base64url').slice(0, 16)}"` };
 }
 
 const headers = {
@@ -222,7 +228,9 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   /** The gate in front of every server: may this user in, right now? */
   async function requireAccess(guildId: string, userId: string): Promise<GuildMember> {
     const guild = client.guilds.cache.get(guildId);
-    const member = await guild?.members.fetch(userId).catch(() => null);
+    // Without this intent, Discord doesn't say when someone loses a role, so ask again every time.
+    const force = !client.options.intents.has(GatewayIntentBits.GuildMembers);
+    const member = await guild?.members.fetch({ user: userId, force }).catch(() => null);
     // One answer for every case, so this can't be used to find out which servers have the bot.
     if (!member || !hasAccess(store, member)) {
       throw new HttpError(404, "That server doesn't have the bot, or you don't have access to its dashboard.");
@@ -253,7 +261,8 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   async function findMembers(guild: Guild, params: URLSearchParams) {
     const query = params.get('q')?.trim().slice(0, 100);
     if (query) return (await guild.members.search({ query, limit: 25 })).map((m) => ({ id: m.id, name: m.displayName, detail: m.user.username }));
-    const ids = (params.get('ids') ?? '').split(',').filter((id) => /^\d{1,20}$/.test(id)).slice(0, 100);
+    // Only those the settings mention, so this can't be used to make the bot look up strangers all day.
+    const ids = (params.get('ids') ?? '').split(',').filter((id) => /^\d{1,20}$/.test(id) && store.mentions(guild.id, id)).slice(0, 100);
     return Promise.all(
       ids.map(async (id) => {
         const user = await client.users.fetch(id).catch(() => null);
@@ -444,7 +453,10 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const found = Object.hasOwn(files, url.pathname) && files[url.pathname];
       if (!found) throw new HttpError(404, 'Not found.');
       // no-cache: browsers and Cloudflare check for a new version after every update.
-      res.writeHead(200, { ...headers, 'Content-Type': found.type, 'Cache-Control': found.type === 'font/woff2' ? 'max-age=604800' : 'no-cache' }).end(found.body);
+      const about = { ...headers, 'Cache-Control': found.type === 'font/woff2' ? 'max-age=604800' : 'no-cache', ETag: found.tag, Vary: 'Accept-Encoding' };
+      if (req.headers['if-none-match']?.replace(/^W\//, '') === found.tag) return res.writeHead(304, about).end();
+      const packed = /\bgzip\b/.test(req.headers['accept-encoding']?.toString() ?? '') && found.packed;
+      res.writeHead(200, { ...about, 'Content-Type': found.type, ...(packed && { 'Content-Encoding': 'gzip' }) }).end(packed || found.body);
     } catch (error) {
       const status = error instanceof HttpError ? error.status : error instanceof FormError ? 400 : 500;
       if (status === 500) console.error('Website error:', error);

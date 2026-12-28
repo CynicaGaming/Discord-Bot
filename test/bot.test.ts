@@ -8,7 +8,7 @@ import { contrast, dashboard } from '../src/core/dashboard.ts';
 import type { Fields } from '../src/core/module.ts';
 import { broken, modules } from '../src/core/modules.ts';
 import { isAllowedUrl } from '../src/core/web.ts';
-import { defaults, feature, website } from './fake.ts';
+import { defaults, feature, website, openStore } from './fake.ts';
 
 test('every feature loads, and none depends on another', () => {
   assert.deepEqual(broken, []);
@@ -164,4 +164,33 @@ test('the bot starts, up to needing a token', { timeout: 30_000 }, async () => {
   });
   await once(bot, 'close');
   assert.match(output, /Check DISCORD_TOKEN/);
+});
+
+test('files are packed, and not sent again while they stay the same', async () => {
+  const { base, realFetch } = await website();
+  const first = await realFetch(`${base}/style.css`);
+  assert.equal(first.headers.get('content-encoding'), 'gzip');
+  assert.match(await first.text(), /--accent/);
+  const again = await realFetch(`${base}/style.css`, { headers: { 'if-none-match': `W/${first.headers.get('etag')}` } });
+  assert.equal(again.status, 304);
+  assert.equal((await realFetch(`${base}/font.woff2`)).headers.get('content-encoding'), null);
+});
+
+test('only people the settings mention can be looked up by id', async () => {
+  const { logIn, call, store, guild } = await website();
+  const admin = await logIn('101');
+  guild.members.cache ??= new Map();
+  store.save('1', { id: 'tickets' }, { enabled: false, settings: { blockedMembers: ['102'] } });
+  const names = (await (await call(admin, 'GET', 'servers/1/members?ids=102,555')).json()) as any[];
+  assert.deepEqual(names.map((n) => n.id), ['102']);
+});
+
+test('settings are read once, and nobody can change the copy everyone shares', () => {
+  const store = openStore();
+  const roll = feature('roll');
+  const { settings } = store.get('1', roll);
+  assert.equal(store.get('1', roll).settings, settings);
+  assert.throws(() => (settings.sides = 1), TypeError);
+  store.save('1', roll, { enabled: true, settings: { sides: 20 } });
+  assert.deepEqual(store.get('1', roll), { enabled: true, settings: { sides: 20 } });
 });

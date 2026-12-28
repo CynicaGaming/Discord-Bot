@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { after } from 'node:test';
-import { ChannelType, Collection, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
+import { ChannelType, Collection, IntentsBitField, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 import type { AnyModule } from '../src/core/module.ts';
 import { modules } from '../src/core/modules.ts';
 import { openStore as open } from '../src/core/store.ts';
@@ -56,7 +56,7 @@ export function fakeServer() {
   };
   guild.members = {
     me: { permissions: new PermissionsBitField(PermissionsBitField.All) },
-    fetch: async (id: string) => members[id] ?? Promise.reject(new Error('Unknown Member')),
+    fetch: async (who: any) => members[who.user ?? who] ?? Promise.reject(new Error('Unknown Member')),
   };
   const channel = (id: string, allowed: bigint) => ({
     id, name: `channel${id}`, type: ChannelType.GuildText, parent: null, rawPosition: 0,
@@ -90,10 +90,11 @@ export async function website() {
       : Response.json({ id, username: `user${id}`, global_name: null, avatar: null });
   }) as typeof fetch;
   const client: any = {
-    options: { rest: { api: 'http://discord.fake' } },
+    options: { rest: { api: 'http://discord.fake' }, intents: new IntentsBitField(['GuildMembers']) },
     application: { id: '999' },
     guilds: { cache: new Collection([['1', guild]]) },
     generateInvite: () => 'https://discord.com/invite',
+    users: { fetch: async (id: string) => members[id]?.user },
   };
   const server = createWeb(client, store, { publicUrl: 'http://localhost', clientSecret: 'secret' }).listen(0, '127.0.0.1');
   await once(server, 'listening');

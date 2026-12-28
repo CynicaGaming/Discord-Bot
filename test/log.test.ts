@@ -156,3 +156,21 @@ test('General comes first, and holds every log channel', () => {
     if ('log' in settings) assert.ok(tabs.includes('General'), id);
   }
 });
+
+test('a flood of entries goes out in batches, in order, and never holds up the bot', async () => {
+  const { guild } = fakeServer();
+  const store = openStore();
+  const channel = guild.channels.cache.get('22');
+  const sent: any[] = [];
+  let release = () => {};
+  channel.send = (message: any) => (sent.push(message.embeds.map((e: any) => e.data.title)), new Promise<void>((done) => (release = done)));
+  for (let i = 0; i < 25; i++) log(store, guild, 'automod', { title: `${i}`, text: i > 20 ? 'x'.repeat(2000) : '' }, '22');
+  assert.deepEqual(sent, [['0']], 'the first one at once');
+  for (let i = 0; i < 6; i++) {
+    release();
+    await new Promise((done) => setImmediate(done));
+  }
+  assert.deepEqual(sent.flat(), Array.from({ length: 25 }, (_, i) => `${i}`));
+  assert.ok(sent.length <= 6 && sent.every((titles) => titles.length <= 10));
+  assert.equal(readLog(store, '1', {}).entries.length, 25);
+});

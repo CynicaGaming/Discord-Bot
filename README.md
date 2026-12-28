@@ -35,6 +35,12 @@ For everyone else, the website must be reached over HTTPS. In Cloudflare, create
 `http://bot:8080` when using `compose.yaml`, or to the host's address and published port otherwise.
 For Compose, copy `.env.example` to `.env`, fill it in, and run `sudo docker compose up -d`.
 
+## Backups
+
+Once a day, and at the first start of a day before an update can change anything, the database is copied to `/data/backups`.
+The last seven copies are kept. To go back to one, stop the container, delete `bot.db`, `bot.db-wal` and `bot.db-shm` in `/data`,
+copy the backup there as `bot.db`, and start the container. They are on the same disk as the bot, so include `/data` in the NAS's own backups too.
+
 ## Update it
 
 Push to `main`, then restart the container. Every start installs the latest `main` and runs its tests.

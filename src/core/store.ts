@@ -29,6 +29,13 @@ export function withDefaults(fields: Fields, saved: Settings = {}): Settings {
   return settings;
 }
 
+/** So that nobody changes the copy that everyone else reads. */
+function freeze<T>(value: T): T {
+  if (typeof value !== 'object' || value === null) return value;
+  Object.values(value).forEach(freeze);
+  return Object.freeze(value);
+}
+
 /** Locks and unlocks what members wrote, which Discord wants encrypted. With another secret, old text can't be read. */
 function lockWith(secret: string) {
   const key = Buffer.from(hkdfSync('sha256', secret, '', 'message text', 32));
@@ -103,15 +110,24 @@ export function openStore(path: string, modules: AnyModule[], secret = '') {
     DELETE FROM image WHERE guild_id = ?1 AND hash <> ?2 AND NOT EXISTS (
       SELECT 1 FROM module_state WHERE guild_id = ?1 AND instr(settings, image.hash))`);
 
+  /** Every module looks at its settings for every message, so they are kept as they come out of the database. */
+  const known = new Map<string, Map<AnyModule, ModuleState>>();
+
   const store = {
     get(guildId: string, module: AnyModule): ModuleState {
+      const found = known.get(guildId)?.get(module);
+      if (found) return found;
       const row = select.get(guildId, module.id);
       const parsed = row && JSON.parse(row.settings as string);
       const saved = parsed && module.upgrade ? module.upgrade(parsed) : parsed;
-      return { enabled: !!row?.enabled, settings: withDefaults(module.settings, saved) };
+      const state = freeze({ enabled: !!row?.enabled, settings: withDefaults(module.settings, structuredClone(saved)) });
+      if (!known.has(guildId)) known.set(guildId, new Map());
+      known.get(guildId)!.set(module, state);
+      return state;
     },
     save(guildId: string, module: Pick<AnyModule, 'id'>, state: ModuleState) {
       upsert.run(guildId, module.id, state.enabled ? 1 : 0, JSON.stringify(state.settings));
+      known.delete(guildId);
     },
 
     image: (guildId: string, hash: string | null) =>
@@ -132,6 +148,9 @@ export function openStore(path: string, modules: AnyModule[], secret = '') {
         return enabled ? module.facts({ settings, store }, member) : {};
       }));
     },
+
+    /** Whether any of a server's settings has this id in it. */
+    mentions: (guildId: string, id: string) => !!db.prepare('SELECT 1 FROM module_state WHERE guild_id = ? AND instr(settings, ?)').get(guildId, `"${id}"`),
 
     ...lock,
     /** For a module's own tables. */

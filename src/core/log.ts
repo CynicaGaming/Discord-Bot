@@ -1,5 +1,5 @@
 // What the bot did: kept for the Logs page, and posted in a feature's log channel if it has one.
-import { EmbedBuilder, escapeMarkdown, type Guild } from 'discord.js';
+import { embedLength, EmbedBuilder, escapeMarkdown, type Guild, type SendableChannels } from 'discord.js';
 import type { AnyModule, Fields, Values } from './module.ts';
 import type { Store } from './store.ts';
 
@@ -20,8 +20,9 @@ export const logSettings = {
   },
 } as const satisfies Fields;
 
-const settingsOf = (store: Store, guildId: string) =>
-  store.get(guildId, { id: 'dashboard', settings: logSettings } as unknown as AnyModule).settings as unknown as Values<typeof logSettings>;
+/** The dashboard's settings, as far as they are about logs. */
+const keeper = { id: 'dashboard', settings: logSettings } as unknown as AnyModule;
+const settingsOf = (store: Store, guildId: string) => store.get(guildId, keeper).settings as unknown as Values<typeof logSettings>;
 
 const DAY = 86_400_000;
 
@@ -59,6 +60,30 @@ export function prune(store: Store, now = Date.now()) {
   }
 }
 
+/** Entries on their way to a log channel. */
+const waiting = new Map<string, EmbedBuilder[]>();
+const MOST_WAITING = 200;
+
+/** Posts at once. What comes in while Discord is busy goes out together, or a raid would leave the bot posting for an hour. */
+async function post(channel: SendableChannels, embed: EmbedBuilder) {
+  const line = waiting.get(channel.id);
+  // Beyond this, the Logs page still has them all.
+  if (line) return void (line.length < MOST_WAITING && line.push(embed));
+  const queue = [embed];
+  waiting.set(channel.id, queue);
+  while (queue.length) {
+    // Discord takes 10 embeds and 6000 characters per message.
+    let [size, length] = [0, 0];
+    while (size < Math.min(queue.length, 10) && (length += embedLength(queue[size].data)) <= 6000) size++;
+    try {
+      await channel.send({ embeds: queue.splice(0, size || 1) });
+    } catch (error) {
+      console.error(`Posting in log channel ${channel.id} failed:`, error);
+    }
+  }
+  waiting.delete(channel.id);
+}
+
 export function log(store: Store, guild: Guild, moduleId: string, { title, level = 'info', postedTitle = title, action = '', who, channelId, text }: Entry, logChannel?: string | null) {
   const person = typeof who === 'string' ? { id: who, displayName: guild.members.cache?.get(who)?.displayName ?? who } : who;
   store.db
@@ -72,7 +97,7 @@ export function log(store: Store, guild: Guild, moduleId: string, { title, level
   if (person) embed.addFields({ name: 'Member', value: `<@${person.id}> (${escapeMarkdown(person.displayName)}, ${person.id})` });
   if (channelId) embed.addFields({ name: 'Channel', value: `<#${channelId}>`, inline: true });
   if (action) embed.addFields({ name: 'Action', value: action.slice(0, 1024), inline: true });
-  void channel.send({ embeds: [embed] }).catch((error) => console.error(`Posting in the log channel of ${moduleId} in ${guild.id} failed:`, error));
+  void post(channel, embed);
 }
 
 /** The same fault over and over is written down once in ten minutes. */

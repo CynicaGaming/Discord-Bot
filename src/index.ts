@@ -1,5 +1,8 @@
+import { existsSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { Client, Events, Partials } from 'discord.js';
+import { Client, Events, Guild, Partials } from 'discord.js';
+import { backUp } from './core/backup.ts';
 import { syncCommands } from './core/commands.ts';
 import { usableIntents } from './core/intents.ts';
 import { handleInteraction } from './core/interactions.ts';
@@ -10,9 +13,19 @@ import { createWeb } from './core/web.ts';
 
 const { DISCORD_TOKEN, DISCORD_CLIENT_SECRET } = process.env;
 const publicUrl = process.env.PUBLIC_URL?.replace(/\/+$/, '');
-const store = openStore(process.env.DATABASE_PATH ?? 'bot.db', modules, process.env.DISCORD_CLIENT_SECRET || process.env.DISCORD_TOKEN);
+const path = process.env.DATABASE_PATH ?? 'bot.db';
+// Before opening it, because that brings an older database up to date.
+if (existsSync(path)) {
+  const db = new DatabaseSync(path);
+  await backUp(db, path).catch(console.error);
+  db.close();
+}
+const store = openStore(path, modules, process.env.DISCORD_CLIENT_SECRET || process.env.DISCORD_TOKEN);
 prune(store);
-setInterval(() => prune(store), 60 * 60_000).unref();
+setInterval(() => {
+  prune(store);
+  void backUp(store.db, path).catch(console.error);
+}, 60 * 60_000).unref();
 async function fail(error: unknown): Promise<never> {
   console.error(error);
   if (/invalid token|unauthorized|no token/i.test(String(error))) {
@@ -71,13 +84,18 @@ client.on(Events.GuildAvailable, (guild) => void (guild.available = true));
 
 client.on(Events.InteractionCreate, (interaction) => handleInteraction(interaction, modules, store));
 
+/** The server an event is about. Discord mentions it in different places. */
+const guildOf = (args: any[]): Guild | undefined =>
+  args.map((arg) => (arg instanceof Guild ? arg : (arg?.guild ?? arg?.message?.guild))).find((guild) => guild instanceof Guild);
+
 for (const module of modules) {
   for (const [event, run] of Object.entries(module.events ?? {})) {
     client.on(event, async (...args: any[]) => {
-      const guild = args[0].guild ?? args[0].message?.guild;
+      const guild = guildOf(args);
+      if (!guild) return;
       try {
-        const state = guild && store.get(guild.id, module);
-        if (state?.enabled) await (run as Function)({ settings: state.settings, store }, ...args);
+        const state = store.get(guild.id, module);
+        if (state.enabled) await (run as Function)({ settings: state.settings, store }, ...args);
       } catch (error) {
         logFailure(store, guild, module.id, error);
       }
@@ -92,6 +110,9 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     process.exit(0);
   });
 }
+
+// One module's mistake must not take the others down with it.
+process.on('unhandledRejection', console.error);
 
 client.on(Events.ShardError, console.error);
 await client.login(DISCORD_TOKEN).catch(fail);
