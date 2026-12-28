@@ -54,23 +54,23 @@ Use a second bot token for development, so it doesn't answer alongside the live 
 - Slash commands only.
 - Match or beat what other bots charge for.
 - Permissions, exclusions (ignored roles and channels) and logging go in a tab called General, which comes first.
-- What a feature does goes through `src/core/log.ts`: it lands on the Logs page, and in the feature's log channel. What people wrote is only posted, never stored.
+- What a module does goes through `src/core/log.ts`: it lands on the Logs page, and in the module's log channel. What people wrote is stored encrypted, and for 30 days instead of 90.
 - Nothing is tied to one server. Every choice is a setting, saved per server.
-- Every feature stands alone in its own folder. It may use `src/core`, never another feature. A test checks this.
+- Every module stands alone in its own folder. It may use `src/core`, never another module. A test checks this.
 
-## Add, change or remove a feature
+## Add, change or remove a module
 
-Each folder in `src/modules/` is one feature, holding its code, its tests and any tables of its own:
+Each folder in `src/modules/` is one module, holding its code, its tests and any tables of its own:
 
 | Folder | What's in it |
 |---|---|
-| `src/modules/<id>/` | One feature. `index.ts` describes it: settings, events, commands, permissions |
-| `src/core/` | What every feature shares: storage, the website's server, checks on settings and roles |
-| `web/` | The website. It draws each feature's form from its `settings` |
+| `src/modules/<id>/` | One module. `index.ts` describes it: settings, events, commands, permissions |
+| `src/core/` | What every module shares: storage, the website's server, checks on settings and roles |
+| `web/` | The website. It draws each module's form from its `settings` |
 
 To add one, copy a folder, rename it, and set `id` to the folder's name. To remove one, delete its folder. There is no
 list to update: the website, commands, invite link and permissions follow by themselves. `src/core/module.ts` lists
-everything a feature can do. If a feature can't load, the bot runs without it and says so in the log.
+everything a module can do. If a module can't load, the bot runs without it and says so in the log.
 
 ## Change the name
 

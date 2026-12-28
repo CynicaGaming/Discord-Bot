@@ -3,9 +3,11 @@ import { EmbedBuilder, escapeMarkdown, type Guild } from 'discord.js';
 import type { Store } from './store.ts';
 
 /** The setting for a feature's own log channel. Goes in its General tab. */
-export const logField = { type: 'channel', optional: true, label: 'Log Channel', help: 'What this feature does is posted here. The Logs page has it either way.', section: 'Log' } as const;
+export const logField = { type: 'channel', optional: true, label: 'Log Channel', help: 'What this module does is posted here. The Logs page has it either way.', section: 'Log' } as const;
 
 const KEEP_DAYS = 90;
+/** What members wrote is kept shorter. Discord asks bots for good reasons to go over 30 days. */
+const KEEP_TEXT_DAYS = 30;
 const DAY = 86_400_000;
 
 /** How serious an entry is, from routine to a feature that isn't working at all. */
@@ -24,7 +26,7 @@ export type Entry = {
   /** Whom it is about, or who did it. An id is enough. */
   who?: Person | string | null;
   channelId?: string;
-  /** What someone wrote. Only posted in Discord, never kept: people expect a deleted message to be gone. */
+  /** What someone wrote, such as a message that was deleted. */
   text?: string;
 };
 
@@ -35,13 +37,17 @@ const named = (guild: Guild, text: string) =>
     : kind === '@&' ? `@${guild.roles.cache.get(id)?.name ?? 'Deleted Role'}`
     : `@${guild.members.cache?.get(id)?.displayName ?? id}`);
 
+/** Throws out what has been kept long enough. */
+export function prune({ db }: Store, now = Date.now()) {
+  db.prepare('DELETE FROM log_entry WHERE at < ?').run(now - KEEP_DAYS * DAY);
+  db.prepare('UPDATE log_entry SET text = NULL WHERE text IS NOT NULL AND at < ?').run(now - KEEP_TEXT_DAYS * DAY);
+}
+
 export function log(store: Store, guild: Guild, moduleId: string, { title, level = 'info', postedTitle = title, action = '', who, channelId, text }: Entry, logChannel?: string | null) {
   const person = typeof who === 'string' ? { id: who, displayName: guild.members.cache?.get(who)?.displayName ?? who } : who;
-  const { lastInsertRowid } = store.db
-    .prepare('INSERT INTO log_entry (guild_id, at, module_id, title, action, user_id, user_name, channel_name, level) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(guild.id, Date.now(), moduleId, title, named(guild, action), person?.id ?? null, person?.displayName ?? null, channelId ? (guild.channels.cache.get(channelId)?.name ?? 'deleted-channel') : null, LEVELS[level]);
-  // Now and then is often enough to throw out old ones.
-  if (Number(lastInsertRowid) % 200 === 0) store.db.prepare('DELETE FROM log_entry WHERE at < ?').run(Date.now() - KEEP_DAYS * DAY);
+  store.db
+    .prepare('INSERT INTO log_entry (guild_id, at, module_id, title, action, user_id, user_name, channel_name, level, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(guild.id, Date.now(), moduleId, title, named(guild, action), person?.id ?? null, person?.displayName ?? null, channelId ? (guild.channels.cache.get(channelId)?.name ?? 'deleted-channel') : null, LEVELS[level], text ? store.seal(text.slice(0, 4000)) : null);
 
   const channel = guild.channels.cache.get(logChannel ?? '');
   if (!channel?.isSendable()) return;
@@ -70,17 +76,38 @@ export function logFailure(store: Store, guild: Guild, moduleId: string, error: 
 
 const PAGE = 50;
 
-/** One page of entries, after the entry that `after` names. The newest first, or the most serious first. */
-export function readLog({ db }: Store, guildId: string, { moduleId = '', search = '', level = 0, bySeverity = false, after = 0 }) {
+/** What the page can be sorted by. Entries without a member or channel come last either way. */
+const SORTS: Record<string, (direction: string) => string> = {
+  time: (d) => `id ${d}`,
+  level: (d) => `level ${d}`,
+  // By the name people see, which isn't always like the id.
+  module: (d) => `COALESCE(json_extract(?8, '$.' || module_id), module_id) COLLATE NOCASE ${d}`,
+  member: (d) => `user_name IS NULL, user_name COLLATE NOCASE ${d}`,
+  channel: (d) => `channel_name IS NULL, channel_name COLLATE NOCASE ${d}`,
+};
+
+/**
+ * One page of entries. For the next page, pass how many are shown as `skip`, and the `upTo` of the first one: entries
+ * that came in since would push others onto a page that was already read.
+ */
+export function readLog(
+  { db }: Store,
+  guildId: string,
+  { moduleId = '', search = '', level = 0, sort = 'time', ascending = false, skip = 0, upTo = 0, names = {} as Record<string, string> },
+) {
   const like = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
+  const last = upTo || (db.prepare('SELECT MAX(id) AS id FROM log_entry WHERE guild_id = ?').get(guildId)!.id as number | null) || 0;
+  const order = (SORTS[sort] ?? SORTS.time)(ascending ? 'ASC' : 'DESC');
   const rows = db
     .prepare(
-      `SELECT id, at, level, module_id AS moduleId, title, action, user_id AS userId, user_name AS userName, channel_name AS channel FROM log_entry
-       WHERE guild_id = ?1 AND at > ?2 AND (?3 = '' OR module_id = ?3) AND (?7 = 0 OR level = ?7)
-         AND (?4 = 0 OR ${bySeverity ? '(level, id) < ((SELECT level FROM log_entry WHERE id = ?4), ?4)' : 'id < ?4'})
-         AND (title LIKE ?5 ESCAPE '\\' OR action LIKE ?5 ESCAPE '\\' OR user_name LIKE ?5 ESCAPE '\\' OR user_id = ?6 OR channel_name LIKE ?5 ESCAPE '\\')
-       ORDER BY ${bySeverity ? 'level DESC, ' : ''}id DESC LIMIT ${PAGE + 1}`,
+      `SELECT id, at, level, module_id AS moduleId, title, action, user_id AS userId, user_name AS userName, channel_name AS channel, unseal(text) AS text FROM log_entry
+       WHERE guild_id = ?1 AND at > ?2 AND id <= ?4 AND (?3 = '' OR module_id = ?3) AND (?7 = 0 OR level = ?7)
+         AND (title LIKE ?5 ESCAPE '\\' OR action LIKE ?5 ESCAPE '\\' OR user_name LIKE ?5 ESCAPE '\\' OR user_id = ?6 OR channel_name LIKE ?5 ESCAPE '\\'
+           OR (?5 <> '%%' AND text IS NOT NULL AND unseal(text) LIKE ?5 ESCAPE '\\'))
+         -- Every parameter has to be used, whatever the order.
+         AND ?8 IS NOT NULL
+       ORDER BY ${order}, id DESC LIMIT ${PAGE + 1} OFFSET ?9`,
     )
-    .all(guildId, Date.now() - KEEP_DAYS * DAY, moduleId, after, like, search, level);
-  return { entries: rows.slice(0, PAGE), more: rows.length > PAGE };
+    .all(guildId, Date.now() - KEEP_DAYS * DAY, moduleId, last, like, search, level, JSON.stringify(names), Math.max(0, Math.trunc(skip)));
+  return { entries: rows.slice(0, PAGE), more: rows.length > PAGE, upTo: last };
 }

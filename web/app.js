@@ -160,7 +160,7 @@ function sidebar(current, state) {
   const settingsPage = server.modules.find((m) => m.alwaysOn);
   return h(
     'nav',
-    { 'aria-label': 'Features' },
+    { 'aria-label': 'Modules' },
     h(
       settingsPage ? 'a' : 'div',
       settingsPage

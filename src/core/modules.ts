@@ -16,7 +16,7 @@ for (const entry of readdirSync(folder, { withFileTypes: true })) {
     modules.push(module);
   } catch (error) {
     broken.push({ id: entry.name, error });
-    console.error(`Feature "${entry.name}" is off because it can't load:`, error);
+    console.error(`Module "${entry.name}" is off because it can't load:`, error);
   }
 }
 modules.sort((a, b) => a.name.localeCompare(b.name));

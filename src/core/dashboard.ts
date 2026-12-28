@@ -9,7 +9,7 @@ const settings = {
     type: 'roles',
     label: 'Roles',
     section: 'Who Has Access',
-    help: 'They can change every feature, but not this page. Administrators always have access.',
+    help: 'They can change every module, but not this page. Administrators always have access.',
   },
   members: { type: 'members', label: 'Members' },
 

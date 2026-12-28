@@ -3,14 +3,16 @@ import { Client, Events, Partials } from 'discord.js';
 import { syncCommands } from './core/commands.ts';
 import { usableIntents } from './core/intents.ts';
 import { handleInteraction } from './core/interactions.ts';
-import { log, logFailure } from './core/log.ts';
+import { log, logFailure, prune } from './core/log.ts';
 import { broken, modules } from './core/modules.ts';
 import { openStore } from './core/store.ts';
 import { createWeb } from './core/web.ts';
 
 const { DISCORD_TOKEN, DISCORD_CLIENT_SECRET } = process.env;
 const publicUrl = process.env.PUBLIC_URL?.replace(/\/+$/, '');
-const store = openStore(process.env.DATABASE_PATH ?? 'bot.db', modules);
+const store = openStore(process.env.DATABASE_PATH ?? 'bot.db', modules, process.env.DISCORD_CLIENT_SECRET || process.env.DISCORD_TOKEN);
+prune(store);
+setInterval(() => prune(store), 60 * 60_000).unref();
 async function fail(error: unknown): Promise<never> {
   console.error(error);
   if (/invalid token|unauthorized|no token/i.test(String(error))) {
@@ -52,7 +54,7 @@ client.once(Events.ClientReady, async (ready) => {
   // shortcut: one request per server at startup, skip unchanged servers once there are hundreds.
   for (const guild of ready.guilds.cache.values()) await syncCommands(guild, store).catch(console.error);
   for (const { id } of broken) {
-    for (const guild of ready.guilds.cache.values()) log(store, guild, id, { title: "Feature Couldn't Start", level: 'fatal', action: 'It is off until the bot is fixed' });
+    for (const guild of ready.guilds.cache.values()) log(store, guild, id, { title: "Module Couldn't Start", level: 'fatal', action: 'It is off until the bot is fixed' });
   }
 
   for (;;) {

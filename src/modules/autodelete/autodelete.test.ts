@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Collection, SnowflakeUtil } from 'discord.js';
+import { readLog } from '../../core/log.ts';
 import { withDefaults } from '../../core/store.ts';
 import { fakeServer, feature, openStore, run, website } from '../../../test/fake.ts';
 import { sweep } from './index.ts';
@@ -52,8 +53,18 @@ test('a delay is kept through a restart, and a pin saves a message', async () =>
   await run('autodelete', 'channelPinsUpdate', t.settings, t.store, t.channel);
   await sweep(t.client, t.store, Date.now() + 3 * 3_600_000);
   assert.deepEqual(t.deleted, [first]);
+  assert.partialDeepStrictEqual(readLog(t.store, '1', {}).entries, [{ title: 'Message Deleted', userId: '102', channel: 'channel21', text: 'hi' }]);
   await sweep(t.client, t.store, Date.now() + 3 * 3_600_000);
   assert.equal(t.deleted.length, 1);
+});
+
+test('messages that were waiting before the log knew their text still go', async () => {
+  const t = setup({ delay: 1, unit: 'hours' });
+  t.store.db.exec("CREATE TABLE doomed (channel_id TEXT, message_id TEXT, guild_id TEXT, rule_id TEXT, due INTEGER); INSERT INTO doomed VALUES ('21', '1449000000000000000', '1', 'r', 5)");
+  t.store.db.exec(feature('autodelete').tables!);
+  t.channel.messages = { delete: async (id: string) => void t.deleted.push(id) };
+  await sweep(t.client, t.store);
+  assert.deepEqual(t.deleted, ['1449000000000000000']);
 });
 
 test('a rule that is off deletes nothing, not even what it had planned', async () => {

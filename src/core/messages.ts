@@ -95,6 +95,9 @@ export function hasWords(text: string, words: string) {
 /** Also what a forwarded message says. */
 export const textOf = (message: Message) => [message.content, ...(message.messageSnapshots?.map((m) => m.content) ?? [])].filter(Boolean).join('\n');
 
+/** What a message said, for the log, with the names of its files. */
+export const recordOf = (message: Message) => [textOf(message), ...message.attachments.map((file) => `[File: ${file.name}]`)].filter(Boolean).join('\n');
+
 export function matches(kind: Kind, message: Message): boolean {
   const text = textOf(message);
   switch (kind.kind) {

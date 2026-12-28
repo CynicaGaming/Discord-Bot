@@ -119,7 +119,7 @@ test('speed and repetition remove the whole burst', async () => {
 test('edits are judged too, but not link previews', async () => {
   const t = setup([{}]);
   const { guild } = t;
-  const message = { id: SnowflakeUtil.generate().toString(), guild, channel: guild.channels.cache.get('21'), channelId: '21', member: t.members[102], content: 'bad', author: { bot: false } };
+  const message = { id: SnowflakeUtil.generate().toString(), guild, channel: guild.channels.cache.get('21'), channelId: '21', member: t.members[102], content: 'bad', author: { bot: false }, attachments: new Collection() };
   await run('automod', 'messageUpdate', t.settings, t.store, { content: 'bad' }, message);
   assert.equal(t.deleted.length, 0);
   await run('automod', 'messageUpdate', t.settings, t.store, { content: 'fine' }, message);

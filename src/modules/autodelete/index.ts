@@ -1,7 +1,7 @@
 import { GatewayIntentBits, type Client } from 'discord.js';
 import { log, logFailure, logField } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
-import { erase, filters, lacking, lengthOf, LENGTHS, picks, ruleSwitch, textOf, units } from '../../core/messages.ts';
+import { erase, filters, lacking, lengthOf, LENGTHS, picks, recordOf, ruleSwitch, units } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
 import type { Settings, Store } from '../../core/store.ts';
 import { doomed, tables } from './doomed.ts';
@@ -16,12 +16,14 @@ export async function sweep(client: Client, store: Store, now = Date.now()) {
     const { enabled, settings } = store.get(guildId, module);
     // A rule that was turned off or removed since then no longer deletes anything.
     const on = new Set((settings.rules as Settings[]).filter((r) => r.enabled).map((r) => r.id));
-    const ids = messages.filter((m) => on.has(m.ruleId)).map((m) => m.id);
-    if (!guild || !enabled || !ids.length) continue;
+    const going = messages.filter((m) => on.has(m.ruleId));
+    if (!guild || !enabled || !going.length) continue;
     const logTo = settings.log as string | null;
     try {
-      await erase(guild, channelId, ids);
-      log(store, guild, 'autodelete', { title: ids.length === 1 ? 'Message Deleted' : 'Messages Deleted', action: ids.length === 1 ? 'After its delay' : `${ids.length} messages, after their delay`, channelId }, logTo);
+      await erase(guild, channelId, going.map((m) => m.id));
+      for (const { userId, userName, text } of going) {
+        log(store, guild, 'autodelete', { title: 'Message Deleted', action: 'After its delay', who: userId ? { id: userId, displayName: userName ?? userId } : null, channelId, text: text ?? undefined }, logTo);
+      }
     } catch (error) {
       logFailure(store, guild, 'autodelete', error, { channelId }, logTo);
     }
@@ -82,11 +84,12 @@ const module = defineModule({
         .sort((a, b) => a.wait - b.wait);
       if (!waits.length) return;
       const [{ id, wait }] = waits;
+      const who = member ?? { id: message.author.id, displayName: message.author.displayName };
       if (!wait) {
         await erase(guild, channel.id, [message.id]);
-        return log(store, guild, 'autodelete', { title: 'Message Deleted', who: member ?? { id: message.author.id, displayName: message.author.displayName }, channelId: channel.id, text: textOf(message) }, settings.log);
+        return log(store, guild, 'autodelete', { title: 'Message Deleted', who, channelId: channel.id, text: recordOf(message) }, settings.log);
       }
-      doomed(store).add(guild.id, id, channel.id, message.id, Date.now() + wait);
+      doomed(store).add(guild.id, channel.id, Date.now() + wait, { id: message.id, ruleId: id, userId: who.id, userName: who.displayName, text: recordOf(message) });
       // The regular look is only every 10 seconds or so.
       if (wait <= LENGTHS.minutes) setTimeout(() => void sweep(client, store).catch(console.error), wait + 50).unref();
     },

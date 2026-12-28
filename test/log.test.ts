@@ -4,18 +4,21 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { log, logFailure, readLog } from '../src/core/log.ts';
+import { log, logFailure, prune, readLog } from '../src/core/log.ts';
 import { modules } from '../src/core/modules.ts';
 import { openStore as open } from '../src/core/store.ts';
 import { fakeServer, openStore, website } from './fake.ts';
 
-test('an entry is kept by name and posted, but what someone wrote is not kept', () => {
+test('an entry is kept by name and posted, and what someone wrote is locked away', () => {
   const { guild } = fakeServer();
   const store = openStore();
   log(store, guild, 'automod', { title: 'No Links', action: 'Added <@&11> in <#21>, not <@&99>', who: { id: '5', displayName: 'An*n' }, channelId: '21', text: 'secret words' }, '22');
   const { entries } = readLog(store, '1', {});
   assert.partialDeepStrictEqual(entries[0], { moduleId: 'automod', title: 'No Links', action: 'Added @role11 in #channel21, not @Deleted Role', userId: '5', userName: 'An*n', channel: 'channel21' });
-  assert.doesNotMatch(JSON.stringify(store.db.prepare('SELECT * FROM log_entry').all()), /secret/);
+  assert.equal(entries[0].text, 'secret words');
+  assert.equal(readLog(store, '1', { search: 'ret wo' }).entries.length, 1);
+  assert.equal(readLog(store, '1', { search: 'nope' }).entries.length, 0);
+  assert.doesNotMatch(Buffer.from(store.db.prepare('SELECT text FROM log_entry').get()!.text as Uint8Array).toString('latin1'), /secret/);
   const embed = guild.channels.cache.get('22').sent[0].embeds[0].data;
   assert.equal(embed.description, 'secret words');
   assert.equal(embed.fields[0].value, '<@5> (An\\*n, 5)');
@@ -28,27 +31,60 @@ test('entries are found, turned page by page, and forgotten in time', () => {
   for (let i = 1; i <= 60; i++) log(store, guild, i % 2 ? 'levels' : 'tickets', { title: `Thing ${i}`, action: i === 7 ? '100% done' : '' });
   const first = readLog(store, '1', {});
   assert.deepEqual([first.entries.length, first.more, first.entries[0].title], [50, true, 'Thing 60']);
-  const rest = readLog(store, '1', { after: first.entries.at(-1)!.id as number });
+  const rest = readLog(store, '1', { skip: 50, upTo: first.upTo });
   assert.deepEqual([rest.entries.length, rest.more], [10, false]);
   assert.equal(readLog(store, '1', { moduleId: 'levels' }).entries.length, 30);
   assert.deepEqual(readLog(store, '1', { search: '0%' }).entries.map((e) => e.title), ['Thing 7'], 'signs mean themselves');
   store.db.exec('UPDATE log_entry SET at = 0 WHERE id <= 10');
   assert.equal(readLog(store, '1', { search: 'Thing 7' }).entries.length, 0);
-  for (let i = 61; i <= 200; i++) log(store, guild, 'levels', { title: 'x' });
-  assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM log_entry').get()!.n, 190);
+  prune(store);
+  assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM log_entry').get()!.n, 50);
+  log(store, guild, 'levels', { title: 'x', text: 'words' });
+  prune(store, Date.now() + 31 * 86_400_000);
+  assert.deepEqual([readLog(store, '1', {}).entries.length, readLog(store, '1', {}).entries[0].text], [50, null], 'the text goes before the entry does');
 });
 
-test('entries can be sorted by how serious they are, across pages', () => {
+test('text needs the same secret to be read, and losing it breaks nothing', () => {
+  const { guild } = fakeServer();
+  const file = join(mkdtempSync(join(tmpdir(), 'log-')), 'bot.db');
+  const first = open(file, modules, 'one');
+  log(first, guild, 'automod', { title: 'x', text: 'hello 🎉' });
+  first.close();
+  for (const [secret, text] of [['one', 'hello 🎉'], ['two', null]] as const) {
+    const store = open(file, modules, secret);
+    assert.deepEqual(readLog(store, '1', {}).entries.map((e) => e.text), [text]);
+    store.close();
+  }
+});
+
+test('every column sorts both ways, across pages, while new entries come in', () => {
   const { guild } = fakeServer();
   const store = openStore();
   const levels = ['info', 'warning', 'error', 'fatal'] as const;
-  for (let i = 0; i < 80; i++) log(store, guild, 'levels', { title: `${i}`, level: levels[i % 4] });
-  const first = readLog(store, '1', { bySeverity: true });
-  const second = readLog(store, '1', { bySeverity: true, after: first.entries.at(-1)!.id as number });
-  const all = [...first.entries, ...second.entries] as { level: number; id: number }[];
-  assert.equal(new Set(all.map((e) => e.id)).size, 80);
-  assert.deepEqual(all, all.toSorted((a, b) => b.level - a.level || b.id - a.id));
+  const features = ['roll', 'commands', 'levels'];
+  for (let i = 0; i < 80; i++) {
+    log(store, guild, features[i % 3], { title: `${i}`, level: levels[i % 4], who: i % 5 ? { id: `${i}`, displayName: `${i % 2 ? 'a' : 'B'}${i}` } : null, channelId: i % 7 ? ['21', '22'][i % 2] : undefined });
+  }
+  const names = { roll: 'Dice Roller', commands: 'Custom Commands', levels: 'Levels' };
+  const by: Record<string, (e: any) => any> = {
+    time: (e) => e.id, level: (e) => e.level, module: (e) => names[e.moduleId as 'roll'], member: (e) => e.userName?.toLowerCase(), channel: (e) => e.channel,
+  };
+  for (const [sort, of] of Object.entries(by)) {
+    for (const ascending of [true, false]) {
+      const first = readLog(store, '1', { sort, ascending, names });
+      log(store, guild, 'levels', { title: 'new', who: { id: '1', displayName: 'a' }, level: 'fatal' });
+      const second = readLog(store, '1', { sort, ascending, names, skip: 50, upTo: first.upTo });
+      const all = [...first.entries, ...second.entries, ...readLog(store, '1', { sort, ascending, names, skip: 100, upTo: first.upTo }).entries] as any[];
+      assert.equal(new Set(all.map((e) => e.id)).size, first.upTo, `${sort}: none twice, none missing`);
+      const values = all.map(of);
+      const known = values.filter((v) => v !== null && v !== undefined);
+      assert.deepEqual(values.slice(0, known.length), known, `${sort}: empty ones last`);
+      const sorted = known.toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+      assert.deepEqual(known, ascending ? sorted : sorted.reverse(), sort);
+    }
+  }
   assert.deepEqual(new Set(readLog(store, '1', { level: 3 }).entries.map((e) => e.level)), new Set([3]));
+  assert.equal(readLog(store, '1', { sort: 'id; DROP TABLE log_entry' }).entries.length, 50);
 });
 
 test('a log from before there were levels is brought along', () => {

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import type { GuildMember } from 'discord.js';
 import type { AnyModule, Field, Fields } from './module.ts';
@@ -29,7 +29,30 @@ export function withDefaults(fields: Fields, saved: Settings = {}): Settings {
   return settings;
 }
 
-export function openStore(path: string, modules: AnyModule[]) {
+/** Locks and unlocks what members wrote, which Discord wants encrypted. With another secret, old text can't be read. */
+function lockWith(secret: string) {
+  const key = Buffer.from(hkdfSync('sha256', secret, '', 'message text', 32));
+  return {
+    seal(text: string) {
+      const iv = randomBytes(12);
+      const cipher = createCipheriv('aes-256-gcm', key, iv);
+      const locked = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+      return Buffer.concat([iv, cipher.getAuthTag(), locked]);
+    },
+    unseal(sealed: Uint8Array | null) {
+      if (!sealed) return null;
+      try {
+        const decipher = createDecipheriv('aes-256-gcm', key, sealed.subarray(0, 12)).setAuthTag(sealed.subarray(12, 28));
+        return Buffer.concat([decipher.update(sealed.subarray(28)), decipher.final()]).toString('utf8');
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
+/** secret: anything that stays the same between starts and isn't in the database. */
+export function openStore(path: string, modules: AnyModule[], secret = '') {
   const db = new DatabaseSync(path);
   db.exec(`
     PRAGMA journal_mode = WAL;
@@ -60,11 +83,16 @@ export function openStore(path: string, modules: AnyModule[]) {
       channel_name TEXT
     );
     CREATE INDEX IF NOT EXISTS log_entry_guild ON log_entry (guild_id, id)`);
-  // The first version had no levels.
-  if (!db.prepare('PRAGMA table_info(log_entry)').all().some((column) => column.name === 'level')) {
+  // The first version had no levels, the next no text.
+  const columns = db.prepare('PRAGMA table_info(log_entry)').all().map((column) => column.name);
+  if (!columns.includes('text')) db.exec('ALTER TABLE log_entry ADD COLUMN text BLOB');
+  if (!columns.includes('level')) {
     db.exec("ALTER TABLE log_entry ADD COLUMN level INTEGER NOT NULL DEFAULT 1; UPDATE log_entry SET level = 3 WHERE title = 'Something Went Wrong'");
   }
   db.exec('CREATE INDEX IF NOT EXISTS log_entry_level ON log_entry (guild_id, level, id)');
+  const lock = lockWith(secret);
+  // So that a search can look inside.
+  db.function('unseal', (sealed) => lock.unseal(sealed as Uint8Array | null));
   for (const module of modules) if (module.tables) db.exec(module.tables);
   const select = db.prepare('SELECT enabled, settings FROM module_state WHERE guild_id = ? AND module_id = ?');
   const upsert = db.prepare('INSERT OR REPLACE INTO module_state VALUES (?, ?, ?, ?)');
@@ -105,6 +133,7 @@ export function openStore(path: string, modules: AnyModule[]) {
       }));
     },
 
+    ...lock,
     /** For a module's own tables. */
     db,
     close: () => db.close(),
