@@ -57,7 +57,7 @@ const module = defineModule({
     icon: ['M2 10v3', 'M6 6v11', 'M10 3v18', 'M14 8v7', 'M18 5v13', 'M22 10v3'],
     sample: {
       embed: { title: 'Channel Controls', description: 'This channel belongs to <@0>. It is deleted when everyone has left.', color: 0xf2b84b, fields: [{ name: 'Who Can Join', value: 'Everyone' }, { name: 'Member Limit', value: 'None' }] },
-      buttons: [{ label: 'Rename', style: 2 }, { label: 'Member Limit', style: 2 }, { label: 'Invite', style: 2 }, { label: 'Remove', style: 2 }],
+      buttons: [{ label: 'Invite', style: 2 }, { label: 'Kick', style: 2 }, { label: 'Block', style: 2 }, { label: 'Rename', style: 2 }],
     },
   },
   intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates],
@@ -99,18 +99,9 @@ const module = defineModule({
       await Promise.all([lookAfter(), creatorId && arrived(desk, creatorId, now)]);
     },
 
-    /** Staff can change a channel in Discord itself. Its owner's next one shouldn't bring back a name they had to change. */
+    /** Staff can change the limit in Discord itself, and the controls show it. */
     async channelUpdate({ settings, store }, before, channel) {
-      if (!('userLimit' in before) || !('userLimit' in channel)) return;
-      const voice = voices(store).get(channel.id);
-      if (!voice) return;
-      const changes = {
-        ...(before.name !== channel.name && channel.name !== voice.choices.name && { name: channel.name }),
-        ...(before.userLimit !== channel.userLimit && channel.userLimit !== voice.choices.limit && { limit: channel.userLimit }),
-      };
-      if (!Object.keys(changes).length) return;
-      voices(store).choose(voice, changes, settings.remember);
-      await refresh({ settings, store, guild: channel.guild }, channel.id);
+      if ('userLimit' in before && 'userLimit' in channel && before.userLimit !== channel.userLimit) await refresh({ settings, store, guild: channel.guild }, channel.id);
     },
 
     async channelDelete({ settings, store }, channel) {

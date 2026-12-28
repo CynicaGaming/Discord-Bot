@@ -13,7 +13,6 @@ import {
   type ModalSubmitInteraction,
 } from 'discord.js';
 import { FormError } from '../../core/form.ts';
-import { hasWords } from '../../core/messages.ts';
 import { inTurn } from '../../core/turns.ts';
 import { channelOf, isIn, isStaff, note, overwrites, panel, peopleIn, refresh, type Desk } from './channel.ts';
 import { voices, type Choices, type Voice } from './data.ts';
@@ -66,7 +65,7 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
       throw error;
     }
   }
-  const needs = { rename: settings.rename, named: settings.rename, limit: settings.resize, limited: settings.resize, transfer: true, given: true, claim: true }[action] ?? settings.guard;
+  const needs = { rename: settings.rename, named: settings.rename, limit: settings.resize, limited: settings.resize, kick: settings.kick, kicked: settings.kick, transfer: true, given: true, claim: true }[action] ?? settings.guard;
   if (!needs) throw new FormError('That is turned off in this server.');
 
   if (interaction.isButton()) {
@@ -86,10 +85,20 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
           components: [people('invited', 'Pick People To Invite', invited)],
           flags: MessageFlags.Ephemeral,
         });
+      case 'kick': {
+        const others = guild.voiceStates.cache.filter((v) => v.channelId === channelId && v.member && v.id !== voice.owner_id && !isStaff(settings, v.member)).first(MOST_PICKED);
+        if (!others.length) throw new FormError('There is nobody here you can kick.');
+        const menu = new StringSelectMenuBuilder().setCustomId(id('kicked')).setPlaceholder('Pick People To Kick').setMaxValues(others.length).addOptions(others.map((v) => ({ label: v.member!.displayName, value: v.id })));
+        return interaction.reply({
+          content: `Who should leave this channel? They can join again${settings.guard ? ', unless you block them' : ''}.`,
+          components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)],
+          flags: MessageFlags.Ephemeral,
+        });
+      }
       case 'remove':
         return interaction.reply({
-          content: "Who should leave and can't join again? Take someone off the list to undo it.",
-          components: [people('removed', 'Pick People To Remove', removed)],
+          content: 'Who can never join this channel? Take someone off the list to undo it.',
+          components: [people('removed', 'Pick People To Block', removed)],
           flags: MessageFlags.Ephemeral,
         });
       case 'transfer': {
@@ -106,7 +115,7 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
   return inTurn(channelId, async () => {
     const { voice, channel } = find();
     if (action !== 'claim') requireOwner(desk, voice, member);
-    const save = (changes: Partial<Choices>) => voices(desk.store).choose(voice, changes, settings.remember);
+    const save = (changes: Partial<Choices>) => voices(desk.store).choose(voice, changes);
     /** Puts the new permissions in place, then saves them. */
     const permit = async (changes: Partial<Choices>, ownerId = voice.owner_id) => {
       const list = overwrites(desk, { ...voice, owner_id: ownerId, choices: { ...voice.choices, ...changes } });
@@ -126,20 +135,17 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
         const old = channel.name;
         if (!value) throw new FormError("The name can't be empty.");
         if (value === old) return;
-        if (hasWords(value, settings.words)) throw new FormError("That name isn't allowed in this server.");
         const now = Date.now();
         const lately = (renamed.get(channelId) ?? []).filter((at) => now - at < RENAME_WINDOW);
         if (lately.length >= RENAMES) throw new FormError(`Discord only allows two new names in ten minutes. You can rename it again <t:${Math.ceil((lately[0] + RENAME_WINDOW) / 1000)}:R>.`);
         renamed.set(channelId, [...lately, now]);
         setTimeout(() => (renamed.get(channelId)?.at(-1) === now ? renamed.delete(channelId) : null), RENAME_WINDOW).unref();
         await channel.setName(value);
-        save({ name: value });
         note(desk, 'Voice Channel Renamed', member, channelId, `It was ${old}`);
       } else {
         if (!/^\d{1,2}$/.test(value)) throw new FormError('The limit must be a number from 0 to 99.');
         const limit = Number(value);
         await channel.setUserLimit(limit);
-        save({ limit });
         note(desk, 'Member Limit Changed', member, channelId, limit ? String(limit) : 'None');
       }
       return show();
@@ -155,12 +161,30 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
       return show();
     }
 
+    /** Out of the channel, if they are in it. Returns who was. */
+    const kick = async (ids: string[]) => {
+      const here = ids.filter((id) => isIn(guild, id, channelId));
+      for (const id of here) await guild.voiceStates.cache.get(id)!.disconnect('Kicked by the channel owner');
+      return here;
+    };
+    if (action === 'kicked' && interaction.isStringSelectMenu()) {
+      // They may have become staff or the owner while the menu was open.
+      const kicked = await kick(interaction.values.filter((id) => {
+        const target = guild.members.cache.get(id);
+        return target && id !== voice.owner_id && !isStaff(settings, target);
+      }));
+      if (!kicked.length) throw new FormError('They have already left the channel.');
+      const names = kicked.map((id) => `<@${id}>`).join(', ');
+      note(desk, 'Kicked From Voice Channel', member, channelId, names);
+      return answer(`Kicked ${names}.`);
+    }
+
     if (interaction.isUserSelectMenu()) {
       const ids = interaction.values.filter((id) => id !== voice.owner_id && id !== guild.client.user.id);
       const isInvite = action === 'invited';
       if (!isInvite) {
         const staff = interaction.members.find((m) => ids.includes(m.id) && isStaff(settings, m));
-        if (staff) throw new FormError(`${staff.displayName} is staff, so you can't remove them.`);
+        if (staff) throw new FormError(`${staff.displayName} is staff, so you can't block them.`);
       }
       const { invited, removed } = voice.choices;
       const added = ids.filter((id) => !(isInvite ? invited : removed).includes(id));
@@ -176,9 +200,10 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
         await channel.send({ content: `${names}, <@${member.id}> invited you to this channel.`, allowedMentions: { users: added } });
         return answer(`${names} can join now.`);
       }
-      for (const id of ids) if (isIn(guild, id, channelId)) await guild.voiceStates.cache.get(id)!.disconnect('Removed by the channel owner');
+      // Without the permission to kick, whoever is here can stay until they leave.
+      if (settings.kick) await kick(ids);
       if (!added.length) return answer('Your list is saved.');
-      note(desk, 'Removed From Voice Channel', member, channelId, names);
+      note(desk, 'Blocked From Voice Channel', member, channelId, names);
       return answer(`${names} can't join anymore.`);
     }
 

@@ -215,13 +215,11 @@ test('only the owner and staff can use the controls, and only those that are on'
   await assert.rejects(t.press('102', 'Modal', 'limited', t.id, '-1'), /from 0 to 99/);
   await assert.rejects(t.press('102', 'Button', 'invite', '21'), /no longer exists/);
   const labels = t.sent[0].components.flatMap((row: any) => row.components.map((c: any) => c.data.label ?? c.data.placeholder));
-  assert.deepEqual(labels, ['Who Can Join', 'Member Limit', 'Invite', 'Remove', 'Transfer']);
+  assert.deepEqual(labels, ['Who Can Join', 'Invite', 'Kick', 'Block', 'Member Limit', 'Transfer']);
 });
 
-test('names are checked, and Discord\'s limit is told instead of waited for', async () => {
-  const t = await withChannel({ words: 'bad*\nuser102' });
-  assert.equal(t.channel.name, 'Voice Channel 1', 'also for the name it starts with');
-  await assert.rejects(t.press('102', 'Modal', 'named', t.id, 'So BÁDLY named'), /isn't allowed/);
+test('Discord\'s limit on new names is told instead of waited for', async () => {
+  const t = await withChannel();
   await t.press('102', 'Modal', 'named', t.id, 'One');
   await t.press('102', 'Modal', 'named', t.id, 'Two');
   await assert.rejects(t.press('102', 'Modal', 'named', t.id, 'Three'), /two new names in ten minutes/);
@@ -246,30 +244,36 @@ test('a channel can be claimed once its owner has left, and given away', async (
   assert.equal(t.data.get(t.id)!.owner_id, '102');
 });
 
-test('choices are remembered for the next channel, but not those of someone else', async () => {
-  const t = await withChannel({}, { limit: 4 });
-  const next = async (id: string) => {
-    await t.go(id, null);
-    wait();
-    await t.go(id, t.named('Join Me').id);
-    return t.guild.channels.cache.get(t.members[id].voice.channelId);
-  };
-  await t.press('102', 'Modal', 'named', t.id, 'Den');
-  await t.press('102', 'UserSelectMenu', 'invited', t.id, ['101', '555']);
-  // Staff rename it in Discord itself.
-  const before = { ...t.channel };
-  t.channel.name = 'Cozy Den';
-  await t.fire('channelUpdate', before, t.channel);
+test('owners can kick, which is not the same as blocking', async () => {
+  const t = await withChannel();
+  t.members[101].permissions = new PermissionsBitField(0n);
+  await assert.rejects(t.press('102', 'Button', 'kick', t.id), /nobody here you can kick/);
+  await t.go('101', t.id);
   await t.go('100', t.id);
-  await t.press('102', 'StringSelectMenu', 'given', t.id, ['100']);
-  await t.press('100', 'Modal', 'limited', t.id, '9');
-  const mine = await next('102');
-  assert.deepEqual([mine.name, mine.userLimit], ['Cozy Den', 4]);
-  assert.equal(t.can(mine.id, '101'), 'see yes, join yes');
-  assert.equal(t.can(mine.id, '555'), 'see -, join -', 'they left the server');
-  const theirs = await next('100');
-  assert.deepEqual([theirs.name, theirs.userLimit], ["user100's Room 1", 9]);
-  assert.equal(t.can(theirs.id, '101'), 'see -, join -');
+  const asked = await t.press('102', 'Button', 'kick', t.id);
+  assert.deepEqual(asked.components[0].components[0].options.map((o: any) => o.data.label), ['user101'], 'neither themselves nor staff');
+  await assert.rejects(t.press('101', 'StringSelectMenu', 'kicked', t.id, ['102']), /Only <@102>/);
+  assert.match((await t.press('102', 'StringSelectMenu', 'kicked', t.id, ['101', '100'])).content, /^Kicked <@101>\.$/);
+  assert.equal(t.members[100].voice.channelId, t.id, 'staff stay, whatever the menu sends');
+  assert.equal(t.members[101].voice.channelId, null);
+  assert.equal(t.can(t.id, '101'), 'see -, join -', 'they can come back');
+  assert.ok(t.lines().includes('Kicked From Voice Channel: @user101'));
+  await assert.rejects(t.press('102', 'StringSelectMenu', 'kicked', t.id, ['101']), /already left/);
+
+  const strict = await withChannel({ kick: false });
+  strict.members[101].permissions = new PermissionsBitField(0n);
+  await strict.go('101', strict.id);
+  await assert.rejects(strict.press('102', 'Button', 'kick', strict.id), /turned off/);
+  await strict.press('102', 'UserSelectMenu', 'removed', strict.id, ['101']);
+  assert.deepEqual([strict.members[101].voice.channelId, strict.can(strict.id, '101')], [strict.id, 'see -, join no'], 'a block is no way around it');
+});
+
+test('the controls follow a limit that staff change in Discord', async () => {
+  const t = await withChannel();
+  const before = { ...t.channel };
+  t.channel.userLimit = 3;
+  await t.fire('channelUpdate', before, t.channel);
+  assert.equal(t.sent.at(-1).embeds[0].data.fields[1].value, '3');
 });
 
 test('creator channels follow the settings, and the settings follow Discord', async () => {

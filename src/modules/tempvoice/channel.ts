@@ -17,7 +17,6 @@ import {
 import { editChannel, LATE, reach } from '../../core/channels.ts';
 import { fill } from '../../core/fill.ts';
 import { log, logFailure } from '../../core/log.ts';
-import { hasWords } from '../../core/messages.ts';
 import { inTurn } from '../../core/turns.ts';
 import type { Settings, Store } from '../../core/store.ts';
 import { voices, type Overwrite, type Voice } from './data.ts';
@@ -102,10 +101,12 @@ export function panel({ guild, settings }: Desk, voice: Pick<Voice, 'channel_id'
     embeds: [embed],
     components: [
       ...(settings.guard ? [row(menu)] : []),
+      ...(settings.guard || settings.kick
+        ? [row(...(settings.guard ? [button('invite', 'Invite')] : []), ...(settings.kick ? [button('kick', 'Kick')] : []), ...(settings.guard ? [button('remove', 'Block')] : []))]
+        : []),
       row(
         ...(settings.rename ? [button('rename', 'Rename')] : []),
         ...(settings.resize ? [button('limit', 'Member Limit')] : []),
-        ...(settings.guard ? [button('invite', 'Invite'), button('remove', 'Remove')] : []),
         ...(ownerIsHere ? [button('transfer', 'Transfer')] : [button('claim', 'Claim Channel', ButtonStyle.Success)]),
       ),
     ],
@@ -134,31 +135,16 @@ export async function open(desk: Desk, creator: Creator, home: VoiceChannel, mem
   const own = live.find((v) => v.owner_id === member.id && channelOf(guild, v.channel_id) && peopleIn(guild, v.channel_id).size);
   if (own) return void (await member.voice.setChannel(own.channel_id));
 
-  const { name, limit, ...rest } = settings.remember ? data.remembered(guild.id, creator.id, member.id) : {};
-  const choices = {
-    ...(settings.rename && name && { name }),
-    ...(settings.resize && limit !== undefined && { limit }),
-    access: creator.access as Voice['choices']['access'],
-    invited: [],
-    removed: [],
-    ...(settings.guard && rest),
-  };
-  const people = [...choices.invited, ...choices.removed];
-  // Those who left the server since are dropped. If Discord doesn't answer, everyone stays on the list.
-  const here = people.length ? await guild.members.fetch({ user: people }).catch(() => null) : null;
-  if (here) for (const key of ['invited', 'removed'] as const) choices[key] = choices[key].filter((id) => here.has(id));
-
   const taken = new Set(live.filter((v) => v.creator_id === creator.id).map((v) => v.number));
   let number = 1;
   while (taken.has(number)) number++;
-  const wanted = (choices.name ?? fill(creator.channelName, { username: member.displayName, number: String(number) }, 100)).trim();
-  const voice = { owner_id: member.id, base: permissionsOf(home), choices };
+  const voice = { owner_id: member.id, base: permissionsOf(home), choices: { access: creator.access as Voice['choices']['access'], invited: [], removed: [] } };
   const channel = await guild.channels.create({
-    name: wanted && !hasWords(wanted, settings.words) ? wanted : `Voice Channel ${number}`,
+    name: fill(creator.channelName, { username: member.displayName, number: String(number) }, 100).trim() || `Voice Channel ${number}`,
     type: ChannelType.GuildVoice,
     parent: home.parentId,
     bitrate: Math.min(home.bitrate, guild.maximumBitrate),
-    userLimit: choices.limit ?? creator.limit,
+    userLimit: creator.limit,
     rtcRegion: home.rtcRegion ?? undefined,
     videoQualityMode: home.videoQualityMode ?? undefined,
     nsfw: home.nsfw,
@@ -204,7 +190,6 @@ export function forgetCreator(desk: Desk, { creator_id, channel_id }: { creator_
   data.dropCreator(channel_id);
   const creator = settings.creators.find((c) => c.id === creator_id);
   if (!creator) return;
-  data.forget(guild.id, creator_id);
   store.save(guild.id, { id: 'tempvoice' }, { enabled: true, settings: { ...settings, creators: settings.creators.filter((c) => c !== creator) } as unknown as Settings });
   note(desk, 'Creator Channel Deleted', null, undefined, `${creator.name} was deleted in Discord, so it is gone from the settings too`);
 }
@@ -217,9 +202,7 @@ export async function publish(desk: Desk, enabled: boolean): Promise<string | un
     if (settings.creators.some((c) => c.id === creator_id)) continue;
     await channelOf(guild, channel_id)?.delete('Removed on the website');
     data.dropCreator(channel_id);
-    data.forget(guild.id, creator_id);
   }
-  if (!settings.remember) data.forget(guild.id);
   const made = new Map(data.creators(guild.id).map((c) => [c.creator_id, channelOf(guild, c.channel_id)]));
   // Kept, because their place and permissions in Discord would be lost.
   if (!enabled) return [...made.values()].some(Boolean) ? 'Saved. The creator channels stay in your server, but joining them does nothing while this is off.' : undefined;

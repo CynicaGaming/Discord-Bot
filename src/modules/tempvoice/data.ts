@@ -20,18 +20,11 @@ export const tables = `
     created_at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS voice_channel_guild ON voice_channel (guild_id);
-  CREATE TABLE IF NOT EXISTS voice_memory (
-    guild_id   TEXT NOT NULL,
-    creator_id TEXT NOT NULL,
-    user_id    TEXT NOT NULL,
-    choices    TEXT NOT NULL,
-    PRIMARY KEY (guild_id, creator_id, user_id)
-  )`;
+  -- What members chose last time used to be kept for their next channel.
+  DROP TABLE IF EXISTS voice_memory`;
 
-/** What an owner decided about their channel. Without a name or limit, it still has the one it started with. */
+/** Who an owner lets into their channel. Its name and limit are in Discord. */
 export interface Choices {
-  name?: string;
-  limit?: number;
   access: Access;
   invited: string[];
   removed: string[];
@@ -60,7 +53,7 @@ const read = (row: any): Voice | undefined => row && { ...row, base: JSON.parse(
 
 export const voices = ({ db }: Store) => {
   const run = (sql: string, ...values: (string | number)[]) => void db.prepare(sql).run(...values);
-  const data = {
+  return {
     /** The creator channels the bot made in a server. */
     creators: (guildId: string) => db.prepare('SELECT creator_id, channel_id FROM voice_creator WHERE guild_id = ?').all(guildId) as { creator_id: string; channel_id: string }[],
     /** The entry in the settings that a channel belongs to, if it is a creator channel. */
@@ -79,17 +72,6 @@ export const voices = ({ db }: Store) => {
     drop: (channelId: string) => run('DELETE FROM voice_channel WHERE channel_id = ?', channelId),
     setPanel: (channelId: string, messageId: string) => run('UPDATE voice_channel SET panel_id = ? WHERE channel_id = ?', messageId, channelId),
     setOwner: (channelId: string, ownerId: string, choices: Choices) => run('UPDATE voice_channel SET owner_id = ?, choices = ? WHERE channel_id = ?', ownerId, JSON.stringify(choices), channelId),
-    /** Saves what changed, and only that for the owner's next channel: the rest may be a former owner's. */
-    choose(v: Voice, changes: Partial<Choices>, remember: boolean) {
-      run('UPDATE voice_channel SET choices = ? WHERE channel_id = ?', JSON.stringify({ ...v.choices, ...changes }), v.channel_id);
-      if (!remember) return;
-      run('INSERT OR REPLACE INTO voice_memory VALUES (?, ?, ?, ?)', v.guild_id, v.creator_id, v.owner_id, JSON.stringify({ ...data.remembered(v.guild_id, v.creator_id, v.owner_id), ...changes }));
-    },
-    remembered: (guildId: string, creatorId: string, userId: string): Partial<Choices> =>
-      JSON.parse((db.prepare('SELECT choices FROM voice_memory WHERE guild_id = ? AND creator_id = ? AND user_id = ?').get(guildId, creatorId, userId)?.choices as string | undefined) ?? '{}'),
-    /** Everything in the server, or only what belongs to one creator channel. */
-    forget: (guildId: string, creatorId?: string) =>
-      creatorId ? run('DELETE FROM voice_memory WHERE guild_id = ? AND creator_id = ?', guildId, creatorId) : run('DELETE FROM voice_memory WHERE guild_id = ?', guildId),
+    choose: (v: Voice, changes: Partial<Choices>) => run('UPDATE voice_channel SET choices = ? WHERE channel_id = ?', JSON.stringify({ ...v.choices, ...changes }), v.channel_id),
   };
-  return data;
 };
