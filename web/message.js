@@ -30,7 +30,15 @@ const drawFields = (fields, names) =>
 const styles = ['menu', 'blue', 'gray', 'green', 'red'];
 
 const drawButtons = (buttons) =>
-  h('div', { className: 'buttons' }, buttons.map(({ label, emoji, style }) => h('span', { className: styles[style] }, emoji && emojiIcon(emoji), label)));
+  h(
+    'div',
+    { className: 'buttons' },
+    buttons.flatMap(({ label, emoji, style, options }) => [
+      h('span', { className: styles[style] }, emoji && emojiIcon(emoji), label),
+      // Menus are drawn open, so their choices can be seen.
+      options && h('ul', { className: 'choices' }, options.map((o) => h('li', {}, o.emoji && emojiIcon(o.emoji), h('div', {}, o.label, o.description && h('small', {}, o.description))))),
+    ]),
+  );
 
 const showTime = (ms, look) =>
   new Intl.DateTimeFormat(undefined, look === 't' ? { timeStyle: 'short' } : look === 'D' ? { dateStyle: 'long' } : { dateStyle: 'long', timeStyle: 'short' }).format(ms);

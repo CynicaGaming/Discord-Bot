@@ -484,3 +484,15 @@ test('saving posts the panel once, keeps ids, and names the entry with a problem
   assert.match((await save(settings({ name: '12', application: true, approvedRoles: ['12'] }))).error, /Above Your Role/);
   assert.equal(store.get('1', feature('tickets')).enabled, true);
 });
+
+test('the preview shows the choices in a menu', async () => {
+  const { logIn, call } = await website();
+  const admin = await logIn('101');
+  const types = [{ name: 'Support', emoji: '🔧', description: 'Get help' }, { name: 'Other' }];
+  const settings = { ...withDefaults(fields, { panels: [{ channel: '21', style: 'menu', types }] } as any) };
+  const [panel] = (await (await call(admin, 'POST', 'servers/1/modules/tickets/preview', { settings })).json()) as any;
+  assert.deepEqual(panel.buttons[0].options, [
+    { label: 'Support', description: 'Get help', emoji: '🔧' },
+    { label: 'Other', emoji: null },
+  ]);
+});

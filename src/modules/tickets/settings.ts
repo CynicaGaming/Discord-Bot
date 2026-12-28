@@ -64,7 +64,7 @@ const only = <F extends Fields>(toggle: string, fields: F) =>
 
 const type = {
   name: { type: 'text', label: 'Name', default: '', maxLength: 50 },
-  emoji: { type: 'emoji', label: 'Emoji' },
+  emoji: { type: 'emoji', label: 'Emoji', help: 'An optional icon shown next to the name, on its button or in the menu.' },
   buttonColor: {
     type: 'choice',
     label: 'Button Color',
