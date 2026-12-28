@@ -1,6 +1,8 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { Client, Events, GatewayIntentBits, MessageFlags, Partials } from 'discord.js';
+import { Client, Events, Partials } from 'discord.js';
 import { syncCommands } from './core/commands.ts';
+import { usableIntents } from './core/intents.ts';
+import { handleInteraction } from './core/interactions.ts';
 import { modules } from './core/modules.ts';
 import { openStore } from './core/store.ts';
 import { createWeb } from './core/web.ts';
@@ -8,8 +10,19 @@ import { createWeb } from './core/web.ts';
 const { DISCORD_TOKEN, DISCORD_CLIENT_SECRET } = process.env;
 const publicUrl = process.env.PUBLIC_URL?.replace(/\/+$/, '');
 const store = openStore(process.env.DATABASE_PATH ?? 'bot.db', modules);
+async function fail(error: unknown): Promise<never> {
+  console.error(error);
+  if (/invalid token|unauthorized|no token/i.test(String(error))) {
+    console.error('Check DISCORD_TOKEN, then restart me.');
+    // Docker restarts the bot on exit, and Discord resets the token of a bot that logs in 1000 times a day.
+    await sleep(5 * 60_000);
+  }
+  process.exit(1);
+}
+
+if (!DISCORD_TOKEN) await fail('No token.');
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, ...modules.flatMap((m) => m.intents ?? [])],
+  intents: await usableIntents(DISCORD_TOKEN!, modules).catch(fail),
   // Without this, Discord's news about members who joined before the last restart is dropped.
   partials: [Partials.GuildMember],
   // Nothing pings anyone unless a module asks for it.
@@ -47,26 +60,7 @@ client.once(Events.ClientReady, async (ready) => {
 // Settings outlive a kick, so a server that invites the bot back gets its commands back too.
 client.on(Events.GuildCreate, (guild) => void syncCommands(guild, store).catch(console.error));
 
-client.on(Events.InteractionCreate, async (interaction) => {
-  try {
-    if (!interaction.isChatInputCommand() || !interaction.inCachedGuild()) return;
-    for (const module of modules) {
-      const command = module.commands?.find((c) => c.data.name === interaction.commandName);
-      if (!command) continue;
-      const { enabled, settings } = store.get(interaction.guildId, module);
-      if (enabled) await command.run(interaction, { settings, store });
-      else await interaction.reply({ content: 'That is turned off in this server.', flags: MessageFlags.Ephemeral });
-      return;
-    }
-  } catch (error) {
-    console.error(error);
-    if (!interaction.isRepliable()) return;
-    const message = { content: 'Something went wrong. Please try again.', flags: MessageFlags.Ephemeral } as const;
-    await (interaction.replied || interaction.deferred ? interaction.followUp(message) : interaction.reply(message)).catch(
-      console.error,
-    );
-  }
-});
+client.on(Events.InteractionCreate, (interaction) => handleInteraction(interaction, modules, store));
 
 for (const module of modules) {
   for (const [event, run] of Object.entries(module.events ?? {})) {
@@ -88,16 +82,6 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     store.close();
     process.exit(0);
   });
-}
-
-async function fail(error: unknown): Promise<never> {
-  console.error(error);
-  if (/invalid token|disallowed intents/i.test(String(error))) {
-    console.error('Check DISCORD_TOKEN, and that Server Members Intent is on in the Developer Portal. Then restart me.');
-    // Docker restarts the bot on exit, and Discord resets the token of a bot that logs in 1000 times a day.
-    await sleep(5 * 60_000);
-  }
-  process.exit(1);
 }
 
 client.on(Events.ShardError, console.error);

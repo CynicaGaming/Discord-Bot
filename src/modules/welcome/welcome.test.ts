@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createCanvas } from '@napi-rs/canvas';
 import { defaults, fakeServer, feature, openStore, run, website } from '../../../test/fake.ts';
 import { CARD } from './card.ts';
-import { fill } from './index.ts';
+import { fill } from '../../core/fill.ts';
 
 const png = createCanvas(CARD.width, CARD.height).toBuffer('image/png');
 

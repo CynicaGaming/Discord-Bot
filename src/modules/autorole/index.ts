@@ -24,9 +24,9 @@ const autorole = defineModule({
   permissions: ['ManageRoles'],
   tables,
   settings: {
-    roles: { type: 'roles', label: 'Roles For Members', section: 'Members' },
+    roles: { type: 'roles', give: true, label: 'Roles For Members', section: 'Members' },
     delay: { type: 'number', label: 'Wait Before Giving Roles', unit: 'minutes', default: 0, min: 0, max: 10080 },
-    botRoles: { type: 'roles', label: 'Roles For Bots', section: 'Bots' },
+    botRoles: { type: 'roles', give: true, label: 'Roles For Bots', section: 'Bots' },
   },
   events: {
     async guildMemberAdd({ settings, store }, member) {

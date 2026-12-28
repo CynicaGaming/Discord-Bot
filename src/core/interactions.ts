@@ -1,0 +1,47 @@
+import { MessageFlags, type Interaction, type RepliableInteraction } from 'discord.js';
+import { FormError } from './form.ts';
+import type { AnyModule } from './module.ts';
+import type { Store } from './store.ts';
+
+const quietly = async (interaction: RepliableInteraction, content: string) => {
+  const message = { content, flags: MessageFlags.Ephemeral } as const;
+  // ephemeral is only set for a private "thinking" reply. Otherwise editing would overwrite the message with the button.
+  if (interaction.deferred && !interaction.replied && interaction.ephemeral) await interaction.editReply({ content });
+  else if (interaction.deferred || interaction.replied) await interaction.followUp(message);
+  else await interaction.reply(message);
+};
+
+const OFF = 'That is turned off in this server.';
+
+/** Sends a command, button, menu or form to the feature it belongs to. */
+export async function handleInteraction(interaction: Interaction, modules: AnyModule[], store: Store) {
+  try {
+    if (interaction.isMessageComponent() || interaction.isModalSubmit()) {
+      const [, id, guildId, rest] = /^([a-z]+)(?:@(\d+))?:(.+)$/.exec(interaction.customId) ?? [];
+      const module = modules.find((m) => m.id === id);
+      const guild = interaction.guild ?? interaction.client.guilds.cache.get(guildId);
+      if (!module?.component || !guild) return void (await quietly(interaction, 'That is no longer available.'));
+      const { enabled, settings } = store.get(guild.id, module);
+      if (!enabled) return void (await quietly(interaction, OFF));
+      await module.component(interaction, { settings, store, guild }, ...rest.split(':'));
+      return;
+    }
+    if (!(interaction.isChatInputCommand() || interaction.isAutocomplete()) || !interaction.inCachedGuild()) return;
+    for (const module of modules) {
+      const command = module.commands?.find((c) => c.data.name === interaction.commandName);
+      if (!command) continue;
+      const { enabled, settings } = store.get(interaction.guildId, module);
+      if (interaction.isAutocomplete()) {
+        if (enabled) await command.autocomplete?.(interaction, { settings, store });
+      } else if (enabled) await command.run(interaction, { settings, store });
+      else await quietly(interaction, OFF);
+      return;
+    }
+  } catch (error) {
+    // A FormError is an answer for the person, such as "You can't do that". Anything else is a fault.
+    const expected = error instanceof FormError;
+    if (!expected) console.error(error);
+    if (!interaction.isRepliable()) return;
+    await quietly(interaction, expected ? error.message : 'Something went wrong. Please try again.').catch(console.error);
+  }
+}

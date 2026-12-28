@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { globSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { PermissionsBitField } from 'discord.js';
-import type { Field } from '../src/core/module.ts';
+import type { Fields } from '../src/core/module.ts';
 import { broken, modules } from '../src/core/modules.ts';
 import { isAllowedUrl } from '../src/core/web.ts';
 import { defaults, feature, website } from './fake.ts';
@@ -100,9 +100,14 @@ test('module ids, command names and showIf keys are sound', () => {
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(new Set(commands).size, commands.length);
   for (const m of modules) {
-    for (const field of Object.values<Field>(m.settings)) {
-      if (field.showIf) assert.equal(m.settings[field.showIf]?.type, 'toggle');
-    }
+    const check = (fields: Fields) => {
+      for (const field of Object.values(fields)) {
+        if (typeof field.showIf === 'string') assert.equal(fields[field.showIf]?.type, 'toggle');
+        else if (field.showIf) assert.equal(fields[field.showIf.field]?.type, 'choice');
+        if (field.type === 'list') check(field.fields);
+      }
+    };
+    check(m.settings);
   }
 });
 

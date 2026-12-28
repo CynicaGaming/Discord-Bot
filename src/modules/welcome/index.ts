@@ -7,12 +7,9 @@ import {
   type User,
 } from 'discord.js';
 import { deliver } from '../../core/deliver.ts';
+import { fill } from '../../core/fill.ts';
 import { defineModule } from '../../core/module.ts';
 import { CARD, drawCard } from './card.ts';
-
-/** Fills placeholders in one pass, so a server named "{user}" isn't expanded again. */
-export const fill = (template: string, values: Record<string, string>, limit = 2000) =>
-  template.replace(/\{(\w+)\}/g, (match, key) => values[key] ?? match).slice(0, limit);
 
 const values = (user: User, guild: Guild) => ({
   user: `${user}`,
@@ -32,35 +29,36 @@ async function avatar(user: User) {
   }
 }
 
+const placeholders = ['user', 'username', 'server', 'count'];
+
 const welcome = defineModule({
   id: 'welcome',
   name: 'Welcome Messages',
   description: 'Greets people when they join and says goodbye when they leave.',
   intents: [GatewayIntentBits.GuildMembers],
   permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles'],
-  placeholders: ['user', 'username', 'server', 'count'],
   settings: {
     channel: { type: 'channel', label: 'Channel', section: 'Welcome' },
     message: {
       type: 'text',
       label: 'Message',
       default: 'Welcome to {server}, {user}!',
-      maxLength: 1500,
+      maxLength: 1500, placeholders,
       multiline: true,
     },
     ping: { type: 'toggle', label: 'Notify The New Member', default: true },
 
     embed: { type: 'toggle', label: 'Show In An Embed', section: 'Embed', default: false },
-    embedTitle: { type: 'text', label: 'Title', default: '', maxLength: 200, optional: true, showIf: 'embed' },
+    embedTitle: { type: 'text', label: 'Title', default: '', maxLength: 200, placeholders, optional: true, showIf: 'embed' },
     embedColor: { type: 'color', label: 'Color', default: '#f2b84b', showIf: 'embed' },
 
     card: { type: 'toggle', label: 'Add An Image Card', section: 'Image Card', default: false },
-    cardTitle: { type: 'text', label: 'Title', default: 'Welcome, {username}!', maxLength: 100, showIf: 'card' },
+    cardTitle: { type: 'text', label: 'Title', default: 'Welcome, {username}!', maxLength: 100, placeholders, showIf: 'card' },
     cardSubtitle: {
       type: 'text',
       label: 'Subtitle',
       default: 'Member {count} of {server}',
-      maxLength: 100,
+      maxLength: 100, placeholders,
       optional: true,
       showIf: 'card',
     },
@@ -73,7 +71,7 @@ const welcome = defineModule({
       type: 'text',
       label: 'Message',
       default: 'Thanks for joining {server}!',
-      maxLength: 1500,
+      maxLength: 1500, placeholders,
       multiline: true,
       showIf: 'dm',
     },
@@ -84,7 +82,7 @@ const welcome = defineModule({
       type: 'text',
       label: 'Message',
       default: '{username} has left the server.',
-      maxLength: 1500,
+      maxLength: 1500, placeholders,
       multiline: true,
       showIf: 'goodbye',
     },

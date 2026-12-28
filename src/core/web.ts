@@ -224,14 +224,14 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
 
   function describeModule(module: AnyModule, { guild }: GuildMember) {
     const missing = guild.members.me!.permissions.missing(module.permissions ?? []);
-    const { id, name, description, placeholders = [] } = module;
+    const { id, name, description } = module;
     return {
       id,
       name,
       description,
-      placeholders,
       fields: module.settings,
       canPreview: !!module.messages,
+      canTest: !!module.messages && !module.noTest,
       missing: missing.length ? spaced(missing) : null,
       ...store.get(guild.id, module),
     };
@@ -248,6 +248,10 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
         .filter((c) => c.type === ChannelType.GuildText || c.type === ChannelType.GuildAnnouncement)
         .sort((a, b) => (a.parent?.rawPosition ?? -1) - (b.parent?.rawPosition ?? -1) || a.rawPosition - b.rawPosition)
         .map((c) => ({ id: c.id, name: c.name, category: c.parent?.name ?? null })),
+      categories: guild.channels.cache
+        .filter((c) => c.type === ChannelType.GuildCategory)
+        .sort((a, b) => a.rawPosition - b.rawPosition)
+        .map((c) => ({ id: c.id, name: c.name })),
       roles: guild.roles.cache
         .filter((role) => role.id !== guild.id)
         .sort((a, b) => b.comparePositionTo(a))
@@ -269,8 +273,17 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       label,
       content: message.content ?? '',
       embed: embed && 'toJSON' in embed ? embed.toJSON() : null,
+      buttons: describeButtons(message),
       image: image ? `data:image/png;base64,${image.toString('base64')}` : null,
     };
+  }
+
+  /** Labels of the buttons, or of the closed menu, under a message. */
+  function describeButtons(message: MessageCreateOptions) {
+    return (message.components ?? []).flatMap((row) => {
+      const { components = [] } = ('toJSON' in row ? row.toJSON() : row) as { components?: any[] };
+      return components.map((c) => ({ label: c.label ?? c.placeholder, emoji: c.emoji?.name ?? null, style: c.style ?? 0 }));
+    });
   }
 
   /** The website crops and converts uploads itself, so anything but a PNG of the exact size was tampered with. */
@@ -315,7 +328,11 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       store.save(guildId, module, { enabled, settings });
       console.log(`${session.user.name} (${session.user.id}) saved ${module.id} in ${guildId}, ${enabled ? 'on' : 'off'}`);
       if (module.commands && enabled !== before.enabled) await syncCommands(member.guild, store);
-      return json(res, 200, describeModule(module, member));
+      const warning = await module.saved?.({ settings, store, enabled }, member.guild).catch((error) => {
+        console.error(`${module.id} failed after saving:`, error);
+        return "Saved, but something didn't work. Check the bot's permissions and save again.";
+      });
+      return json(res, 200, { ...describeModule(module, member), warning });
     }
     if (req.method === 'POST' && action === 'preview' && module.messages) {
       const { settings: draft } = await readJson(req);
@@ -323,7 +340,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const messages = await module.messages({ settings, store }, member);
       return json(res, 200, messages.map(describeMessage));
     }
-    if (req.method === 'POST' && action === 'test' && module.messages) {
+    if (req.method === 'POST' && action === 'test' && module.messages && !module.noTest) {
       const messages = await module.messages({ settings: before.settings, store }, member);
       for (const { label, channel, message } of messages) {
         await deliver(member.guild, member.user, channel, message).catch(() => {

@@ -1,0 +1,141 @@
+import { GatewayIntentBits, type ButtonInteraction, type GuildMember, type StringSelectMenuInteraction } from 'discord.js';
+import { fill } from '../../core/fill.ts';
+import { FormError } from '../../core/form.ts';
+import { defineModule } from '../../core/module.ts';
+import { claim, close, comment, rate, reasonForm, remove, reopen, requireCloser, requireStaff, staffReplied, unclaim } from './actions.ts';
+import { gone, lookAfter } from './automation.ts';
+import { channelOf, header, isStaff, names, typeOf, type Desk } from './channel.ts';
+import { autocomplete, data, run } from './command.ts';
+import { tables, tickets, type Ticket } from './data.ts';
+import { continueForm, start, submitForm } from './open.ts';
+import { panelMessage, publishPanels } from './panels.ts';
+import { allTypes, settings, type TicketSettings } from './settings.ts';
+
+let lastLook = 0;
+
+const module = defineModule({
+  id: 'tickets',
+  name: 'Tickets',
+  description: 'Private channels between a member and your staff.',
+  intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+  permissions: [
+    'ViewChannel',
+    'SendMessages',
+    'EmbedLinks',
+    'AttachFiles',
+    'ReadMessageHistory',
+    'AddReactions',
+    'ManageChannels',
+    'ManageRoles',
+    'CreatePublicThreads',
+    'CreatePrivateThreads',
+    'SendMessagesInThreads',
+  ],
+  tables,
+  settings,
+  commands: [{ data, run, autocomplete }],
+  noTest: true,
+
+  saved: ({ settings, store, enabled }, guild) => publishPanels(settings, store, enabled, guild),
+
+  async messages({ settings }, member) {
+    const [example] = allTypes(settings);
+    const panels = settings.panels.map((panel) => ({ label: `Panel: ${panel.title}`, channel: panel.channel ?? '', message: panelMessage(panel) }));
+    if (!example) return panels;
+    const ticket = {
+      number: 1, type_id: example.id, type_name: example.name, opener_id: member.id, opener_name: member.user.displayName,
+      priority: 'normal', status: 'open', claimed_by: null,
+    } as Ticket;
+    return [
+      ...panels,
+      { label: `New Ticket: ${example.name}`, channel: '', message: header(example, ticket) },
+      { label: 'Opening Message', channel: '', message: { content: fill(example.opening, names(member.guild, ticket)) } },
+    ];
+  },
+
+  async component(interaction, { settings, store, guild }, action, id, extra) {
+    const desk: Desk = { settings, store, guild };
+    const data = tickets(store);
+
+    if (interaction.isModalSubmit() && action === 'form') return submitForm(desk, interaction, id);
+    if (interaction.isButton() && action === 'next') return continueForm(desk, interaction, id);
+    if (action === 'open' || action === 'pick') {
+      const picked = interaction as ButtonInteraction | StringSelectMenuInteraction;
+      const typeId = picked.isStringSelectMenu() ? picked.values[0] : id;
+      try {
+        return await start(desk, picked, typeId, picked.member as GuildMember);
+      } finally {
+        // A menu stays on the picked topic, which stops the member from picking it again. This resets it.
+        if (picked.isStringSelectMenu()) void picked.message.edit({ components: picked.message.components }).catch(() => {});
+      }
+    }
+
+    const ticket = data.get(guild.id, Number(id));
+    if (!ticket) throw new FormError('That ticket no longer exists.');
+    // From a private message, so there is no server member to check. Both check who opened the ticket.
+    if (interaction.isMessageComponent() && action === 'rate') return rate(desk, interaction, ticket, Number(extra));
+    if (interaction.isModalSubmit() && action === 'comment') return comment(desk, interaction, ticket);
+
+    const member = interaction.inCachedGuild() ? interaction.member : null;
+    if (!member) throw new FormError('Use this in the server.');
+    if (interaction.isModalSubmit()) {
+      const decision = { approved: 'approved', denyd: 'denied' }[action] as 'approved' | 'denied' | undefined;
+      if (!decision && action !== 'closed') throw new FormError('That is no longer available.');
+      if (decision) requireStaff(desk, ticket, member);
+      else requireCloser(desk, ticket, member);
+      await interaction.deferUpdate();
+      return close(desk, ticket, { by: member.id, reason: interaction.fields.getTextInputValue('reason').trim(), decision });
+    }
+    if (action === 'close') {
+      requireCloser(desk, ticket, member);
+      return interaction.showModal(reasonForm('close', ticket));
+    }
+    requireStaff(desk, ticket, member);
+    if (action === 'approve' || action === 'deny') return interaction.showModal(reasonForm(action, ticket));
+    await interaction.deferUpdate();
+    if (action === 'claim') {
+      if (ticket.claimed_by) throw new FormError(`<@${ticket.claimed_by}> has already claimed this ticket.`);
+      return claim(desk, ticket, member.id);
+    }
+    if (action === 'unclaim') return unclaim(desk, ticket, member.id);
+    if (action === 'reopen') return reopen(desk, ticket, member.id);
+    if (action === 'delete') {
+      if (ticket.status === 'open') throw new FormError('Close this ticket first.');
+      return remove(desk, ticket);
+    }
+  },
+
+  events: {
+    /** Keeps track of whose turn it is. */
+    async messageCreate({ settings, store }, message) {
+      if (message.author.bot || !message.inGuild()) return;
+      const data = tickets(store);
+      const ticket = data.inChannel(message.channelId);
+      if (ticket?.status !== 'open') return;
+      const member = message.member ?? (await message.guild.members.fetch(message.author.id).catch(() => null));
+      const now = message.createdTimestamp;
+      if (member && member.id !== ticket.opener_id && isStaff(member, typeOf(settings, ticket))) staffReplied({ store }, ticket, now);
+      else data.update(ticket, { waiting_since: ticket.waiting_since ?? now, last_at: now, warned_at: null });
+    },
+    async channelDelete({ store }, channel) {
+      const ticket = tickets(store).inChannel(channel.id);
+      if (ticket) gone(store, ticket);
+    },
+    async guildMemberRemove({ store }, member) {
+      for (const ticket of tickets(store).open(member.guild.id)) {
+        if (ticket.opener_id === member.id) await channelOf(member.guild, ticket)?.send(`${member.user.displayName} has left the server.`);
+      }
+    },
+  },
+
+  async tick(client, store) {
+    if (Date.now() - lastLook < 60_000) return;
+    lastLook = Date.now();
+    await lookAfter(client, store, (guildId) => {
+      const { enabled, settings } = store.get(guildId, module);
+      return enabled ? (settings as unknown as TicketSettings) : null;
+    });
+  },
+});
+
+export default module;

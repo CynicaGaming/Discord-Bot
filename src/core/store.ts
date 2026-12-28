@@ -1,18 +1,32 @@
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import type { AnyModule, Field } from './module.ts';
+import type { AnyModule, Field, Fields } from './module.ts';
 
-export type Value = string | number | boolean | null | string[];
+export type Value = string | number | boolean | null | string[] | Settings[];
+
+export interface Settings {
+  [key: string]: Value;
+}
 
 export interface ModuleState {
   enabled: boolean;
-  settings: Record<string, Value>;
+  settings: Settings;
 }
 
 export type Store = ReturnType<typeof openStore>;
 
 const emptyValue = (field: Field): Value =>
-  'default' in field ? field.default : field.type === 'roles' ? [] : null;
+  'default' in field ? field.default : field.type === 'roles' || field.type === 'list' ? [] : null;
+
+/** Puts defaults under saved settings, so a setting added later works for servers that saved before it existed. */
+export function withDefaults(fields: Fields, saved: Settings = {}): Settings {
+  const settings: Settings = { ...saved };
+  for (const [key, field] of Object.entries(fields)) {
+    settings[key] ??= emptyValue(field);
+    if (field.type === 'list') settings[key] = (settings[key] as Settings[]).map((item) => withDefaults(field.fields, item));
+  }
+  return settings;
+}
 
 export function openStore(path: string, modules: AnyModule[]) {
   const db = new DatabaseSync(path);
@@ -44,11 +58,7 @@ export function openStore(path: string, modules: AnyModule[]) {
   return {
     get(guildId: string, module: AnyModule): ModuleState {
       const row = select.get(guildId, module.id);
-      const defaults = Object.fromEntries(
-        Object.entries<Field>(module.settings).map(([key, field]) => [key, emptyValue(field)]),
-      );
-      // Defaults go underneath, so a setting added later works for servers that saved before it existed.
-      return { enabled: !!row?.enabled, settings: { ...defaults, ...(row && JSON.parse(row.settings as string)) } };
+      return { enabled: !!row?.enabled, settings: withDefaults(module.settings, row && JSON.parse(row.settings as string)) };
     },
     save(guildId: string, module: AnyModule, state: ModuleState) {
       upsert.run(guildId, module.id, state.enabled ? 1 : 0, JSON.stringify(state.settings));

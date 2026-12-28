@@ -1,11 +1,14 @@
 import type {
+  AutocompleteInteraction,
   ChatInputCommandInteraction,
   Client,
   ClientEvents,
   GatewayIntentBits,
   Guild,
   GuildMember,
+  MessageComponentInteraction,
   MessageCreateOptions,
+  ModalSubmitInteraction,
   PermissionsString,
   RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from 'discord.js';
@@ -15,33 +18,62 @@ export type Field = {
   label: string;
   /** Starts a new titled group on the website. */
   section?: string;
-  /** Key of a toggle: the field is hidden, and may be empty, while that toggle is off. */
-  showIf?: string;
+  /**
+   * The field is hidden, and may be empty, unless this holds. A key means that toggle is on.
+   * A pair means that choice has one of those values. Both look among the field's neighbors.
+   */
+  showIf?: string | { field: string; is: string[] };
 } & (
-  | { type: 'text'; default: string; maxLength: number; multiline?: boolean; optional?: boolean }
+  | {
+      type: 'text';
+      default: string;
+      maxLength: number;
+      multiline?: boolean;
+      optional?: boolean;
+      /** Names usable as {name}. The website offers them as buttons. */
+      placeholders?: string[];
+    }
+  | { type: 'emoji' }
   | { type: 'number'; default: number; min: number; max: number; unit?: string }
   | { type: 'toggle'; default: boolean }
   | { type: 'color'; default: string }
+  | { type: 'choice'; default: string; options: { value: string; label: string }[] }
   // Unless optional, a module can't be turned on until its channel is picked.
-  | { type: 'channel'; optional?: boolean }
-  | { type: 'roles' }
+  | { type: 'channel'; optional?: boolean; category?: boolean }
+  // give: the bot hands these roles out, so only harmless ones are allowed.
+  | { type: 'roles'; give?: boolean }
   // The website crops uploads to exactly this size.
   | { type: 'image'; width: number; height: number }
+  // Any number of entries with settings of their own. Each gets a lasting id. titleKey names the text that titles it.
+  | { type: 'list'; item: string; titleKey: string; max: number; fields: Fields }
 );
 
-export type Fields = Record<string, Field>;
+export interface Fields {
+  [key: string]: Field;
+}
+
+interface ValueOf {
+  text: string;
+  emoji: string | null;
+  number: number;
+  toggle: boolean;
+  color: string;
+  choice: string;
+  channel: string | null;
+  roles: string[];
+  image: string | null;
+}
 
 export type Values<S extends Fields> = {
-  [K in keyof S]: {
-    text: string;
-    number: number;
-    toggle: boolean;
-    color: string;
-    channel: string | null;
-    roles: string[];
-    image: string | null;
-  }[S[K]['type']];
+  [K in keyof S]: S[K] extends { type: 'list'; fields: infer F extends Fields }
+    ? Item<F>[]
+    : S[K]['type'] extends keyof ValueOf
+      ? ValueOf[S[K]['type']]
+      : never;
 };
+
+/** One entry of a list setting. */
+export type Item<F extends Fields> = Values<F> & { id: string };
 
 export interface Context<S extends Fields> {
   settings: Values<S>;
@@ -50,7 +82,9 @@ export interface Context<S extends Fields> {
 
 /** Only events that belong to a server, so the right server's settings can be looked up. */
 type GuildEvents = {
-  [E in keyof ClientEvents as ClientEvents[E][0] extends { guild: Guild | null } ? E : never]: ClientEvents[E];
+  [E in keyof ClientEvents as [Extract<ClientEvents[E][0], { guild: Guild | null }>] extends [never]
+    ? never
+    : E]: ClientEvents[E];
 };
 
 export interface Module<S extends Fields> {
@@ -65,13 +99,25 @@ export interface Module<S extends Fields> {
   settings: S;
   /** SQL that creates the module's own tables, reached through store.db. Runs at every start. */
   tables?: string;
-  /** Names usable as {name} in text settings. The website offers them as buttons. */
-  placeholders?: string[];
   commands?: {
     data: RESTPostAPIChatInputApplicationCommandsJSONBody;
     run(interaction: ChatInputCommandInteraction<'cached'>, context: Context<S>): Promise<unknown>;
+    autocomplete?(interaction: AutocompleteInteraction<'cached'>, context: Context<S>): Promise<unknown>;
   }[];
+  /**
+   * Handles the module's buttons, menus and forms. Their custom ids start with "<module id>:", and args is the rest,
+   * split at each ":". In a private message they start with "<module id>@<server id>:" instead.
+   */
+  component?(
+    interaction: MessageComponentInteraction | ModalSubmitInteraction,
+    context: Context<S> & { guild: Guild },
+    ...args: string[]
+  ): Promise<unknown>;
   events?: { [E in keyof GuildEvents]?: (context: Context<S>, ...args: GuildEvents[E]) => Promise<unknown> };
+  /** Runs after an admin saves. Returns a warning for them if something didn't work. */
+  saved?(context: Context<S> & { enabled: boolean }, guild: Guild): Promise<string | undefined>;
+  /** Hides the Send Test button. */
+  noTest?: true;
   /** What the module would post, as shown on the website and sent by its Send Test button. */
   messages?(
     context: Context<S>,

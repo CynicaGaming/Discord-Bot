@@ -1,4 +1,4 @@
-import { drawField } from './fields.js';
+import { drawForm } from './fields.js';
 import { api, h, say } from './lib.js';
 import { drawMessage } from './message.js';
 
@@ -115,7 +115,6 @@ function serverPage(moduleId) {
   draft = structuredClone({ enabled: module.enabled, settings: module.settings });
   saved = JSON.stringify(draft);
 
-  const rows = [];
   const preview = h('div', { className: 'stage', 'aria-live': 'off' });
   const bar = h(
     'div',
@@ -129,7 +128,6 @@ function serverPage(moduleId) {
   let previewTimer;
   let previewRun = 0;
   function changed() {
-    for (const { field, row } of rows) row.hidden = !!field.showIf && !draft.settings[field.showIf];
     bar.hidden = !isDirty();
     testButton.disabled = isDirty();
     if (!module.canPreview) return;
@@ -159,10 +157,10 @@ function serverPage(moduleId) {
     const button = event.currentTarget;
     button.disabled = true;
     try {
-      const updated = await api(`servers/${server.id}/modules/${module.id}`, 'PUT', draft);
+      const { warning, ...updated } = await api(`servers/${server.id}/modules/${module.id}`, 'PUT', draft);
       Object.assign(module, updated);
       serverPage(module.id);
-      say('Changes Saved');
+      say(warning ?? 'Changes Saved', !!warning);
     } catch (error) {
       say(error.message, true);
     } finally {
@@ -182,17 +180,7 @@ function serverPage(moduleId) {
     }
   }
 
-  const set = (key) => (value) => {
-    draft.settings[key] = value;
-    changed();
-  };
-  const sections = [];
-  for (const [key, field] of Object.entries(module.fields)) {
-    if (field.section || !sections.length) sections.push({ title: field.section, rows: [] });
-    const row = drawField(key, field, draft.settings[key], set(key), module, server);
-    rows.push({ field, row });
-    sections.at(-1).rows.push(row);
-  }
+  const form = drawForm(module.fields, draft.settings, changed, { server, module });
 
   frame(
     h(
@@ -235,10 +223,10 @@ function serverPage(moduleId) {
             `The bot is missing permissions: ${module.missing}. `,
             h('a', { href: server.invite, target: '_blank', rel: 'noopener' }, 'Grant Them'),
           ),
-        sections.map(({ title, rows }) => h('fieldset', {}, title && h('legend', {}, title), rows)),
+        form,
       ),
       module.canPreview &&
-        h('aside', { 'aria-label': 'Preview' }, h('div', { className: 'aside-top' }, h('h2', {}, 'Preview'), testButton), preview),
+        h('aside', { 'aria-label': 'Preview' }, h('div', { className: 'aside-top' }, h('h2', {}, 'Preview'), module.canTest && testButton), preview),
     ),
     bar,
   );

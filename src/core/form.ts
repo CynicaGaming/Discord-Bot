@@ -1,10 +1,24 @@
-import type { GuildMember } from 'discord.js';
-import type { AnyModule, Field } from './module.ts';
+import { randomBytes } from 'node:crypto';
+import { ChannelType, type GuildMember, type PermissionsString } from 'discord.js';
+import type { AnyModule, Field, Fields } from './module.ts';
 import { outranks, roleProblem } from './roles.ts';
-import type { ModuleState, Store, Value } from './store.ts';
+import type { ModuleState, Settings, Store, Value } from './store.ts';
 
 /** A problem with what someone entered. Its message is shown to them. */
 export class FormError extends Error {}
+
+const POSTING: PermissionsString[] = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles'];
+const EMOJI = /^(<a?:\w{2,32}:\d{17,20}>|\p{RGI_Emoji})$/v;
+
+const isVisible = ({ showIf }: Field, raw: Record<string, unknown>) =>
+  !showIf || (typeof showIf === 'string' ? raw[showIf] === true : showIf.is.includes(raw[showIf.field] as string));
+
+/** Every role these settings already hand out, lists included. */
+const givenRoles = (fields: Fields, settings: Settings): string[] =>
+  Object.entries(fields).flatMap(([key, field]) => {
+    if (field.type === 'list') return (settings[key] as Settings[]).flatMap((item) => givenRoles(field.fields, item));
+    return field.type === 'roles' && field.give ? (settings[key] as string[]) : [];
+  });
 
 /**
  * Checks settings sent by the website. Nothing in `input` is trusted.
@@ -14,19 +28,24 @@ export function readSettings(
   module: AnyModule,
   input: unknown,
   { member, before, store, enabled }: { member: GuildMember; before: ModuleState; store: Store; enabled: boolean },
-): ModuleState['settings'] {
-  if (typeof input !== 'object' || input === null) throw new FormError('Settings are missing.');
-  const raw = input as Record<string, unknown>;
-  const settings: ModuleState['settings'] = {};
-  for (const [key, field] of Object.entries<Field>(module.settings)) {
-    const visible = !field.showIf || raw[field.showIf] === true;
-    settings[key] = readField(key, field, raw[key], visible);
-  }
-  return settings;
+): Settings {
+  const { guild } = member;
+  const already = new Set(givenRoles(module.settings, before.settings));
+  return readFields(module.settings, input, '');
 
-  function readField(key: string, field: Field, value: unknown, visible: boolean): Value {
-    const invalid = (rule: string) => new FormError(`${field.label} ${rule}.`);
-    const { guild } = member;
+  /** `where` says which list entry a problem is in, such as "Panel 2: ". */
+  function readFields(fields: Fields, input: unknown, where: string): Settings {
+    if (typeof input !== 'object' || input === null) throw new FormError(`${where}Settings are missing.`);
+    const raw = input as Record<string, unknown>;
+    const settings: Settings = {};
+    for (const [key, field] of Object.entries(fields)) {
+      settings[key] = readField(field, raw[key], isVisible(field, raw), where);
+    }
+    return settings;
+  }
+
+  function readField(field: Field, value: unknown, visible: boolean, where: string): Value {
+    const invalid = (rule: string) => new FormError(`${where}${field.label} ${rule}.`);
     switch (field.type) {
       case 'text': {
         if (typeof value !== 'string') throw invalid('must be text');
@@ -34,6 +53,11 @@ export function readSettings(
         if (text.length > field.maxLength) throw invalid(`can have at most ${field.maxLength} characters`);
         if (!text && visible && !field.optional) throw invalid("can't be empty");
         return text;
+      }
+      case 'emoji': {
+        if (value === null || value === '') return null;
+        if (typeof value !== 'string' || !EMOJI.test(value.trim())) throw invalid('must be one emoji');
+        return value.trim();
       }
       case 'number':
         if (!Number.isInteger(value) || (value as number) < field.min || (value as number) > field.max) {
@@ -46,6 +70,9 @@ export function readSettings(
       case 'color':
         if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) throw invalid('must be a color like #1f3a47');
         return value.toLowerCase();
+      case 'choice':
+        if (!field.options.some((o) => o.value === value)) throw invalid('must be one of the choices');
+        return value as string;
       case 'image':
         if (value !== null && (typeof value !== 'string' || !store.image(guild.id, value))) {
           throw invalid('is no longer available, upload it again');
@@ -53,26 +80,43 @@ export function readSettings(
         return value;
       case 'channel': {
         const channel = typeof value === 'string' ? guild.channels.cache.get(value) : undefined;
-        if (!channel?.isTextBased()) {
+        const fits = field.category ? channel?.type === ChannelType.GuildCategory : channel?.isTextBased();
+        if (!channel || !fits) {
           if (enabled && visible && !field.optional) throw invalid('must be picked before this can be on');
           return null;
         }
-        const missing = channel.permissionsFor(guild.members.me!).missing(module.permissions ?? ['ViewChannel', 'SendMessages']);
+        const needed: PermissionsString[] = field.category ? ['ViewChannel', 'ManageChannels'] : POSTING;
+        const missing = channel.permissionsFor(guild.members.me!)!.missing(needed);
         if (enabled && visible && missing.length) {
-          throw new FormError(`The bot can't post in #${channel.name}. It's missing: ${spaced(missing)}.`);
+          throw new FormError(
+            `${where}The bot can't ${field.category ? 'create channels in' : 'post in #'}${field.category ? ' ' : ''}${channel.name}. It's missing: ${spaced(missing)}.`,
+          );
         }
         return channel.id;
       }
       case 'roles': {
         if (!Array.isArray(value)) throw invalid('must be a list');
-        const saved = before.settings[key] as string[];
         return [...new Set(value)].filter((id) => {
           const role = guild.roles.cache.get(id);
-          // A role picked earlier may stay even if this admin couldn't pick it. A deleted one is dropped.
-          if (!role || saved.includes(id)) return !!role;
+          if (!role || role.id === guild.id) return false;
+          // A role picked earlier may stay even if this admin couldn't pick it.
+          if (!field.give || already.has(id)) return true;
           const problem = roleProblem(role) ?? (outranks(member, role) ? null : 'Above Your Role');
-          if (problem) throw new FormError(`${role.name} can't be given out: ${problem}.`);
-          return role.id !== guild.id;
+          if (problem) throw new FormError(`${where}${role.name} can't be given out: ${problem}.`);
+          return true;
+        });
+      }
+      case 'list': {
+        if (!Array.isArray(value)) throw invalid('must be a list');
+        if (value.length > field.max) throw invalid(`can have at most ${field.max} entries`);
+        const ids = new Set<string>();
+        return value.map((entry, index) => {
+          const settings = readFields(field.fields, entry, `${where}${field.item} ${index + 1}: `);
+          // Kept when it's one of ours, so buttons already posted keep working.
+          const known = typeof entry.id === 'string' && /^[0-9a-f]{12}$/.test(entry.id) && !ids.has(entry.id);
+          const id: string = known ? entry.id : randomBytes(6).toString('hex');
+          ids.add(id);
+          return { ...settings, id };
         });
       }
     }
