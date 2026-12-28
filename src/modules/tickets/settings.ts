@@ -160,8 +160,8 @@ const panel = {
 
 export const settings = {
   allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Only members with one of these can open tickets. Leave empty for everyone.', tab: 'General', section: 'Permissions' },
-  blockedRoles: { type: 'roles', half: true, label: 'Blocked Roles', help: "Members with any of these can't open tickets, even if they also have an allowed role." },
-  blockedMembers: { type: 'members', label: 'Blocked Members', help: "These people can't open tickets." },
+  blockedRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: "Members with any of these can't open tickets, even if they also have an allowed role." },
+  blockedMembers: { type: 'members', label: 'Ignored Members', help: "These people can't open tickets." },
 
   ...channel,
 
