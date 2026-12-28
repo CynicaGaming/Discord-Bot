@@ -223,6 +223,59 @@ function chips(field, values, context, insert) {
 }
 
 /** Entries that open and close, each with a form of its own. */
+// Moves an entry with the mouse or a finger. A line shows where it lands; Escape cancels.
+function drag(event, from, move) {
+  if (event.button) return;
+  const grip = event.currentTarget;
+  const row = grip.closest('.item');
+  const others = [...row.parentElement.children].filter((other) => other !== row && other.matches('.item'));
+  const top = row.offsetTop;
+  const start = event.clientY + scrollY;
+  let y = event.clientY;
+  let to = from;
+  const stop = new AbortController();
+  const { signal } = stop;
+
+  const mark = () => {
+    others.forEach((other, i) => {
+      other.classList.toggle('drop-before', to !== from && i === to);
+      other.classList.toggle('drop-after', to !== from && to === others.length && i === to - 1);
+    });
+  };
+  const end = (keep) => {
+    stop.abort();
+    row.classList.remove('dragging');
+    row.style.translate = '';
+    if (keep && to !== from) return move(from, to);
+    to = from;
+    mark();
+  };
+  const follow = () => {
+    if (signal.aborted) return;
+    if (!row.isConnected) return stop.abort();
+    // Long lists scroll while the pointer is near the top or bottom of the window.
+    if (y < 80) scrollBy(0, -12);
+    else if (y > innerHeight - 80) scrollBy(0, 12);
+    const last = others.at(-1);
+    const lowest = Math.max(0, last.offsetTop + last.offsetHeight - top - row.offsetHeight);
+    row.style.translate = `0 ${Math.min(lowest, Math.max(Math.min(0, others[0].offsetTop - top), y + scrollY - start))}px`;
+    to = others.filter((other) => {
+      const box = other.getBoundingClientRect();
+      return box.top + box.height / 2 < y;
+    }).length;
+    mark();
+    requestAnimationFrame(follow);
+  };
+
+  grip.setPointerCapture(event.pointerId);
+  grip.addEventListener('pointermove', (e) => (y = e.clientY), { signal });
+  grip.addEventListener('pointerup', () => end(true), { signal });
+  grip.addEventListener('pointercancel', () => end(false), { signal });
+  addEventListener('keydown', (e) => e.key === 'Escape' && end(false), { signal });
+  row.classList.add('dragging');
+  follow();
+}
+
 function listEditor(field, items, set, context, parent) {
   const box = h('div', { className: 'items' });
   const { titleKey } = field;
@@ -247,7 +300,8 @@ function listEditor(field, items, set, context, parent) {
     const move = (from, to) => {
       const next = [...items];
       next.splice(to, 0, ...next.splice(from, 1));
-      change(next, null, `${to < from ? 'up' : 'down'}-${to}`);
+      change(next, null, `grip-${to}`);
+      look(items[to]);
     };
     box.replaceChildren(
       ...items.map((item, index) => {
@@ -256,8 +310,6 @@ function listEditor(field, items, set, context, parent) {
           title.textContent = titleOf(item, index);
           set(items);
         };
-        const tool = (name, symbol, disabled, onclick, key) =>
-          h('button', { type: 'button', className: 'quiet', 'aria-label': `${name} ${titleOf(item, index)}`, title: name, disabled, 'data-key': key, onclick }, symbol);
         const body = h('div', { className: 'body' });
         // Drawn when first opened: a big setup can hold hundreds of forms.
         const fill = () => !body.firstChild && body.append(...drawForm(field.fields, item, changed, context, parent));
@@ -268,16 +320,37 @@ function listEditor(field, items, set, context, parent) {
         }
         return h(
           'div',
-          { className: 'item' },
+          { className: items.length > 1 ? 'item movable' : 'item' },
+          items.length > 1 &&
+            h('button', {
+              type: 'button',
+              className: 'grip',
+              title: 'Drag To Reorder',
+              'aria-label': `Move ${titleOf(item, index)}, ${index + 1} of ${items.length}. Use the up and down arrow keys.`,
+              'data-key': `grip-${index}`,
+              onpointerdown: (event) => drag(event, index, move),
+              onkeydown: (event) => {
+                const to = index + ({ ArrowUp: -1, ArrowDown: 1 }[event.key] ?? 0);
+                if (to === index) return;
+                event.preventDefault();
+                if (items[to]) move(index, to);
+              },
+            }),
           details,
           h(
             'div',
             { className: 'tools' },
-            items.length > 1 && [
-              tool('Move Up', '↑', index === 0, () => move(index, index - 1), `up-${index}`),
-              tool('Move Down', '↓', index === items.length - 1, () => move(index, index + 1), `down-${index}`),
-            ],
-            tool('Remove', '×', false, () => change(items.filter((other) => other !== item), null, 'add')),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'quiet',
+                'aria-label': `Remove ${titleOf(item, index)}`,
+                title: 'Remove',
+                onclick: () => change(items.filter((other) => other !== item), null, 'add'),
+              },
+              '×',
+            ),
           ),
         );
       }),
@@ -296,7 +369,7 @@ function listEditor(field, items, set, context, parent) {
         `Add ${field.item}`,
       ),
     );
-    if (focus) box.querySelector(`:scope > [data-key="${focus}"], :scope > .item > .tools > [data-key="${focus}"]`)?.focus();
+    if (focus) box.querySelector(`:scope > [data-key="${focus}"], :scope > .item > [data-key="${focus}"]`)?.focus();
   }
   draw();
   return box;
