@@ -34,6 +34,7 @@ function frame(...content) {
         h(
           'div',
           { className: 'account' },
+          h('a', { href: '#' }, 'Servers'),
           picture('avatars', me.user),
           h('span', {}, me.user.name),
           h('button', { className: 'quiet', onclick: logOut }, 'Log Out'),
@@ -125,6 +126,7 @@ function serverPage(moduleId) {
     h('button', { className: 'quiet', onclick: () => serverPage(module.id) }, 'Reset'),
     h('button', { className: 'button', onclick: save }, 'Save Changes'),
   );
+  const settingsPage = server.modules.find((m) => m.alwaysOn);
   const stateOf = ({ enabled, alwaysOn }) => !alwaysOn && h('span', { className: enabled ? 'state on' : 'state' }, enabled ? 'On' : 'Off');
   const state = stateOf(module);
   const testButton = h('button', { className: 'button plain', onclick: sendTest }, 'Send Test');
@@ -207,8 +209,17 @@ function serverPage(moduleId) {
       h(
         'nav',
         { 'aria-label': 'Features' },
-        h('a', { href: '#', className: 'server' }, picture('icons', server), h('span', { className: 'name' }, server.name)),
-        server.modules.map((m) =>
+        // Opens the dashboard's own settings, for those who may change them.
+        h(
+          settingsPage ? 'a' : 'div',
+          settingsPage
+            ? { href: `#${server.id}/${settingsPage.id}`, className: 'server', title: 'Dashboard Settings', 'aria-current': settingsPage === module && 'page' }
+            : { className: 'server' },
+          picture('icons', server),
+          h('span', { className: 'name' }, server.name),
+          settingsPage && h('span', { className: 'gear', role: 'img', 'aria-label': 'Dashboard Settings' }),
+        ),
+        server.modules.filter((m) => m !== settingsPage).map((m) =>
           h(
             'a',
             { href: `#${server.id}/${m.id}`, className: 'module', 'aria-current': m === module && 'page' },

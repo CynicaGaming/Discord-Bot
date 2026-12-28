@@ -126,10 +126,14 @@ button { cursor: pointer; }
 .editor > * { padding-top: 2rem; }
 nav { border-right: 1px solid var(--line); padding-right: 1rem; min-height: calc(100vh - 65px); }
 nav a { display: flex; align-items: center; gap: 0.75rem; text-decoration: none; }
-.server { margin-bottom: 1.5rem; }
+.account a { margin-right: 0.75rem; color: var(--soft); text-decoration: none; }
+.account a:hover { color: var(--text); }
+.server { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; padding: 0.5rem 0.75rem; border-radius: 6px; }
+.gear { flex: none; width: 18px; height: 18px; background: var(--soft); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='3.2'/%3E%3Ccircle cx='12' cy='12' r='7'/%3E%3Cpath stroke-width='3.4' d='M12 1.5v3.8M12 18.7v3.8M1.5 12h3.8M18.7 12h3.8M4.6 4.6l2.7 2.7M16.7 16.7l2.7 2.7M4.6 19.4l2.7-2.7M16.7 7.3l2.7-2.7'/%3E%3C/svg%3E") center / contain no-repeat; }
+a.server:hover .gear, .server[aria-current] .gear { background: var(--text); }
 .module { justify-content: space-between; padding: 0.625rem 0.75rem; border-radius: 6px; color: var(--soft); }
 .module:hover { color: var(--text); }
-.module[aria-current] { background: var(--raised); color: var(--text); font-weight: 650; }
+.server[aria-current], .module[aria-current] { background: var(--raised); color: var(--text); font-weight: 650; }
 .state { font-size: 0.875rem; font-weight: 400; color: var(--soft); }
 .state.on { color: var(--good); }
 
