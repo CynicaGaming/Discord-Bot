@@ -10,8 +10,13 @@ export class FormError extends Error {}
 const POSTING: PermissionsString[] = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles'];
 const EMOJI = /^(<a?:\w{2,32}:\d{17,20}>|\p{RGI_Emoji})$/v;
 
-const isVisible = ({ showIf }: Field, raw: Record<string, unknown>) =>
-  !showIf || (typeof showIf === 'string' ? raw[showIf] === true : showIf.is.includes(raw[showIf.field] as string));
+type Raw = Record<string, unknown>;
+
+function isVisible({ showIf }: Field, raw: Raw, parent: Raw) {
+  if (!showIf) return true;
+  if (typeof showIf === 'string') return raw[showIf] === true;
+  return showIf.is.includes(('parent' in showIf ? parent[showIf.parent] : raw[showIf.field]) as string);
+}
 
 /** Every role these settings already hand out, lists included. */
 const givenRoles = (fields: Fields, settings: Settings): string[] =>
@@ -31,20 +36,20 @@ export function readSettings(
 ): Settings {
   const { guild } = member;
   const already = new Set(givenRoles(module.settings, before.settings));
-  return readFields(module.settings, input, '');
+  return readFields(module.settings, input, '', {});
 
   /** `where` says which list entry a problem is in, such as "Panel 2: ". */
-  function readFields(fields: Fields, input: unknown, where: string): Settings {
+  function readFields(fields: Fields, input: unknown, where: string, parent: Raw): Settings {
     if (typeof input !== 'object' || input === null) throw new FormError(`${where}Settings are missing.`);
-    const raw = input as Record<string, unknown>;
+    const raw = input as Raw;
     const settings: Settings = {};
     for (const [key, field] of Object.entries(fields)) {
-      settings[key] = readField(field, raw[key], isVisible(field, raw), where);
+      settings[key] = readField(field, raw[key], isVisible(field, raw, parent), where, raw);
     }
     return settings;
   }
 
-  function readField(field: Field, value: unknown, visible: boolean, where: string): Value {
+  function readField(field: Field, value: unknown, visible: boolean, where: string, raw: Raw): Value {
     const invalid = (rule: string) => new FormError(`${where}${field.label} ${rule}.`);
     switch (field.type) {
       case 'text': {
@@ -111,7 +116,7 @@ export function readSettings(
         if (value.length > field.max) throw invalid(`can have at most ${field.max} entries`);
         const ids = new Set<string>();
         return value.map((entry, index) => {
-          const settings = readFields(field.fields, entry, `${where}${field.item} ${index + 1}: `);
+          const settings = readFields(field.fields, entry, `${where}${field.item} ${index + 1}: `, raw);
           // Kept when it's one of ours, so buttons already posted keep working.
           const known = typeof entry.id === 'string' && /^[0-9a-f]{12}$/.test(entry.id) && !ids.has(entry.id);
           const id: string = known ? entry.id : randomBytes(6).toString('hex');

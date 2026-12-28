@@ -20,9 +20,10 @@ export type Field = {
   section?: string;
   /**
    * The field is hidden, and may be empty, unless this holds. A key means that toggle is on.
-   * A pair means that choice has one of those values. Both look among the field's neighbors.
+   * A pair means that choice has one of those values. Both look among the field's neighbors, and `parent` looks
+   * around the list the field is in.
    */
-  showIf?: string | { field: string; is: string[] };
+  showIf?: string | { field: string; is: string[] } | { parent: string; is: string[] };
 } & (
   | {
       type: 'text';
@@ -35,7 +36,8 @@ export type Field = {
     }
   | { type: 'emoji' }
   | { type: 'number'; default: number; min: number; max: number; unit?: string }
-  | { type: 'toggle'; default: boolean }
+  // header: the switch sits in the section's title and turns the whole section on or off.
+  | { type: 'toggle'; default: boolean; header?: true }
   | { type: 'color'; default: string }
   | { type: 'choice'; default: string; options: { value: string; label: string }[] }
   // Unless optional, a module can't be turned on until its channel is picked.

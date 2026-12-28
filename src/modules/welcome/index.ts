@@ -48,11 +48,11 @@ const welcome = defineModule({
     },
     ping: { type: 'toggle', label: 'Notify The New Member', default: true },
 
-    embed: { type: 'toggle', label: 'Show In An Embed', section: 'Embed', default: false },
+    embed: { type: 'toggle', header: true, label: 'Show In An Embed', section: 'Embed', default: false },
     embedTitle: { type: 'text', label: 'Title', default: '', maxLength: 200, placeholders, optional: true, showIf: 'embed' },
     embedColor: { type: 'color', label: 'Color', default: '#f2b84b', showIf: 'embed' },
 
-    card: { type: 'toggle', label: 'Add An Image Card', section: 'Image Card', default: false },
+    card: { type: 'toggle', header: true, label: 'Add An Image Card', section: 'Image Card', default: false },
     cardTitle: { type: 'text', label: 'Title', default: 'Welcome, {username}!', maxLength: 100, placeholders, showIf: 'card' },
     cardSubtitle: {
       type: 'text',
@@ -66,7 +66,7 @@ const welcome = defineModule({
     cardColor: { type: 'color', label: 'Background Color', default: '#1f3a47', showIf: 'card' },
     cardTextColor: { type: 'color', label: 'Text Color', default: '#ffffff', showIf: 'card' },
 
-    dm: { type: 'toggle', label: 'Send A Private Message', section: 'Private Message', default: false },
+    dm: { type: 'toggle', header: true, label: 'Send A Private Message', section: 'Private Message', default: false },
     dmMessage: {
       type: 'text',
       label: 'Message',
@@ -76,7 +76,7 @@ const welcome = defineModule({
       showIf: 'dm',
     },
 
-    goodbye: { type: 'toggle', label: 'Post When Someone Leaves', section: 'Goodbye', default: false },
+    goodbye: { type: 'toggle', header: true, label: 'Post When Someone Leaves', section: 'Goodbye', default: false },
     goodbyeChannel: { type: 'channel', label: 'Channel', showIf: 'goodbye' },
     goodbyeMessage: {
       type: 'text',

@@ -53,9 +53,9 @@ async function picture(file: Attachment, budget: { left: number }) {
 }
 
 /** The whole conversation as one page that opens anywhere and loads nothing from the internet. */
-export async function makeTranscript(guild: Guild, channel: TextChannel, ticket: Ticket) {
+export async function makeTranscript(guild: Guild, channel: TextChannel, ticket: Ticket, images = true) {
   const messages = (await fetchAll(channel)).filter((m) => m.type === MessageType.Default || m.type === MessageType.Reply);
-  const budget = { left: MAX_IMAGE_TOTAL };
+  const budget = { left: images ? MAX_IMAGE_TOTAL : 0 };
   const time = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
   const rows: string[] = [];
   let unreadable = false;

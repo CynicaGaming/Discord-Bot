@@ -15,32 +15,42 @@ const newItem = (fields) => Object.fromEntries(Object.entries(fields).map(([key,
  * Draws the settings in `fields`, grouped into sections. Changes go straight into `values`, then `changed` is called.
  * Used for a whole feature and again for every entry of a list.
  */
-export function drawForm(fields, values, changed, context) {
+export function drawForm(fields, values, changed, context, parent = {}) {
   const rows = [];
   const update = () => {
     for (const { field, row } of rows) {
       const { showIf } = field;
-      row.hidden = !!showIf && !(typeof showIf === 'string' ? values[showIf] : showIf.is.includes(values[showIf.field]));
+      row.hidden = !!showIf && !(typeof showIf === 'string' ? values[showIf] : showIf.is.includes('parent' in showIf ? parent[showIf.parent] : values[showIf.field]));
     }
   };
+  // A choice can show or hide fields inside the lists next to it, so every form on the page is checked after a change.
+  context.updates.add(update);
   const sections = [];
   for (const [key, field] of Object.entries(fields)) {
-    if (field.section || !sections.length) sections.push({ title: field.section, rows: [] });
     const set = (value) => {
       values[key] = value;
-      update();
+      for (const each of context.updates) each();
       changed();
     };
-    const row = drawField(key, field, values[key], set, context);
+    if (field.section || !sections.length) sections.push({ title: field.section, rows: [] });
+    if (field.header) {
+      sections.at(-1).toggle = h('input', { type: 'checkbox', role: 'switch', checked: values[key], onchange: (e) => set(e.target.checked) });
+      continue;
+    }
+    const row = drawField(key, field, values[key], set, context, values);
     rows.push({ field, row });
     sections.at(-1).rows.push(row);
   }
   update();
-  return sections.map(({ title, rows }) => h('fieldset', {}, title && h('legend', {}, title), rows));
+  return sections.map(({ title, rows, toggle }) =>
+    toggle
+      ? h('fieldset', { 'aria-label': title }, h('label', { className: 'switch section' }, h('span', {}, title), toggle), rows)
+      : h('fieldset', {}, title && h('legend', {}, title), rows),
+  );
 }
 
 /** Draws one setting. A new setting type needs a case here and in src/core: module.ts and form.ts. */
-function drawField(key, field, value, set, context) {
+function drawField(key, field, value, set, context, values) {
   const { server, module } = context;
   const id = `field-${++fieldCount}`;
   const label = h('label', { htmlFor: id }, field.label);
@@ -96,7 +106,7 @@ function drawField(key, field, value, set, context) {
       );
     case 'list':
       // The entries have labels of their own, so this one is a heading.
-      return h('div', { className: 'row list' }, field.label !== field.section && h('h3', {}, field.label), listEditor(field, value, set, context));
+      return h('div', { className: 'row list' }, field.label !== field.section && h('h3', {}, field.label), listEditor(field, value, set, context, values));
     case 'channel':
       return row(
         picker({
@@ -132,7 +142,7 @@ function drawField(key, field, value, set, context) {
 }
 
 /** Entries that open and close, each with a form of its own. */
-function listEditor(field, items, set, context) {
+function listEditor(field, items, set, context, parent) {
   const box = h('div', { className: 'items' });
   const { titleKey } = field;
   const titleOf = (item, index) => {
@@ -163,7 +173,7 @@ function listEditor(field, items, set, context) {
           h('button', { type: 'button', className: 'quiet', 'aria-label': `${name} ${titleOf(item, index)}`, title: name, disabled, 'data-key': key, onclick }, symbol);
         const body = h('div', { className: 'body' });
         // Drawn when first opened: a big setup can hold hundreds of forms.
-        const fill = () => !body.firstChild && body.append(...drawForm(field.fields, item, changed, context));
+        const fill = () => !body.firstChild && body.append(...drawForm(field.fields, item, changed, context, parent));
         const details = h('details', { ontoggle: () => details.open && fill() }, h('summary', {}, title), body);
         if (item === openItem) {
           fill();

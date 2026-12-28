@@ -9,7 +9,7 @@ import { check } from './automation.ts';
 import { syncAccess, typeOf } from './channel.ts';
 import { tickets } from './data.ts';
 import { answerMessages, nextQuestions } from './open.ts';
-import { isOpen, settings as fields, typeById, upgrade } from './settings.ts';
+import { settings as fields, typeById, upgrade } from './settings.ts';
 import { statsEmbed } from './stats.ts';
 import { makeTranscript } from './transcript.ts';
 
@@ -23,7 +23,7 @@ function setup(type: any = {}, more: any = {}) {
   const { guild, members } = fakeServer();
   const store = openStore();
   const settings: any = withDefaults(fields, {
-    log: '21',
+    transcriptChannel: '21',
     staff: [STAFF],
     // Given to both: the type ignores shared settings unless it is told to use its own.
     ...type,
@@ -110,17 +110,14 @@ test('a ticket is visible to its staff, the member and whoever staff add, and no
   assert.deepEqual(t.canSee(channel), [STAFF], 'a closed ticket is for staff only');
 });
 
-test('claiming can leave other staff with reading, or with nothing', async () => {
-  for (const [claimMode, seen] of [['write', [MEMBER, HELPER, STAFF]], ['read', [MEMBER, HELPER, STAFF]], ['hide', [MEMBER, HELPER]]] as const) {
-    const t = setup({ claimMode });
-    await t.open();
-    await t.press(HELPER, 'tickets:claim:1');
-    assert.equal(t.latest().claimed_by, HELPER);
-    assert.deepEqual(t.canSee(t.room()), [...seen].sort());
-    const staff = t.room().access.find((o: any) => o.id === STAFF);
-    if (claimMode === 'read') assert.ok(staff.deny.includes(P.SendMessages));
-    assert.match((await t.press(OWNER, 'tickets:claim:1'))[0].content, /already claimed/);
-  }
+test('claiming leaves the other staff with full access', async () => {
+  const t = setup();
+  await t.open();
+  await t.press(HELPER, 'tickets:claim:1');
+  assert.equal(t.latest().claimed_by, HELPER);
+  assert.deepEqual(t.canSee(t.room()), [MEMBER, HELPER, STAFF].sort());
+  assert.ok(t.room().access.find((o: any) => o.id === STAFF).allow.includes(P.SendMessages));
+  assert.match((await t.press(OWNER, 'tickets:claim:1'))[0].content, /already claimed/);
 });
 
 test('buttons only work for the people they are meant for', async () => {
@@ -163,12 +160,15 @@ test('limits are enforced, also against double clicks', async () => {
   };
   assert.match(await refused({}, {}, (s) => s.data.block('1', MEMBER)), /can't open tickets/);
   assert.match(await refused({ allowed: ['12'] }), /don't have a role/);
-  assert.match(await refused({ accountAge: 7 }, {}, (s) => (s.members[MEMBER].user.createdTimestamp = Date.now())), /too new/);
-  assert.match(await refused({ memberAge: 7 }, {}, (s) => (s.members[MEMBER].joinedTimestamp = Date.now())), /too recently/);
-  const never = [{ id: 'h', days: `${(new Date().getUTCDay() + 3) % 7}`, from: '09:00', to: '10:00' }];
-  assert.match(await refused({ hoursMode: 'closed' }, { hours: never }), /away right now/);
+  assert.match(await refused({ spam: true, accountAge: 7 }, {}, (s) => (s.members[MEMBER].user.createdTimestamp = Date.now())), /too new/);
+  assert.match(await refused({ spam: true, memberAge: 7 }, {}, (s) => (s.members[MEMBER].joinedTimestamp = Date.now())), /too recently/);
 
-  const cooled = setup({ cooldown: 10 });
+  const relaxed = setup({ spam: false, accountAge: 7, cooldown: 10 });
+  relaxed.members[MEMBER].user.createdTimestamp = Date.now();
+  await relaxed.open();
+  assert.equal(relaxed.data.open('1').length, 1, 'a section that is off does nothing');
+
+  const cooled = setup({ spam: true, cooldown: 10 });
   await cooled.open();
   await cooled.press(HELPER, 'tickets:closed:1', { reason: '' });
   assert.match((await cooled.press(MEMBER, 'tickets:open:t'))[0].content, /opened one recently/);
@@ -220,19 +220,6 @@ test('long answers are split into messages Discord accepts', () => {
   assert.ok(pages.length > 1 && pages.every((p) => p.length <= 2000));
 });
 
-test('support hours follow the time zone, also past midnight', () => {
-  const at = (iso: string, hours: any[], timezone = 'America/New_York') => isOpen({ hours, timezone }, new Date(iso));
-  const weekdays = [{ days: '12345', from: '09:00', to: '17:00' }];
-  assert.ok(at('2026-12-28T14:00:00Z', weekdays), 'Monday 9:00 in New York');
-  assert.ok(!at('2026-12-28T13:59:00Z', weekdays));
-  assert.ok(!at('2026-12-28T22:00:00Z', weekdays), 'closing time is closed');
-  assert.ok(!at('2026-12-27T15:00:00Z', weekdays), 'Sunday');
-  const night = [{ days: '5', from: '20:00', to: '02:00' }];
-  assert.ok(at('2026-12-26T06:30:00Z', night), 'Saturday 1:30 belongs to Friday night');
-  assert.ok(!at('2026-12-25T06:30:00Z', night));
-  assert.ok(at('2026-12-27T15:00:00Z', []), 'without hours, always open');
-});
-
 // ---------- Closing ----------
 
 test('closing saves the transcript, tells the member and schedules the deletion', async () => {
@@ -266,6 +253,26 @@ test('a conversation is never deleted when its transcript could not be saved', a
   await check(t.desk, t.latest(), Date.now() + 1000 * HOUR);
   assert.ok(!channel.deleted);
   assert.match(channel.sent.at(-1).content, /couldn't be saved/);
+});
+
+test('with transcripts off, nothing is saved or sent, and the channel still goes', async () => {
+  const t = setup({ transcripts: false, deleteAfter: 0 });
+  await t.open();
+  const channel = t.room();
+  await t.press(HELPER, 'tickets:closed:1', { reason: '' });
+  assert.equal(t.log.sent.length, 0);
+  assert.equal(t.dms[0].files.length, 0);
+  assert.ok(channel.deleted);
+});
+
+test('a type with its own staff can keep its transcripts apart', async () => {
+  const t = setup({ ownStaff: true, staff: [STAFF], ownTranscripts: '40' });
+  const own: any[] = [];
+  t.guild.channels.cache.set('40', { id: '40', isSendable: () => true, send: async (m: any) => void own.push(m) });
+  await t.open();
+  await t.press(HELPER, 'tickets:closed:1', { reason: '' });
+  assert.equal(own.length, 1);
+  assert.equal(t.log.sent.length, 0);
 });
 
 test('approval gives harmless roles only, and tells the member', async () => {
@@ -316,7 +323,7 @@ test('transcripts keep names and can not run anything', async () => {
 // ---------- Automation ----------
 
 test('staff are reminded once, and silence closes a ticket after a fair warning', async () => {
-  const t = setup({ replyTarget: 30, closeAfter: 24, closeWarning: 6, escalate: ['12'] });
+  const t = setup({ reminders: true, replyTarget: 30, autoClose: true, closeAfter: 24, closeWarning: 6, escalate: ['12'] });
   await t.open();
   const start = t.latest().opened_at;
   const at = (ms: number) => check(t.desk, t.latest(), start + ms);
@@ -364,22 +371,15 @@ test('a channel deleted by hand closes its ticket', async () => {
   assert.equal(t.data.open('1').length, 1, 'the member can open a new one');
 });
 
-test('types share the server settings, and can use their own instead', async () => {
-  const types = [
-    { id: 't', name: 'Support' },
-    { id: 'u', name: 'Billing' },
-    { id: 'r', name: 'Staff Report', ownStaff: true, staff: [], ownRules: true, maxOpen: 2 },
-  ];
-  const t = setup({}, { panels: [{ id: 'p', channel: '21', types }] });
+test('types share the server settings, and can have their own staff', async () => {
+  const types = [{ id: 't', name: 'Support' }, { id: 'u', name: 'Billing' }, { id: 'r', name: 'Staff Report', ownStaff: true, staff: [] }];
+  const t = setup({ maxOpen: 2 }, { panels: [{ id: 'p', channel: '21', types }] });
   await t.press(MEMBER, 'tickets:open:t');
   assert.deepEqual(t.canSee(t.room()), [MEMBER, STAFF]);
-  assert.match((await t.press(MEMBER, 'tickets:open:u'))[0].content, /already have a ticket open/, 'shared limits count together');
   await t.press(MEMBER, 'tickets:open:r');
-  assert.deepEqual(t.canSee(t.room()), [MEMBER], 'usual staff cannot see a type with its own');
+  assert.deepEqual(t.canSee(t.room()), [MEMBER], 'the usual staff cannot see a type with its own');
   assert.match((await t.press(HELPER, 'tickets:claim:2'))[0].content, /Only staff/);
-  await t.press(MEMBER, 'tickets:open:r');
-  assert.equal(t.data.open('1').length, 3, 'its own limit counts only its own tickets');
-  assert.match((await t.press(MEMBER, 'tickets:open:r'))[0].content, /already have tickets open/);
+  assert.match((await t.press(MEMBER, 'tickets:open:u'))[0].content, /already have tickets open/, 'limits count every ticket');
 });
 
 test('removing a staff role takes away access to open tickets', async () => {
@@ -390,24 +390,27 @@ test('removing a staff role takes away access to open tickets', async () => {
   assert.deepEqual(t.canSee(t.room()), [MEMBER, '12']);
 });
 
-test('settings saved when every type had its own keep working the same', () => {
-  const full = (more: any) => {
-    const { ownStaff, ownChannel, ownRules, ...type } = withDefaults((fields.panels.fields as any).types.fields, more) as any;
-    return type;
+test('settings from both earlier versions carry over', () => {
+  const rules = { maxOpen: 1, cooldown: 5, accountAge: 0, memberAge: 0, replyTarget: 0, escalate: [], closeAfter: 24, closeWarning: 6, memberCloses: true, deleteAfter: 2, sendTranscript: true, rating: false };
+  const place = { category: null, channelName: 'x', opening: 'Hi' };
+  const read = (saved: any): any => withDefaults(fields, upgrade(structuredClone(saved)));
+  const check = (now: any) => {
+    assert.deepEqual([now.staff, now.cooldown, now.deleteAfter, now.rating], [['11'], 5, 2, false]);
+    assert.deepEqual([now.spam, now.reminders, now.autoClose, now.closeAfter], [true, false, true, 24]);
+    assert.equal(now.replyTarget, 30, 'a 0 that meant off becomes the switch, and a value that can be saved');
+    assert.deepEqual([now.transcripts, now.transcriptChannel], [true, '21']);
+    assert.deepEqual(['a', 'b'].map((id) => typeById(now, id)!.staff), [['11'], ['12']]);
+    assert.deepEqual(upgrade(now), now, 'done only once');
   };
-  const saved: any = {
-    log: '21',
-    panels: [
-      { types: [full({ id: 'a', staff: ['11'], cooldown: 5 }), full({ id: 'b', staff: ['11'], cooldown: 60 })] },
-      { types: [full({ id: 'c', staff: ['12'], cooldown: 5 })] },
-    ],
-  };
-  const settings: any = withDefaults(fields, upgrade(saved));
-  assert.deepEqual([settings.staff, settings.cooldown], [['11'], 5]);
-  const effective = ['a', 'b', 'c'].map((id) => typeById(settings, id)!);
-  assert.deepEqual(effective.map((x) => [x.staff[0], x.cooldown]), [['11', 5], ['11', 60], ['12', 5]]);
-  assert.deepEqual(effective.map((x) => [x.ownStaff, x.ownChannel, x.ownRules]), [[false, false, false], [false, false, true], [true, false, false]]);
-  assert.deepEqual(upgrade(settings), settings, 'done only once');
+  const shared = { ping: true, claimMode: 'write', ...place };
+  const first = { log: '21', panels: [{ types: [{ id: 'a', staff: ['11'], ...shared, ...rules }, { id: 'b', staff: ['12'], ...shared, ...rules }] }] };
+  check(read(first));
+  const second = { log: '21', staff: ['11'], ...shared, ...rules, panels: [{ types: [{ id: 'a', ownStaff: false }, { id: 'b', ownStaff: true, staff: ['12'] }] }] };
+  check(read(second));
+
+  const allowed = (...roles: string[][]) => read({ log: null, maxOpen: 1, panels: [{ types: roles.map((r) => ({ allowed: r })) }] }).allowed;
+  assert.deepEqual(allowed(['11'], ['12']), ['11', '12']);
+  assert.deepEqual(allowed(['11'], []), []);
   assert.deepEqual(upgrade({}), {});
 });
 
@@ -420,12 +423,12 @@ test('tickets of a deleted type stay with administrators', () => {
 
 test('stats add up', () => {
   const t = (more: any) => ({ type_id: 't', type_name: 'Support', opened_at: 0, status: 'closed', claimed_by: HELPER, ...more });
-  const embed = statsEmbed([t({ first_reply_at: 10 * MINUTE, closed_at: HOUR, rating: 5 }), t({ first_reply_at: 60 * MINUTE, closed_at: 3 * HOUR, rating: 4 })], 7, 'UTC', new Map([['t', 30]]));
+  const embed = statsEmbed([t({ first_reply_at: 10 * MINUTE, closed_at: HOUR, rating: 5 }), t({ first_reply_at: 60 * MINUTE, closed_at: 3 * HOUR, rating: 4 })], 7, 30);
   const value = (name: string) => embed.data.fields!.find((f) => f.name === name)?.value;
   assert.equal(value('Usual First Reply'), '35 min');
   assert.equal(value('Answered In Time'), '50%');
   assert.equal(value('Rating'), '4.5 ★ from 2');
-  assert.doesNotThrow(() => statsEmbed([], 30, 'UTC', new Map()).toJSON());
+  assert.doesNotThrow(() => statsEmbed([], 30, 0).toJSON());
 });
 
 // ---------- Website ----------
@@ -459,7 +462,7 @@ test('saving posts the panel once, keeps ids, and names the entry with a problem
   assert.match((await save(settings({ name: '' }))).error, /^Panel 1: Ticket Type 1: Name can't be empty/);
   assert.match((await save(settings({ emoji: 'x"><b>' }))).error, /must be one emoji/);
   assert.match((await save(settings({ approvedRoles: ['13'] }))).error, /Moderator Powers/);
-  assert.match((await save(settings({ claimMode: 'nope' }))).error, /one of the choices/);
+  assert.match((await save(settings({ buttonColor: '9' }))).error, /one of the choices/);
   // A role id typed as a name must not count as a role that was already picked.
   await save(settings({ name: '12' }));
   assert.match((await save(settings({ name: '12', application: true, approvedRoles: ['12'] }))).error, /Above Your Role/);

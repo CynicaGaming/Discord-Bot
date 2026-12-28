@@ -34,15 +34,16 @@ export async function check(desk: Desk, ticket: Ticket, now: number) {
     if (ticket.delete_at && ticket.delete_at <= now) await remove(desk, ticket);
     return;
   }
-  const type = typeOf(desk.settings, ticket);
+  const { settings } = desk;
+  const type = typeOf(settings, ticket);
 
   if (ticket.waiting_since) {
-    if (type.replyTarget && !ticket.reminded_at && now - ticket.waiting_since >= type.replyTarget * MINUTE) {
+    if (settings.reminders && !ticket.reminded_at && now - ticket.waiting_since >= settings.replyTarget * MINUTE) {
       // Saved first, so a failed message can't turn into one every minute.
       data.update(ticket, { reminded_at: now });
-      const roles = [...new Set([...type.staff, ...type.escalate])];
+      const roles = [...new Set([...type.staff, ...settings.escalate])];
       const users = ticket.claimed_by ? [ticket.claimed_by] : [];
-      const pings = [...users.map((id) => `<@${id}>`), ...(users.length ? type.escalate : roles).map((id) => `<@&${id}>`)].join(' ');
+      const pings = [...users.map((id) => `<@${id}>`), ...(users.length ? settings.escalate : roles).map((id) => `<@&${id}>`)].join(' ');
       await channel.send({
         content: `${pings} This ticket has been waiting for an answer since <t:${Math.floor(ticket.waiting_since / 1000)}:R>.`,
         allowedMentions: { users, roles },
@@ -52,9 +53,9 @@ export async function check(desk: Desk, ticket: Ticket, now: number) {
   }
 
   // Staff spoke last, so it's the member's turn. Without any staff reply yet, there is nothing to answer.
-  if (!type.closeAfter || !ticket.first_reply_at) return;
-  const warning = Math.min(type.closeWarning, type.closeAfter) * HOUR;
-  const closes = ticket.last_at + type.closeAfter * HOUR;
+  if (!settings.autoClose || !ticket.first_reply_at) return;
+  const warning = Math.min(settings.closeWarning, settings.closeAfter) * HOUR;
+  const closes = ticket.last_at + settings.closeAfter * HOUR;
   if (warning && !ticket.warned_at) {
     if (now < closes - warning) return;
     data.update(ticket, { warned_at: now });

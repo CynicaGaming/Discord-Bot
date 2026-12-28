@@ -21,7 +21,7 @@ const count = (values: (string | number)[]) => {
   return [...totals].sort((a, b) => b[1] - a[1]);
 };
 
-export function statsEmbed(tickets: Ticket[], days: number, timezone: string, targets: Map<string, number>) {
+export function statsEmbed(tickets: Ticket[], days: number, targetMinutes: number) {
   const replied = tickets.filter((t) => t.first_reply_at);
   const closed = tickets.filter((t) => t.closed_at);
   const rated = tickets.filter((t) => t.rating);
@@ -33,8 +33,8 @@ export function statsEmbed(tickets: Ticket[], days: number, timezone: string, ta
   if (replied.length) field('Usual First Reply', duration(median(replied.map((t) => t.first_reply_at! - t.opened_at))));
   if (closed.length) field('Usual Time To Close', duration(median(closed.map((t) => t.closed_at! - t.opened_at))));
   // Only tickets that were answered or are already late. A new one isn't a miss yet.
+  const target = targetMinutes * 60_000;
   const targeted = tickets.flatMap((t) => {
-    const target = (targets.get(t.type_id) ?? 0) * 60_000;
     const took = (t.first_reply_at ?? Date.now()) - t.opened_at;
     return target && (t.first_reply_at || (t.status === 'open' && took > target)) ? [took <= target] : [];
   });
@@ -51,8 +51,8 @@ export function statsEmbed(tickets: Ticket[], days: number, timezone: string, ta
     };
     field('Claimed By', staff.map(line).join('\n'), false);
   }
-  const hour = new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: '2-digit', hourCycle: 'h23' });
-  const busiest = count(tickets.map((t) => hour.format(t.opened_at))).slice(0, 3);
-  if (busiest.length) field('Busiest Hours', busiest.map(([h, n]) => `${h}:00 (${n})`).join(', '), false);
+  // As timestamps, so everyone sees their own time zone.
+  const busiest = count(tickets.map((t) => Math.floor((t.opened_at / 3_600_000) % 24))).slice(0, 3);
+  if (busiest.length) field('Busiest Hours', busiest.map(([h, n]) => `<t:${Number(h) * 3600}:t> (${n})`).join(', '), false);
   return embed;
 }

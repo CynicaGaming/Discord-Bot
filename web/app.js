@@ -180,7 +180,7 @@ function serverPage(moduleId) {
     }
   }
 
-  const form = drawForm(module.fields, draft.settings, changed, { server, module });
+  const form = drawForm(module.fields, draft.settings, changed, { server, module, updates: new Set() });
 
   frame(
     h(

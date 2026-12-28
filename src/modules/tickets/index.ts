@@ -39,7 +39,9 @@ const module = defineModule({
   upgrade,
   async saved({ settings, store, enabled }, guild) {
     if (enabled) void syncAccess({ settings, store, guild });
-    return publishPanels(settings, store, enabled, guild);
+    const problem = await publishPanels(settings, store, enabled, guild);
+    if (problem || !enabled || !settings.transcripts || settings.transcriptChannel || settings.sendTranscript) return problem;
+    return 'Saved. Transcripts are on, but there is no channel to keep them in.';
   },
 
   async messages({ settings }, member) {

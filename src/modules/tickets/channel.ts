@@ -54,10 +54,8 @@ export function overwrites(guild: Guild, type: TicketType, ticket: Ticket): Over
     role(guild.id, [], [ViewChannel, CreatePublicThreads, CreatePrivateThreads]),
     { id: guild.client.user.id, type: OverwriteType.Member, allow: [...TALK, ManageChannels, CreatePrivateThreads, SendMessagesInThreads] },
   ];
-  const claimed = ticket.claimed_by !== null;
   const staff = type.staff.filter((id) => guild.roles.cache.has(id));
-  if (!claimed || type.claimMode === 'write') list.push(...staff.map((id) => role(id, [...TALK, AddReactions, SendMessagesInThreads])));
-  else if (type.claimMode === 'read') list.push(...staff.map((id) => role(id, [ViewChannel, ReadMessageHistory], [SendMessages])));
+  list.push(...staff.map((id) => role(id, [...TALK, AddReactions, SendMessagesInThreads])));
 
   const people = new Set<string>();
   if (ticket.claimed_by) people.add(ticket.claimed_by);
@@ -126,17 +124,18 @@ export const names = (guild: Guild, ticket: Pick<Ticket, 'opener_id' | 'opener_n
   type: ticket.type_name,
 });
 
-/** Writes a line in the log channel, if there is one. Returns false if that failed. */
-export async function log({ settings, guild }: Desk, ticket: Ticket, text: string, files: { attachment: Buffer; name: string }[] = []) {
-  if (!settings.log) return true;
-  const channel = guild.channels.cache.get(settings.log);
+/** Posts in the transcript channel, if transcripts are on and there is one. Returns false if that failed. */
+export async function archive({ settings, guild }: Desk, ticket: Ticket, type: TicketType, text: string, files: { attachment: Buffer; name: string }[] = []) {
+  const id = (type.ownStaff && type.ownTranscripts) || settings.transcriptChannel;
+  if (!settings.transcripts || !id) return true;
+  const channel = guild.channels.cache.get(id);
   if (!channel?.isSendable()) return false;
   const embed = new EmbedBuilder().setDescription(`**${ticket.type_name} #${ticket.number}** ${text}`).setColor(0x5b7b88).setTimestamp();
   try {
     await channel.send({ embeds: [embed], files });
     return true;
   } catch (error) {
-    console.error(`Ticket log in ${guild.id} failed:`, error);
+    console.error(`Saving a transcript in ${guild.id} failed:`, error);
     return false;
   }
 }

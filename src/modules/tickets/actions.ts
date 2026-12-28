@@ -14,7 +14,7 @@ import {
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { roleProblem } from '../../core/roles.ts';
-import { change, channelOf, isStaff, log, names, typeOf, type Desk } from './channel.ts';
+import { archive, change, channelOf, isStaff, names, typeOf, type Desk } from './channel.ts';
 import { tickets, type Ticket } from './data.ts';
 import type { TicketType } from './settings.ts';
 import { makeTranscript } from './transcript.ts';
@@ -29,7 +29,7 @@ export function requireStaff(desk: Desk, ticket: Ticket, member: GuildMember): T
 
 export function requireCloser(desk: Desk, ticket: Ticket, member: GuildMember) {
   const type = typeOf(desk.settings, ticket);
-  if (member.id === ticket.opener_id && type.memberCloses) return;
+  if (member.id === ticket.opener_id && desk.settings.memberCloses) return;
   if (!isStaff(member, type)) throw new FormError('Only staff can close this ticket.');
 }
 
@@ -54,9 +54,9 @@ interface Closing {
 }
 
 export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decision }: Closing) {
-  const { guild, store } = desk;
+  const { guild, store, settings } = desk;
   const data = tickets(store);
-  const type = typeOf(desk.settings, ticket);
+  const type = typeOf(settings, ticket);
   const closed = await change(
     desk,
     ticket,
@@ -65,10 +65,10 @@ export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decis
     'This ticket is already closed.',
   );
   const channel = channelOf(guild, closed);
-  const file = channel && (await makeTranscript(guild, channel, closed));
+  const file = settings.transcripts && channel && (await makeTranscript(guild, channel, closed, settings.images));
   const files = file ? [file] : [];
   const what = `was ${decision ?? 'closed'} by ${by ? `<@${by}>` : 'the bot'}.${reason ? ` Reason: ${reason}` : ''}`;
-  const logged = await log(desk, closed, what, files);
+  const saved = await archive(desk, closed, type, what, files);
 
   const roles: string[] = [];
   if (decision === 'approved' && type.approvedRoles.length) {
@@ -84,28 +84,29 @@ export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decis
 
   await tellOpener(desk, type, closed, decision, reason, files);
   if (!channel) return;
-  if (logged) {
-    // Only now: a conversation is never deleted before its transcript is safe in the log.
-    const due = Date.now() + type.deleteAfter * HOUR;
+  if (saved) {
+    // Only now: a conversation is never deleted before its transcript is safe.
+    const due = Date.now() + settings.deleteAfter * HOUR;
     data.update(closed, { delete_at: due });
-    if (!type.deleteAfter) return void (await remove(desk, closed));
+    if (!settings.deleteAfter) return void (await remove(desk, closed));
     await channel.send(`This ticket ${what}\nThe channel will be deleted <t:${Math.floor(due / 1000)}:R>.`);
   } else {
-    await channel.send(`This ticket ${what}\nThe transcript couldn't be saved to the log channel, so this channel will stay until someone deletes it.`);
+    await channel.send(`This ticket ${what}\nThe transcript couldn't be saved to the transcript channel, so this channel will stay until someone deletes it.`);
   }
   if (rolesMissed) await channel.send("Some approval roles couldn't be given. Check that they are below the bot's role and hold no moderator powers.");
 }
 
 /** A private message to the member. Many people don't accept those, and that's fine. */
 async function tellOpener(desk: Desk, type: TicketType, ticket: Ticket, decision: Closing['decision'], reason: string, files: { attachment: Buffer; name: string }[]) {
-  const { guild } = desk;
+  const { guild, settings } = desk;
   const text = decision
     ? fill(decision === 'approved' ? type.approvedMessage : type.deniedMessage, names(guild, ticket), 1200)
     : `Your ticket **${ticket.type_name} #${ticket.number}** in **${guild.name}** was closed.`;
+  const sent = settings.sendTranscript ? files : [];
   const parts = [text];
   if (reason) parts.push(`**Reason:** ${reason}`);
   const components = [];
-  if (type.rating) {
+  if (settings.rating) {
     parts.push('How did we do?');
     components.push(
       new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -118,10 +119,10 @@ async function tellOpener(desk: Desk, type: TicketType, ticket: Ticket, decision
       ),
     );
   }
-  if (!decision && !reason && !type.rating && !type.sendTranscript) return;
+  if (!decision && !reason && !settings.rating && !sent.length) return;
   try {
     const user = await guild.client.users.fetch(ticket.opener_id);
-    await user.send({ content: parts.join('\n'), components, files: type.sendTranscript ? files : [] });
+    await user.send({ content: parts.join('\n'), components, files: sent });
   } catch {
     // Private messages are closed.
   }
@@ -139,7 +140,6 @@ export async function reopen(desk: Desk, ticket: Ticket, by: string) {
     content: `<@${ticket.opener_id}>, this ticket was reopened by <@${by}>.`,
     allowedMentions: { users: [ticket.opener_id] },
   });
-  await log(desk, reopened, `was reopened by <@${by}>.`);
 }
 
 export async function remove(desk: Desk, ticket: Ticket) {
@@ -151,14 +151,12 @@ export async function claim(desk: Desk, ticket: Ticket, by: string, forId = by) 
   await change(desk, ticket, { claimed_by: forId }, { status: 'open', claimed_by: ticket.claimed_by }, 'Someone else just changed this ticket.');
   const text = by === forId ? `<@${by}> is taking care of this ticket.` : `<@${by}> assigned this ticket to <@${forId}>.`;
   await channelOf(desk.guild, ticket)?.send({ content: text, allowedMentions: { users: by === forId ? [] : [forId] } });
-  await log(desk, ticket, by === forId ? `was claimed by <@${by}>.` : `was assigned to <@${forId}> by <@${by}>.`);
 }
 
 export async function unclaim(desk: Desk, ticket: Ticket, by: string) {
   if (!ticket.claimed_by) throw new FormError('Nobody has claimed this ticket.');
   await change(desk, ticket, { claimed_by: null }, { status: 'open', claimed_by: ticket.claimed_by }, 'Someone else just changed this ticket.');
   await channelOf(desk.guild, ticket)?.send(`<@${by}> released this ticket. Any staff member can take it.`);
-  await log(desk, ticket, `was released by <@${by}>.`);
 }
 
 export async function move(desk: Desk, ticket: Ticket, to: TicketType, by: string) {
@@ -178,7 +176,6 @@ export async function move(desk: Desk, ticket: Ticket, to: TicketType, by: strin
     content: `<@${by}> moved this ticket to **${to.name}**. ${to.staff.map((id) => `<@&${id}>`).join(' ')}`,
     allowedMentions: { roles: to.ping ? to.staff : [] },
   });
-  await log(desk, moved, `was moved from ${ticket.type_name} by <@${by}>.`);
 }
 
 export async function setMember(desk: Desk, ticket: Ticket, member: GuildMember, add: boolean, by: string) {
@@ -191,7 +188,6 @@ export async function setMember(desk: Desk, ticket: Ticket, member: GuildMember,
     content: `<@${by}> ${add ? 'added' : 'removed'} <@${member.id}>.`,
     allowedMentions: { users: add ? [member.id] : [] },
   });
-  await log(desk, ticket, `${add ? 'gained' : 'lost'} <@${member.id}>, by <@${by}>.`);
 }
 
 /** Records that staff answered, which stops reminders and starts the wait for the member. */
@@ -226,5 +222,5 @@ export async function comment(desk: Desk, interaction: ModalSubmitInteraction, t
   const text = interaction.fields.getTextInputValue('comment').trim();
   tickets(desk.store).update(ticket, { rating_comment: text || null });
   if (interaction.isFromMessage()) await interaction.update({ content: `${interaction.message.content}\nYou rated it ${ticket.rating} ★. Thank you!`, components: [] });
-  await log(desk, ticket, `was rated ${'★'.repeat(ticket.rating ?? 0)} by <@${ticket.opener_id}>.${text ? `\n> ${text.replaceAll('\n', '\n> ')}` : ''}`);
+  await archive(desk, ticket, typeOf(desk.settings, ticket), `was rated ${'★'.repeat(ticket.rating ?? 0)} by <@${ticket.opener_id}>.${text ? `\n> ${text.replaceAll('\n', '\n> ')}` : ''}`);
 }

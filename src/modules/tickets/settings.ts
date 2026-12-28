@@ -5,11 +5,6 @@ import type { Settings } from '../../core/store.ts';
 const who = ['user', 'username', 'server'];
 const inTicket = [...who, 'number', 'type'];
 
-const clock = Array.from({ length: 49 }, (_, i) => {
-  const value = `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`;
-  return { value, label: value };
-});
-
 const question = {
   label: { type: 'text', label: 'Question', default: '', maxLength: 45 },
   kind: {
@@ -38,24 +33,14 @@ const question = {
   ifAnswer: { type: 'text', label: 'Answer', default: '', maxLength: 100, showIf: 'conditional' },
 } as const satisfies Fields;
 
-// Set once for the whole server. A ticket type can switch to its own version of each group.
+// Set once for the whole server. A ticket type can switch to its own version of either group.
 const staff = {
   staff: { type: 'roles', label: 'Staff Roles', section: 'Staff' },
   ping: { type: 'toggle', label: 'Notify Staff Of New Tickets', default: true },
-  claimMode: {
-    type: 'choice',
-    label: 'Once Claimed, Other Staff',
-    default: 'write',
-    options: [
-      { value: 'write', label: 'Can Still Reply' },
-      { value: 'read', label: 'Can Only Read' },
-      { value: 'hide', label: "Can't See The Ticket" },
-    ],
-  },
 } as const satisfies Fields;
 
 const channel = {
-  category: { type: 'channel', category: true, optional: true, label: 'Category For New Tickets', section: 'New Tickets' },
+  category: { type: 'channel', category: true, optional: true, label: 'Category', section: 'New Tickets' },
   channelName: {
     type: 'text',
     label: 'Channel Name',
@@ -72,50 +57,6 @@ const channel = {
     placeholders: inTicket,
   },
 } as const satisfies Fields;
-
-const limits = {
-  maxOpen: { type: 'number', label: 'Open Tickets Per Person', section: 'Limits', default: 1, min: 1, max: 20 },
-  cooldown: { type: 'number', label: 'Wait Between Tickets', unit: 'minutes', default: 0, min: 0, max: 43200 },
-  accountAge: { type: 'number', label: 'Minimum Account Age', unit: 'days', default: 0, min: 0, max: 3650 },
-  memberAge: { type: 'number', label: 'Minimum Time In Server', unit: 'days', default: 0, min: 0, max: 3650 },
-} as const satisfies Fields;
-
-const automation = {
-  replyTarget: {
-    type: 'number',
-    label: 'Remind Staff If Unanswered For',
-    section: 'Automation',
-    unit: 'minutes',
-    default: 0,
-    min: 0,
-    max: 10080,
-  },
-  escalate: { type: 'roles', label: 'Also Notify These Roles' },
-  closeAfter: { type: 'number', label: 'Close If The Member Is Silent For', unit: 'hours', default: 0, min: 0, max: 720 },
-  closeWarning: { type: 'number', label: 'Warn Them Before Closing By', unit: 'hours', default: 12, min: 0, max: 168 },
-} as const satisfies Fields;
-
-const closing = {
-  memberCloses: { type: 'toggle', label: 'Member Can Close Their Ticket', section: 'Closing', default: true },
-  deleteAfter: { type: 'number', label: 'Delete Channel After', unit: 'hours', default: 24, min: 0, max: 720 },
-  sendTranscript: { type: 'toggle', label: 'Send The Member A Transcript', default: true },
-  rating: { type: 'toggle', label: 'Ask The Member For A Rating', default: true },
-} as const satisfies Fields;
-
-const outsideHours = {
-  hoursMode: {
-    type: 'choice',
-    label: 'Outside Support Hours',
-    default: 'open',
-    options: [
-      { value: 'open', label: 'Open As Usual' },
-      { value: 'notice', label: 'Open With A Notice' },
-      { value: 'closed', label: "Can't Open" },
-    ],
-  },
-} as const satisfies Fields;
-
-const rules = { ...limits, ...outsideHours, ...automation, ...closing };
 
 /** The same fields inside a ticket type, shown only while it uses its own. */
 const only = <F extends Fields>(toggle: string, fields: F) =>
@@ -134,14 +75,20 @@ const type = {
       { value: '3', label: 'Green' },
       { value: '4', label: 'Red' },
     ],
+    showIf: { parent: 'style', is: ['buttons'] },
   },
-  description: { type: 'text', label: 'Description In Menus', default: '', maxLength: 100, optional: true },
+  description: {
+    type: 'text',
+    label: 'Description',
+    default: '',
+    maxLength: 100,
+    optional: true,
+    showIf: { parent: 'style', is: ['menu'] },
+  },
 
-  allowed: { type: 'roles', label: 'Only These Roles Can Open' },
+  questions: { type: 'list', item: 'Question', titleKey: 'label', label: 'Questions', section: 'Questions', max: 25, fields: question },
 
-  questions: { type: 'list', item: 'Question', titleKey: 'label', label: 'Questions', section: 'Form', max: 25, fields: question },
-
-  application: { type: 'toggle', label: 'Approve Or Deny Instead Of Just Closing', section: 'Applications', default: false },
+  application: { type: 'toggle', header: true, label: 'Approve Or Deny', section: 'Approve Or Deny', default: false },
   approvedRoles: { type: 'roles', give: true, label: 'Roles Given On Approval', showIf: 'application' },
   approvedMessage: {
     type: 'text',
@@ -162,12 +109,13 @@ const type = {
     showIf: 'application',
   },
 
-  ownStaff: { type: 'toggle', label: 'Use Its Own Staff', section: 'Different From Other Tickets', default: false },
+  ownStaff: { type: 'toggle', header: true, label: 'Different Staff', section: 'Different Staff', default: false },
   ...only('ownStaff', staff),
-  ownChannel: { type: 'toggle', label: 'Use Its Own Channel And Opening Message', default: false },
+  // Without it, the usual staff could read these tickets' transcripts in the shared channel.
+  ownTranscripts: { type: 'channel', optional: true, label: 'Transcript Channel', showIf: 'ownStaff' },
+
+  ownChannel: { type: 'toggle', header: true, label: 'Different Channel And Message', section: 'Different Channel And Message', default: false },
   ...only('ownChannel', channel),
-  ownRules: { type: 'toggle', label: 'Use Its Own Limits, Automation And Closing', default: false },
-  ...only('ownRules', rules),
 } as const satisfies Fields;
 
 const panel = {
@@ -194,50 +142,37 @@ const panel = {
   types: { type: 'list', item: 'Ticket Type', titleKey: 'name', label: 'Ticket Types', max: 25, fields: type },
 } as const satisfies Fields;
 
-const hours = {
-  days: {
-    type: 'choice',
-    label: 'Days',
-    default: '12345',
-    // Digits are weekdays, with Sunday as 0.
-    options: [
-      { value: '12345', label: 'Monday To Friday' },
-      { value: '0123456', label: 'Every Day' },
-      { value: '06', label: 'Saturday And Sunday' },
-      ...['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((label, i) => ({ value: `${i}`, label })),
-    ],
-  },
-  from: { type: 'choice', label: 'From', default: '09:00', options: clock.slice(0, -1) },
-  to: { type: 'choice', label: 'Until', default: '17:00', options: clock.slice(1) },
-} as const satisfies Fields;
-
 export const settings = {
   panels: { type: 'list', item: 'Panel', titleKey: 'title', label: 'Panels', section: 'Panels', max: 100, fields: panel },
 
   ...staff,
+
   ...channel,
-  ...limits,
-  ...automation,
-  ...closing,
 
-  log: { type: 'channel', optional: true, label: 'Log And Transcript Channel', section: 'Log' },
+  allowed: { type: 'roles', label: 'Only These Roles Can Open', section: 'Who Can Open' },
+  maxOpen: { type: 'number', label: 'Open Tickets Per Person', default: 1, min: 1, max: 20 },
 
-  timezone: {
-    type: 'choice',
-    label: 'Time Zone',
-    section: 'Support Hours',
-    default: 'UTC',
-    options: [...new Set(['UTC', ...Intl.supportedValuesOf('timeZone')])].map((value) => ({ value, label: value.replaceAll('_', ' ') })),
-  },
-  hours: { type: 'list', item: 'Open Hours', titleKey: 'days', label: 'Open Hours', max: 20, fields: hours },
-  ...outsideHours,
-  closedNotice: {
-    type: 'text',
-    label: 'Notice Outside These Hours',
-    default: 'Our staff is away right now and will answer when support opens again.',
-    maxLength: 500,
-    multiline: true,
-  },
+  spam: { type: 'toggle', header: true, label: 'Spam Protection', section: 'Spam Protection', default: false },
+  cooldown: { type: 'number', label: 'Wait Between Tickets', unit: 'minutes', default: 10, min: 0, max: 43200, showIf: 'spam' },
+  accountAge: { type: 'number', label: 'Minimum Account Age', unit: 'days', default: 0, min: 0, max: 3650, showIf: 'spam' },
+  memberAge: { type: 'number', label: 'Minimum Time In Server', unit: 'days', default: 0, min: 0, max: 3650, showIf: 'spam' },
+
+  reminders: { type: 'toggle', header: true, label: 'Staff Reminders', section: 'Staff Reminders', default: false },
+  replyTarget: { type: 'number', label: 'Remind When Unanswered For', unit: 'minutes', default: 30, min: 1, max: 10080, showIf: 'reminders' },
+  escalate: { type: 'roles', label: 'Also Notify These Roles', showIf: 'reminders' },
+
+  autoClose: { type: 'toggle', header: true, label: 'Close Quiet Tickets', section: 'Close Quiet Tickets', default: false },
+  closeAfter: { type: 'number', label: 'Close When The Member Is Silent For', unit: 'hours', default: 48, min: 1, max: 720, showIf: 'autoClose' },
+  closeWarning: { type: 'number', label: 'Warn Them Before Closing By', unit: 'hours', default: 12, min: 0, max: 168, showIf: 'autoClose' },
+
+  memberCloses: { type: 'toggle', label: 'Member Can Close Their Ticket', section: 'Closing', default: true },
+  rating: { type: 'toggle', label: 'Ask The Member For A Rating', default: true },
+  deleteAfter: { type: 'number', label: 'Delete Channel After', unit: 'hours', default: 24, min: 0, max: 720 },
+
+  transcripts: { type: 'toggle', header: true, label: 'Transcripts', section: 'Transcripts', default: true },
+  transcriptChannel: { type: 'channel', optional: true, label: 'Transcript Channel', showIf: 'transcripts' },
+  sendTranscript: { type: 'toggle', label: 'Send The Member A Transcript', default: true, showIf: 'transcripts' },
+  images: { type: 'toggle', label: 'Include Images', default: true, showIf: 'transcripts' },
 
   replies: {
     type: 'list',
@@ -258,7 +193,7 @@ export type Panel = Item<typeof panel>;
 export type TicketType = Item<typeof type>;
 export type Question = Item<typeof question>;
 
-const groups = { ownStaff: staff, ownChannel: channel, ownRules: rules };
+const groups = { ownStaff: staff, ownChannel: channel };
 
 /** A type as it works in practice: the server's settings wherever it doesn't use its own. */
 export function resolve(s: TicketSettings, type: TicketType): TicketType {
@@ -272,41 +207,39 @@ export function resolve(s: TicketSettings, type: TicketType): TicketType {
 export const allTypes = (s: TicketSettings) => s.panels.flatMap((p) => p.types.map((type) => resolve(s, type)));
 export const typeById = (s: TicketSettings, id: string) => allTypes(s).find((t) => t.id === id);
 
-/**
- * Before these settings were shared, every type had its own. The first type's become the server's,
- * and types that differ keep theirs, so every ticket works as it did.
- */
+const pick = (from: Settings, keys: string[]) => Object.fromEntries(keys.filter((key) => key in from).map((key) => [key, from[key]]));
+
+/** Brings settings saved by the first versions into today's shape. Anything saved since then is left alone. */
 export function upgrade(saved: Settings): Settings {
-  const types = ((saved.panels as Settings[] | undefined) ?? []).flatMap((p) => p.types as Settings[]);
-  if (!types.length || 'maxOpen' in saved || !('maxOpen' in types[0])) return saved;
-  const pick = (from: Settings, fields: Fields) => Object.fromEntries(Object.keys(fields).map((key) => [key, from[key]]));
+  const panels = (from: Settings) => (from.panels as Settings[] | undefined) ?? [];
+  const types = panels(saved).flatMap((p) => p.types as Settings[]);
+  if ('transcripts' in saved || !(types.length || 'log' in saved)) return saved;
   const upgraded = structuredClone(saved);
-  for (const [toggle, fields] of Object.entries(groups)) {
-    const shared = pick(types[0], fields);
-    Object.assign(upgraded, shared);
-    for (const panel of upgraded.panels as Settings[]) {
-      for (const type of panel.types as Settings[]) type[toggle] = !isDeepStrictEqual(pick(type, fields), shared);
+
+  // At first every type had all settings to itself. The first type's become the server's, and types that differ keep theirs.
+  if (types.length && !('maxOpen' in saved)) {
+    const rules = ['maxOpen', 'cooldown', 'accountAge', 'memberAge', 'replyTarget', 'escalate', 'closeAfter', 'closeWarning', 'memberCloses', 'deleteAfter', 'sendTranscript', 'rating'];
+    Object.assign(upgraded, pick(types[0], rules));
+    for (const [toggle, fields] of Object.entries(groups)) {
+      const shared = pick(types[0], Object.keys(fields));
+      Object.assign(upgraded, shared);
+      for (const type of panels(upgraded).flatMap((p) => p.types as Settings[])) type[toggle] = !isDeepStrictEqual(pick(type, Object.keys(fields)), shared);
     }
   }
+  // Then 0 meant off, where a section has a switch today.
+  Object.assign(upgraded, {
+    spam: ['cooldown', 'accountAge', 'memberAge'].some((key) => upgraded[key]),
+    reminders: !!upgraded.replyTarget,
+    autoClose: !!upgraded.closeAfter,
+    transcripts: !!upgraded.log || upgraded.sendTranscript !== false,
+    transcriptChannel: upgraded.log ?? null,
+  });
+  for (const key of ['replyTarget', 'closeAfter']) if (!upgraded[key]) delete upgraded[key];
+  // Roles were set per type. They only carry over if every type was limited, or a type open to all would close.
+  const allowed = types.map((type) => (type.allowed as string[] | undefined) ?? []);
+  if (allowed.length && allowed.every((roles) => roles.length)) upgraded.allowed = [...new Set(allowed.flat())];
   return upgraded;
 }
 
 /** Stands in for a type that was deleted while its tickets are still open. Only administrators are its staff. */
 export const typeFields = type;
-
-/** Whether support is open. Without any hours set, it always is. */
-export function isOpen(s: Pick<TicketSettings, 'hours' | 'timezone'>, now = new Date()) {
-  if (!s.hours.length) return true;
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', { timeZone: s.timezone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-      .formatToParts(now)
-      .map((p) => [p.type, p.value]),
-  );
-  const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday);
-  const time = `${parts.hour}:${parts.minute}`;
-  return s.hours.some(({ days, from, to }) => {
-    if (from < to) return days.includes(`${day}`) && time >= from && time < to;
-    // Past midnight, such as 20:00 to 02:00: the early part belongs to the day before.
-    return (days.includes(`${day}`) && time >= from) || (days.includes(`${(day + 6) % 7}`) && time < to);
-  });
-}

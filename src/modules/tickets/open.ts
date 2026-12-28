@@ -19,9 +19,9 @@ import {
 } from 'discord.js';
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
-import { header, isStaff, log, names, overwrites, type Desk } from './channel.ts';
+import { header, isStaff, names, overwrites, type Desk } from './channel.ts';
 import { tickets } from './data.ts';
-import { isOpen, typeById, type Question, type TicketType } from './settings.ts';
+import { typeById, type Question, type TicketType } from './settings.ts';
 
 const DAY = 24 * 60 * 60_000;
 const PER_STEP = 5;
@@ -48,24 +48,23 @@ const opening = new Set<string>();
 
 const wait = (ms: number) => `<t:${Math.ceil((Date.now() + ms) / 1000)}:R>`;
 
-/** Why this member can't open this ticket now, as a message for them. */
-export function refusal({ settings, store, guild }: Desk, type: TicketType, member: GuildMember): string | null {
+/** Why this member can't open a ticket now, as a message for them. */
+export function refusal({ settings, store, guild }: Desk, member: GuildMember): string | null {
   const data = tickets(store);
   if (data.isBlocked(guild.id, member.id)) return "You can't open tickets in this server.";
-  if (type.allowed.length && !type.allowed.some((id) => member.roles.cache.has(id))) return "You don't have a role that can open this ticket.";
-  const accountLeft = member.user.createdTimestamp + type.accountAge * DAY - Date.now();
-  if (type.accountAge && accountLeft > 0) return `Your account is too new for this. You can open a ticket ${wait(accountLeft)}.`;
-  const memberLeft = (member.joinedTimestamp ?? Date.now()) + type.memberAge * DAY - Date.now();
-  if (type.memberAge && memberLeft > 0) return `You joined too recently for this. You can open a ticket ${wait(memberLeft)}.`;
-  if (type.hoursMode === 'closed' && !isOpen(settings)) return settings.closedNotice || 'Support is closed right now.';
-
-  // The server's limits count every ticket that follows them together. A type with its own rules counts alone.
-  const counts = (id: string) => (type.ownRules ? id === type.id : !typeById(settings, id)?.ownRules);
-  const mine = data.ofMember(guild.id, member.id).filter((t) => counts(t.type_id));
+  if (settings.allowed.length && !settings.allowed.some((id) => member.roles.cache.has(id))) return "You don't have a role that can open tickets.";
+  const mine = data.ofMember(guild.id, member.id);
   const open = mine.filter((t) => t.status === 'open' && t.channel_id);
-  if (open.length >= type.maxOpen) return `You already have ${open.length === 1 ? 'a ticket' : 'tickets'} open: ${open.map((t) => `<#${t.channel_id}>`).join(' ')}`;
-  const cooldownLeft = (mine[0]?.opened_at ?? 0) + type.cooldown * 60_000 - Date.now();
-  if (type.cooldown && cooldownLeft > 0) return `You opened one recently. You can open another ${wait(cooldownLeft)}.`;
+  if (open.length >= settings.maxOpen) return `You already have ${open.length === 1 ? 'a ticket' : 'tickets'} open: ${open.map((t) => `<#${t.channel_id}>`).join(' ')}`;
+
+  if (!settings.spam) return null;
+  const now = Date.now();
+  const accountLeft = member.user.createdTimestamp + settings.accountAge * DAY - now;
+  if (settings.accountAge && accountLeft > 0) return `Your account is too new for this. You can open a ticket ${wait(accountLeft)}.`;
+  const memberLeft = (member.joinedTimestamp ?? now) + settings.memberAge * DAY - now;
+  if (settings.memberAge && memberLeft > 0) return `You joined too recently for this. You can open a ticket ${wait(memberLeft)}.`;
+  const cooldownLeft = (mine[0]?.opened_at ?? 0) + settings.cooldown * 60_000 - now;
+  if (settings.cooldown && cooldownLeft > 0) return `You opened one recently. You can open another ${wait(cooldownLeft)}.`;
   return null;
 }
 
@@ -126,7 +125,7 @@ type Starter = ButtonInteraction | StringSelectMenuInteraction | ChatInputComman
 export async function start(desk: Desk, interaction: Starter, typeId: string, member: GuildMember, byStaff = false) {
   const type = typeById(desk.settings, typeId);
   if (!type) throw new FormError('That kind of ticket is no longer available.');
-  const problem = byStaff ? null : refusal(desk, type, member);
+  const problem = byStaff ? null : refusal(desk, member);
   if (problem) throw new FormError(problem);
 
   const now = Date.now();
@@ -199,7 +198,7 @@ export async function submitForm(desk: Desk, interaction: ModalSubmitInteraction
   const member = await desk.guild.members.fetch(draft.memberId).catch(() => null);
   if (!member) throw new FormError('That member is no longer in the server.');
   // Checked again: the limits may have been reached while the form was open.
-  const problem = draft.byId === draft.memberId ? refusal(desk, type, member) : null;
+  const problem = draft.byId === draft.memberId ? refusal(desk, member) : null;
   if (problem) throw new FormError(problem);
   const channel = await create(desk, type, member, [...draft.answers.values()]);
   await interaction.editReply({ content: `Your ticket is open: <#${channel.id}>`, components: [] });
@@ -219,7 +218,7 @@ export function answerMessages(answers: Answer[]) {
 }
 
 async function create(desk: Desk, type: TicketType, member: GuildMember, answers: Answer[]) {
-  const { settings, store, guild } = desk;
+  const { store, guild } = desk;
   const key = `${guild.id}:${member.id}`;
   if (opening.has(key)) throw new FormError('Your ticket is already being opened.');
   opening.add(key);
@@ -255,8 +254,6 @@ async function create(desk: Desk, type: TicketType, member: GuildMember, answers
       await channel.send({ files: files.slice(i, i + 10) }).catch(() => channel.send('Some uploaded files could not be added. Please send them here again.'));
     }
     await channel.send(fill(type.opening, names(guild, ticket)));
-    if (type.hoursMode === 'notice' && !isOpen(settings) && settings.closedNotice) await channel.send(settings.closedNotice);
-    void log(desk, ticket, `was opened by <@${member.id}> in <#${channel.id}>.`);
     return channel;
   } catch (error) {
     // Without a channel there is no ticket. With one, it stays and staff can still use it.

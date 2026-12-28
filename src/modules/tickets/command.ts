@@ -12,7 +12,7 @@ import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import type { Context } from '../../core/module.ts';
 import { claim, close, move, remove, reopen, requireCloser, requireStaff, setMember, staffReplied, unclaim } from './actions.ts';
-import { change, channelOf, isStaff, log, names, PRIORITIES, typeOf, type Desk } from './channel.ts';
+import { change, channelOf, isStaff, names, PRIORITIES, typeOf, type Desk } from './channel.ts';
 import { tickets, type Ticket } from './data.ts';
 import { requireStaffFor, start } from './open.ts';
 import { allTypes, typeById, type settings } from './settings.ts';
@@ -129,8 +129,7 @@ export async function run(interaction: Command, context: Context<typeof settings
     if (command === 'stats') {
       const days = interaction.options.getInteger('days') ?? 30;
       const found = db.since(guild.id, Date.now() - days * 24 * 60 * 60_000).filter(visible);
-      const targets = new Map(allTypes(desk.settings).map((type) => [type.id, type.replyTarget]));
-      return interaction.editReply({ embeds: [statsEmbed(found, days, desk.settings.timezone, targets)] });
+      return interaction.editReply({ embeds: [statsEmbed(found, days, desk.settings.reminders ? desk.settings.replyTarget : 0)] });
     }
     const target = interaction.options.getUser('member', true);
     if (command === 'unblock') {
@@ -191,7 +190,6 @@ export async function run(interaction: Command, context: Context<typeof settings
     case 'priority': {
       const level = interaction.options.getString('level', true) as keyof typeof PRIORITIES;
       await change(desk, ticket, { priority: level }, {}, '');
-      await log(desk, ticket, `is now ${PRIORITIES[level]}, set by ${user}.`);
       return answer(`Priority is now ${PRIORITIES[level]}.`);
     }
     case 'rename': {
@@ -218,7 +216,7 @@ export async function run(interaction: Command, context: Context<typeof settings
       return answer('Sent.');
     }
     case 'transcript':
-      return interaction.editReply({ files: [await makeTranscript(guild, channel, ticket)] });
+      return interaction.editReply({ files: [await makeTranscript(guild, channel, ticket, desk.settings.images)] });
   }
 }
 
