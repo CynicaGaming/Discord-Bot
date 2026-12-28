@@ -365,6 +365,30 @@ test('a channel deleted by hand closes its ticket', async () => {
   assert.equal(t.data.open('1').length, 1, 'the member can open a new one');
 });
 
+test('0 open tickets per person means no limit', async () => {
+  const t = setup({}, { maxOpen: 0 });
+  for (let i = 0; i < 3; i++) await t.open();
+  assert.equal(t.data.open('1').length, 3);
+});
+
+test('the message about a decision can be off, and then nothing gives it away', async () => {
+  const reject = async (more: any) => {
+    const t = setup({ application: true, tellDenied: false }, { transcripts: false, ...more });
+    await t.open();
+    const [{ form }] = await t.press(HELPER, 'tickets:deny:1');
+    assert.match(JSON.stringify(form), /Reject This Request\?.*Only staff can see it/);
+    await t.press(HELPER, 'tickets:denyd:1', { reason: 'Too young' });
+    assert.match(t.room()?.sent.at(-1).content ?? '', /was rejected by .* Reason: Too young/);
+    return t.dms.map((m) => m.content);
+  };
+  assert.deepEqual(await reject({ rating: false }), []);
+  assert.deepEqual(await reject({ rating: true }), ['Your ticket **Support #1** in **Test Server** was closed.\nHow did we do?']);
+  const told = setup({ application: true }, { transcripts: false, rating: false });
+  await told.open();
+  await told.press(HELPER, 'tickets:denyd:1', { reason: 'Too young' });
+  assert.match(told.dms[0].content, /was not approved this time\.\n\*\*Reason:\*\* Too young/);
+});
+
 test('types share the server settings, and can have their own staff', async () => {
   const types = [{ id: 't', name: 'Support' }, { id: 'u', name: 'Billing' }, { id: 'r', name: 'Staff Report', ownStaff: true, staff: [] }];
   const t = setup({ maxOpen: 2 }, { panels: [{ id: 'p', channel: '21', types }] });

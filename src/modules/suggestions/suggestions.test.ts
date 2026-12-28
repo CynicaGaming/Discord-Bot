@@ -13,7 +13,7 @@ async function setup(more: any = {}) {
   logTo(store, '22');
   staffIs(store, ['12']);
   const sentTo: any[] = [];
-  guild.client = { users: { cache: new Map(), send: async (id: string, m: any) => void sentTo.push([id, m.content]) } };
+  guild.client = { users: { cache: new Map(), fetch: async (id: string) => ({ id, displayName: `user${id}`, send: async (m: any) => void sentTo.push(m.content) }) } };
   // A helper is staff by role, not an administrator.
   members[HELPER].permissions = members[MEMBER].permissions;
   members[HELPER].roles.cache.set('12', {});
@@ -104,7 +104,7 @@ test('staff decide, with a reason, and the member hears about it', async () => {
   const [suggestion] = t.all();
   assert.deepEqual(suggestion.embeds[0].fields, [{ name: 'Approved', value: 'By <@101>\nLove it' }]);
   assert.deepEqual([suggestion.embeds[0].description, t.labels(suggestion), suggestion.components[0].components.map((c: any) => !!c.data.disabled)], ['Good one', ['1', '0', 'Manage'], [true, true, false]]);
-  assert.match(t.sentTo[0][1], /^Your suggestion in Test Server was approved: \[Idea\].*\nReason: Love it/);
+  assert.deepEqual(t.sentTo, ['Good news, <@102>: your suggestion "Idea" in Test Server was approved.\n**Reason:** Love it\nhttps://discord.com/m2\n-# Sent from Test Server']);
   await assert.rejects(t.use(MEMBER, 'Button', 'up:1'), /is over/);
   await assert.rejects(t.use(MEMBER, 'Button', 'delete:1'), /Only staff can do that now/);
   await t.use(HELPER, 'StringSelectMenu', 'status:1', ['open']);
@@ -128,6 +128,35 @@ test('only staff decide, and only the author can take back their own', async () 
   t.store.db.exec('UPDATE suggestion SET at = 0');
   await t.suggest(MEMBER, 'Later');
   assert.equal(t.data.get('1', 3)!.author_id, MEMBER, 'and the number is not used again');
+});
+
+test('each decision has a message of its own, which can be off', async () => {
+  const t = await setup({ tellApproved: false, deniedMessage: '{username}, {title} ({number}) is a no.' });
+  const decide = async (status: string) => {
+    await t.use(ADMIN, 'ModalSubmit', `decided:1:${status}`);
+    return t.sentTo.splice(0).map((m) => m.split('\n')[0]);
+  };
+  await t.suggest(MEMBER, 'Idea');
+  assert.deepEqual([await decide('approved'), await decide('denied'), await decide('completed')], [[], ['user102, Idea (1) is a no.'], []]);
+  assert.equal(t.lines().at(-2), 'Suggestion Rejected');
+  const read = (settings: any) => (t.store.save('1', module, { enabled: true, settings }), t.store.get('1', module).settings);
+  assert.deepEqual([read({ tell: false }), read({ tell: true })].map((s) => [s.tellApproved, s.tellDenied]), [[false, false], [true, true]], 'one switch used to be for both');
+});
+
+test('someone can only have so many open at once', async () => {
+  const t = await setup({ maxOpen: 1, wait: 0 });
+  const again = (title: string) => t.suggest(MEMBER, title);
+  await again('One');
+  await assert.rejects(again('Two'), /already have a suggestion open/);
+  await t.use(ADMIN, 'ModalSubmit', 'decided:1:denied');
+  await again('Two');
+  await assert.rejects(again('Three'), /already have/);
+  // A moderator deletes it by hand.
+  await module.events!.messageDelete!({ settings: {}, store: t.store } as any, { id: t.data.get('1', 2)!.message_id } as any);
+  await again('Three');
+  const free = await setup({ wait: 0 });
+  for (let i = 0; i < 5; i++) await free.suggest(MEMBER, `${i}`);
+  assert.equal(free.threads.length, 5, '0 means no limit');
 });
 
 test('roles decide who can suggest, and names can be hidden', async () => {

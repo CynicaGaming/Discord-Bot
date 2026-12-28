@@ -56,7 +56,7 @@ export function refusal({ settings, store, guild }: Desk, member: GuildMember): 
   }
   const mine = data.ofMember(guild.id, member.id);
   const open = mine.filter((t) => t.status === 'open' && t.channel_id);
-  if (open.length >= settings.maxOpen) return `You already have ${open.length === 1 ? 'a ticket' : 'tickets'} open: ${open.map((t) => `<#${t.channel_id}>`).join(' ')}`;
+  if (settings.maxOpen && open.length >= settings.maxOpen) return `You already have ${open.length === 1 ? 'a ticket' : 'tickets'} open: ${open.map((t) => `<#${t.channel_id}>`).join(' ')}`;
 
   if (!settings.spam) return null;
   const now = Date.now();

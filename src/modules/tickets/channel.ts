@@ -93,7 +93,7 @@ export function header(type: TicketType, ticket: Ticket) {
     new ButtonBuilder().setCustomId(`tickets:${action}:${ticket.number}`).setLabel(label).setStyle(style);
   const row = new ActionRowBuilder<ButtonBuilder>();
   if (ticket.status === 'open') {
-    if (type.application) row.addComponents(button('approve', 'Approve', ButtonStyle.Success), button('deny', 'Deny', ButtonStyle.Danger));
+    if (type.application) row.addComponents(button('approve', 'Approve', ButtonStyle.Success), button('deny', 'Reject', ButtonStyle.Danger));
     row.addComponents(
       ticket.claimed_by ? button('unclaim', 'Unclaim', ButtonStyle.Secondary) : button('claim', 'Claim', ButtonStyle.Primary),
       button('close', 'Close', type.application ? ButtonStyle.Secondary : ButtonStyle.Danger),

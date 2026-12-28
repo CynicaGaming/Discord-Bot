@@ -1,5 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type Guild, type GuildMember, type TextChannel } from 'discord.js';
 import { buildMessage } from '../../core/embed.ts';
+import { fill } from '../../core/fill.ts';
 import type { Store } from '../../core/store.ts';
 import { inTurn } from '../../core/turns.ts';
 import { suggestions, type Status } from './data.ts';
@@ -14,7 +15,7 @@ export interface Desk {
 export const STATUS: Record<Status, { label: string; color: number }> = {
   open: { label: 'Open', color: 0xf2b84b },
   approved: { label: 'Approved', color: 0x8fdcb0 },
-  denied: { label: 'Denied', color: 0xf07a6a },
+  denied: { label: 'Rejected', color: 0xf07a6a },
   completed: { label: 'Completed', color: 0x5599ff },
 };
 
@@ -43,6 +44,15 @@ export function buildSuggestion(settings: SuggestionSettings, member: GuildMembe
   if (details) embed.setDescription(details);
   if (!settings.anonymous) embed.setAuthor({ name: member.displayName, iconURL: member.displayAvatarURL({ size: 128 }) });
   return { embeds: [embed], components: [controls(number, votes, 'open')] };
+}
+
+/** What the member hears about a decision, or null if nothing. */
+export function verdict(settings: SuggestionSettings, guild: Guild, status: Status, { id, displayName }: { id: string; displayName: string }, number: number, title: string, url = '', reason = '') {
+  const text = status === 'approved' && settings.tellApproved ? settings.approvedMessage : status === 'denied' && settings.tellDenied ? settings.deniedMessage : null;
+  if (!text) return null;
+  const names = { user: `<@${id}>`, username: displayName, server: guild.name, title, number: String(number) };
+  // Names the server, so they always know who a private message is from.
+  return { content: [fill(text, names, 1400), reason && `**Reason:** ${reason.slice(0, 300)}`, url, `-# Sent from ${guild.name}`].filter(Boolean).join('\n') };
 }
 
 export const boxMessage = (settings: SuggestionSettings, guild: Guild) => ({

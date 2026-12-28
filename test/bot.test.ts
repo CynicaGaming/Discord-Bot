@@ -7,6 +7,7 @@ import { PermissionsBitField } from 'discord.js';
 import { contrast, dashboard } from '../src/core/dashboard.ts';
 import type { Fields } from '../src/core/module.ts';
 import { broken, modules } from '../src/core/modules.ts';
+import { withDefaults } from '../src/core/store.ts';
 import { isAllowedUrl } from '../src/core/web.ts';
 import { defaults, feature, website, openStore } from './fake.ts';
 
@@ -120,6 +121,20 @@ test('bad settings are refused with a reason', async () => {
   assert.match(await save('welcome', { ...greet, cardImage: 'made-up' }), /upload it again/);
   for (const sides of [1, 1001, 2.5, '6', null]) assert.match(await save('roll', { sides }), /whole number/);
   assert.match(await save('roll', null), /missing/);
+});
+
+test('what a hidden switch would show is hidden too, and not required', async () => {
+  const { logIn, call } = await website();
+  const admin = await logIn('101');
+  const save = async (application: boolean) => {
+    const fields = (feature('tickets').settings as any).panels.fields;
+    const ticket = { ...withDefaults(fields.types.fields, { name: 'Support', application, approvedMessage: '' } as any) };
+    const panels = [{ ...withDefaults(fields, { channel: '21' } as any), types: [ticket] }];
+    const response = await call(admin, 'PUT', 'servers/1/modules/tickets', { enabled: true, settings: { ...defaults('tickets'), panels } });
+    return response.ok ? 'ok' : ((await response.json()) as any).error;
+  };
+  assert.match(await save(true), /Approval Message can't be empty/);
+  assert.equal(await save(false), 'ok');
 });
 
 test('the website runs on HTTPS, or on HTTP inside a home network', () => {

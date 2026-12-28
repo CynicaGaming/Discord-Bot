@@ -14,10 +14,10 @@ const MAX_IDS = 1000;
 
 type Raw = Record<string, unknown>;
 
-function isVisible({ showIf }: Pick<Field, 'showIf'>, raw: Raw, parent: Raw): boolean {
+function isVisible({ showIf }: Pick<Field, 'showIf'>, raw: Raw, parent: Raw, fields: Fields): boolean {
   if (!showIf) return true;
-  if (Array.isArray(showIf)) return showIf.some((one) => isVisible({ showIf: one }, raw, parent));
-  if (typeof showIf === 'string') return raw[showIf] === true;
+  if (Array.isArray(showIf)) return showIf.some((one) => isVisible({ showIf: one }, raw, parent, fields));
+  if (typeof showIf === 'string') return raw[showIf] === true && isVisible(fields[showIf], raw, parent, fields);
   const { is }: { is: unknown[] } = showIf;
   return is.includes('parent' in showIf ? parent[showIf.parent] : raw[showIf.field]);
 }
@@ -60,7 +60,7 @@ export function readSettings(
       tab = field.tab ?? tab;
       // Several tabs may have a field with the same name. A list says where it is by itself.
       const place = !where && tab && tab !== 'General' && field.type !== 'list' ? `${tab}: ` : where;
-      settings[key] = readField(field, raw[key], isVisible(field, raw, parent), place, raw);
+      settings[key] = readField(field, raw[key], isVisible(field, raw, parent, fields), place, raw);
     }
     return settings;
   }

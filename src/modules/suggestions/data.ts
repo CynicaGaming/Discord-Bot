@@ -13,6 +13,7 @@ export const tables = `
     PRIMARY KEY (guild_id, number)
   );
   CREATE INDEX IF NOT EXISTS suggestion_author ON suggestion (guild_id, author_id, at);
+  CREATE INDEX IF NOT EXISTS suggestion_message ON suggestion (message_id);
   CREATE TABLE IF NOT EXISTS suggestion_vote (
     guild_id TEXT NOT NULL,
     number   INTEGER NOT NULL,
@@ -50,7 +51,11 @@ export const suggestions = ({ db }: Store) => ({
     void db.prepare('UPDATE suggestion SET channel_id = ?, message_id = ? WHERE guild_id = ? AND number = ?').run(channelId, messageId, guildId, number),
   get: (guildId: string, number: number) => db.prepare("SELECT * FROM suggestion WHERE guild_id = ? AND number = ? AND status <> 'deleted'").get(guildId, number) as unknown as Suggestion | undefined,
   lastBy: (guildId: string, authorId: string) => (db.prepare('SELECT MAX(at) AS at FROM suggestion WHERE guild_id = ? AND author_id = ?').get(guildId, authorId)?.at as number | null) ?? 0,
+  openBy: (guildId: string, authorId: string) => db.prepare("SELECT COUNT(*) AS n FROM suggestion WHERE guild_id = ? AND author_id = ? AND status = 'open'").get(guildId, authorId)!.n as number,
   setStatus: (guildId: string, number: number, status: Suggestion['status']) => void db.prepare('UPDATE suggestion SET status = ? WHERE guild_id = ? AND number = ?').run(status, guildId, number),
+
+  /** Someone deleted these messages, or a whole channel, in Discord. */
+  gone: (where: 'message_id' | 'channel_id', id: string) => void db.prepare(`UPDATE suggestion SET status = 'deleted' WHERE ${where} = ? AND status <> 'deleted'`).run(id),
 
   /** The same vote again takes it back. */
   vote(guildId: string, number: number, userId: string, up: boolean) {

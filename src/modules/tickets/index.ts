@@ -2,7 +2,7 @@ import { GatewayIntentBits, type ButtonInteraction, type GuildMember, type Strin
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { defineModule } from '../../core/module.ts';
-import { claim, close, comment, rate, reasonForm, remove, reopen, requireCloser, requireStaff, staffReplied, unclaim } from './actions.ts';
+import { claim, close, comment, isTold, rate, reasonForm, remove, reopen, requireCloser, requireStaff, staffReplied, unclaim } from './actions.ts';
 import { gone, lookAfter } from './automation.ts';
 import { channelOf, header, isStaff, names, syncAccess, typeOf, type Desk } from './channel.ts';
 import { autocomplete, data, run } from './command.ts';
@@ -107,7 +107,7 @@ const module = defineModule({
       return interaction.showModal(reasonForm('close', ticket));
     }
     requireStaff(desk, ticket, member);
-    if (action === 'approve' || action === 'deny') return interaction.showModal(reasonForm(action, ticket));
+    if (action === 'approve' || action === 'deny') return interaction.showModal(reasonForm(action, ticket, isTold(typeOf(desk.settings, ticket), action === 'approve' ? 'approved' : 'denied')));
     await interaction.deferUpdate();
     if (action === 'claim') {
       if (ticket.claimed_by) throw new FormError(`<@${ticket.claimed_by}> has already claimed this ticket.`);

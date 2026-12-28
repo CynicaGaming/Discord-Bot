@@ -19,7 +19,7 @@ import { log, logFailure } from '../../core/log.ts';
 import { isStaff } from '../../core/staff.ts';
 import { inTurn } from '../../core/turns.ts';
 import { suggestions, type Status, type Suggestion } from './data.ts';
-import { buildSuggestion, controls, lowerBox, STATUS, textChannel, unlessGone, type Desk } from './post.ts';
+import { buildSuggestion, controls, lowerBox, STATUS, textChannel, unlessGone, verdict, type Desk } from './post.ts';
 import type { SuggestionSettings } from './settings.ts';
 
 const isIgnored = (settings: SuggestionSettings, member: GuildMember) => settings.ignoredRoles.some((id) => member.roles.cache.has(id));
@@ -33,7 +33,10 @@ const field = (id: string, label: string, style: TextInputStyle, max: number, re
 function requireMay({ settings, store, guild }: Desk, member: GuildMember) {
   if (isStaff(store, member)) return;
   if (isIgnored(settings, member) || (settings.allowedRoles.length && !settings.allowedRoles.some((id) => member.roles.cache.has(id)))) throw new FormError("You can't make suggestions in this server.");
-  const next = suggestions(store).lastBy(guild.id, member.id) + settings.wait * 60_000;
+  const data = suggestions(store);
+  const open = settings.maxOpen ? data.openBy(guild.id, member.id) : 0;
+  if (settings.maxOpen && open >= settings.maxOpen) throw new FormError(`You already have ${open === 1 ? 'a suggestion' : `${open} suggestions`} open. Wait for a decision, or take one back with its Manage button.`);
+  const next = data.lastBy(guild.id, member.id) + settings.wait * 60_000;
   if (next > Date.now()) throw new FormError(`You made a suggestion recently. You can make another one <t:${Math.ceil(next / 1000)}:R>.`);
 }
 
@@ -153,10 +156,11 @@ export async function act(desk: Desk, interaction: MessageComponentInteraction |
     await message.edit({ embeds: [embed], components: [controls(number, data.votes(guild.id, number), status)] });
     data.setStatus(guild.id, number, status);
     log(store, guild, 'suggestions', { title: status === 'open' ? 'Suggestion Reopened' : `Suggestion ${label}`, action: [`Suggestion ${number}, by <@${member.id}>`, reason && `Reason: ${reason}`].filter(Boolean).join('\n'), who: now.author_id, channelId: now.channel_id ?? undefined, url: message.url });
-    if (settings.tell && status !== 'open' && member.id !== now.author_id) {
-      const content = [`Your suggestion in ${guild.name} was ${label.toLowerCase()}: [${message.embeds[0].title}](<${message.url}>)`, reason && `Reason: ${reason}`, `-# Sent from ${guild.name}`].filter(Boolean).join('\n');
+    if (member.id !== now.author_id) {
+      const user = await guild.client.users.fetch(now.author_id).catch(() => null);
+      const told = user && verdict(settings, guild, status, user, number, message.embeds[0].title ?? '', message.url, reason);
       // Many people don't accept private messages, and that's fine.
-      await guild.client.users.send(now.author_id, { content }).catch(() => {});
+      if (told) await user.send(told).catch(() => {});
     }
     return done(`Suggestion ${number} is now ${label.toLowerCase()}.`);
   });

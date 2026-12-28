@@ -33,14 +33,17 @@ export function requireCloser(desk: Desk, ticket: Ticket, member: GuildMember) {
   if (!isStaff(member, type)) throw new FormError('Only staff can close this ticket.');
 }
 
-export const reasonForm = (action: 'close' | 'approve' | 'deny', ticket: Ticket) =>
+/** Whether the member is told about a decision. */
+export const isTold = (type: TicketType, decision: 'approved' | 'denied') => (decision === 'approved' ? type.tellApproved : type.tellDenied);
+
+export const reasonForm = (action: 'close' | 'approve' | 'deny', ticket: Ticket, isSeen = true) =>
   new ModalBuilder()
     .setCustomId(`tickets:${action}d:${ticket.number}`)
-    .setTitle({ close: 'Close This Ticket?', approve: 'Approve This Request?', deny: 'Deny This Request?' }[action])
+    .setTitle({ close: 'Close This Ticket?', approve: 'Approve This Request?', deny: 'Reject This Request?' }[action])
     .addLabelComponents(
       new LabelBuilder()
         .setLabel('Reason')
-        .setDescription('Optional. The member can see it.')
+        .setDescription(isSeen ? 'Optional. The member can see it.' : 'Optional. Only staff can see it.')
         .setTextInputComponent(
           new TextInputBuilder().setCustomId('reason').setStyle(TextInputStyle.Paragraph).setMaxLength(500).setRequired(false),
         ),
@@ -63,10 +66,10 @@ export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decis
     { status: 'open' },
     'This ticket is already closed.',
   );
-  note(desk, closed, decision === 'approved' ? 'Approved' : decision ? 'Denied' : 'Closed', by, reason && `Reason: ${reason}`);
+  note(desk, closed, decision === 'approved' ? 'Approved' : decision ? 'Rejected' : 'Closed', by, reason && `Reason: ${reason}`);
   const channel = channelOf(guild, closed);
   const files = settings.transcripts && channel ? await makeTranscript(guild, channel, closed, settings.images) : [];
-  const what = `was ${decision ?? 'closed'} by <@${by}>.${reason ? ` Reason: ${reason}` : ''}`;
+  const what = `was ${decision === 'denied' ? 'rejected' : (decision ?? 'closed')} by <@${by}>.${reason ? ` Reason: ${reason}` : ''}`;
   const saved = await archive(desk, closed, type, what, files);
 
   const roles: string[] = [];
@@ -98,12 +101,14 @@ export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decis
 /** A private message to the member. Many people don't accept those, and that's fine. */
 async function tellOpener(desk: Desk, type: TicketType, ticket: Ticket, decision: Closing['decision'], reason: string, files: File[]) {
   const { guild, settings } = desk;
-  const text = decision
+  // With that message off, whatever else there is to send comes without the decision and its reason.
+  const isSilent = !!decision && !isTold(type, decision);
+  const text = decision && !isSilent
     ? fill(decision === 'approved' ? type.approvedMessage : type.deniedMessage, names(guild, ticket), 1200)
     : `Your ticket **${ticket.type_name} #${ticket.number}** in **${guild.name}** was closed.`;
   const sent = settings.sendTranscript ? files : [];
   const parts = [text];
-  if (reason) parts.push(`**Reason:** ${reason}`);
+  if (reason && !isSilent) parts.push(`**Reason:** ${reason}`);
   const components = [];
   if (settings.rating) {
     parts.push('How did we do?');
@@ -118,7 +123,7 @@ async function tellOpener(desk: Desk, type: TicketType, ticket: Ticket, decision
       ),
     );
   }
-  if (!decision && !reason && !settings.rating && !sent.length) return;
+  if ((isSilent || (!decision && !reason)) && !settings.rating && !sent.length) return;
   try {
     const user = await guild.client.users.fetch(ticket.opener_id);
     await user.send({ content: parts.join('\n'), components, files: sent });

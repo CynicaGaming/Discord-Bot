@@ -92,8 +92,9 @@ const type = {
 
   questions: { type: 'list', item: 'Question', titleKey: 'label', label: 'Questions', section: 'Questions', max: 25, fields: question },
 
-  application: { type: 'toggle', header: true, label: 'Approve Or Deny', section: 'Approve Or Deny', default: false },
+  application: { type: 'toggle', header: true, label: 'Approve Or Reject', section: 'Approve Or Reject', default: false },
   approvedRoles: { type: 'roles', give: true, label: 'Roles Given On Approval', showIf: 'application' },
+  tellApproved: { type: 'toggle', label: 'Send An Approval Message', default: true, showIf: 'application' },
   approvedMessage: {
     type: 'text',
     label: 'Approval Message',
@@ -101,16 +102,17 @@ const type = {
     maxLength: 1000,
     multiline: true,
     placeholders: inTicket,
-    showIf: 'application',
+    showIf: 'tellApproved',
   },
+  tellDenied: { type: 'toggle', label: 'Send A Rejection Message', default: true, showIf: 'application' },
   deniedMessage: {
     type: 'text',
-    label: 'Denial Message',
+    label: 'Rejection Message',
     default: 'Your {type} request in {server} was not approved this time.',
     maxLength: 1000,
     multiline: true,
     placeholders: inTicket,
-    showIf: 'application',
+    showIf: 'tellDenied',
   },
 
   ownStaff: { type: 'toggle', header: true, label: 'Different Staff', section: 'Different Staff', default: false },
@@ -151,7 +153,7 @@ export const settings = {
 
   ...channel,
 
-  maxOpen: { type: 'number', label: 'Open Tickets Per Person', default: 1, min: 1, max: 20 },
+  maxOpen: { type: 'number', label: 'Open Tickets Per Person', help: '0 means no limit.', default: 1, min: 0, max: 20 },
 
   blockedRoles: { type: 'roles', label: 'Blocked Roles', section: 'Blocked From Tickets' },
   blockedMembers: { type: 'members', label: 'Blocked Members' },

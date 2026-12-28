@@ -30,7 +30,7 @@ export type Field = {
   /** Starts a new titled group on the website. */
   section?: string;
   /**
-   * The field is hidden, and may be empty, unless this holds. A key means that toggle is on.
+   * The field is hidden, and may be empty, unless this holds. A key means that toggle is there and on.
    * A pair means that choice, or a toggle around the list, has one of those values. Both look among the field's neighbors, and `parent` looks
    * around the list the field is in. Of several, one is enough.
    */
