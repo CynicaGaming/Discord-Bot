@@ -111,6 +111,9 @@ everything a module can do. If a module can't load, the bot runs without it and 
 On the website every module is a key on a keyboard. Its `look` gives the key a color and a symbol, and the front page something
 to show when it's pressed. Without a `look` it gets a gray key with its first letter.
 
+A module can also have a `personal` page, where members set something for themselves, such as their own rank card. Anyone in a
+server that uses the module can open it by logging in and choosing their own name, whether or not they can open a dashboard.
+
 ## Change the name
 
 Edit `src/brand.ts`. The standard colors are `--accent` and `--ground` in `web/style.css`, and again as the defaults in

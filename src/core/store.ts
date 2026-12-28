@@ -17,6 +17,11 @@ export interface ModuleState {
 
 export type Store = ReturnType<typeof openStore>;
 
+/** Whose settings something is. Members' own are kept like a server's, under a name that no server can have. */
+export const personOf = (userId: string) => `user:${userId}`;
+
+type Kept = Pick<AnyModule, 'id' | 'settings' | 'upgrade'>;
+
 const emptyValue = (field: Field): Value =>
   'default' in field ? field.default : ['roles', 'channels', 'members', 'list'].includes(field.type) ? [] : null;
 
@@ -113,12 +118,12 @@ export function openStore(path: string, modules: AnyModule[], secret = '') {
       SELECT 1 FROM module_state WHERE guild_id = ?1 AND instr(settings, image.hash))`);
 
   /** Every module looks at its settings for every message, so they are kept as they come out of the database. */
-  const known = new Map<string, Map<AnyModule, ModuleState>>();
+  const known = new Map<string, Map<Kept, ModuleState>>();
 
   const store = {
     /** What the modules are called, by their id. */
     names: Object.fromEntries(modules.map((m) => [m.id, m.name])) as Record<string, string>,
-    get(guildId: string, module: AnyModule): ModuleState {
+    get(guildId: string, module: Kept): ModuleState {
       const found = known.get(guildId)?.get(module);
       if (found) return found;
       const row = select.get(guildId, module.id);
@@ -143,6 +148,8 @@ export function openStore(path: string, modules: AnyModule[], secret = '') {
       pruneImages.run(guildId, hash);
       return hash;
     },
+    /** Drops images that no saved setting uses. */
+    dropImages: (guildId: string) => void pruneImages.run(guildId, ''),
 
     /** What the features that are on know about a member. */
     facts(member: GuildMember): Record<string, string> {

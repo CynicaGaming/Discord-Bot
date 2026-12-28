@@ -1,6 +1,6 @@
 // What features share to draw image cards.
 import { existsSync } from 'node:fs';
-import { GlobalFonts, loadImage, type SKRSContext2D } from '@napi-rs/canvas';
+import { createCanvas, GlobalFonts, loadImage, type SKRSContext2D } from '@napi-rs/canvas';
 import type { User } from 'discord.js';
 
 // The bundled font covers Latin names. The Docker image adds Noto for everything else, emoji included.
@@ -31,6 +31,13 @@ export async function drawBackground(ctx: SKRSContext2D, color: string, picture:
   ctx.drawImage(await loadImage(picture), 0, 0, width, height);
   ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
   ctx.fillRect(0, 0, width, height);
+}
+
+/** The same picture, drawn anew, so that nothing else in the file is kept. */
+export async function redraw(png: Uint8Array, width: number, height: number) {
+  const canvas = createCanvas(width, height);
+  canvas.getContext('2d').drawImage(await loadImage(png), 0, 0);
+  return canvas.encode('png');
 }
 
 /** A round picture with a ring around it. Without a picture, only the disc is drawn. */

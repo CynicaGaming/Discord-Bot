@@ -5,6 +5,7 @@ import { leaderboard, leaderboardData, rankCard, rankData, showRank } from './co
 import { levelAt, xpFor } from './curve.ts';
 import { levels, tables } from './data.ts';
 import { earn, factsOf, giveRewards, isDue, levelUpMessage, payVoice } from './earn.ts';
+import { personal } from './personal.ts';
 import { settings } from './settings.ts';
 
 type Desk = Context<typeof settings>;
@@ -27,6 +28,7 @@ const module = defineModule({
   permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ManageRoles'],
   tables,
   settings,
+  personal,
   noTest: true,
   facts: factsOf,
   commands: [
@@ -62,7 +64,7 @@ const module = defineModule({
   async messages(desk, member) {
     const { settings } = desk;
     const xp = Math.round((xpFor(settings, 5) + xpFor(settings, 6)) / 2);
-    const card = { label: 'Rank Card', channel: '', message: { files: [await rankCard(desk, member, xp, 1)] } };
+    const card = { label: 'Default Rank Card', channel: '', message: { files: [await rankCard(desk, member, xp, 1)] } };
     if (settings.destination === 'off') return [card];
     const facts = { level: '5', xp: xp.toLocaleString('en-US'), rank: '1' };
     return [{ label: 'Level-Up Message', channel: '', message: levelUpMessage(settings, member, facts) }, card];

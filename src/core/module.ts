@@ -10,6 +10,7 @@ import type {
   MessageCreateOptions,
   ModalSubmitInteraction,
   PermissionsString,
+  User,
   RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from 'discord.js';
 import type { Placeholders } from './placeholders.ts';
@@ -195,11 +196,31 @@ export interface Module<S extends Fields> {
     /** The tab that is open on the website. */
     tab?: string,
   ): Promise<{ label: string; channel: string | null; message: MessageCreateOptions; reactions?: string[] }[]>;
+  /** What members set for themselves. Reached with store.get(personOf(userId), page). */
+  personal?: Personal<any>;
   /** Runs every few seconds, for work that has to survive a restart. */
   tick?(client: Client<true>, store: Store): Promise<unknown>;
 }
 
 export type AnyModule = Module<any>;
+
+/**
+ * A page on the website where members set something for themselves, the same in every server. Anyone in a server that uses the
+ * module can open it. While it is off, the module goes by the server's settings.
+ */
+export interface Personal<S extends Fields> {
+  /** The module's. */
+  id: string;
+  name: string;
+  description: string;
+  look?: Look;
+  /** Only types that work without a server: text, number, toggle, color, choice and image. */
+  settings: S;
+  /** What it looks like, as shown next to the settings. */
+  preview(context: Context<S>, user: User): Promise<{ label: string; message: MessageCreateOptions }[]>;
+}
+
+export const definePersonal = <const S extends Fields>(page: Personal<S>): Personal<S> => page;
 
 /** Gives each module's code typed settings. */
 export const defineModule = <const S extends Fields>(module: Module<S>): AnyModule => module;

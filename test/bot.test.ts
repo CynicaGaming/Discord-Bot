@@ -8,7 +8,7 @@ import { contrast, dashboard } from '../src/core/dashboard.ts';
 import type { Fields } from '../src/core/module.ts';
 import { broken, modules } from '../src/core/modules.ts';
 import { withDefaults } from '../src/core/store.ts';
-import { isAllowedUrl } from '../src/core/web.ts';
+import { isAllowedUrl } from '../src/core/address.ts';
 import { defaults, feature, website, openStore } from './fake.ts';
 
 test('every feature loads, and none depends on another', () => {

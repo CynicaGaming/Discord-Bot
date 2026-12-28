@@ -195,7 +195,7 @@ a.cap:active::before { inset: 9px 8px 13px; }
 .brand .key { --key: var(--accent) !important; color: var(--on-accent); }
 .account { display: flex; align-items: center; gap: 0.25rem; }
 .account .picture { width: 32px; height: 32px; margin-right: 0.375rem; }
-.account > span:not(.picture) { margin-right: 0.5rem; font-weight: 600; }
+.account .me { gap: 0; color: var(--text); font-weight: 600; }
 .find { display: flex; align-items: center; gap: 0.625rem; flex: 0 1 440px; min-height: 42px; padding: 0 0.875rem; border: 1px solid var(--line); border-radius: 12px; background: var(--field); color: var(--soft); text-align: left; cursor: text; transition: border-color 0.12s; }
 .find:hover { border-color: var(--edge); }
 
@@ -585,8 +585,8 @@ img.emoji-icon { height: 1.375em; object-fit: contain; }
   .keys { display: none; }
   .top { gap: 0.25rem; padding: 0 0.75rem; min-height: 60px; }
   .top:has(.find) .brand > span:last-child { position: absolute; clip-path: inset(50%); }
-  .account > span, .account .quiet:not(.only-icon) { font-size: 0; gap: 0; margin: 0; }
-  .account .picture { font-size: 1rem; }
+  .account .quiet:not(.only-icon) { font-size: 0; gap: 0; margin: 0; }
+  .account .picture { margin: 0; font-size: 1rem; }
   .account .quiet .icon { width: 20px; height: 20px; }
   .account .quiet:not(.only-icon) { width: 40px; padding: 0; }
   .find { flex: none; width: 40px; min-height: 40px; margin-left: auto; padding: 0; justify-content: center; border: 0; background: none; font-size: 0; gap: 0; }
