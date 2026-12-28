@@ -60,6 +60,9 @@ client.once(Events.ClientReady, async (ready) => {
 // Settings outlive a kick, so a server that invites the bot back gets its commands back too.
 client.on(Events.GuildCreate, (guild) => void syncCommands(guild, store).catch(console.error));
 
+// Discord may leave out that an outage is over, or that there never was one. Delayed work would wait forever.
+client.on(Events.GuildAvailable, (guild) => void (guild.available = true));
+
 client.on(Events.InteractionCreate, (interaction) => handleInteraction(interaction, modules, store));
 
 for (const module of modules) {

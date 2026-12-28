@@ -1,0 +1,135 @@
+import { GatewayIntentBits, type Guild, type Message } from 'discord.js';
+import { FormError } from '../../core/form.ts';
+import { erase, filters, lacking, lengthOf, LENGTHS, picks, units } from '../../core/messages.ts';
+import { defineModule, type Context, type Fields } from '../../core/module.ts';
+import { states, tables, type State } from './data.ts';
+
+const settings = {
+  rules: {
+    type: 'list',
+    item: 'Purge',
+    titleKey: 'name',
+    label: 'Purges',
+    section: 'Purges',
+    max: 50,
+    fields: {
+      name: { type: 'text', label: 'Name', default: '', maxLength: 60, optional: true },
+      channels: { type: 'channels', label: 'Channels' },
+      when: {
+        type: 'choice',
+        label: 'When',
+        help: 'Counting starts when you save, so nothing is purged right away.',
+        default: 'interval',
+        options: [
+          { value: 'interval', label: 'On An Interval' },
+          { value: 'count', label: 'After A Number Of New Messages' },
+          { value: 'quiet', label: 'When The Channel Goes Quiet' },
+        ],
+      },
+      every: { type: 'number', half: true, label: 'Time', help: 'How often to purge, or how long nobody has posted.', default: 24, min: 1, max: 10_000, showIf: { field: 'when', is: ['interval', 'quiet'] } },
+      unit: { type: 'choice', half: true, label: 'Unit', default: 'hours', options: units.slice(1), showIf: { field: 'when', is: ['interval', 'quiet'] } },
+      count: { type: 'number', label: 'New Messages', default: 100, min: 1, max: 5000, showIf: { field: 'when', is: ['count'] } },
+      keep: { type: 'number', label: 'Keep The Newest', unit: 'messages', default: 0, min: 0, max: 1000 },
+      keepPins: { type: 'toggle', label: 'Keep Pinned Messages', default: true },
+      ...filters,
+    },
+  },
+} as const satisfies Fields;
+
+type Desk = Context<typeof settings>;
+export type Rule = Desk['settings']['rules'][number];
+
+const basisOf = ({ when, every, unit, count }: Rule) => (when === 'count' ? `count ${count}` : `${when} ${every} ${unit}`);
+
+export function isDue(rule: Rule, state: State, now: number) {
+  if (rule.when === 'count') return state.messages >= rule.count;
+  const time = lengthOf(rule.every, rule.unit);
+  return rule.when === 'quiet' ? state.messages > 0 && now - state.last_message >= time : now - state.since >= time;
+}
+
+const MAX_MESSAGES = 5000;
+/** Discord only lets a bot delete these one at a time, so a purge doesn't try to do thousands. The next one goes on. */
+const MAX_OLD = 500;
+
+export async function purge(guild: Guild, channelId: string, rule: Rule) {
+  const channel = guild.channels.cache.get(channelId);
+  if (!channel?.isTextBased()) return;
+  const found: Message<true>[] = [];
+  let before: string | undefined;
+  for (let seen = 0; seen < MAX_MESSAGES; seen += 100) {
+    const page = await channel.messages.fetch({ limit: 100, cache: false, ...(before && { before }) });
+    found.push(...page.values());
+    before = page.lastKey();
+    if (page.size < 100) break;
+  }
+  const now = Date.now();
+  let old = 0;
+  // The newest come first.
+  const doomed = found
+    .slice(rule.keep)
+    .filter((m) => !(rule.keepPins && m.pinned) && picks(rule, m))
+    .filter((m) => now - m.createdTimestamp < 13 * LENGTHS.days || ++old <= MAX_OLD);
+  await erase(guild, channelId, doomed.map((m) => m.id));
+}
+
+/** Channels being purged. A big one takes minutes, and must not hold up the rest of the bot. */
+const busy = new Set<string>();
+
+export function look(guild: Guild, { settings, store }: Desk, now = Date.now()) {
+  const data = states(store);
+  const started: Promise<void>[] = [];
+  for (const rule of settings.rules) {
+    for (const channelId of rule.channels) {
+      const state = data.get(guild.id, rule.id, channelId);
+      const basis = basisOf(rule);
+      if (state?.basis === basis && (!isDue(rule, state, now) || busy.has(channelId))) continue;
+      data.start(guild.id, rule.id, channelId, basis, now);
+      if (state?.basis !== basis) continue;
+      busy.add(channelId);
+      started.push(
+        purge(guild, channelId, rule)
+          .catch((error) => console.error(`autopurge failed in ${guild.id}:`, error))
+          .finally(() => busy.delete(channelId)),
+      );
+    }
+  }
+  return Promise.all(started);
+}
+
+const NEEDED = ['ViewChannel', 'ReadMessageHistory', 'ManageMessages'] as const;
+
+const module = defineModule({
+  id: 'autopurge',
+  name: 'Auto Purge',
+  description: "Empties channels on a schedule or when they fill up. Purged messages can't be brought back.",
+  intents: [GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+  permissions: [...NEEDED],
+  tables,
+  settings,
+  check({ rules }) {
+    rules.forEach(({ channels, when, every, unit }, i) => {
+      if (!channels.length) throw new FormError(`Purge ${i + 1}: Pick at least one channel.`);
+      if (when !== 'count' && lengthOf(every, unit) > 365 * LENGTHS.days) throw new FormError(`Purge ${i + 1}: Time can be at most 365 days.`);
+    });
+  },
+  async saved({ settings, store, enabled }, guild) {
+    // Turned off, the clocks stop. Otherwise turning it on again months later would purge everything at once.
+    if (!enabled) return void states(store).forget(guild.id);
+    void look(guild, { settings, store });
+    return lacking(guild, [...NEEDED]);
+  },
+  events: {
+    async messageCreate({ store }, message) {
+      if (message.guild) states(store).count(message.guild.id, message.channelId, Date.now());
+    },
+  },
+  async tick(client, store) {
+    for (const guild of client.guilds.cache.values()) {
+      if (!guild.available) continue;
+      const { enabled, settings } = store.get(guild.id, module);
+      if (enabled) void look(guild, { settings: settings as unknown as Desk['settings'], store });
+    }
+  },
+});
+
+export default module;

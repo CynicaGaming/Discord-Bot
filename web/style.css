@@ -152,6 +152,8 @@ legend { padding: 0 0.75rem 0 0; font-size: 1.125rem; font-weight: 650; }
 .row { display: grid; gap: 0.375rem; margin-top: 1.125rem; }
 .halves { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); column-gap: 1rem; align-items: start; }
 .halves .row { min-width: 0; }
+.halves .row.number { display: grid; gap: 0.375rem; }
+.halves .with-unit input { flex: 1; min-width: 0; }
 .explained { position: relative; display: inline-flex; align-items: center; gap: 0.5rem; }
 .help { width: 20px; height: 20px; padding: 0; border: 1px solid var(--soft); border-radius: 50%; background: none; color: var(--soft); font-size: 0.8125rem; font-weight: 650; line-height: 1; }
 .help:hover, .help:focus { border-color: var(--text); color: var(--text); }

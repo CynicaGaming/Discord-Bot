@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Collection, SnowflakeUtil } from 'discord.js';
+import { withDefaults } from '../../core/store.ts';
+import { fakeServer, feature, openStore, run, website } from '../../../test/fake.ts';
+import { sweep } from './index.ts';
+
+const fields = feature('autodelete').settings;
+
+function setup(rule: any, more: any = {}) {
+  const { guild, members } = fakeServer();
+  const store = openStore();
+  const settings = withDefaults(fields, { rules: [{ id: 'r', channels: ['21'], ...rule }], ...more } as any);
+  store.save('1', feature('autodelete'), { enabled: true, settings });
+  const channel = guild.channels.cache.get('21');
+  const deleted: string[] = [];
+  channel.bulkDelete = async (ids: string[]) => void deleted.push(...ids);
+  const client: any = { user: { id: '999' }, guilds: { cache: new Map([['1', guild]]) } };
+  const say = async (who = '102', extra: any = {}) => {
+    const id = SnowflakeUtil.generate().toString();
+    const member = members[who];
+    await run('autodelete', 'messageCreate', settings, store, {
+      id, guild, channel, client, member, content: 'hi', author: { id: who, bot: false }, attachments: new Collection(), mentions: { users: new Collection(), roles: new Collection() }, ...extra,
+    });
+    return id;
+  };
+  return { guild, members, store, settings, channel, deleted, client, say };
+}
+
+test('fitting messages go, except by moderators, bots and ignored roles', async () => {
+  const t = setup({}, { ignoredRoles: ['12'] });
+  const id = await t.say();
+  assert.deepEqual(t.deleted, [id]);
+  await t.say('101');
+  await t.say('102', { author: { id: '7', bot: true } });
+  await t.say('102', { channel: { id: '22', isThread: () => false } });
+  t.members[102].roles.cache.set('12', {});
+  await t.say();
+  assert.equal(t.deleted.length, 1);
+
+  const bots = setup({}, { skipBots: false });
+  await bots.say('102', { member: null, webhookId: '5', author: { id: '7', bot: true } });
+  await bots.say('102', { author: { id: '999', bot: true } });
+  assert.equal(bots.deleted.length, 1, "never the bot's own messages");
+});
+
+test('a delay is kept through a restart, and a pin saves a message', async () => {
+  const t = setup({ delay: 2, unit: 'hours' });
+  const first = await t.say();
+  const pinned = await t.say();
+  await sweep(t.client, t.store);
+  assert.deepEqual(t.deleted, []);
+  t.channel.messages = { fetchPins: async () => ({ items: [{ message: { id: pinned } }] }) };
+  await run('autodelete', 'channelPinsUpdate', t.settings, t.store, t.channel);
+  await sweep(t.client, t.store, Date.now() + 3 * 3_600_000);
+  assert.deepEqual(t.deleted, [first]);
+  await sweep(t.client, t.store, Date.now() + 3 * 3_600_000);
+  assert.equal(t.deleted.length, 1);
+});
+
+test('the website checks rules and warns about missing permissions', async () => {
+  const { logIn, call, guild } = await website();
+  const admin = await logIn('101');
+  const save = async (rule: any) =>
+    (await call(admin, 'PUT', 'servers/1/modules/autodelete', { enabled: true, settings: withDefaults(fields, { rules: [rule] } as any) })).json() as any;
+  assert.match((await save({})).error, /Rule 1: Pick at least one channel/);
+  assert.match((await save({ channels: ['21'], filters: [{ kind: 'words' }] })).error, /Rule 1: Filter 1: Words, One Per Line can't be empty/);
+  assert.equal((await save({ channels: ['21'] })).warning, undefined);
+  guild.members.me.permissions = guild.members.me.permissions.remove('ManageMessages', 'Administrator');
+  assert.match((await save({ channels: ['21'] })).warning, /missing: Manage Messages/);
+});

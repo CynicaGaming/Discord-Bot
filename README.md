@@ -6,7 +6,7 @@ One bot, many servers. Administrators, and anyone they let in, customize it for 
 
 At https://discord.com/developers/applications choose **New Application**, then:
 
-1. **Bot** page: turn on **Server Members Intent** (joins and leaves) and **Message Content Intent** (ticket transcripts).
+1. **Bot** page: turn on **Server Members Intent** (joins and leaves) and **Message Content Intent** (transcripts, Auto Mod and message filters).
    The bot runs without them, and its log says what won't work. Choose **Reset Token** and copy it: this is `DISCORD_TOKEN`.
 2. **OAuth2** page: choose **Reset Secret** and copy it: this is `DISCORD_CLIENT_SECRET`.
 3. **OAuth2** page: under **Redirects**, add the website's address followed by `/callback`,
