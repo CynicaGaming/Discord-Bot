@@ -1,5 +1,6 @@
 import { drawForm } from './fields.js';
 import { api, h, say } from './lib.js';
+import { drawLogs } from './logs.js';
 import { drawMessage } from './message.js';
 import { applyTheme } from './theme.js';
 
@@ -112,6 +113,43 @@ function serversPage() {
 
 // ---------- One server ----------
 
+const stateOf = ({ enabled, alwaysOn }) => !alwaysOn && h('span', { className: enabled ? 'state on' : 'state' }, enabled ? 'On' : 'Off');
+
+/** The server and its features. `current` is the open one, whose `state` changes when it's saved. */
+function sidebar(current, state) {
+  // Only administrators get the dashboard's own settings, and the logs.
+  const settingsPage = server.modules.find((m) => m.alwaysOn);
+  return h(
+    'nav',
+    { 'aria-label': 'Features' },
+    h(
+      settingsPage ? 'a' : 'div',
+      settingsPage
+        ? { href: `#${server.id}/${settingsPage.id}`, className: 'server', title: 'Dashboard Settings', 'aria-current': settingsPage === current && 'page' }
+        : { className: 'server' },
+      picture('icons', server),
+      h('span', { className: 'name', title: server.name }, server.name),
+      settingsPage && h('span', { className: 'gear', role: 'img', 'aria-label': 'Dashboard Settings' }),
+    ),
+    server.modules.filter((m) => m !== settingsPage).map((m) =>
+      h(
+        'a',
+        { href: `#${server.id}/${m.id}`, className: 'module', 'aria-current': m === current && 'page' },
+        h('span', {}, m.name),
+        m === current ? state : stateOf(m),
+      ),
+    ),
+    settingsPage && h('a', { href: `#${server.id}/logs`, className: 'module apart', 'aria-current': current === 'logs' && 'page' }, 'Logs'),
+  );
+}
+
+function logsPage() {
+  frame(h('div', { className: 'editor' }, sidebar('logs'), drawLogs(server)));
+  // frame() goes back to the bot's own colors when no settings are open.
+  applyTheme(server.theme);
+  document.title = `Logs in ${server.name}`;
+}
+
 function serverPage(moduleId) {
   const module = server.modules.find((m) => m.id === moduleId) ?? server.modules[0];
   draft = structuredClone({ enabled: module.enabled, settings: module.settings });
@@ -125,8 +163,6 @@ function serverPage(moduleId) {
     h('button', { className: 'quiet', onclick: () => serverPage(module.id) }, 'Reset'),
     h('button', { className: 'button', onclick: save }, 'Save Changes'),
   );
-  const settingsPage = server.modules.find((m) => m.alwaysOn);
-  const stateOf = ({ enabled, alwaysOn }) => !alwaysOn && h('span', { className: enabled ? 'state on' : 'state' }, enabled ? 'On' : 'Off');
   const state = stateOf(module);
   const testButton = h('button', { className: 'button plain', onclick: sendTest }, 'Send Test');
 
@@ -205,28 +241,7 @@ function serverPage(moduleId) {
     h(
       'div',
       { className: `editor${module.canPreview ? ' with-preview' : ''}` },
-      h(
-        'nav',
-        { 'aria-label': 'Features' },
-        // Opens the dashboard's own settings, for those who may change them.
-        h(
-          settingsPage ? 'a' : 'div',
-          settingsPage
-            ? { href: `#${server.id}/${settingsPage.id}`, className: 'server', title: 'Dashboard Settings', 'aria-current': settingsPage === module && 'page' }
-            : { className: 'server' },
-          picture('icons', server),
-          h('span', { className: 'name', title: server.name }, server.name),
-          settingsPage && h('span', { className: 'gear', role: 'img', 'aria-label': 'Dashboard Settings' }),
-        ),
-        server.modules.filter((m) => m !== settingsPage).map((m) =>
-          h(
-            'a',
-            { href: `#${server.id}/${m.id}`, className: 'module', 'aria-current': m === module && 'page' },
-            h('span', {}, m.name),
-            m === module ? state : stateOf(m),
-          ),
-        ),
-      ),
+      sidebar(module, state),
       h(
         'main',
         {},
@@ -305,6 +320,7 @@ async function route() {
     history.replaceState(null, '', shownHash || '#');
     return;
   }
+  if (location.hash !== shownHash) scrollTo(0, 0);
   shownHash = location.hash;
   draft = null;
   document.title = brand.name;
@@ -313,6 +329,7 @@ async function route() {
     me ??= await api('me');
     if (!serverId) return serversPage();
     if (server?.id !== serverId) server = await api(`servers/${serverId}`);
+    if (moduleId === 'logs' && server.modules.some((m) => m.alwaysOn)) return logsPage();
     serverPage(moduleId);
   } catch (error) {
     if (error.status === 401) {

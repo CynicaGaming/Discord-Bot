@@ -1,4 +1,5 @@
 import type { Client, GuildMember, MessageCreateOptions } from 'discord.js';
+import { log, logFailure } from '../../core/log.ts';
 import { deliver } from '../../core/deliver.ts';
 import { fill } from '../../core/fill.ts';
 import type { Context } from '../../core/module.ts';
@@ -22,7 +23,7 @@ export function factsOf({ settings, store }: Desk, { guild, id }: GuildMember) {
   return { level: String(levelAt(settings, xp)), xp: xp.toLocaleString('en-US'), rank: levels(store).rank(guild.id, xp).toLocaleString('en-US') };
 }
 
-/** Gives the roles a level has earned, and takes earlier ones if only the highest is kept. */
+/** Gives the roles a level has earned, says what changed, and takes earlier ones if only the highest is kept. */
 export async function giveRewards({ rewards, replace }: LevelSettings, member: GuildMember, level: number) {
   const earned = rewards.filter((r) => r.level <= level);
   const highest = Math.max(...earned.map((r) => r.level));
@@ -36,6 +37,8 @@ export async function giveRewards({ rewards, replace }: LevelSettings, member: G
   const remove = replace ? [...new Set(earned.flatMap((r) => r.roles))].filter((id) => !kept.has(id) && usable(id) && member.roles.cache.has(id)) : [];
   if (add.length) await member.roles.add(add, `Level ${level}`);
   if (remove.length) await member.roles.remove(remove, `Level ${level}`);
+  const list = (ids: string[]) => ids.map((id) => `<@&${id}>`).join(' ');
+  return [add.length && `Added ${list(add)}`, remove.length && `Removed ${list(remove)}`].filter((s) => !!s);
 }
 
 export async function earn(desk: Desk, member: GuildMember, channelId: string, amount: number) {
@@ -44,7 +47,11 @@ export async function earn(desk: Desk, member: GuildMember, channelId: string, a
   const xp = levels(store).add(member.guild.id, member.id, amount);
   const level = levelAt(settings, xp);
   if (level <= levelAt(settings, xp - amount)) return;
-  await giveRewards(settings, member, level).catch((error) => console.error(`Rewards for ${member.id} in ${member.guild.id} failed:`, error));
+  const rewards = await giveRewards(settings, member, level).catch((error) => {
+    logFailure(store, member.guild, 'levels', error, { who: member }, settings.log);
+    return [];
+  });
+  log(store, member.guild, 'levels', { title: 'Level Up', action: [`Level ${level}`, ...rewards].join('. '), who: member }, settings.log);
   if (settings.destination === 'off') return;
   const to = { here: channelId, channel: settings.channel ?? '', dm: null }[settings.destination] as string | null;
   await deliver(member.guild, member.user, to, levelUpMessage(settings, member, factsOf(desk, member))).catch((error) => {

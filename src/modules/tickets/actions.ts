@@ -14,7 +14,7 @@ import {
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { roleProblem } from '../../core/roles.ts';
-import { archive, change, channelOf, isStaff, names, typeOf, type Desk } from './channel.ts';
+import { archive, change, channelOf, isStaff, names, note, typeOf, type Desk } from './channel.ts';
 import { tickets, type Ticket } from './data.ts';
 import type { TicketType } from './settings.ts';
 import { makeTranscript, type File } from './transcript.ts';
@@ -64,6 +64,7 @@ export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decis
     { status: 'open' },
     'This ticket is already closed.',
   );
+  note(desk, closed, decision === 'approved' ? 'Approved' : decision ? 'Denied' : 'Closed', by ?? null, reason && `Reason: ${reason}`);
   const channel = channelOf(guild, closed);
   const files = settings.transcripts && channel ? await makeTranscript(guild, channel, closed, settings.images) : [];
   const what = `was ${decision ?? 'closed'} by ${by ? `<@${by}>` : 'the bot'}.${reason ? ` Reason: ${reason}` : ''}`;
@@ -135,6 +136,7 @@ export async function reopen(desk: Desk, ticket: Ticket, by: string) {
     { status: 'closed' },
     'This ticket is already open.',
   );
+  note(desk, reopened, 'Reopened', by);
   await channelOf(desk.guild, reopened)?.send({
     content: `<@${ticket.opener_id}>, this ticket was reopened by <@${by}>.`,
     allowedMentions: { users: [ticket.opener_id] },
@@ -148,6 +150,7 @@ export async function remove(desk: Desk, ticket: Ticket) {
 
 export async function claim(desk: Desk, ticket: Ticket, by: string, forId = by) {
   await change(desk, ticket, { claimed_by: forId }, { status: 'open', claimed_by: ticket.claimed_by }, 'Someone else just changed this ticket.');
+  note(desk, ticket, 'Claimed', by, by === forId ? '' : `For <@${forId}>`);
   const text = by === forId ? `<@${by}> is taking care of this ticket.` : `<@${by}> assigned this ticket to <@${forId}>.`;
   await channelOf(desk.guild, ticket)?.send({ content: text, allowedMentions: { users: by === forId ? [] : [forId] } });
 }
@@ -155,6 +158,7 @@ export async function claim(desk: Desk, ticket: Ticket, by: string, forId = by) 
 export async function unclaim(desk: Desk, ticket: Ticket, by: string) {
   if (!ticket.claimed_by) throw new FormError('Nobody has claimed this ticket.');
   await change(desk, ticket, { claimed_by: null }, { status: 'open', claimed_by: ticket.claimed_by }, 'Someone else just changed this ticket.');
+  note(desk, ticket, 'Released', by);
   await channelOf(desk.guild, ticket)?.send(`<@${by}> released this ticket. Any staff member can take it.`);
 }
 
@@ -167,6 +171,7 @@ export async function move(desk: Desk, ticket: Ticket, to: TicketType, by: strin
     { status: 'open', type_id: ticket.type_id },
     'Someone else just changed this ticket.',
   );
+  note(desk, ticket, 'Moved', by, `To ${to.name}`);
   const channel = channelOf(desk.guild, moved);
   const category = desk.guild.channels.cache.get(to.category ?? '');
   // A full category is no reason to fail: the access is what matters, and that has already changed.
@@ -183,6 +188,7 @@ export async function setMember(desk: Desk, ticket: Ticket, member: GuildMember,
   if (!add && !added.includes(member.id)) throw new FormError("They weren't added to this ticket.");
   const next = add ? [...added, member.id] : added.filter((id) => id !== member.id);
   await change(desk, ticket, { added: JSON.stringify(next) }, { status: 'open', added: ticket.added }, 'Someone else just changed this ticket.');
+  note(desk, ticket, add ? 'Member Added' : 'Member Removed', by, member.displayName);
   await channelOf(desk.guild, ticket)?.send({
     content: `<@${by}> ${add ? 'added' : 'removed'} <@${member.id}>.`,
     allowedMentions: { users: add ? [member.id] : [] },

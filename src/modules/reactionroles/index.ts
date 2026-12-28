@@ -9,15 +9,23 @@ import {
   type PartialUser,
   type User,
 } from 'discord.js';
+import { log } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
 import { lacking } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
 import { places, tables } from './data.ts';
-import { change, isPicked, refusal, set, toggle } from './pick.ts';
+import { change, isPicked, NOTHING, refusal, set, STAYS, toggle } from './pick.ts';
 import { build, nameOf, publish } from './publish.ts';
 import { check, emojiKey, emojiOf, settings, styleOf, type Post } from './settings.ts';
 
 type Desk = Context<typeof settings>;
+
+/** Writes down what a member picked, if anything changed, and passes it on. */
+async function noted({ settings, store }: Desk, member: GuildMember, channelId: string, change: Promise<string> | string) {
+  const said = await change;
+  if (said !== NOTHING && said !== STAYS) log(store, member.guild, 'reactionroles', { title: 'Roles Picked', action: said, who: member, channelId }, settings.log);
+  return said;
+}
 
 const keyOf = ({ emoji }: MessageReaction | PartialMessageReaction) => emoji.id ?? emojiKey(emoji.name ?? '');
 
@@ -96,10 +104,11 @@ export default defineModule({
     return [{ label: post.name || 'Message', channel: '', message: build(guild, post), reactions }];
   },
 
-  async component(interaction, { settings, guild }, action, postId, optionId) {
+  async component(interaction, { settings, store, guild }, action, postId, optionId) {
     const post = settings.posts.find((p) => p.id === postId);
     if (!post || !interaction.inCachedGuild()) throw new FormError('Those roles are no longer available.');
     const { member } = interaction;
+    const note = (change: Promise<string> | string) => noted({ settings, store }, member, interaction.channelId!, change);
     const no = refusal(settings, post, member);
     if (no) throw new FormError(no);
     if (action === 'open' && interaction.isButton()) {
@@ -107,13 +116,13 @@ export default defineModule({
     }
     if (action === 'set' && interaction.isStringSelectMenu()) {
       await interaction.deferUpdate();
-      const content = await set(post, interaction.values, member);
+      const content = await note(set(post, interaction.values, member));
       return interaction.editReply({ content, components: [menu(post, await guild.members.fetch({ user: member.id, force: true }))] });
     }
     const option = post.options.find((o) => o.id === optionId);
     if (action !== 'pick' || !option) throw new FormError('That role is no longer available.');
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    await interaction.editReply({ content: await toggle(post, option, member) });
+    await interaction.editReply({ content: await note(toggle(post, option, member)) });
   },
 
   events: {
@@ -124,7 +133,7 @@ export default defineModule({
       if (refusal(desk.settings, post, member)) return takeBack(reaction, member.id);
       const others = post.one ? post.options.filter((o) => o !== option) : [];
       const before = others.filter((o) => isPicked(o, member)).map((o) => emojiKey(emojiOf(member.guild, o.emoji) ?? ''));
-      await change(member, [option], others);
+      await noted(desk, member, reaction.message.channelId, change(member, [option], others));
       if (!before.length) return;
       // Their other reactions would say they still have those roles.
       const message = await reaction.message.fetch();
@@ -133,7 +142,7 @@ export default defineModule({
     messageReactionRemove: (desk, reaction, user) => inTurn(user.id, async () => {
       if (ours.delete(`${reaction.message.id}:${user.id}:${keyOf(reaction)}`)) return;
       const found = await find(desk, reaction, user);
-      if (found && found.post.removable && !refusal(desk.settings, found.post, found.member)) await change(found.member, [], [found.option]);
+      if (found && found.post.removable && !refusal(desk.settings, found.post, found.member)) await noted(desk, found.member, reaction.message.channelId, change(found.member, [], [found.option]));
     }),
   },
 });

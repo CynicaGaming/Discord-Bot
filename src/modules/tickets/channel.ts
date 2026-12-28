@@ -11,6 +11,7 @@ import {
   type OverwriteResolvable,
   type TextChannel,
 } from 'discord.js';
+import { log } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
 import { withDefaults, type Store } from '../../core/store.ts';
 import { tickets, type Ticket } from './data.ts';
@@ -124,6 +125,10 @@ export const names = (guild: Guild, ticket: Pick<Ticket, 'opener_id' | 'opener_n
   number: String(ticket.number).padStart(4, '0'),
   type: ticket.type_name,
 });
+
+/** For the Logs page. What belongs in Discord goes to the transcript channel. */
+export const note = ({ store, guild }: Desk, ticket: Ticket, what: string, who: string | null, more = '') =>
+  log(store, guild, 'tickets', { title: `Ticket ${what}`, action: [`${ticket.type_name} #${ticket.number}`, more].filter(Boolean).join('. '), who });
 
 /** Posts in the transcript channel, if transcripts are on and there is one. Returns false if that failed. */
 export async function archive({ settings, guild }: Desk, ticket: Ticket, type: TicketType, text: string, files: File[] = []) {

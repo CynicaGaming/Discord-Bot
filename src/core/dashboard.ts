@@ -1,5 +1,6 @@
 import { PermissionFlagsBits, type GuildMember } from 'discord.js';
 import { FormError } from './form.ts';
+import { logField } from './log.ts';
 import { defineModule, type Values } from './module.ts';
 import type { Store } from './store.ts';
 
@@ -11,6 +12,8 @@ const settings = {
     help: 'They can change every feature, but not this page. Administrators always have access.',
   },
   members: { type: 'members', label: 'Members' },
+
+  log: { ...logField, help: 'Every change to the settings on this website is posted here. The Logs page has it either way.' },
 
   colors: { type: 'toggle', header: true, label: 'Custom Colors', section: 'Custom Colors', default: false },
   // The defaults are the colors in web/style.css.
@@ -56,6 +59,9 @@ export function isShared(store: Store, guildId: string) {
   const { roles, members } = read(store, guildId);
   return roles.length + members.length > 0;
 }
+
+/** Where changes made on the website are posted. */
+export const logChannel = (store: Store, guildId: string) => read(store, guildId).log;
 
 export function theme(store: Store, guildId: string) {
   const { colors, accent, background } = read(store, guildId);

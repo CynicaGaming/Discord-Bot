@@ -3,6 +3,7 @@ import { Client, Events, Partials } from 'discord.js';
 import { syncCommands } from './core/commands.ts';
 import { usableIntents } from './core/intents.ts';
 import { handleInteraction } from './core/interactions.ts';
+import { logFailure } from './core/log.ts';
 import { modules } from './core/modules.ts';
 import { openStore } from './core/store.ts';
 import { createWeb } from './core/web.ts';
@@ -68,12 +69,12 @@ client.on(Events.InteractionCreate, (interaction) => handleInteraction(interacti
 for (const module of modules) {
   for (const [event, run] of Object.entries(module.events ?? {})) {
     client.on(event, async (...args: any[]) => {
+      const guild = args[0].guild ?? args[0].message?.guild;
       try {
-        const guildId = (args[0].guild ?? args[0].message?.guild)?.id;
-        const state = guildId && store.get(guildId, module);
+        const state = guild && store.get(guild.id, module);
         if (state?.enabled) await (run as Function)({ settings: state.settings, store }, ...args);
       } catch (error) {
-        console.error(`${module.id} failed on ${event}:`, error);
+        logFailure(store, guild, module.id, error);
       }
     });
   }

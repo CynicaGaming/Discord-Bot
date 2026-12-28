@@ -47,7 +47,19 @@ export function openStore(path: string, modules: AnyModule[]) {
       hash     TEXT NOT NULL,
       png      BLOB NOT NULL,
       PRIMARY KEY (guild_id, hash)
-    )`);
+    );
+    CREATE TABLE IF NOT EXISTS log_entry (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id     TEXT NOT NULL,
+      at           INTEGER NOT NULL,
+      module_id    TEXT NOT NULL,
+      title        TEXT NOT NULL,
+      action       TEXT NOT NULL,
+      user_id      TEXT,
+      user_name    TEXT,
+      channel_name TEXT
+    );
+    CREATE INDEX IF NOT EXISTS log_entry_guild ON log_entry (guild_id, id)`);
   for (const module of modules) if (module.tables) db.exec(module.tables);
   const select = db.prepare('SELECT enabled, settings FROM module_state WHERE guild_id = ? AND module_id = ?');
   const upsert = db.prepare('INSERT OR REPLACE INTO module_state VALUES (?, ?, ?, ?)');

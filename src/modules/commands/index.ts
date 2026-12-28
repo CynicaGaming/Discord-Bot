@@ -1,3 +1,4 @@
+import { log } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
 import { defineModule } from '../../core/module.ts';
 import { register, reply, runCommand, templates } from './run.ts';
@@ -18,6 +19,7 @@ export default defineModule({
       const command = settings.commands.find((c) => c.name === interaction.commandName);
       if (!command) throw new FormError('That command is no longer available.');
       await runCommand(interaction, command, store);
+      log(store, interaction.guild, 'commands', { title: 'Command Used', action: `/${command.name}`, who: interaction.member, channelId: interaction.channelId }, settings.log);
     },
   },
 

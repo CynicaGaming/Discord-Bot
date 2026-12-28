@@ -19,7 +19,7 @@ import {
 } from 'discord.js';
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
-import { header, isStaff, names, overwrites, type Desk } from './channel.ts';
+import { header, isStaff, names, note, overwrites, type Desk } from './channel.ts';
 import { tickets } from './data.ts';
 import { typeById, type Question, type TicketType } from './settings.ts';
 
@@ -242,6 +242,7 @@ async function create(desk: Desk, type: TicketType, member: GuildMember, answers
     });
     data.update(ticket, { channel_id: channel.id });
     ticket.channel_id = channel.id;
+    note(desk, ticket, 'Opened', member.id);
 
     const staff = type.ping ? type.staff.filter((id) => guild.roles.cache.has(id)) : [];
     const pings = [`<@${member.id}>`, ...staff.map((id) => `<@&${id}>`)].join(' ');

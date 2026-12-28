@@ -1,7 +1,7 @@
-import { EmbedBuilder, escapeMarkdown, type GuildMember } from 'discord.js';
+import type { GuildMember } from 'discord.js';
 import { deliver } from '../../core/deliver.ts';
 import { fill } from '../../core/fill.ts';
-import type { JoinRule, ModSettings, Rule } from './settings.ts';
+import type { JoinRule, Rule } from './settings.ts';
 
 const textFor = (template: string, rule: Rule | JoinRule, member: GuildMember, limit?: number) =>
   fill(template, { rule: rule.name, user: `${member}`, username: member.displayName, server: member.guild.name }, limit);
@@ -46,17 +46,4 @@ export async function punish({ punish, minutes, name }: Rule | JoinRule, member:
     console.error(`automod: ${punish} failed in ${member.guild.id}:`, error);
     return "Couldn't punish: Discord refused";
   }
-}
-
-export async function log(settings: ModSettings, rule: Rule | JoinRule, member: GuildMember, done: (string | null)[], more: { channelId?: string; text?: string } = {}) {
-  if (!settings.log) return;
-  const embed = new EmbedBuilder()
-    .setTitle(rule.name)
-    .setColor(0xf07a6a)
-    .setTimestamp()
-    .addFields({ name: 'Member', value: `${member} (${escapeMarkdown(member.user.username)}, ${member.id})` });
-  if (more.channelId) embed.addFields({ name: 'Channel', value: `<#${more.channelId}>`, inline: true });
-  embed.addFields({ name: 'Action', value: done.filter(Boolean).join(', ') || 'None', inline: true });
-  if (more.text) embed.setDescription(more.text.slice(0, 2000));
-  await deliver(member.guild, member.user, settings.log, { embeds: [embed] }).catch((error) => console.error(`automod log failed in ${member.guild.id}:`, error));
 }

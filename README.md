@@ -54,6 +54,7 @@ Use a second bot token for development, so it doesn't answer alongside the live 
 - Slash commands only.
 - Match or beat what other bots charge for.
 - Permissions, exclusions (ignored roles and channels) and logging go in a tab called General, which comes first.
+- What a feature does goes through `src/core/log.ts`: it lands on the Logs page, and in the feature's log channel. What people wrote is only posted, never stored.
 - Nothing is tied to one server. Every choice is a setting, saved per server.
 - Every feature stands alone in its own folder. It may use `src/core`, never another feature. A test checks this.
 

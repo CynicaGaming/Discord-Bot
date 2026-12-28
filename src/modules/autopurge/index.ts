@@ -1,15 +1,18 @@
 import { GatewayIntentBits, type Guild, type Message } from 'discord.js';
+import { log, logFailure, logField } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
 import { erase, filters, lacking, lengthOf, LENGTHS, picks, ruleSwitch, units } from '../../core/messages.ts';
 import { defineModule, type Context, type Fields } from '../../core/module.ts';
 import { states, tables, type State } from './data.ts';
 
 const settings = {
+  log: { ...logField, tab: 'General' },
   rules: {
     type: 'list',
     item: 'Rule',
     titleKey: 'name',
     label: 'Rules',
+    tab: 'Rules',
     section: 'Rules',
     max: 50,
     fields: {
@@ -52,9 +55,10 @@ const MAX_MESSAGES = 5000;
 /** Discord only lets a bot delete these one at a time, so a purge doesn't try to do thousands. The next one goes on. */
 const MAX_OLD = 500;
 
+/** Returns how many messages it deleted. */
 export async function purge(guild: Guild, channelId: string, rule: Rule) {
   const channel = guild.channels.cache.get(channelId);
-  if (!channel?.isTextBased()) return;
+  if (!channel?.isTextBased()) return 0;
   const found: Message<true>[] = [];
   let before: string | undefined;
   for (let seen = 0; seen < MAX_MESSAGES; seen += 100) {
@@ -71,6 +75,7 @@ export async function purge(guild: Guild, channelId: string, rule: Rule) {
     .filter((m) => !(rule.keepPins && m.pinned) && picks(rule, m))
     .filter((m) => now - m.createdTimestamp < 13 * LENGTHS.days || ++old <= MAX_OLD);
   await erase(guild, channelId, doomed.map((m) => m.id));
+  return doomed.length;
 }
 
 /** Channels being purged. A big one takes minutes, and must not hold up the rest of the bot. */
@@ -90,7 +95,11 @@ export function look(guild: Guild, { settings, store }: Desk, now = Date.now()) 
       busy.add(channelId);
       started.push(
         purge(guild, channelId, rule)
-          .catch((error) => console.error(`autopurge failed in ${guild.id}:`, error))
+          .then((count) => {
+            const action = `${count} ${count === 1 ? 'message' : 'messages'}${rule.name && `, by ${rule.name}`}`;
+            if (count) log(store, guild, 'autopurge', { title: 'Channel Purged', action, channelId }, settings.log);
+          })
+          .catch((error) => logFailure(store, guild, 'autopurge', error, { channelId }, settings.log))
           .finally(() => busy.delete(channelId)),
       );
     }

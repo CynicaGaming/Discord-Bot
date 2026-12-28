@@ -1,3 +1,4 @@
+import { logField } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
 import type { Fields, Item, Values } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
@@ -159,8 +160,9 @@ const command = {
 } as const satisfies Fields;
 
 export const settings = {
+  log: { ...logField, tab: 'General' },
   // Discord allows 100 commands per server, and the bot's own need a few.
-  commands: { type: 'list', item: 'Command', titleKey: 'name', prefix: '/', label: 'Commands', section: 'Commands', max: 90, fields: command },
+  commands: { type: 'list', item: 'Command', titleKey: 'name', prefix: '/', label: 'Commands', tab: 'Commands', section: 'Commands', max: 90, fields: command },
 } as const satisfies Fields;
 
 export type CommandSettings = Values<typeof settings>;

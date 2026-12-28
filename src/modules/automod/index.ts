@@ -1,8 +1,9 @@
 import { GatewayIntentBits, type GuildMember, type Message, type PermissionsString } from 'discord.js';
+import { log } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
 import { erase, hasWords, lacking, LENGTHS, matches, textOf } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
-import { log, punish, tell, warn } from './act.ts';
+import { punish, tell, warn } from './act.ts';
 import { settings, type JoinRule, type ModSettings, type Rule } from './settings.ts';
 import { strikes, tables } from './strikes.ts';
 
@@ -47,6 +48,8 @@ export async function judge({ settings, store }: Desk, message: Message, isEdit 
   }
 }
 
+const did = (done: (string | null)[]) => done.filter(Boolean).join(', ') || 'None';
+
 async function enforce({ settings, store }: Desk, rule: Rule, member: GuildMember, message: Message, caught: Pick<Seen, 'id' | 'channelId'>[], now: number) {
   const { guild } = member;
   const done: (string | null)[] = [];
@@ -63,7 +66,7 @@ async function enforce({ settings, store }: Desk, rule: Rule, member: GuildMembe
     strikes(store).clear(guild.id, member.id, rule.id);
     done.push(rule.punish === 'warn' ? await warn(rule, member, message.channelId) : await punish(rule, member));
   }
-  await log(settings, rule, member, done, { channelId: message.channelId, text: textOf(message) });
+  log(store, guild, 'automod', { title: rule.name, action: did(done), who: member, channelId: message.channelId, text: textOf(message) }, settings.log);
 }
 
 function breaks(rule: JoinRule, { user, displayName }: GuildMember, now: number) {
@@ -104,12 +107,12 @@ export default defineModule({
       if (message.partial || before.content === message.content) return;
       await judge(desk, message, true);
     },
-    async guildMemberAdd({ settings }, member) {
+    async guildMemberAdd({ settings, store }, member) {
       if (member.user.bot) return;
       const rule = settings.joinRules.find((r) => r.enabled && breaks(r, member, Date.now()));
       if (!rule) return;
       await tell(rule, member);
-      await log(settings, rule, member, [await punish(rule, member)]);
+      log(store, member.guild, 'automod', { title: rule.name, action: did([await punish(rule, member)]), who: member }, settings.log);
     },
   },
   async tick() {

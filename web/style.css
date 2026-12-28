@@ -133,8 +133,23 @@ a.server:hover .gear, .server[aria-current] .gear { background: var(--text); }
 .module { justify-content: space-between; padding: 0.625rem 0.75rem; border-radius: 6px; color: var(--soft); }
 .module:hover { color: var(--text); }
 .server[aria-current], .module[aria-current] { background: var(--raised); color: var(--text); font-weight: 650; }
+.module.apart { margin-top: 0.75rem; }
 .state { font-size: 0.875rem; font-weight: 400; color: var(--soft); }
 .state.on { color: var(--good); }
+
+.editor:has(> .wide) { grid-template-columns: 240px minmax(0, 1fr); max-width: 1500px; }
+.log-tools { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.5rem 0; }
+.log-tools input { flex: 1; min-width: 200px; }
+.log-tools select { width: auto; }
+.logs { width: 100%; border-collapse: collapse; text-align: left; }
+.logs[hidden] { display: none; }
+.logs th, .logs td { padding: 0.625rem 1rem 0.625rem 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.logs th, .logs .at { color: var(--soft); font-weight: 400; font-size: 0.875rem; }
+.logs .at { white-space: nowrap; }
+.logs .what { width: 45%; }
+.logs strong { display: block; font-weight: 600; }
+.logs .what span { color: var(--soft); }
+.logs + p, .logs ~ .button { margin-top: 1.25rem; }
 
 .title { display: flex; justify-content: space-between; gap: 1.5rem; }
 .title p { margin-top: 0.375rem; color: var(--soft); }
@@ -162,7 +177,7 @@ legend { padding: 0 0.75rem 0 0; font-size: 1.125rem; font-weight: 650; }
 .explained > label, .row > label { font-weight: 550; }
 .row.toggle, .row.color, .row.number { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 
-input:not([type]), input[type='number'], textarea, select {
+input:not([type]), input[type='number'], input[type='search'], textarea, select {
   width: 100%;
   padding: 0.5625rem 0.75rem;
   border: 1px solid var(--line);
@@ -292,6 +307,11 @@ aside { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow
   .editor aside { grid-column: 2; position: static; max-height: none; padding: 0; }
 }
 @media (max-width: 760px) {
+  .editor:has(> .wide) { grid-template-columns: minmax(0, 1fr); }
+  .logs thead { position: absolute; clip-path: inset(50%); }
+  .logs tr { display: block; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+  .logs td { display: block; width: auto !important; padding: 0; border: 0; }
+  .logs td[data-label]:not(:empty)::before { content: attr(data-label) ': '; color: var(--soft); }
   .landing { grid-template-columns: 1fr; gap: 2.5rem; align-content: center; }
   .editor, .editor.with-preview { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .editor aside { grid-column: 1; margin-top: 2rem; }

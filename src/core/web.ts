@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import {
   AttachmentBuilder,
   ChannelType,
@@ -15,10 +16,11 @@ import {
 } from 'discord.js';
 import { brand } from '../brand.ts';
 import { isTaken, syncCommands } from './commands.ts';
-import { dashboard, hasAccess, isAdmin, isShared, theme } from './dashboard.ts';
+import { dashboard, hasAccess, isAdmin, isShared, logChannel, theme } from './dashboard.ts';
 import { deliver } from './deliver.ts';
 import { FormError, readSettings, spaced } from './form.ts';
-import type { AnyModule, Field } from './module.ts';
+import { log, readLog } from './log.ts';
+import type { AnyModule, Field, Fields } from './module.ts';
 import { modules } from './modules.ts';
 import { outranks, roleProblem } from './roles.ts';
 import type { Store } from './store.ts';
@@ -356,6 +358,12 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
 
     const member = await requireAccess(guildId, session.user.id);
     if (req.method === 'GET' && what === 'members') return json(res, 200, await findMembers(member.guild, url.searchParams));
+    if (req.method === 'GET' && what === 'log') {
+      if (!isAdmin(member)) throw new HttpError(404, 'Not found.');
+      const { searchParams: q } = url;
+      const { entries, more } = readLog(store, guildId, { moduleId: q.get('module') ?? '', search: q.get('q')?.trim().slice(0, 100) ?? '', before: Number(q.get('before')) || 0 });
+      return json(res, 200, { entries, more });
+    }
     if (req.method === 'GET' && !moduleId) return json(res, 200, describeGuild(member));
     const module = pagesFor(member).find((m) => m.id === moduleId);
     if (!module) throw new HttpError(404, 'Not found.');
@@ -367,6 +375,14 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const settings = readSettings(module, body.settings, { member, before, store, enabled, isTaken });
       store.save(guildId, module, { enabled, settings });
       console.log(`${session.user.name} (${session.user.id}) saved ${module.id} in ${guildId}, ${enabled ? 'on' : 'off'}`);
+      const changes = Object.entries(module.settings as Fields)
+        .filter(([key]) => !isDeepStrictEqual(before.settings[key], settings[key]))
+        .map(([, field]) => field.label);
+      const isSwitched = module !== dashboard && enabled !== before.enabled;
+      if (isSwitched || changes.length) {
+        const title = !isSwitched ? 'Settings Changed' : enabled ? 'Turned On' : 'Turned Off';
+        log(store, member.guild, module.id, { title, postedTitle: `${module.name}: ${title}`, action: [...new Set(changes)].join(', '), who: member }, logChannel(store, guildId));
+      }
       let warning = await module.saved?.({ settings, store, enabled }, member.guild).catch((error) => {
         console.error(`${module.id} failed after saving:`, error);
         return "Saved, but something didn't work. Check the bot's permissions and save again.";

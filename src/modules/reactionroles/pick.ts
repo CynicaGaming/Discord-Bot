@@ -12,6 +12,9 @@ export function refusal({ allowedRoles, ignoredRoles }: RoleSettings, post: Post
 /** A choice counts as picked when the member has all of its roles. */
 export const isPicked = (option: Option, member: GuildMember) => option.roles.length > 0 && option.roles.every((id) => member.roles.cache.has(id));
 
+export const NOTHING = 'Nothing changed.';
+export const STAYS = 'You already have that, and it stays.';
+
 /** Gives and takes roles until the member has those of the picked choices, and says what changed. */
 export async function change(member: GuildMember, add: Option[], remove: Option[]) {
   // Checked again: a role may have gained powers or been moved since it was picked.
@@ -28,12 +31,12 @@ export async function change(member: GuildMember, add: Option[], remove: Option[
   const list = (ids: string[]) => ids.map((id) => `<@&${id}>`).join(' ');
   const said = [adding.length && `Added ${list(adding)}.`, removing.length && `Removed ${list(removing)}.`];
   if (adding.length + removing.length < given.length + taken.length) said.push("Some roles couldn't be changed. Please tell an administrator.");
-  return said.filter(Boolean).join(' ') || 'Nothing changed.';
+  return said.filter(Boolean).join(' ') || NOTHING;
 }
 
 /** What picking one choice does: it's added, or removed if the member has it. */
 export function toggle(post: Post, option: Option, member: GuildMember) {
-  if (isPicked(option, member)) return post.removable ? change(member, [], [option]) : 'You already have that, and it stays.';
+  if (isPicked(option, member)) return post.removable ? change(member, [], [option]) : STAYS;
   return change(member, [option], post.one ? post.options.filter((o) => o !== option) : []);
 }
 
