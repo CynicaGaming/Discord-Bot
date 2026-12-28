@@ -3,7 +3,7 @@ import { common } from '../../core/placeholders.ts';
 import { CARD } from './card.ts';
 
 const placeholders = {
-  Member: {
+  User: {
     ...common('user', 'username'),
     level: { label: 'New Level', help: 'The level the member just reached.' },
     xp: { label: 'Total XP', help: 'All the XP the member has earned.' },

@@ -27,7 +27,7 @@ const random = {
   'choose:heads|tails': { label: 'Random Choice', help: 'One option, picked at random. Separate them with |.' },
 };
 const placeholders = {
-  'Command User': {
+  User: {
     ...common('user'),
     ...user,
     'user.joined': { label: 'Join Date', help: 'The date the member joined this server.' },
@@ -44,9 +44,9 @@ const placeholders = {
 };
 const text = { placeholders, mentions: true, placeholdersFrom: 'inputs' } as const;
 // Discord shows mentions and times as codes in titles and footers.
-const plain = { placeholders: { 'Command User': { ...user, ...activity }, Server: server, Channel: channel, Random: random }, placeholdersFrom: 'inputs' } as const;
+const plain = { placeholders: { User: { ...user, ...activity }, Server: server, Channel: channel, Random: random }, placeholdersFrom: 'inputs' } as const;
 const pictures = {
-  placeholders: { 'Command User': common('avatar'), Server: { 'server.icon': { label: 'Server Icon', help: "A link to this server's icon." } } },
+  placeholders: { User: common('avatar'), Server: { 'server.icon': { label: 'Server Icon', help: "A link to this server's icon." } } },
   placeholdersFrom: 'inputs',
 } as const;
 

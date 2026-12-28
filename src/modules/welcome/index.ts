@@ -21,9 +21,9 @@ const values = (user: User, guild: Guild) => ({
 });
 
 const Server = common('server', 'count');
-const placeholders = { Member: common('user', 'username'), Server };
+const placeholders = { User: common('user', 'username'), Server };
 // Titles and pictures can't hold a mention, only the name.
-const plain = { Member: common('username'), Server };
+const plain = { User: common('username'), Server };
 
 const welcome = defineModule({
   id: 'welcome',

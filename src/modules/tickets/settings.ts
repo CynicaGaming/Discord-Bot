@@ -7,7 +7,7 @@ const ticket = {
   type: { label: 'Ticket Type', help: 'The type of ticket the member opened.' },
   number: { label: 'Ticket Number', help: "The ticket's number, such as 0042." },
 };
-const inTicket = { Ticket: ticket, Member: common('user', 'username'), Server: common('server') };
+const inTicket = { Ticket: ticket, User: common('user', 'username'), Server: common('server') };
 
 const question = {
   label: { type: 'text', label: 'Question', default: '', maxLength: 45 },
@@ -50,7 +50,7 @@ const channel = {
     label: 'Channel Name',
     default: '{type}-{number}',
     maxLength: 60,
-    placeholders: { Ticket: ticket, Member: common('username') },
+    placeholders: { Ticket: ticket, User: common('username') },
   },
   opening: {
     type: 'text',
