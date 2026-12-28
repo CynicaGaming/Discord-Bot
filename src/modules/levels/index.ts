@@ -35,9 +35,9 @@ const module = defineModule({
     async messageCreate(desk, message) {
       const { member, channel } = message;
       if (!member || message.author.bot || message.webhookId || message.system) return;
-      const { ignoredChannels, xp } = desk.settings;
+      const { ignoredChannels, xp, cooldown } = desk.settings;
       if (ignoredChannels.includes(channel.id) || (channel.isThread() && ignoredChannels.includes(channel.parentId ?? ''))) return;
-      if (isDue(`${member.guild.id}:${member.id}`)) await earn(desk, member, channel.id, xp);
+      if (isDue(`${member.guild.id}:${member.id}`, cooldown)) await earn(desk, member, channel.id, xp);
     },
     /** XP outlasts leaving the server, so the roles come back too. */
     async guildMemberAdd(desk, member) {

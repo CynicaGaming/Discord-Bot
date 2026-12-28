@@ -21,13 +21,21 @@ export const settings = {
   xp: {
     type: 'number',
     label: 'XP Rate',
-    help: "Each member earns this at most once a minute, so spamming doesn't help.",
     tab: 'General',
     section: 'Earning XP',
     unit: 'XP per message',
     default: 20,
     min: 1,
     max: 1000,
+  },
+  cooldown: {
+    type: 'number',
+    label: 'Cooldown',
+    help: 'After earning XP for a message, a member earns nothing for more messages until this has passed. It stops people from leveling up by spamming.',
+    unit: 'seconds',
+    default: 60,
+    min: 1,
+    max: 86_400,
   },
   curve: {
     type: 'choice',

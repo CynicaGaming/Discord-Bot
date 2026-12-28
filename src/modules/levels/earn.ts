@@ -57,10 +57,10 @@ const MINUTE = 60_000;
 /** When each member's messages count again. Forgotten at a restart, which only means one early award. */
 const ready = new Map<string, number>();
 
-/** Whether a message counts. Only the first one in a minute does. */
-export function isDue(key: string, now = Date.now()) {
+/** Whether a message counts. Only the first one per cooldown, in seconds, does. */
+export function isDue(key: string, cooldown: number, now = Date.now()) {
   if ((ready.get(key) ?? 0) > now) return false;
-  ready.set(key, now + MINUTE);
+  ready.set(key, now + cooldown * 1000);
   return true;
 }
 

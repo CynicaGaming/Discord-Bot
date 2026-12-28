@@ -47,7 +47,7 @@ test('both curves agree with themselves', () => {
   assert.deepEqual([1, 2, 10].map((l) => xpFor({ curve: 'exponential', levelXp: 100 }, l)), [100, 210, 1594]);
 });
 
-test('one message a minute counts, and bots and ignored places do not', async () => {
+test('one message per cooldown counts, and bots and ignored places do not', async () => {
   const t = setup({ ignoredChannels: ['22'] });
   await t.say({ author: { ...t.member.user, bot: true } });
   await t.say({ webhookId: '5' });
@@ -58,7 +58,7 @@ test('one message a minute counts, and bots and ignored places do not', async ()
   await t.say();
   await t.say();
   assert.equal(t.xp(), 60);
-  assert.ok(isDue('x', 0) && !isDue('x', 59_999) && isDue('x', 60_000));
+  assert.ok(isDue('x', 60, 0) && !isDue('x', 60, 59_999) && isDue('x', 5, 60_000) && isDue('x', 5, 65_000));
 
   const ignored = setup({ ignoredRoles: ['12'] });
   ignored.roles.set('12', {});
