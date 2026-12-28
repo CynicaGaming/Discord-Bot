@@ -71,7 +71,7 @@ for (const name of readdirSync(webFolder)) {
 const headers = {
   'Content-Security-Policy':
     "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; " +
-    "img-src 'self' https://cdn.discordapp.com data: blob:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "img-src 'self' https: data: blob:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'same-origin',
   'Cross-Origin-Opener-Policy': 'same-origin',

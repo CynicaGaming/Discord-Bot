@@ -550,7 +550,9 @@ aside { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y:
 .emoji-icon { flex: none; display: inline-block; font-family: Twemoji, sans-serif; width: 1.375em; text-align: center; vertical-align: -0.3em; }
 img.emoji-icon { height: 1.375em; object-fit: contain; }
 .when { padding: 0 3px; border-radius: 3px; background: #3b3d44; }
-.card.small { width: 80px; }
+/* As large as Discord shows them, and small ones as they are. */
+.embed > .card { width: auto; max-width: min(100%, 400px); max-height: 300px; }
+.embed > .card.small { max-width: 80px; max-height: 80px; }
 /* At the top right, next to the text, as in Discord. */
 .embed:has(> .small) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; }
 .embed:has(> .small) > * { grid-column: 1; }

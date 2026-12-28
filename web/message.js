@@ -15,11 +15,14 @@ export function drawMessage({ content, embed, image, buttons = [], reactions = [
   );
 }
 
-// The site only loads pictures from Discord, so others are named instead of shown.
+/** A picture that an admin linked to. Whoever hosts it sees who looks at the preview, but not on which page. */
 const linked = (image, className = '') => {
   if (!image || image.url.startsWith('attachment:')) return null;
-  const { hostname } = new URL(image.url);
-  return hostname === 'cdn.discordapp.com' ? h('img', { src: image.url, alt: 'Image', className: `card ${className}` }) : h('p', { className: 'when' }, `Image from ${hostname}`);
+  const problem = (text) => h('p', { className: 'when' }, text);
+  // The browser blocks these on a safe page.
+  if (!image.url.startsWith('https:')) return problem('Use a link that starts with https:// to see the image here.');
+  const picture = h('img', { src: image.url, alt: 'Image', className: `card ${className}`, onerror: () => picture.replaceWith(problem("This image doesn't load. Check the link.")) });
+  return picture;
 };
 
 const drawFields = (fields, names) =>
