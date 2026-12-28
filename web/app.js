@@ -189,7 +189,8 @@ function logsPage() {
 }
 
 function serverPage(moduleId) {
-  const module = server.modules.find((m) => m.id === moduleId) ?? server.modules[0];
+  // Without a page in the address, the dashboard's settings. Those who may not see them start at the first module.
+  const module = server.modules.find((m) => m.id === moduleId) ?? server.modules.find((m) => m.alwaysOn) ?? server.modules[0];
   draft = structuredClone({ enabled: module.enabled, settings: module.settings });
   saved = JSON.stringify(draft);
 
