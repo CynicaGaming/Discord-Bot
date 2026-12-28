@@ -113,6 +113,11 @@ const module = defineModule({
   id: 'autopurge',
   name: 'Auto Purge',
   description: "Empties channels on a schedule or when they fill up. Purged messages can't be brought back.",
+  look: {
+    hue: 60,
+    icon: ['m16 22-1-4', 'M19 14a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2h-3a1 1 0 0 1-1-1V4a2 2 0 0 0-4 0v5a1 1 0 0 1-1 1H6a2 2 0 0 0-2 2v1a1 1 0 0 0 1 1', 'M19 14H5l-1.973 6.767A1 1 0 0 0 4 22h16a1 1 0 0 0 .973-1.233z', 'm8 22 1-4'],
+    sample: { embed: { title: 'Channel Purged', description: '214 messages, by Clean Up Every Night', color: 0x5b7b88 } },
+  },
   intents: [GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
   permissions: [...NEEDED],
   tables,

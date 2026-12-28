@@ -85,6 +85,11 @@ export default defineModule({
   id: 'reactionroles',
   name: 'Reaction Roles',
   description: 'Messages where members pick their own roles.',
+  look: {
+    hue: 345,
+    icon: ['M13.267 2.08a10 10 0 1 0 8.653 8.653', 'M15 10V9', 'M16 5h6', 'M16.472 15a6 6 0 0 1-8.943 0', 'M19 2v6', 'M9 10V9'],
+    sample: { embed: { title: 'Pick Your Roles', description: '🕹️ **Gamer** - Get pinged for game nights\n🎨 **Artist** - Share what you make', color: 0xf2b84b }, reactions: ['🕹️', '🎨'] },
+  },
   intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessageReactions],
   permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'ReadMessageHistory', 'AddReactions', 'UseExternalEmojis', 'ManageMessages', 'ManageRoles'],
   tables,

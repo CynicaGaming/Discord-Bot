@@ -130,7 +130,7 @@ test('changes on the website are logged, and only administrators can read them',
   const { logIn, call, guild } = await website();
   const admin = await logIn('101');
   const put = (id: string, body: any) => call(admin, 'PUT', `servers/1/modules/${id}`, body);
-  await put('dashboard', { settings: { roles: [], members: ['102'], colors: false, accent: '#f2b84b', background: '#14242c', logDays: 30, log: '21' } });
+  await put('dashboard', { settings: { roles: [], members: ['102'], colors: false, accent: '#f2b84b', background: '#1b1d24', logDays: 30, log: '21' } });
   await put('roll', { enabled: true, settings: { sides: 20 } });
   await put('roll', { enabled: true, settings: { sides: 20 } });
   await put('roll', { enabled: true, settings: { sides: 6 } });

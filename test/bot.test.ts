@@ -173,7 +173,7 @@ test('files are packed, and not sent again while they stay the same', async () =
   assert.match(await first.text(), /--accent/);
   const again = await realFetch(`${base}/style.css`, { headers: { 'if-none-match': `W/${first.headers.get('etag')}` } });
   assert.equal(again.status, 304);
-  assert.equal((await realFetch(`${base}/font.woff2`)).headers.get('content-encoding'), null);
+  assert.equal((await realFetch(`${base}/sans.woff2`)).headers.get('content-encoding'), null);
 });
 
 test('only people the settings mention can be looked up by id', async () => {
@@ -193,4 +193,14 @@ test('settings are read once, and nobody can change the copy everyone shares', (
   assert.throws(() => (settings.sides = 1), TypeError);
   store.save('1', roll, { enabled: true, settings: { sides: 20 } });
   assert.deepEqual(store.get('1', roll), { enabled: true, settings: { sides: 20 } });
+});
+
+test('the front page gets every module, and no two keys look alike', async () => {
+  const { base, realFetch } = await website();
+  const { modules: shown } = (await (await realFetch(`${base}/api/brand`)).json()) as any;
+  assert.deepEqual(shown.map((m: any) => m.id), modules.map((m) => m.id));
+  assert.deepEqual(Object.keys(shown[0]).sort(), ['description', 'id', 'look', 'name'], 'nothing about any server');
+  const hues = shown.flatMap((m: any) => m.look?.hue ?? []).sort((a: number, b: number) => a - b);
+  hues.forEach((hue: number, i: number) => assert.ok(i === 0 || hue - hues[i - 1] >= 20, `${hue} is too close to ${hues[i - 1]}`));
+  for (const { look } of shown) for (const path of look?.icon ?? []) assert.match(path, /^[Mm][\dMmLlHhVvCcSsQqTtAaZz .,-]+$/);
 });

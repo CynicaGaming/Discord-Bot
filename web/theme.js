@@ -1,4 +1,8 @@
-// A server's own colors. Everything else on the page is mixed from the two in style.css.
+// Light or dark, and a server's own colors. Everything else on the page is mixed from the few in style.css.
+
+const { dataset, style } = document.documentElement;
+/** What this visitor picked, or their system does. Set by look.js. */
+let isLight = 'light' in dataset;
 
 /** How bright a color looks, from 0 to 1. */
 function brightness(hex) {
@@ -9,14 +13,28 @@ function brightness(hex) {
 /** Above this, black text is easier to read than white. */
 const LIGHT = 0.18;
 
-/** Uses these colors, or the standard ones for null. */
-export function applyTheme(theme) {
-  const { dataset, style } = document.documentElement;
+/** Uses a server's colors, or the standard ones for null, where `accent` stands in for the usual accent. */
+export function applyTheme(theme, accent) {
   for (const name of ['--accent', '--on-accent', '--ground']) style.removeProperty(name);
-  delete dataset.light;
-  if (!theme) return;
-  style.setProperty('--accent', theme.accent);
-  style.setProperty('--on-accent', brightness(theme.accent) > LIGHT ? '#14100a' : '#ffffff');
-  style.setProperty('--ground', theme.background);
-  if (brightness(theme.background) > LIGHT) dataset.light = '';
+  dataset.own = theme ? 'yes' : 'no';
+  dataset.light = '';
+  if (theme) {
+    style.setProperty('--accent', theme.accent);
+    style.setProperty('--on-accent', brightness(theme.accent) > LIGHT ? '#14100a' : '#ffffff');
+    style.setProperty('--ground', theme.background);
+  } else if (accent) style.setProperty('--accent', accent);
+  if (!(theme ? brightness(theme.background) > LIGHT : isLight)) delete dataset.light;
+}
+
+/** Switches between light and dark, and remembers it in this browser. */
+export function switchLook() {
+  isLight = !isLight;
+  try {
+    localStorage.setItem('look', isLight ? 'light' : 'dark');
+  } catch {
+    // Not remembered, then.
+  }
+  if (dataset.own === 'yes') return;
+  if (isLight) dataset.light = '';
+  else delete dataset.light;
 }

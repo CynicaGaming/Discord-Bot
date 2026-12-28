@@ -15,12 +15,34 @@ export function h(tag, props = {}, ...children) {
   return element;
 }
 
+const cdn = (kind, id, hash) => `https://cdn.discordapp.com/${kind}/${id}/${hash}.png?size=128`;
+/** The picture of a server or a person, or their first letter. kind: icons or avatars. */
+export const picture = (kind, { id, name, icon, avatar }) => {
+  const hash = icon ?? avatar;
+  return hash ? h('img', { className: 'picture', src: cdn(kind, id, hash), alt: '' }) : h('span', { className: 'picture', 'aria-hidden': 'true' }, [...name][0]);
+};
+
+/** Asks before something that can't be undone. `yes` is what the button says. */
+export function ask(question, yes) {
+  return new Promise((resolve) => {
+    const dialog = h(
+      'dialog',
+      { className: 'ask', 'aria-label': question, onclose: () => (dialog.remove(), resolve(dialog.returnValue === 'yes')) },
+      h('p', {}, question),
+      h('form', { method: 'dialog' }, h('button', { className: 'button plain', value: 'no' }, 'Cancel'), h('button', { className: 'button', value: 'yes' }, yes)),
+    );
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
 let toastTimer;
 export function say(text, isError = false) {
   toast.textContent = text;
   toast.className = isError ? 'show error' : 'show';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (toast.className = ''), isError ? 8000 : 3000);
+  // Longer texts take longer to read.
+  toastTimer = setTimeout(() => (toast.className = ''), Math.max(isError ? 8000 : 3000, text.length * 70));
 }
 
 export async function api(path, method = 'GET', body) {

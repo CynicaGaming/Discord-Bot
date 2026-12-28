@@ -2,7 +2,7 @@
 
 import { colorField } from './color.js';
 import { findEmoji, nameEmoji, toneButton } from './emoji.js';
-import { api, h, say } from './lib.js';
+import { api, ask, h, say } from './lib.js';
 import { picker } from './picker.js';
 
 /** A list longer than this is easier to search than to scroll. */
@@ -58,7 +58,8 @@ export function drawForm(fields, values, changed, context, parent = {}) {
   return sections.map(({ title, rows, toggle, tab, key }) => {
     const section = toggle
       ? h('fieldset', { 'aria-label': title }, h('label', { className: 'switch section' }, h('span', {}, title), toggle), rows)
-      : h('fieldset', {}, title && h('legend', {}, title), rows);
+      // The tab says it already.
+      : h('fieldset', {}, title && h('legend', { className: title === tab && 'hidden' }, title), rows);
     if (tab) section.dataset.tab = tab;
     if (key) section.dataset.setting = key;
     return section;
@@ -210,7 +211,7 @@ function drawField(key, field, value, set, context, values) {
     case 'button': {
       const button = h('button', { id, type: 'button', className: 'button plain', onclick: async () => {
         if (context.isDirty()) return say('Save or reset your changes first.', true);
-        if (!confirm(field.confirm)) return;
+        if (!(await ask(field.confirm, field.button))) return;
         button.disabled = true;
         try {
           say((await api(`servers/${server.id}/modules/${module.id}/run/${key}`, 'POST')).done);

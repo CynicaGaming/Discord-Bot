@@ -1,6 +1,7 @@
 // The command palette: one search for pages, settings, entries and actions.
 
 import { entryTitle } from './fields.js';
+import { key } from './key.js';
 import { h } from './lib.js';
 import { picker } from './picker.js';
 
@@ -11,9 +12,11 @@ function commands({ guilds, server, settingsOf, go, toggle, logOut }) {
   const features = server?.modules.filter((m) => !m.alwaysOn) ?? [];
   const settingsPage = server?.modules.find((m) => m.alwaysOn);
 
-  for (const m of features) add('Go To', m.name, () => go(m.id), { detail: m.enabled ? 'On' : 'Off' });
+  const markOf = (m) => ({ mark: () => key(m, { className: 'mini', isOn: m.enabled || m.alwaysOn }) });
+  for (const m of features) add('Go To', m.name, () => go(m.id), { detail: m.enabled ? 'On' : 'Off', ...markOf(m) });
+  if (server) add('Go To', 'Overview', () => go(null));
   if (settingsPage) {
-    add('Go To', 'Dashboard Settings', () => go(settingsPage.id));
+    add('Go To', 'Dashboard Settings', () => go(settingsPage.id), markOf(settingsPage));
     add('Go To', 'Logs', () => go('logs'));
   }
   for (const guild of guilds) if (guild.hasBot && guild.id !== server?.id) add('Servers', guild.name, () => go(null, null, guild.id));
@@ -22,22 +25,22 @@ function commands({ guilds, server, settingsOf, go, toggle, logOut }) {
   for (const m of server?.modules ?? []) {
     const settings = settingsOf(m);
     let tab;
-    for (const [key, field] of Object.entries(m.fields)) {
+    for (const [name, field] of Object.entries(m.fields)) {
       tab = field.tab ?? tab;
       const place = [m.name, tab].filter(Boolean).join(', ');
       if (field.type !== 'list') {
-        add('Settings', field.label, () => go(m.id, { key }), { detail: place, quiet: true });
+        add('Settings', field.label, () => go(m.id, { key: name }), { detail: place, quiet: true, ...markOf(m) });
         continue;
       }
-      add('Add', `Add ${field.item}`, () => go(m.id, { key, add: true }), { detail: place });
-      settings[key].forEach((item, index) => add('Entries', entryTitle(field, item, index, server), () => go(m.id, { key, index }), { detail: place, quiet: true }));
+      add('Add', `Add ${field.item}`, () => go(m.id, { key: name, add: true }), { detail: place, ...markOf(m) });
+      settings[name].forEach((item, index) => add('Entries', entryTitle(field, item, index, server), () => go(m.id, { key: name, index }), { detail: place, quiet: true, ...markOf(m) }));
       // Settings of every entry lead to the list, since there may be no entry yet.
       for (const inner of Object.values(field.fields)) {
-        if (!inner.entry) add('Settings', inner.label, () => go(m.id, { key }), { detail: `${m.name}, in each ${field.item}`, quiet: true });
+        if (!inner.entry) add('Settings', inner.label, () => go(m.id, { key: name }), { detail: `${m.name}, in each ${field.item}`, quiet: true, ...markOf(m) });
       }
     }
   }
-  for (const m of features) add('Turn On Or Off', `Turn ${m.enabled ? 'Off' : 'On'} ${m.name}`, () => toggle(m));
+  for (const m of features) add('Turn On Or Off', `Turn ${m.enabled ? 'Off' : 'On'} ${m.name}`, () => toggle(m), markOf(m));
   add('Account', 'Log Out', logOut);
   return all;
 }

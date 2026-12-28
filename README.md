@@ -6,7 +6,7 @@ One bot, many servers. Administrators, and anyone they let in, customize it for 
 
 At https://discord.com/developers/applications choose **New Application**, then:
 
-1. **Bot** page: turn on **Server Members Intent** (joins and leaves) and **Message Content Intent** (transcripts, Auto Mod and message filters).
+1. **Bot** page: turn on **Server Members Intent** (joins and leaves) and **Message Content Intent** (transcripts, Auto Mod, Activity Logs and message filters).
    The bot runs without them, and its log says what won't work. Choose **Reset Token** and copy it: this is `DISCORD_TOKEN`.
 2. **OAuth2** page: choose **Reset Secret** and copy it: this is `DISCORD_CLIENT_SECRET`.
 3. **OAuth2** page: under **Redirects**, add the website's address followed by `/callback`,
@@ -78,10 +78,14 @@ To add one, copy a folder, rename it, and set `id` to the folder's name. To remo
 list to update: the website, commands, invite link and permissions follow by themselves. `src/core/module.ts` lists
 everything a module can do. If a module can't load, the bot runs without it and says so in the log.
 
+On the website every module is a key on a keyboard. Its `look` gives the key a color and a symbol, and the front page something
+to show when it's pressed. Without a `look` it gets a gray key with its first letter.
+
 ## Change the name
 
 Edit `src/brand.ts`. The standard colors are `--accent` and `--ground` in `web/style.css`, and again as the defaults in
 `src/core/dashboard.ts`. The bot's name and picture inside Discord are set
 in the Developer Portal.
 
-`web/font.woff2` is Bricolage Grotesque, under the license in `web/font-LICENSE.txt`.
+The website uses Mona Sans, icons from Lucide and Discord's emoji. The image cards use Bricolage Grotesque. Each license is in the
+file next to it that ends in `-LICENSE.txt`.

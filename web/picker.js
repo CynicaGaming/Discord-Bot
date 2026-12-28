@@ -11,7 +11,7 @@ let count = 0;
  * One with a code shows that at the end, and its detail below the label.
  * Instead of options, a long or remote list gives search(text), and names(values) for what is already picked. Both may
  * be async.
- * One with an emoji is shown with that. grid: only the emoji, many in a row and all of them, with names on hover.
+ * One with an emoji is shown with that, and one with a mark with the element that it makes. grid: only the emoji, many in a row and all of them, with names on hover.
  * tool(refresh): makes a button for the end of the field, which can show the list again.
  * values: what is picked now. single: a new pick replaces the old one. fixed: there is always a pick, so no removing.
  */
@@ -72,7 +72,8 @@ export function picker({ id, options = [], search, names, values, single = false
     input.placeholder = picked.length ? '' : placeholder;
   }
 
-  const dot = ({ color, emoji }) => {
+  const dot = ({ color, emoji, mark }) => {
+    if (mark) return mark();
     if (emoji) return emojiIcon(emoji);
     if (color === undefined) return null;
     const element = h('span', { className: 'dot' });

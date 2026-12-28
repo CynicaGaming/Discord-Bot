@@ -65,6 +65,11 @@ const module = defineModule({
   id: 'autorole',
   name: 'Auto Roles',
   description: 'Gives roles to everyone who joins.',
+  look: {
+    hue: 155,
+    icon: ['M2 21a8 8 0 0 1 13.292-6', 'M5 8a5 5 0 1 0 10 0a5 5 0 1 0 -10 0', 'M19 16v6', 'M22 19h-6'],
+    sample: { embed: { title: 'Roles Given', description: '**Member** and **Game Nights** for <@0>', color: 0x8fdcb0 } },
+  },
   intents: [GatewayIntentBits.GuildMembers],
   permissions: ['ManageRoles'],
   tables,

@@ -1,19 +1,15 @@
 import { drawForm } from './fields.js';
-import { api, h, say } from './lib.js';
+import { icon } from './icons.js';
+import { colorOf, key, named } from './key.js';
+import { drawLanding } from './landing.js';
+import { api, ask, h, picture, say } from './lib.js';
 import { drawLogs } from './logs.js';
 import { drawMessage } from './message.js';
+import { drawOverview } from './overview.js';
 import { openPalette, reveal } from './palette.js';
-import { applyTheme } from './theme.js';
+import { applyTheme, switchLook } from './theme.js';
 
 const app = document.getElementById('app');
-
-const cdn = (kind, id, hash) => `https://cdn.discordapp.com/${kind}/${id}/${hash}.png?size=96`;
-const picture = (kind, { id, name, icon, avatar }) => {
-  const hash = icon ?? avatar;
-  return hash
-    ? h('img', { className: 'picture', src: cdn(kind, id, hash), alt: '' })
-    : h('span', { className: 'picture', 'aria-hidden': 'true' }, [...name][0]);
-};
 
 let brand;
 let me;
@@ -32,26 +28,33 @@ const nameTab = (...parts) => {
 
 function frame(...content) {
   if (!draft) applyTheme(null);
+  // Each server has logs of its own, for administrators only.
+  const hasLogs = server?.modules.some((m) => m.alwaysOn);
   app.replaceChildren(
     h(
       'header',
       { className: 'top' },
-      h('a', { href: '#', className: 'brand' }, brand.name),
+      h('a', { href: '#', className: 'brand' }, key({ name: brand.name }, { className: 'mini' }), h('span', {}, brand.name)),
       // Looks like the search box it opens, which needs more room than the bar has.
-      me && h('button', { type: 'button', className: 'find', 'aria-haspopup': 'dialog', onclick: search }, 'Search or jump to…'),
-      me &&
-        h(
-          'div',
-          { className: 'account' },
-          picture('avatars', me.user),
-          h('span', {}, me.user.name),
-          // Each server has logs of its own, for administrators only.
-          server?.modules.some((m) => m.alwaysOn) && h('a', { href: `#${server.id}/logs`, className: 'quiet', 'aria-current': location.hash === `#${server.id}/logs` && 'page' }, 'Logs'),
-          h('button', { className: 'quiet', onclick: logOut }, 'Log Out'),
-        ),
+      me && h('button', { type: 'button', className: 'find', 'aria-haspopup': 'dialog', onclick: search }, icon('search'), 'Search or jump to…'),
+      h(
+        'div',
+        { className: 'account' },
+        me && picture('avatars', me.user),
+        me && h('span', {}, me.user.name),
+        hasLogs && h('a', { href: `#${server.id}/logs`, className: 'quiet', 'aria-current': location.hash === `#${server.id}/logs` && 'page' }, icon('logs'), 'Logs'),
+        h('button', { type: 'button', className: 'quiet only-icon look', title: 'Light Or Dark', 'aria-label': 'Light Or Dark', onclick: switchLook }, icon('light'), icon('dark')),
+        me && h('button', { type: 'button', className: 'quiet only-icon', title: 'Log Out', 'aria-label': 'Log Out', onclick: logOut }, icon('leave')),
+      ),
     ),
     ...content,
   );
+}
+
+/** Draws the next page. Where the browser can, what both pages have flies from one place to the other. */
+function turnTo(draw) {
+  if (!app.firstChild || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return draw();
+  return document.startViewTransition(draw).updateCallbackDone;
 }
 
 async function logOut() {
@@ -100,28 +103,7 @@ async function toggle(module) {
 function loginPage() {
   nameTab('Log In');
   const to = location.hash.slice(1).split('/')[0];
-  frame(
-    h(
-      'main',
-      { className: 'landing' },
-      h(
-        'div',
-        {},
-        h('h1', {}, brand.tagline),
-        h(
-          'div',
-          { className: 'actions' },
-          h('a', { className: 'button', href: to ? `/login?to=${encodeURIComponent(to)}` : '/login' }, 'Log In With Discord'),
-          h('a', { className: 'button plain', href: brand.invite }, 'Add To A Server'),
-        ),
-      ),
-      h(
-        'div',
-        { className: 'stage', 'aria-hidden': 'true' },
-        drawMessage({ content: 'Welcome to **your server**, <@0>!', embed: null, image: null }, { 0: 'You' }, brand.name),
-      ),
-    ),
-  );
+  frame(drawLanding(brand, to ? `/login?to=${encodeURIComponent(to)}` : '/login'));
 }
 
 // ---------- Servers ----------
@@ -147,7 +129,7 @@ function serversPage() {
                   guild.hasBot ? { href: `#${guild.id}` } : { href: guild.invite, className: 'absent' },
                   picture('icons', guild),
                   h('span', { className: 'name' }, guild.name),
-                  h('span', { className: guild.hasBot ? 'button' : 'button plain' }, guild.hasBot ? 'Customize' : 'Add Bot'),
+                  h('span', { className: guild.hasBot ? 'button' : 'button plain' }, guild.hasBot ? 'Open' : 'Add Bot'),
                 ),
               ),
             ),
@@ -159,10 +141,8 @@ function serversPage() {
 
 // ---------- One server ----------
 
-const stateOf = ({ enabled, alwaysOn }) => !alwaysOn && h('span', { className: enabled ? 'state on' : 'state' }, enabled ? 'On' : 'Off');
-
-/** The server and its features. `current` is the open one, whose `state` changes when it's saved. */
-function sidebar(current, state) {
+/** The server and its modules. `current` is the open one, or the name of a page that isn't a module's. */
+function sidebar(current) {
   // Only administrators get the dashboard's own settings.
   const settingsPage = server.modules.find((m) => m.alwaysOn);
   return h(
@@ -175,29 +155,44 @@ function sidebar(current, state) {
         : { className: 'server' },
       picture('icons', server),
       h('span', { className: 'name', title: server.name }, server.name),
-      settingsPage && h('span', { className: 'gear', role: 'img', 'aria-label': 'Dashboard Settings' }),
+      settingsPage && h('span', { className: 'gear', role: 'img', 'aria-label': 'Dashboard Settings' }, icon('gear')),
     ),
-    server.modules.filter((m) => m !== settingsPage).map((m) =>
-      h(
-        'a',
-        { href: `#${server.id}/${m.id}`, className: 'module', 'aria-current': m === current && 'page' },
-        h('span', {}, m.name),
-        m === current ? state : stateOf(m),
+    h(
+      'div',
+      { className: 'modules' },
+      h('a', { href: `#${server.id}`, className: 'module', title: 'Overview', 'aria-current': current === 'overview' && 'page' }, h('span', { className: 'key mini off' }, icon('board')), h('span', { className: 'name' }, 'Overview')),
+      server.modules.filter((m) => m !== settingsPage).map((m) =>
+        h(
+          'a',
+          { href: `#${server.id}/${m.id}`, className: 'module', title: m.name, 'aria-current': m === current && 'page' },
+          key(m, { className: 'mini', isOn: m.enabled }),
+          h('span', { className: 'name' }, m.name),
+          h('span', { className: 'hidden' }, m.enabled ? ', On' : ', Off'),
+        ),
       ),
     ),
   );
 }
 
+/** On phones the modules are a row to swipe through. */
+const showCurrent = () => document.querySelector('.module[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+
+function overviewPage() {
+  frame(h('div', { className: 'editor' }, sidebar('overview'), drawOverview(server)));
+  applyTheme(server.theme);
+  nameTab(server.name);
+}
+
 function logsPage() {
-  frame(h('div', { className: 'editor' }, sidebar(), drawLogs(server)));
+  frame(h('div', { className: 'editor' }, sidebar('logs'), drawLogs(server)));
   // frame() goes back to the bot's own colors when no settings are open.
   applyTheme(server.theme);
   nameTab('Logs', server.name);
 }
 
 function serverPage(moduleId) {
-  // Without a page in the address, the dashboard's settings. Those who may not see them start at the first module.
-  const module = server.modules.find((m) => m.id === moduleId) ?? server.modules.find((m) => m.alwaysOn) ?? server.modules[0];
+  const module = server.modules.find((m) => m.id === moduleId);
+  if (!module) return overviewPage();
   draft = structuredClone({ enabled: module.enabled, settings: module.settings });
   saved = JSON.stringify(draft);
 
@@ -209,14 +204,13 @@ function serverPage(moduleId) {
     h('button', { className: 'quiet', onclick: () => serverPage(module.id) }, 'Reset'),
     h('button', { className: 'button', onclick: save }, 'Save Changes'),
   );
-  const state = stateOf(module);
   const testButton = h('button', { className: 'button plain', onclick: sendTest }, 'Send Test');
 
   let previewTimer;
   let previewRun = 0;
   function changed() {
     // Colors show while they are being picked. Leaving without saving brings the old ones back.
-    applyTheme(module.id === 'dashboard' ? themeOf(draft.settings) : server.theme);
+    applyTheme(module.id === 'dashboard' ? themeOf(draft.settings) : server.theme, module.look?.hue !== undefined && colorOf(module.look));
     bar.hidden = !isDirty();
     testButton.disabled = isDirty();
     if (!module.canPreview) return;
@@ -251,10 +245,8 @@ function serverPage(moduleId) {
       // The page stays as it is, with the same entries open. New ones only need the ids they were given.
       adoptIds(draft.settings, updated.settings);
       saved = JSON.stringify(draft);
-      if (state) {
-        state.className = updated.enabled ? 'state on' : 'state';
-        state.textContent = updated.enabled ? 'On' : 'Off';
-      }
+      side.replaceWith((side = sidebar(module)));
+      showCurrent();
       if (module.id === 'dashboard') server.theme = themeOf(draft.settings);
       changed();
       say(warning ?? 'Changes Saved', !!warning);
@@ -277,33 +269,27 @@ function serverPage(moduleId) {
     }
   }
 
+  let side = sidebar(module);
   const context = { isDirty, server, module, updates: new Set(), root: draft.settings, changed };
   const form = drawForm(module.fields, draft.settings, changed, context);
   const sections = form.filter((section) => section.dataset.tab);
   const tabs = [...new Set(sections.map((section) => section.dataset.tab))];
+  for (const tab of tabs) sections.find((section) => section.dataset.tab === tab).classList.add('first');
   const tabBar = tabs.length > 0 && drawTabs(tabs, sections);
 
   frame(
     h(
       'div',
       { className: `editor${module.canPreview ? ' with-preview' : ''}` },
-      sidebar(module, state),
+      side,
       h(
         'main',
         {},
         h(
-          'div',
+          'header',
           { className: 'title' },
-          h('div', {}, h('h1', {}, module.name), h('p', {}, module.description)),
-          !module.alwaysOn && h('label', { className: 'switch big' }, h('span', { className: 'hidden' }, `Turn On ${module.name}`), h('input', {
-            type: 'checkbox',
-            role: 'switch',
-            checked: draft.enabled,
-            onchange: (event) => {
-              draft.enabled = event.target.checked;
-              changed();
-            },
-          })),
+          module.alwaysOn ? named(key(module, { className: 'big' }), module) : power(module, changed),
+          h('div', {}, h('h1', {}, module.alwaysOn ? 'Dashboard Settings' : module.name), h('p', {}, module.description)),
         ),
         module.missing &&
           h(
@@ -320,8 +306,26 @@ function serverPage(moduleId) {
     ),
     bar,
   );
-  nameTab(module.name, server.name);
+  nameTab(module.alwaysOn ? 'Dashboard Settings' : module.name, server.name);
   changed();
+  showCurrent();
+}
+
+/** The module's key. Pressing it turns the module on or off, once that is saved. */
+function power(module, changed) {
+  const word = h('span', { className: 'word' });
+  const button = key(module, { tag: 'button', type: 'button', className: 'big', role: 'switch', 'aria-label': `Turn On ${module.name}`, onclick: () => {
+    draft.enabled = !draft.enabled;
+    show();
+    changed();
+  } });
+  const show = () => {
+    button.classList.toggle('off', !draft.enabled);
+    button.setAttribute('aria-checked', draft.enabled);
+    word.textContent = draft.enabled ? 'On' : 'Off';
+  };
+  show();
+  return h('div', { className: 'power' }, named(button, module), word);
 }
 
 /** Copies the ids of saved list entries into the same entries on screen, at every depth. */
@@ -362,26 +366,35 @@ function drawTabs(names, sections) {
 let shownHash = location.hash;
 
 async function route() {
-  if (location.hash !== shownHash && isDirty() && !confirm('Leave without saving your changes?')) {
+  if (location.hash !== shownHash && isDirty()) {
+    const wanted = location.hash;
     history.replaceState(null, '', shownHash || '#');
-    target = null;
-    return;
+    if (!(await ask('Leave without saving your changes?', 'Leave'))) {
+      target = null;
+      return;
+    }
+    history.replaceState(null, '', wanted || '#');
   }
-  if (location.hash !== shownHash) scrollTo(0, 0);
+  const isNew = location.hash !== shownHash;
   shownHash = location.hash;
   draft = null;
   const [serverId, moduleId] = location.hash.slice(1).split('/');
+  const show = (draw) =>
+    turnTo(() => {
+      if (isNew) scrollTo(0, 0);
+      draw();
+      if (target) reveal(target);
+      target = null;
+    });
   try {
     me ??= await api('me');
     if (!serverId) {
       server = null;
-      return serversPage();
+      return await show(serversPage);
     }
     if (server?.id !== serverId) server = await api(`servers/${serverId}`);
-    if (moduleId === 'logs' && server.modules.some((m) => m.alwaysOn)) return logsPage();
-    serverPage(moduleId);
-    if (target) reveal(target);
-    target = null;
+    if (moduleId === 'logs' && server.modules.some((m) => m.alwaysOn)) return await show(logsPage);
+    await show(() => serverPage(moduleId));
   } catch (error) {
     if (error.status === 401) {
       me = server = null;

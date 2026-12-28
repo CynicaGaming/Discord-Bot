@@ -243,11 +243,12 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
 
   function describeModule(module: AnyModule, { guild }: GuildMember) {
     const missing = guild.members.me!.permissions.missing(module.permissions ?? []);
-    const { id, name, description } = module;
+    const { id, name, description, look } = module;
     return {
       id,
       name,
       description,
+      look: look && { hue: look.hue, icon: look.icon },
       fields: module.settings,
       alwaysOn: module === dashboard,
       canPreview: !!module.messages,
@@ -348,7 +349,9 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     if (req.method !== 'GET' && req.headers.origin !== publicUrl) throw new HttpError(403, 'Wrong origin.');
     const [, , root, guildId, what, moduleId, action, key] = url.pathname.split('/');
     const route = `${req.method} ${root}`;
-    if (route === 'GET brand') return json(res, 200, { name: brand.name, tagline: brand.tagline, invite: invite() });
+    if (route === 'GET brand') {
+      return json(res, 200, { name: brand.name, tagline: brand.tagline, invite: invite(), modules: modules.map(({ id, name, description, look }) => ({ id, name, description, look })) });
+    }
 
     const { id: sessionId, session } = authenticate(req);
     if (route === 'POST logout') {

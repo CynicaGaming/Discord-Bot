@@ -1,5 +1,6 @@
 // The Logs page: what the bot and the people who run it did.
 
+import { key } from './key.js';
 import { api, h, say } from './lib.js';
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -17,14 +18,17 @@ const COLUMNS = [
   { name: 'Channel', sort: 'channel', first: 'asc', asc: 'Channel, A To Z', desc: 'Channel, Z To A' },
 ];
 
-/** What someone wrote. A long one opens when clicked. */
-const quote = (text) =>
-  text.length <= 240 && text.split('\n').length <= 4
+/** What someone wrote. An edit is shown as two texts, and a long text opens when clicked. */
+const quote = (text) => {
+  const [, before, after] = /^Before:\n([^]*)\n\nAfter:\n([^]*)$/.exec(text) ?? [];
+  if (after !== undefined && text.length <= 600) return h('dl', {}, h('div', {}, h('dt', {}, 'Before'), h('dd', {}, before)), h('div', {}, h('dt', {}, 'After'), h('dd', {}, after)));
+  return text.length <= 240 && text.split('\n').length <= 4
     ? h('blockquote', {}, text)
     : h('details', {}, h('summary', {}, `${text.replaceAll('\n', ' ').slice(0, 120)}…`), h('blockquote', {}, text));
+};
 
 export function drawLogs(server) {
-  const names = Object.fromEntries(server.modules.map((m) => [m.id, m.name]));
+  const modules = Object.fromEntries(server.modules.map((m) => [m.id, m]));
   const days = server.modules.find((m) => m.alwaysOn).settings.logDays;
   const body = h('tbody', {});
   const empty = h('p', { hidden: true });
@@ -70,7 +74,7 @@ export function drawLogs(server) {
       {},
       h('td', { className: 'at' }, h('time', { dateTime: new Date(at).toISOString() }, when.format(at))),
       h('td', {}, h('span', { className: `level level-${level}` }, LEVELS[level])),
-      h('td', { 'data-label': 'Module' }, names[moduleId] ?? moduleId),
+      h('td', {}, h('span', { className: 'from' }, key(modules[moduleId] ?? { name: moduleId }, { className: 'mini' }), modules[moduleId]?.name ?? moduleId)),
       h('td', { className: 'what' }, h('strong', {}, title), action && h('span', {}, action), text && quote(text)),
       h('td', { 'data-label': 'Member' }, userId && h('span', { title: userId }, userName)),
       h('td', { 'data-label': 'Channel' }, channel && `#${channel}`),

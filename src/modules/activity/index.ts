@@ -55,6 +55,11 @@ const module = defineModule({
   id: 'activity',
   name: 'Activity Logs',
   description: 'Writes down what happens in your server: messages, members, moderation, settings and voice.',
+  look: {
+    hue: 185,
+    icon: ['M15 12h-5', 'M15 8h-5', 'M19 17V5a2 2 0 0 0-2-2H4', 'M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3'],
+    sample: { embed: { title: 'Message Edited', description: '**Before:** Raid at 8\n**After:** Raid at 9', color: 0x5b7b88, fields: [{ name: 'Member', value: '<@0>' }] } },
+  },
   intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates],
   permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'ViewAuditLog'],
   settings,

@@ -40,6 +40,11 @@ const module = defineModule({
   id: 'moderation',
   name: 'Moderation',
   description: 'Commands to warn, time out, kick and ban, with a history for every member.',
+  look: {
+    hue: 12,
+    icon: ['m14 13-8.381 8.38a1 1 0 0 1-3.001-3l8.384-8.381', 'm16 16 6-6', 'm21.5 10.5-8-8', 'm8 8 6-6', 'm8.5 7.5 8 8'],
+    sample: { embed: { description: '**Timed Out** <@0> for 10 minutes', color: 0xf2b84b, fields: [{ name: 'Reason', value: 'Spamming in every channel' }] } },
+  },
   intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildModeration],
   permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'ModerateMembers', 'KickMembers', 'BanMembers', 'ViewAuditLog'],
   tables: `${caseTables};${tables}`,

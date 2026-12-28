@@ -9,6 +9,11 @@ export default defineModule({
   id: 'commands',
   name: 'Custom Commands',
   description: 'Slash commands you make yourself.',
+  look: {
+    hue: 300,
+    icon: ['M15.5 3.5 8.5 20.5'],
+    sample: { embed: { title: 'Server Rules', description: '1. Be kind.\n2. No spoilers outside of the spoiler channel.\n3. Have fun.', color: 0xf2b84b } },
+  },
   permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'ManageRoles'],
   settings,
   noTest: true,

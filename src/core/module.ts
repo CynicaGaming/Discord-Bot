@@ -116,11 +116,28 @@ type GuildEvents = {
     : E]: ClientEvents[E];
 };
 
+/** How a module looks on the website, where every module is a key on a keyboard. Without one it gets a plain key with its first letter. */
+export interface Look {
+  /** Its color, from 0 to 360 around the color wheel, or gray without one. The website picks the brightness, so that any two go together. */
+  hue?: number;
+  /** Paths on a 24 by 24 grid, drawn as lines. */
+  icon: string[];
+  /** Something it might post, for the front page. <@0> is whoever is looking. */
+  sample?: {
+    content?: string;
+    embed?: { title?: string; description: string; color: number; fields?: { name: string; value: string }[] };
+    /** style: Discord's number for the color. */
+    buttons?: { label: string; style: number }[];
+    reactions?: string[];
+  };
+}
+
 export interface Module<S extends Fields> {
   /** The name of the module's folder. Saved in the database: never change it once the module is live. */
   id: string;
   name: string;
   description: string;
+  look?: Look;
   intents?: GatewayIntentBits[];
   /** What the bot needs in a server for this module. Asked for in the invite link. */
   permissions?: PermissionsString[];
