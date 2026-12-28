@@ -66,7 +66,8 @@
   --shade: rgb(17 37 44 / 0.12);
   --lift: 0 1px 2px rgb(17 37 44 / 0.07), 0 6px 20px rgb(17 37 44 / 0.09);
   --lift-small: 0 1px 3px rgb(17 37 44 / 0.12);
-  color-scheme: light;
+  /* "only" keeps browsers with a dark mode of their own from recoloring half of the page. */
+  color-scheme: only light;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
