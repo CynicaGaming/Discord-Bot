@@ -215,7 +215,7 @@ function serverPage(moduleId) {
             ? { href: `#${server.id}/${settingsPage.id}`, className: 'server', title: 'Dashboard Settings', 'aria-current': settingsPage === module && 'page' }
             : { className: 'server' },
           picture('icons', server),
-          h('span', { className: 'name' }, server.name),
+          h('span', { className: 'name', title: server.name }, server.name),
           settingsPage && h('span', { className: 'gear', role: 'img', 'aria-label': 'Dashboard Settings' }),
         ),
         server.modules.filter((m) => m !== settingsPage).map((m) =>
