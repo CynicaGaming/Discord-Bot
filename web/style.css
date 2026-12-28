@@ -136,7 +136,12 @@ fieldset:has(> .section) + fieldset:has(> .section) { margin-top: 1.25rem; }
 .item .body .section { font-size: 1rem; }
 legend { padding: 0 0.75rem 0 0; font-size: 1.125rem; font-weight: 650; }
 .row { display: grid; gap: 0.375rem; margin-top: 1.125rem; }
-.row > label { font-weight: 550; }
+.explained { position: relative; display: inline-flex; align-items: center; gap: 0.5rem; }
+.help { width: 20px; height: 20px; padding: 0; border: 1px solid var(--soft); border-radius: 50%; background: none; color: var(--soft); font-size: 0.8125rem; font-weight: 650; line-height: 1; }
+.help:hover, .help:focus { border-color: var(--text); color: var(--text); }
+[role='tooltip'] { position: absolute; z-index: 2; bottom: calc(100% + 8px); left: 0; width: max-content; max-width: 300px; padding: 0.625rem 0.875rem; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); box-shadow: 0 10px 24px rgb(0 0 0 / 0.35); font-size: 0.9375rem; visibility: hidden; }
+.help:hover + [role='tooltip'], .help:focus + [role='tooltip'] { visibility: visible; }
+.explained > label, .row > label { font-weight: 550; }
 .row.toggle, .row.color, .row.number { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 
 input:not([type]), input[type='number'], textarea, select {

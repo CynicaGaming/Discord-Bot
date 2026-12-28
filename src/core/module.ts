@@ -16,6 +16,8 @@ import type { Settings, Store } from './store.ts';
 
 export type Field = {
   label: string;
+  /** Explains the setting behind a ? icon. Only for names that can't speak for themselves. */
+  help?: string;
   /** Starts a new tab on the website. */
   tab?: string;
   /** Starts a new titled group on the website. */

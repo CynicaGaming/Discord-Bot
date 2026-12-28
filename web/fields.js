@@ -58,7 +58,17 @@ export function drawForm(fields, values, changed, context, parent = {}) {
 function drawField(key, field, value, set, context, values) {
   const { server, module } = context;
   const id = `field-${++fieldCount}`;
-  const label = h('label', { htmlFor: id }, field.label);
+  const name = h('label', { htmlFor: id }, field.label);
+  // Shown while the icon is hovered or focused, and a tap focuses it.
+  const label = field.help
+    ? h(
+        'span',
+        { className: 'explained' },
+        name,
+        h('button', { type: 'button', className: 'help', 'aria-label': `About ${field.label}`, 'aria-describedby': `${id}-help` }, '?'),
+        h('span', { id: `${id}-help`, role: 'tooltip' }, field.help),
+      )
+    : name;
   const row = (...content) => h('div', { className: `row ${field.type}` }, label, ...content.flat());
 
   switch (field.type) {

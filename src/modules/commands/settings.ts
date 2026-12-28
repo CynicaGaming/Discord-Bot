@@ -63,7 +63,7 @@ const command = {
   name: { type: 'text', label: 'Name', default: '', maxLength: 32 },
   description: { type: 'text', label: 'Description', default: '', maxLength: 100 },
   message: { type: 'text', label: 'Reply', default: '', maxLength: 2000, multiline: true, optional: true, ...text },
-  hidden: { type: 'toggle', label: 'Only They Can See The Reply', default: false },
+  hidden: { type: 'toggle', label: 'Ephemeral Reply', help: 'Only the person who used the command sees the reply. It disappears when they dismiss it or restart Discord.', default: false },
 
   embed: { type: 'toggle', header: true, label: 'Embed', section: 'Embed', default: false },
   embedTitle: { type: 'text', label: 'Title', default: '', maxLength: 200, optional: true, showIf: 'embed', ...text },
