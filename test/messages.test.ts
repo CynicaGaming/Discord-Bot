@@ -61,6 +61,6 @@ test('old messages are deleted one by one, and missing ones do not matter', asyn
     messages: { delete: async (one: string) => { single.push(one); throw Object.assign(new Error('Unknown Message'), { code: 10008 }); } },
   };
   const old = [id(15), id(400)];
-  await erase({ channels: { cache: new Map([['5', channel]]) } } as any, '5', [...Array.from({ length: 150 }, (_, i) => id(1, i)), ...old], now);
+  await erase({ channels: { cache: new Map([['5', channel]]) } } as any, '5', [...Array.from({ length: 150 }, (_, i) => id(1, i)), ...old], { now });
   assert.deepEqual([bulk, single], [[100, 50], old]);
 });

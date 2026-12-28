@@ -70,7 +70,7 @@ async function enforce({ settings, store }: Desk, rule: Rule, member: GuildMembe
   const done: (string | null)[] = [];
   if (rule.remove) {
     const channels = Map.groupBy(caught, (m) => m.channelId);
-    const results = await Promise.allSettled([...channels].map(([id, messages]) => erase(guild, id, messages.map((m) => m.id))));
+    const results = await Promise.allSettled([...channels].map(([id, messages]) => erase(guild, id, messages.map((m) => m.id), { logged: [message.id] })));
     const failed = results.find((r) => r.status === 'rejected');
     if (failed) console.error(`automod: deleting failed in ${guild.id}:`, failed.reason);
     done.push(failed ? "Couldn't delete: check the bot's permissions" : caught.length === 1 ? 'Deleted the message' : `Deleted ${caught.length} messages`);

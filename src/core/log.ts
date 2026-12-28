@@ -42,6 +42,8 @@ export type Entry = {
   /** Whom it is about, or who did it. An id is enough. */
   who?: Person | string | null;
   channelId?: string;
+  /** Where the title leads in Discord, such as to the message. */
+  url?: string;
   /** What someone wrote, such as a message that was deleted. */
   text?: string;
 };
@@ -51,7 +53,7 @@ const named = (guild: Guild, text: string) =>
   text.replace(/<(@&|@!?|#)(\d+)>/g, (_, kind: string, id: string) =>
     kind === '#' ? `#${guild.channels.cache.get(id)?.name ?? 'deleted-channel'}`
     : kind === '@&' ? `@${guild.roles.cache.get(id)?.name ?? 'Deleted Role'}`
-    : `@${guild.members.cache?.get(id)?.displayName ?? id}`);
+    : `@${guild.members.cache?.get(id)?.displayName ?? guild.client?.users?.cache.get(id)?.displayName ?? id}`);
 
 /** Throws out what has been kept long enough. */
 export function prune(store: Store, now = Date.now()) {
@@ -84,7 +86,7 @@ async function post(channel: SendableChannels, embed: EmbedBuilder) {
   waiting.delete(channel.id);
 }
 
-export function log(store: Store, guild: Guild, moduleId: string, { title, level = 'info', postedTitle = title, action = '', who, channelId, text }: Entry, logChannel?: string | null) {
+export function log(store: Store, guild: Guild, moduleId: string, { title, level = 'info', postedTitle = title, action = '', who, channelId, url, text }: Entry, logChannel?: string | null) {
   const person = typeof who === 'string' ? { id: who, displayName: guild.members.cache?.get(who)?.displayName ?? who } : who;
   store.db
     .prepare('INSERT INTO log_entry (guild_id, at, module_id, title, action, user_id, user_name, channel_name, level, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -93,7 +95,8 @@ export function log(store: Store, guild: Guild, moduleId: string, { title, level
   const channel = guild.channels.cache.get(logChannel ?? '');
   if (!channel?.isSendable()) return;
   const embed = new EmbedBuilder().setTitle(postedTitle.slice(0, 256)).setColor(COLORS[level]).setTimestamp();
-  if (text) embed.setDescription(text.slice(0, 2000));
+  if (url) embed.setURL(url);
+  if (text) embed.setDescription(text.slice(0, 4000));
   if (person) embed.addFields({ name: 'Member', value: `<@${person.id}> (${escapeMarkdown(person.displayName)}, ${person.id})` });
   if (channelId) embed.addFields({ name: 'Channel', value: `<#${channelId}>`, inline: true });
   if (action) embed.addFields({ name: 'Action', value: action.slice(0, 1024), inline: true });

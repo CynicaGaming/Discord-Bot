@@ -109,9 +109,9 @@ export interface Context<S extends Fields> {
   store: Store;
 }
 
-/** Only events that belong to a server, directly or through a message, so the right server's settings can be looked up. */
+/** Only events that say which server they are about, so the right settings can be looked up. */
 type GuildEvents = {
-  [E in keyof ClientEvents as [Extract<ClientEvents[E][0], { guild: Guild | null } | { message: { guild: Guild | null } }>] extends [never]
+  [E in keyof ClientEvents as [Extract<ClientEvents[E][number], Guild | { guild: Guild | null } | { message: { guild: Guild | null } }>] extends [never]
     ? never
     : E]: ClientEvents[E];
 };

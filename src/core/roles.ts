@@ -13,6 +13,9 @@ const POWERS = new PermissionsBitField([
   'ModerateMembers',
 ]);
 
+/** Whether permissions include any that a moderator has. */
+export const hasPowers = (permissions: bigint) => new PermissionsBitField(permissions).any(POWERS);
+
 /** Why the bot can't or shouldn't give out this role, or null if it can. */
 export function roleProblem(role: Role): string | null {
   if (role.managed) return 'Managed By An App';

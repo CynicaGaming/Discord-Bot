@@ -158,7 +158,13 @@ export const lengthOf = (amount: number, unit: string) => amount * LENGTHS[unit 
 const BULK_AGE = 14 * LENGTHS.days - LENGTHS.minutes;
 const sentAt = (id: string) => Number(BigInt(id) >> 22n) + 1_420_070_400_000;
 
-export async function erase(guild: Guild, channelId: string, ids: string[], now = Date.now()) {
+/** Messages the bot is deleting itself. True if the module has written down what it said, so that Activity Logs won't. */
+export const ours = new Map<string, boolean>();
+
+/** `logged`: the one whose text is in the module's own entry. */
+export async function erase(guild: Guild, channelId: string, ids: string[], { now = Date.now(), logged = [] as string[] } = {}) {
+  for (const id of ids) ours.set(id, logged.includes(id));
+  setTimeout(() => ids.forEach((id) => ours.delete(id)), 60_000).unref();
   const channel = guild.channels.cache.get(channelId);
   if (!channel?.isTextBased()) return;
   // Already gone is as good as deleted.
