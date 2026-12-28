@@ -11,7 +11,7 @@ import autorole from '../src/modules/autorole.ts';
 import { modules } from '../src/modules/index.ts';
 import welcome, { fill } from '../src/modules/welcome.ts';
 import { openStore } from '../src/store.ts';
-import { createWeb } from '../src/web.ts';
+import { createWeb, isAllowedUrl } from '../src/web.ts';
 
 // ---------- A small stand-in for a Discord server ----------
 
@@ -283,6 +283,15 @@ test('auto roles wait for the rules, then for the delay, and survive a restart',
   members[101].user.bot = true;
   await run(autorole, 'guildMemberAdd', settings, store, members[101]);
   assert.deepEqual(members[101].given, ['12']);
+});
+
+test('the website runs on HTTPS, or on HTTP inside a home network', () => {
+  for (const url of ['https://bot.example.com', 'http://10.0.0.10:8090', 'http://192.168.1.5', 'http://172.16.0.2:80', 'http://localhost:8080']) {
+    assert.ok(isAllowedUrl(url), url);
+  }
+  for (const url of ['http://bot.example.com', 'http://8.8.8.8', 'http://172.32.0.1', 'http://10.0.0.10.evil.com', 'http://10.0.0.1@evil.com', 'https://bot.example.com/path', 'bot.example.com']) {
+    assert.ok(!isAllowedUrl(url), url);
+  }
 });
 
 test('module ids, command names and showIf keys are sound', () => {

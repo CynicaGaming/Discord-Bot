@@ -65,11 +65,17 @@ export interface WebOptions {
   clientSecret: string;
 }
 
+/** HTTPS anywhere, or plain HTTP on an address the internet can't reach. No path in either. */
+export const isAllowedUrl = (url: string) =>
+  /^https:\/\/[^/?#@]+$/.test(url) ||
+  /^http:\/\/(localhost|127\.0\.0\.1|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})(:\d+)?$/.test(url);
+
 export function createWeb(client: Client<true>, store: Store, { publicUrl, clientSecret }: WebOptions) {
   const secure = publicUrl.startsWith('https://');
-  if (!/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/.test(publicUrl)) {
-    throw new Error(`PUBLIC_URL must look like https://bot.example.com, not ${publicUrl}`);
+  if (!isAllowedUrl(publicUrl)) {
+    throw new Error(`PUBLIC_URL must look like https://bot.example.com, or http://10.0.0.10:8080 on a home network, not ${publicUrl}`);
   }
+  if (!secure) console.warn('PUBLIC_URL is not HTTPS, so logins are readable on your network. Use it for testing only.');
   const api = `${client.options.rest!.api}/v10`;
   const redirectUri = `${publicUrl}/callback`;
   // The __Host- prefix makes browsers refuse the cookie unless it is secure and from this exact host.

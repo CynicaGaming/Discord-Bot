@@ -27,7 +27,10 @@ The image is `ghcr.io/cynicagaming/discord-bot:latest`. It needs:
 
 Without the last two variables the bot runs, but nobody can change settings.
 
-The website must be reached over HTTPS. In Cloudflare, create a Tunnel with a public hostname that points to
+To try it on a home network without a tunnel, set `PUBLIC_URL` to the host's address and published port, such as
+`http://10.0.0.10:8090`, and add the same address with `/callback` as a redirect. It only works at home, and isn't encrypted.
+
+For everyone else, the website must be reached over HTTPS. In Cloudflare, create a Tunnel with a public hostname that points to
 `http://bot:8080` when using `compose.yaml`, or to the host's address and published port otherwise.
 For Compose, copy `.env.example` to `.env`, fill it in, and run `sudo docker compose up -d`.
 
