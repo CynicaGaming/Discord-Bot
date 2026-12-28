@@ -17,7 +17,7 @@ import {
 import { FormError } from '../../core/form.ts';
 import { roleProblem } from '../../core/roles.ts';
 import { isLink, type Command, type Input } from './settings.ts';
-import { addMember, baseVariables, harmless, render, type Variables } from './variables.ts';
+import { addMember, baseVariables, harmless, render, roleNamed, type Variables } from './variables.ts';
 
 const TYPES = {
   text: ApplicationCommandOptionType.String,
@@ -73,14 +73,16 @@ export function reply(command: Command, variables: Variables, guild: Guild, temp
     content: fill(template),
     embeds,
     components: buttons.length ? [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)] : [],
-    allowedMentions: pings(template),
+    allowedMentions: pings(template, guild),
   };
 }
 
 /** Read from what the admin wrote, never from the filled text, where a member could have typed anything. */
-function pings(template: string): MessageMentionOptions {
-  const roles = [...template.matchAll(/<@&(\d+)>/g)].map((m) => m[1]);
-  return { parse: /@(everyone|here)/.test(template) ? ['users', 'everyone'] : ['users'], roles: [...new Set(roles)].slice(0, 100) };
+function pings(template: string, guild: Guild): MessageMentionOptions {
+  const roles = [...template.matchAll(/<@&(\d+)>|\{@([^{}]+)\}/g)].map((m) => m[1] ?? roleNamed(guild, m[2])?.id).filter((id) => id !== undefined);
+  // A role called "hereabouts" must not count as @here.
+  const withoutRoles = template.replace(/\{@[^{}]+\}/g, '');
+  return { parse: /@(everyone|here)/.test(withoutRoles) ? ['users', 'everyone'] : ['users'], roles: [...new Set(roles)].slice(0, 100) };
 }
 
 export const templates = (command: Command) =>
@@ -120,17 +122,14 @@ export async function runCommand(interaction: ChatInputCommandInteraction<'cache
       const found = interaction.options.getMember(input.name);
       if (!found && interaction.options.getUser(input.name)) throw new FormError('That person is not in this server.');
       entered ??= found;
-      if (found) addMember(variables, input.name, found);
+      addMember(variables, input.name, found);
     } else if (input.kind === 'role') {
       // By name, so that entering a role can't ping it.
       variables.set(input.name, interaction.options.getRole(input.name)?.name ?? '');
     } else {
+      // An optional input that was left out is empty, not a leftover {name}.
       const value = interaction.options.get(input.name)?.value;
       variables.set(input.name, value === undefined ? '' : input.kind === 'channel' ? `<#${value}>` : harmless(String(value)));
-    }
-    // An optional input that was left out is empty, not a leftover {name}.
-    for (const key of [input.name, ...(input.kind === 'member' ? [`${input.name}.username`, `${input.name}.avatar`] : [])]) {
-      if (!variables.has(key)) variables.set(key, '');
     }
   }
 
@@ -149,7 +148,7 @@ export async function runCommand(interaction: ChatInputCommandInteraction<'cache
       if (kind === 'post') {
         const to = guild.channels.cache.get(channel ?? '');
         if (!to?.isSendable()) throw new Error('No such channel');
-        await to.send({ content, allowedMentions: pings(message) });
+        await to.send({ content, allowedMentions: pings(message, guild) });
       } else if (kind === 'dm') {
         await member.send(`${content.slice(0, 1800)}\n-# Sent from ${guild.name}`).catch(() => problems.push("You don't accept private messages from this server."));
       } else {

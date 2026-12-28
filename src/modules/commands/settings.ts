@@ -2,8 +2,48 @@ import { FormError } from '../../core/form.ts';
 import type { Fields, Item, Values } from '../../core/module.ts';
 
 /** What {names} stand for is in variables.ts. */
-const placeholders = ['user', 'username', 'server', 'count', 'channel', 'date', 'time', 'random:1-100', 'choose:heads|tails'];
-const text = { placeholders, placeholdersFrom: 'inputs' } as const;
+const placeholders = {
+  Member: {
+    user: 'Mentions whoever used the command',
+    username: 'Their name in this server',
+    'user.account': 'Their account name',
+    'user.id': 'Their ID',
+    'user.joined': 'When they joined the server',
+    'user.created': 'When they made their account',
+  },
+  Server: {
+    server: 'The server name',
+    count: 'How many members there are',
+    'server.boosts': 'How many boosts there are',
+    'server.created': 'When the server was made',
+    'server.id': 'The server ID',
+  },
+  Channel: {
+    channel: 'Links the channel the command is used in',
+    'channel.name': 'Its name',
+    'channel.id': 'Its ID',
+  },
+  Time: {
+    date: "Today, in each reader's language",
+    time: "Now, in each reader's time zone",
+  },
+  Chance: {
+    'random:1-100': 'A number from 1 to 100',
+    'choose:heads|tails': 'One of these, as many as you like',
+  },
+};
+const text = { placeholders, mentions: true, placeholdersFrom: 'inputs' } as const;
+// Discord shows mentions and times as codes in titles and footers.
+const plain = {
+  placeholders: {
+    Member: { username: 'Their name in this server', 'user.account': 'Their account name', 'user.id': 'Their ID' },
+    Server: { server: 'The server name', count: 'How many members there are', 'server.boosts': 'How many boosts there are', 'server.id': 'The server ID' },
+    Channel: { 'channel.name': 'The channel the command is used in', 'channel.id': 'Its ID' },
+    Chance: placeholders.Chance,
+  },
+  placeholdersFrom: 'inputs',
+} as const;
+const pictures = ['avatar', 'server.icon'];
 
 const input = {
   name: { type: 'text', label: 'Name', default: '', maxLength: 32 },
@@ -55,7 +95,7 @@ const action = {
     showIf: { field: 'kind', is: ['give', 'remove', 'toggle'] },
   },
   channel: { type: 'channel', label: 'Channel', showIf: { field: 'kind', is: ['post'] } },
-  message: { type: 'text', label: 'Message', default: '', maxLength: 2000, multiline: true, placeholders, showIf: { field: 'kind', is: ['post', 'dm'] } },
+  message: { type: 'text', label: 'Message', default: '', maxLength: 2000, multiline: true, placeholders, mentions: true, showIf: { field: 'kind', is: ['post', 'dm'] } },
 } as const satisfies Fields;
 
 const command = {
@@ -65,12 +105,12 @@ const command = {
   hidden: { type: 'toggle', label: 'Ephemeral Reply', help: 'Only the person who used the command sees the reply. It disappears when they dismiss it or restart Discord.', default: false },
 
   embed: { type: 'toggle', header: true, label: 'Embed', section: 'Embed', default: false },
-  embedTitle: { type: 'text', label: 'Title', default: '', maxLength: 200, optional: true, showIf: 'embed', ...text },
+  embedTitle: { type: 'text', label: 'Title', default: '', maxLength: 200, optional: true, showIf: 'embed', ...plain },
   embedText: { type: 'text', label: 'Text', default: '', maxLength: 3500, multiline: true, optional: true, showIf: 'embed', ...text },
   embedColor: { type: 'color', label: 'Color', default: '#f2b84b', showIf: 'embed' },
-  embedImage: { type: 'text', label: 'Image Link', default: '', maxLength: 500, optional: true, showIf: 'embed', placeholders: ['avatar'] },
-  embedThumbnail: { type: 'text', label: 'Small Image Link', default: '', maxLength: 500, optional: true, showIf: 'embed', placeholders: ['avatar'] },
-  embedFooter: { type: 'text', label: 'Footer', default: '', maxLength: 500, optional: true, showIf: 'embed', ...text },
+  embedImage: { type: 'text', label: 'Image Link', default: '', maxLength: 500, optional: true, showIf: 'embed', placeholders: pictures },
+  embedThumbnail: { type: 'text', label: 'Small Image Link', default: '', maxLength: 500, optional: true, showIf: 'embed', placeholders: pictures },
+  embedFooter: { type: 'text', label: 'Footer', default: '', maxLength: 500, optional: true, showIf: 'embed', ...plain },
 
   random: { type: 'toggle', header: true, label: 'Random Replies', section: 'Random Replies', default: false },
   replies: {
@@ -80,7 +120,7 @@ const command = {
     label: 'Other Replies',
     max: 50,
     showIf: 'random',
-    fields: { message: { type: 'text', label: 'Reply', default: '', maxLength: 2000, multiline: true, placeholders } },
+    fields: { message: { type: 'text', label: 'Reply', default: '', maxLength: 2000, multiline: true, placeholders, mentions: true } },
   },
 
   buttons: { type: 'toggle', header: true, label: 'Link Buttons', section: 'Link Buttons', default: false },

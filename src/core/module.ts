@@ -37,9 +37,11 @@ export type Field = {
       maxLength: number;
       multiline?: boolean;
       optional?: boolean;
-      /** Names usable as {name}. The website offers them as buttons. */
-      placeholders?: string[];
-      /** Key of a list next to this field whose entries' names can be used the same way. */
+      /** Names usable as {name}, offered as buttons. For many, groups of names with what they stand for, offered as a list to search. */
+      placeholders?: string[] | Record<string, Record<string, string>>;
+      /** Also offers the server's roles and channels, where Discord shows those as mentions. */
+      mentions?: boolean;
+      /** Key of a list next to this field whose entries' names can be used the same way. Needs groups. */
       placeholdersFrom?: string;
     }
   | { type: 'number'; default: number; min: number; max: number; unit?: string }

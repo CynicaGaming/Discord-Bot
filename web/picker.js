@@ -11,7 +11,7 @@ let count = 0;
  * be async.
  * values: what is picked now. single: a new pick replaces the old one. fixed: there is always a pick, so no removing.
  */
-export function picker({ id, options = [], search, names, values, single = false, fixed = false, placeholder, onchange }) {
+export function picker({ id, options = [], search, names, values, single = false, fixed = false, placeholder, label, onchange }) {
   const listId = `picker-${++count}`;
   let matches = [];
   let active = -1;
@@ -23,6 +23,7 @@ export function picker({ id, options = [], search, names, values, single = false
   const input = h('input', {
     id,
     placeholder,
+    'aria-label': label,
     autocomplete: 'off',
     spellcheck: false,
     role: 'combobox',
@@ -87,7 +88,7 @@ export function picker({ id, options = [], search, names, values, single = false
   }
 
   function open() {
-    const wanted = input.value.trim().toLowerCase().replace(/^[#@]/, '');
+    const wanted = input.value.trim().toLowerCase().replace(/^[{#@]+/, '');
     if (!search) return show(filter(wanted), wanted);
     const current = ++run;
     Promise.resolve(search(wanted)).then(
@@ -102,8 +103,8 @@ export function picker({ id, options = [], search, names, values, single = false
 
   function filter(wanted) {
     const rank = (option) => {
-      const label = option.label.toLowerCase().replace(/^#/, '');
-      return label.startsWith(wanted) ? 0 : label.includes(wanted) ? 1 : 2;
+      const label = option.label.toLowerCase().replace(/^[{#@]+/, '');
+      return label.startsWith(wanted) ? 0 : label.includes(wanted) || option.detail?.toLowerCase().includes(wanted) ? 1 : 2;
     };
     // Without a search, everything keeps its order in Discord. With one, names that start with it come first.
     const found = options.filter((o) => !values.includes(o.value) && rank(o) < 2);

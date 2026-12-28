@@ -91,14 +91,14 @@ function drawField(key, field, value, set, context, values) {
       return row(h('input', { id, type: 'color', value, oninput: (e) => set(e.target.value) }));
     case 'text': {
       const input = h(field.multiline ? 'textarea' : 'input', { id, value, maxLength: field.maxLength, oninput: (e) => set(e.target.value) });
-      const insert = (name) => {
-        input.setRangeText(`{${name}}`, input.selectionStart, input.selectionEnd, 'end');
+      const insert = (text) => {
+        input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end');
         input.focus();
         set(input.value);
       };
       return row(
         input,
-        (field.placeholders || field.placeholdersFrom) && chips(field, values, context, insert),
+        field.placeholders && (Array.isArray(field.placeholders) ? chips(field, insert) : variables(field, values, server, insert)),
       );
     }
     case 'choice':
@@ -173,43 +173,57 @@ function drawField(key, field, value, set, context, values) {
   }
 }
 
-/** Buttons that insert a {name}. The names of a list next to the field are kept up to date. */
-function chips(field, values, context, insert) {
-  const box = h('div', { className: 'placeholders' });
-  // Under every text field, a long list would bury the fields themselves.
-  const toggle = h(
-    'button',
-    {
-      type: 'button',
-      className: 'variables',
-      title: 'Variables',
-      'aria-label': `Variables For ${field.label}`,
-      'aria-expanded': 'false',
-      onclick: () => {
-        box.hidden = !box.hidden;
-        toggle.setAttribute('aria-expanded', !box.hidden);
-      },
-    },
-    '{ }',
+/** Buttons that insert a {name}. */
+const chips = (field, insert) =>
+  h(
+    'div',
+    { className: 'placeholders' },
+    field.placeholders.map((name) => h('button', { type: 'button', 'aria-label': `Insert {${name}} in ${field.label}`, onclick: () => insert(`{${name}}`) }, `{${name}}`)),
   );
-  const isLong = !!field.placeholdersFrom || field.placeholders.length > 5;
-  box.hidden = isLong;
-  let shown;
-  const draw = () => {
-    const own = (values[field.placeholdersFrom] ?? []).flatMap(({ name, kind }) => (!name ? [] : kind === 'member' ? [name, `${name}.username`] : [name]));
-    const names = [...(field.placeholders ?? []), ...own];
-    if (names.join() === shown) return;
-    shown = names.join();
-    box.replaceChildren(
-      ...names.map((name) => h('button', { type: 'button', 'aria-label': `Insert {${name}} in ${field.label}`, onclick: () => insert(name) }, `{${name}}`)),
+
+const ofMember = { '': 'Mentions the member they enter', '.username': 'Their name', '.account': 'Their account name', '.id': 'Their ID', '.avatar': 'Their picture', '.joined': 'When they joined', '.created': 'When they made their account' };
+
+/** A button that opens a list to search: what the field offers, the entries of a list next to it, channels and roles. */
+function variables(field, values, server, insert) {
+  const option = (name, detail, group) => ({ value: `{${name}}`, label: `{${name}}`, detail, group });
+  // Names are nicer to read, but only an id tells two channels with the same name apart.
+  const mentions = (list, sign, code, detail, group) =>
+    list.map(({ id, name }) =>
+      /[{}]/.test(name) || list.filter((other) => other.name === name).length > 1
+        ? { value: `<${code}${id}>`, label: `${sign}${name}`, detail, group }
+        : option(sign + name, detail, group),
     );
+  const options = () => [
+    ...(values[field.placeholdersFrom] ?? [])
+      .filter(({ name }) => name)
+      .flatMap(({ name, kind }) => (kind === 'member' ? Object.entries(ofMember).map(([key, detail]) => option(name + key, detail, 'Inputs')) : [option(name, 'What they enter', 'Inputs')])),
+    ...Object.entries(field.placeholders).flatMap(([group, names]) => Object.entries(names).map(([name, detail]) => option(name, detail, group))),
+    ...(field.mentions
+      ? [
+          ...['everyone', 'here'].map((name) => ({ value: `@${name}`, label: `@${name}`, detail: name === 'here' ? 'Everyone online' : 'The whole server', group: 'Roles' })),
+          ...mentions(server.roles, '@', '@&', 'Mentions this role', 'Roles'),
+          ...mentions(server.channels, '#', '#', 'Links this channel', 'Channels'),
+        ]
+      : []),
+  ];
+
+  const box = h('div', { hidden: true });
+  const show = (open) => {
+    box.hidden = !open;
+    toggle.setAttribute('aria-expanded', open);
+    box.replaceChildren();
+    if (!open) return;
+    const pick = ([value]) => {
+      show(false);
+      insert(value);
+    };
+    box.append(picker({ id: `variables-${field.label}`, label: `Variables For ${field.label}`, options: options(), values: [], single: true, placeholder: 'Find A Variable', onchange: pick }));
+    box.querySelector('input').focus();
   };
-  draw();
-  if (field.placeholdersFrom) context.updates.add(draw);
-  return isLong ? [toggle, box] : [box];
+  const toggle = h('button', { type: 'button', className: 'variables', title: 'Variables', 'aria-label': `Variables For ${field.label}`, 'aria-expanded': 'false', onclick: () => show(box.hidden) }, '{ }');
+  return [toggle, box];
 }
 
-/** Entries that open and close, each with a form of its own. */
 // Moves an entry with the mouse or a finger. A line shows where it lands; Escape cancels.
 function drag(event, from, move) {
   if (event.button) return;
@@ -263,6 +277,7 @@ function drag(event, from, move) {
   follow();
 }
 
+/** Entries that open and close, each with a form of its own. */
 function listEditor(field, items, set, context, parent) {
   const box = h('div', { className: 'items' });
   const { titleKey } = field;

@@ -70,6 +70,22 @@ test('variables, emoji and members are filled in', async () => {
   assert.equal(render('<:pog:7> 10:30:45 {random:x}', none, guild), '<:pog:7> 10:30:45 {random:x}');
 });
 
+test('facts, roles and channels are filled in, and a role named by the admin is pinged', async () => {
+  const t = setup({
+    message: '{@role12} {#channel21} {@nope} {@@everyone}|{user.id} {user.joined} {channel.name} {server.boosts}|{who}{who.joined}',
+    asks: true,
+    inputs: [{ name: 'who', kind: 'member', required: false }],
+  });
+  t.members[MEMBER].joinedTimestamp = 60_000;
+  const [answer] = await t.use(MEMBER);
+  assert.equal(answer.content, '<@&12> <#21> {@nope} {@@everyone}|102 <t:60:D> channel21 0|');
+  assert.deepEqual(answer.allowedMentions, { parse: ['users'], roles: ['12'] });
+
+  const typed = setup({ message: '{words}', asks: true, inputs: [{ name: 'words', kind: 'text' }] });
+  const [echo] = await typed.use(MEMBER, { words: '{@role12}' });
+  assert.deepEqual([echo.content, echo.allowedMentions.roles], ['{@role12}', []], 'a member can not ping a role by its name');
+});
+
 test('roles are given, taken and toggled, but never ones with power', async () => {
   const roles = (kind: string, ids: string[], more = {}) => setup({ acts: true, actions: [{ kind, roles: ids, ...more }] });
   const toggle = roles('toggle', ['11']);

@@ -21,7 +21,7 @@ export const run = (id: string, event: string, settings: any, store: any, ...arg
   (feature(id).events as any)[event]({ settings: { ...defaults(id), ...settings }, store }, ...args);
 
 export function fakeServer() {
-  const guild: any = { id: '1', name: 'Test Server', memberCount: 1204, ownerId: '100', icon: null, available: true };
+  const guild: any = { id: '1', name: 'Test Server', memberCount: 1204, ownerId: '100', icon: null, iconURL: () => null, available: true };
   const role = (id: string, position: number, permissions = 0n, managed = false) => ({
     id, name: `role${id}`, position, managed, guild, hexColor: '#000000',
     permissions: new PermissionsBitField(permissions),
