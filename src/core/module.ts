@@ -55,7 +55,7 @@ export type Field = {
   | { type: 'toggle'; default: boolean; header?: true; entry?: true }
   | { type: 'color'; default: string }
   // Empty for none.
-  | { type: 'emoji'; default: '' }
+  | { type: 'emoji'; default: string }
   | { type: 'choice'; default: string; options: { value: string; label: string }[] }
   // Unless optional, a module can't be turned on until its channel is picked.
   | { type: 'channel'; optional?: boolean; category?: boolean }

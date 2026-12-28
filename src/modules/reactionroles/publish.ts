@@ -1,8 +1,8 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type Guild, type Message } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type Guild } from 'discord.js';
 import type { Store } from '../../core/store.ts';
 import { places, type Place } from './data.ts';
-import { emojiOf } from '../../core/emoji.ts';
-import { emojiKey, parseLink, styleOf, textOf, type Option, type Post } from './settings.ts';
+import { emojiOf, react } from '../../core/emoji.ts';
+import { parseLink, styleOf, textOf, type Option, type Post } from './settings.ts';
 
 export const nameOf = (guild: Guild, { label, roles }: Option) =>
   (label || roles.map((id) => guild.roles.cache.get(id)?.name ?? 'Deleted Role').join(', ')).slice(0, 80);
@@ -31,28 +31,6 @@ export function build(guild: Guild, post: Post) {
 }
 
 const reactionsOf = (guild: Guild, post: Post) => (styleOf(post) === 'reactions' ? post.options.map((o) => emojiOf(guild, o.emoji)).filter((e) => e !== null) : []);
-
-/** Adds the bot's own reactions, for members to click, and takes back those that are no longer a choice. */
-async function react(message: Message, wanted: string[], reset = false) {
-  const keys = new Set(wanted.map(emojiKey));
-  const ofChoices = [...message.reactions.cache.values()].filter(({ emoji }) => keys.has(emoji.id ?? emojiKey(emoji.name ?? '')));
-  // Members reacted before Reset Reactions was on. All of them go, so the bot's own go back in the right order.
-  if (reset && ofChoices.some((r) => r.count > (r.me ? 1 : 0))) {
-    for (const reaction of ofChoices) {
-      await reaction.remove();
-      message.reactions.cache.delete(reaction.emoji.id ?? reaction.emoji.name!);
-    }
-  }
-  const mine = new Set<string>();
-  for (const reaction of message.reactions.cache.values()) {
-    if (!reaction.me) continue;
-    const key = reaction.emoji.id ?? emojiKey(reaction.emoji.name ?? '');
-    if (keys.has(key)) mine.add(key);
-    else await reaction.users.remove(message.client.user.id);
-  }
-  // One at a time, so they stay in order.
-  for (const emoji of wanted) if (!mine.has(emojiKey(emoji))) await message.react(emoji);
-}
 
 /** Makes the messages in Discord match the settings. One that is turned off stays as it is, so nobody's reactions are lost. */
 export async function publish(guild: Guild, posts: Post[], store: Store) {

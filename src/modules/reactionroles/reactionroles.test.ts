@@ -7,8 +7,7 @@ import { modules } from '../../core/modules.ts';
 import { withDefaults } from '../../core/store.ts';
 import { fakeServer, feature, openStore, run, website } from '../../../test/fake.ts';
 import { places } from './data.ts';
-import { emojiOf } from '../../core/emoji.ts';
-import { emojiKey } from './settings.ts';
+import { emojiKey, emojiOf } from '../../core/emoji.ts';
 
 const fields = feature('reactionroles').settings;
 const ID = '102';

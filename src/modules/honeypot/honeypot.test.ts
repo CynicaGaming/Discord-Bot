@@ -24,8 +24,17 @@ async function setup(more: any = {}) {
   const textChannel = (id: string, about: any = {}) => {
     const made: any = {
       id, guild, parentId: null, ...about, isDMBased: () => false, isTextBased: () => true, isThread: () => false, isSendable: () => true, sent: [] as any[], edits: [] as any[],
-      messages: { cache: new Collection(), edit: async (_: string, m: any) => (made.gone ? Promise.reject({ code: 10008 }) : made.edits.push(m)) },
-      async send(m: any) { made.sent.push(m); return { id: `m${made.sent.length}` }; },
+      messages: { cache: new Collection(), fetch: async () => made.gone ? Promise.reject({ code: 10008 }) : made.post },
+      async send(m: any) {
+        made.sent.push(m);
+        made.gone = false;
+        const reactions = new Map<string, any>();
+        made.post = {
+          id: `m${made.sent.length}`, client: guild.client, reactions: { cache: reactions }, edit: async (changes: any) => (made.edits.push(changes), made.post),
+          react: async (emoji: string) => reactions.set(emoji, { me: true, count: 1, emoji: { id: null, name: emoji }, users: { remove: async () => reactions.delete(emoji) } }),
+        };
+        return made.post;
+      },
       async bulkDelete(ids: string[]) { did.push(['erase', id, ...ids]); },
       async edit(changes: any) { did.push(['edit', changes.name]); Object.assign(made, changes); },
       async delete() { did.push(['delete']); guild.channels.cache.delete(id); },
@@ -120,9 +129,9 @@ test('the channel is open to everyone, and follows the settings', async () => {
   const first = t.pot();
   const [everyone] = first.permissionOverwrites;
   assert.ok(new PermissionsBitField(everyone.allow).has(SendMessages) && new PermissionsBitField(everyone.deny).has(CreatePublicThreads));
-  assert.match(first.sent[0].embeds[0].data.description, /is kicked automatically/);
+  assert.match(first.sent[0].embeds[0].data.description, /posts here is kicked, and anyone who reacts is warned/);
   await t.save({ onPost: 'ban', messageType: 'plain' });
-  assert.deepEqual([first.edits[0].content, first.edits[0].embeds], ['This channel catches spam bots. Anyone who posts here is banned automatically.', []]);
+  assert.deepEqual([first.edits[0].content, first.edits[0].embeds], ['This channel catches spam bots. Anyone who posts here is banned, and anyone who reacts is warned.', []]);
   // Discord calls it do-not-post, which is no reason to rename it.
   assert.deepEqual(t.did, [['create', 'Do Not Post']]);
   first.gone = true;
@@ -131,6 +140,32 @@ test('the channel is open to everyone, and follows the settings', async () => {
   assert.match((await t.save({ onPost: 'none', onReact: 'none' }))!, /nothing happens/);
   await t.save({}, false);
   assert.deepEqual([t.did.at(-1), t.pot()], [['delete'], undefined]);
+});
+
+test('the bot reacts first, with what was picked, unless reacting has no consequence', async () => {
+  const t = await setup();
+  const has = () => [...t.pot().post.reactions.cache.keys()];
+  assert.deepEqual(has(), ['🍯']);
+  await t.save({});
+  await t.save({ reaction: '🎁' });
+  assert.deepEqual(has(), ['🎁'], 'instead of the one before');
+  await t.save({ onReact: 'none' });
+  assert.deepEqual(has(), []);
+  await t.save({ onReact: 'ban', reaction: '' });
+  assert.deepEqual(has(), []);
+  const { edits } = t.pot();
+  const before = edits.length;
+  await t.tick();
+  assert.equal(edits.length, before, 'nothing to do while it is up to date');
+  // A server the bot hasn't looked at since it started, as after an update.
+  const { store, guild } = t;
+  const [pot, state] = [pots(store).get(guild.id)!, store.get(guild.id, module)];
+  guild.id += '0';
+  pots(store).save(guild.id, pot);
+  store.save(guild.id, module, state);
+  await t.tick();
+  await t.tick();
+  assert.equal(edits.length, before + 1, 'brought up to date once');
 });
 
 test('deleting the channel in Discord turns it off, and a missing permission only delays it', async () => {

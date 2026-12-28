@@ -5,7 +5,7 @@ import { log, logFailure } from '../../core/log.ts';
 import { erase, recordOf } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
 import { inTurn } from '../../core/turns.ts';
-import { ALWAYS, lacks, poster, pots, publish, tables, turnOff, type Desk } from './channel.ts';
+import { ALWAYS, bait, lacks, poster, pots, publish, tables, turnOff, type Desk } from './channel.ts';
 import { settings, type HoneypotSettings, type Punishment } from './settings.ts';
 
 const privately = (settings: HoneypotSettings, { user, displayName, guild }: GuildMember, kind: Exclude<Punishment, 'none'>, channel: string) => ({
@@ -63,8 +63,15 @@ async function caught({ settings, store, guild }: Desk, member: GuildMember, how
 
 const isIgnored = (settings: HoneypotSettings, member: GuildMember) => settings.ignoredRoles.some((id) => member.roles.cache.has(id));
 
+/** Servers whose message is as this version of the bot writes it. */
+const upToDate = new Set<string>();
 /** Two at once would make two channels. */
-const publishInTurn = (desk: Desk, enabled: boolean) => inTurn(`honeypot ${desk.guild.id}`, () => publish(desk, enabled));
+const publishInTurn = (desk: Desk, enabled: boolean) =>
+  inTurn(`honeypot ${desk.guild.id}`, async () => {
+    const problem = await publish(desk, enabled);
+    upToDate.add(desk.guild.id);
+    return problem;
+  });
 
 /** Servers where making the channel didn't work, and when to try again. */
 const notBefore = new Map<string, number>();
@@ -76,7 +83,7 @@ const module = defineModule({
   look: {
     hue: 75,
     icon: ['M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z', 'M12 8v4', 'M12 16h.01'],
-    sample: { embed: { title: "Don't Post Here", description: 'This channel catches spam bots. Anyone who posts here is banned automatically.', color: 0xb3261e } },
+    sample: { embed: { title: "Don't Post Or React Here", description: 'This channel catches spam bots. Anyone who posts here is banned, and anyone who reacts is warned.', color: 0xb3261e }, reactions: ['🍯'] },
   },
   intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.MessageContent],
   permissions: [...ALWAYS, 'AddReactions', 'KickMembers', 'BanMembers'],
@@ -88,8 +95,9 @@ const module = defineModule({
 
   async messages({ settings }, member) {
     const kind = [settings.onPost, settings.onReact].find((k) => k !== 'none') as Exclude<Punishment, 'none'> | undefined;
+    const emoji = bait(settings, member.guild);
     return [
-      { label: `In #${settings.name}`, channel: '', message: poster(settings, member.guild) },
+      { label: `In #${settings.name}`, channel: '', message: poster(settings, member.guild), reactions: emoji ? [emoji] : [] },
       ...(settings.dm && kind ? [{ label: 'Private Message', channel: null, message: privately(settings, member, kind, settings.name) }] : []),
     ];
   },
@@ -118,15 +126,18 @@ const module = defineModule({
     },
   },
 
-  /** Finds what the events missed while the bot was away, and makes the channel once the bot is allowed to. */
+  /** Finds what the events missed while the bot was away, makes the channel once the bot is allowed to, and brings the message up to date after an update. */
   async tick(client, store) {
     for (const guild of client.guilds.cache.values()) {
       const { enabled, settings } = store.get(guild.id, module);
       if (!enabled || !guild.available) continue;
       const desk = { settings: settings as unknown as HoneypotSettings, store, guild };
       const pot = pots(store).get(guild.id);
-      if (pot && !guild.channels.cache.has(pot.channel_id)) turnOff(desk);
-      if (pot || Date.now() < (notBefore.get(guild.id) ?? 0) || lacks(desk)) continue;
+      if (pot && !guild.channels.cache.has(pot.channel_id)) {
+        turnOff(desk);
+        continue;
+      }
+      if ((pot && upToDate.has(guild.id)) || Date.now() < (notBefore.get(guild.id) ?? 0) || lacks(desk)) continue;
       await publishInTurn(desk, true).catch((error) => {
         notBefore.set(guild.id, Date.now() + 5 * 60_000);
         logFailure(store, guild, 'honeypot', error);

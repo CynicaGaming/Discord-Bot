@@ -31,14 +31,16 @@ export const settings = {
 
   ...messageFields('message', 'Message', {
     type: 'embed',
-    title: "Don't Post Here",
-    text: 'This channel catches spam bots. Anyone who posts here is {posting} automatically.',
+    title: "Don't Post Or React Here",
+    text: 'This channel catches spam bots. Anyone who posts here is {posting}, and anyone who reacts is {reacting}.',
     color: '#b3261e',
     placeholders: {
       Punishment: { posting: { label: 'For Posting', help: 'What happens to someone who posts, such as banned.' }, reacting: { label: 'For Reacting', help: 'What happens to someone who reacts, such as warned.' } },
       Server: common('server'),
     },
   }),
+
+  reaction: { type: 'emoji', label: 'Reaction', help: 'The bot adds it to the message, as something for spam bots to click.', default: '🍯', showIf: { field: 'onReact', is: ['warn', 'kick', 'ban'] } },
 
   dm: { type: 'toggle', header: true, label: 'Private Message', tab: 'Private Message', section: 'Private Message', default: true },
   dmMessage: {

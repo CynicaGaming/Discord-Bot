@@ -1,5 +1,5 @@
 import type { Guild } from 'discord.js';
-import { emojiOf } from '../../core/emoji.ts';
+import { emojiKey, emojiOf } from '../../core/emoji.ts';
 import { FormError } from '../../core/form.ts';
 import { ruleSwitch } from '../../core/messages.ts';
 import type { Fields, Item, Values } from '../../core/module.ts';
@@ -117,9 +117,6 @@ export function textOf(guild: Guild, post: Post) {
 
 /** Someone else's message can only hold reactions. */
 export const styleOf = (post: Post) => (post.source === 'existing' ? 'reactions' : post.style);
-
-/** An emoji however it is written, so a reaction can be matched to its choice. */
-export const emojiKey = (emoji: string) => /:(\d+)>$/.exec(emoji)?.[1] ?? emoji.replaceAll('\uFE0F', '');
 
 export function parseLink(link: string) {
   const [, guildId, channelId, messageId] = /\/channels\/(\d+)\/(\d+)\/(\d+)\/?$/.exec(link.trim()) ?? [];

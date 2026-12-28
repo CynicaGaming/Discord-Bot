@@ -16,9 +16,9 @@ import { defineModule, type Context } from '../../core/module.ts';
 import { places, tables } from './data.ts';
 import { change, isPicked, NOTHING, refusal, set, STAYS, toggle } from './pick.ts';
 import { build, nameOf, publish } from './publish.ts';
-import { emojiOf } from '../../core/emoji.ts';
+import { emojiKey, emojiOf } from '../../core/emoji.ts';
 import { inTurn } from '../../core/turns.ts';
-import { check, emojiKey, settings, styleOf, upgrade, type Post } from './settings.ts';
+import { check, settings, styleOf, upgrade, type Post } from './settings.ts';
 
 type Desk = Context<typeof settings>;
 

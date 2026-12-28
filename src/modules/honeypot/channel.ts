@@ -2,6 +2,7 @@ import { ChannelType, OverwriteType, PermissionFlagsBits, type Guild, type Permi
 import { KINDS } from '../../core/cases.ts';
 import { editChannel, LATE, reach } from '../../core/channels.ts';
 import { buildMessage } from '../../core/embed.ts';
+import { emojiOf, react } from '../../core/emoji.ts';
 import { log } from '../../core/log.ts';
 import { lacking } from '../../core/messages.ts';
 import type { Settings, Store } from '../../core/store.ts';
@@ -32,10 +33,13 @@ const { ViewChannel, SendMessages, AddReactions, ReadMessageHistory, EmbedLinks,
 const EVERYONE = ViewChannel | SendMessages | AddReactions | ReadMessageHistory;
 
 export const ALWAYS: PermissionsString[] = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'ReadMessageHistory', 'ManageMessages', 'ManageChannels'];
+/** The bot's own reaction to the message, if reacting has a consequence. */
+export const bait = (settings: HoneypotSettings, guild: Guild) => (settings.onReact !== 'none' && settings.reaction ? emojiOf(guild, settings.reaction) : null);
+
 /** What the bot lacks for these settings, as a warning. */
 export const lacks = ({ settings, guild }: Desk) => {
   const does = (kind: Punishment) => settings.onPost === kind || settings.onReact === kind;
-  return lacking(guild, [...ALWAYS, ...(does('kick') ? (['KickMembers'] as const) : []), ...(does('ban') ? (['BanMembers'] as const) : [])]);
+  return lacking(guild, [...ALWAYS, ...(bait(settings, guild) ? (['AddReactions'] as const) : []), ...(does('kick') ? (['KickMembers'] as const) : []), ...(does('ban') ? (['BanMembers'] as const) : [])]);
 };
 
 /** "banned", or what to say when nothing happens. */
@@ -80,12 +84,15 @@ export async function publish(desk: Desk, enabled: boolean): Promise<string | un
   // Saved before the message, or a failure there would make another channel next time.
   data.save(guild.id, { channel_id: channel.id, message_id: messageId, name });
   // Both, so that a plain message takes the place of an embed.
-  const message = { content: '', embeds: [], ...poster(settings, guild) };
-  const edited = messageId && (await channel.messages.edit(messageId, message).catch((error) => {
+  const content = { content: '', embeds: [], ...poster(settings, guild) };
+  const old = messageId ? await channel.messages.fetch({ message: messageId, force: true }).catch((error) => {
     // Deleted by someone.
     if (error?.code !== 10008) throw error;
-  }));
-  if (!edited) data.save(guild.id, { channel_id: channel.id, message_id: (await channel.send(message)).id, name });
+  }) : null;
+  const message = old ? await old.edit(content) : await channel.send(content);
+  if (!old) data.save(guild.id, { channel_id: channel.id, message_id: message.id, name });
+  const emoji = bait(settings, guild);
+  await react(message, emoji ? [emoji] : []);
   if (settings.onPost === 'none' && settings.onReact === 'none') return 'Saved, but nothing happens to anyone yet. Pick a punishment.';
   if (isLate) return LATE;
 }
