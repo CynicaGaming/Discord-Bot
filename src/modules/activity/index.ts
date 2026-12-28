@@ -6,11 +6,11 @@ import { defineModule, type Context } from '../../core/module.ts';
 import { DAY, inWords } from '../../core/time.ts';
 import { describe } from './audit.ts';
 import { forget, remember, usedInvite } from './invites.ts';
-import { settings, type Tab } from './settings.ts';
+import { settings } from './settings.ts';
 
 type Desk = Context<typeof settings>;
 
-const note = ({ settings, store }: Desk, guild: Guild, tab: Tab, entry: Entry) => log(store, guild, 'activity', entry, settings[`${tab}Log`] ?? settings.log);
+const note = ({ store }: Desk, guild: Guild, entry: Entry) => log(store, guild, 'activity', entry);
 
 /** Who did what to whom a moment ago, because Discord reports a kick or a deletion twice: that it happened, and who did it. */
 const lately = new Map<string, { by: string | null; at: number }>();
@@ -82,7 +82,7 @@ const module = defineModule({
       const about = deletion(message, desk.settings.ghosts);
       // Discord only says who did it the first time a moderator deletes something of a member's in a while.
       const action = [about.action, by && by !== message.author?.id && `By <@${by}>`].filter(Boolean).join('\n');
-      note(desk, guild, 'messages', { ...about, action, who: writer(message), channelId, text: message.partial ? undefined : recordOf(message) });
+      note(desk, guild, { ...about, action, who: writer(message), channelId, text: message.partial ? undefined : recordOf(message) });
     },
 
     async messageUpdate(desk, before, message) {
@@ -92,7 +92,7 @@ const module = defineModule({
       if (old === now || (old === null && Date.now() - (message.editedTimestamp ?? 0) > 60_000)) return;
       const cut = (text: string) => (text.length > 1900 ? `${text.slice(0, 1900)}…` : text || '(nothing)');
       const text = old === null ? `Now:\n${cut(now)}` : `Before:\n${cut(old)}\n\nAfter:\n${cut(now)}`;
-      note(desk, message.guild, 'messages', { title: 'Message Edited', who: writer(message), channelId: message.channelId, url: message.url, text });
+      note(desk, message.guild, { title: 'Message Edited', who: writer(message), channelId: message.channelId, url: message.url, text });
     },
 
     async messageDeleteBulk(desk, messages, channel) {
@@ -102,7 +102,7 @@ const module = defineModule({
       const isOurs = others.every((m) => ours.has(m.id));
       const known = others.filter((m): m is Message => !m.partial).sort((a, b) => a.createdTimestamp - b.createdTimestamp);
       const text = known.map((m) => `${m.member?.displayName ?? m.author.displayName}: ${recordOf(m)}`).join('\n');
-      note(desk, channel.guild, 'messages', {
+      note(desk, channel.guild, {
         title: 'Messages Deleted In Bulk',
         level: isOurs ? 'info' : 'warning',
         action: `${others.length} ${others.length === 1 ? 'message' : 'messages'}${known.length < others.length ? `, ${known.length} with known text` : ''}${isOurs ? `\nBy <@${channel.client.user.id}>` : ''}`,
@@ -118,7 +118,7 @@ const module = defineModule({
       if (!settings.joins || isIgnored(desk, null, user)) return;
       const age = Date.now() - user.createdTimestamp;
       const isNew = settings.flagNew && age < settings.newDays * DAY;
-      note(desk, guild, 'members', {
+      note(desk, guild, {
         title: isNew ? 'Joined With A New Account' : 'Joined',
         level: isNew ? 'warning' : 'info',
         action: [`Account is ${inWords(age)} old`, invite].filter(Boolean).join('\n'),
@@ -134,19 +134,19 @@ const module = defineModule({
       if (recall('gone', guild.id, member.id)) return;
       const roles = member.partial ? [] : member.roles.cache.filter((r) => r.id !== guild.id).map((r) => `<@&${r.id}>`);
       const action = [joinedTimestamp && `Was here for ${inWords(Date.now() - joinedTimestamp)}`, roles.length && `Had ${roles.join(', ')}`].filter(Boolean).join('\n');
-      note(desk, guild, 'members', { title: 'Left', action, who: { id: member.id, displayName: member.displayName } });
+      note(desk, guild, { title: 'Left', action, who: { id: member.id, displayName: member.displayName } });
     },
 
     async guildMemberUpdate(desk, before, member) {
       if (!desk.settings.boosts || before.partial || !!before.premiumSince === !!member.premiumSince) return;
-      note(desk, member.guild, 'members', { title: member.premiumSince ? 'Started Boosting' : 'Stopped Boosting', who: member });
+      note(desk, member.guild, { title: member.premiumSince ? 'Started Boosting' : 'Stopped Boosting', who: member });
     },
 
     async voiceStateUpdate(desk, before, now) {
       const { member, guild } = now;
       const change = desk.settings.voice && voiceChange(before, now);
       if (!change || !member || isIgnored(desk, member, member.user) || desk.settings.ignoredChannels.includes(change.channelId!)) return;
-      note(desk, guild, 'voice', { ...change, who: member });
+      note(desk, guild, { ...change, who: member });
     },
 
     async guildAuditLogEntryCreate(desk, audit, guild) {
@@ -170,7 +170,7 @@ const module = defineModule({
       if (about && executorId) await person(guild, executorId);
       // What members change about themselves can be ignored. What is done to them can't.
       if (tab === 'members' && executorId === targetId && isIgnored(desk, guild.members.cache.get(targetId!) ?? null, null)) return;
-      note(desk, guild, tab, { ...entry, who });
+      note(desk, guild, { ...entry, who });
     },
   },
 

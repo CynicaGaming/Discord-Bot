@@ -1,4 +1,3 @@
-import { logField } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
 import type { Fields, Item, Values } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
@@ -162,7 +161,6 @@ const command = {
 export const settings = {
   ignoredChannels: { type: 'channels', half: true, label: 'Ignored Channels', help: "None of your commands work in these channels and their threads. Administrators can always use them.", tab: 'General', section: 'Ignored' },
   ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: "Members with any of these roles can't use any of your commands." },
-  log: logField,
   // Discord allows 100 commands per server, and the bot's own need a few.
   commands: { type: 'list', item: 'Command', titleKey: 'name', prefix: '/', label: 'Commands', tab: 'Commands', section: 'Commands', max: 90, fields: command },
 } as const satisfies Fields;

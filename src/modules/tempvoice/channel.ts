@@ -126,7 +126,7 @@ export async function refresh(desk: Desk, channelId: string) {
 }
 
 export const note = ({ settings, store, guild }: Desk, title: string, who: GuildMember | string | null, channelId?: string, action?: string) =>
-  log(store, guild, 'tempvoice', { title, who, channelId, action }, settings.log);
+  log(store, guild, 'tempvoice', { title, who, channelId, action });
 
 const isGone = (error: any) => error?.code === 10003;
 
@@ -182,7 +182,7 @@ export async function open(desk: Desk, creator: Creator, home: VoiceChannel, mem
   }
   // The channel is fine without its controls.
   const sent = await channel.send(panel(desk, made, channel.userLimit, true)).catch((error) => {
-    if (!isGone(error)) logFailure(store, guild, 'tempvoice', error, { who: member, channelId: channel.id }, settings.log);
+    if (!isGone(error)) logFailure(store, guild, 'tempvoice', error, { who: member, channelId: channel.id });
   });
   if (sent) data.setPanel(channel.id, sent.id);
 }

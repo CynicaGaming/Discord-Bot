@@ -86,7 +86,7 @@ async function enforce({ settings, store }: Desk, rule: Rule, member: GuildMembe
     }
   }
   const who = member ?? { id: message.author.id, displayName: message.author.displayName };
-  log(store, guild, 'automod', { title: rule.name, ...outcome(done), who, channelId: message.channelId, text: recordOf(message) }, settings.log);
+  log(store, guild, 'automod', { title: rule.name, ...outcome(done), who, channelId: message.channelId, text: recordOf(message) });
 }
 
 /** For the member's history, which /history of the Moderation module shows. */
@@ -150,7 +150,7 @@ export default defineModule({
       await tell(rule, member);
       const done = await punish(rule, member);
       record(store, rule, member, done);
-      log(store, member.guild, 'automod', { title: rule.name, ...outcome([done]), who: member }, settings.log);
+      log(store, member.guild, 'automod', { title: rule.name, ...outcome([done]), who: member });
     },
   },
   async tick() {

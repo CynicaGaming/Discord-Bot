@@ -7,12 +7,13 @@ import { test } from 'node:test';
 import { log, logFailure, prune, readLog } from '../src/core/log.ts';
 import { modules } from '../src/core/modules.ts';
 import { openStore as open } from '../src/core/store.ts';
-import { fakeServer, openStore, website } from './fake.ts';
+import { fakeServer, logTo, openStore, website } from './fake.ts';
 
 test('an entry is kept by name and posted, and what someone wrote is locked away', () => {
   const { guild } = fakeServer();
   const store = openStore();
-  log(store, guild, 'automod', { title: 'No Links', action: 'Added <@&11> in <#21>, not <@&99>', who: { id: '5', displayName: 'An*n' }, channelId: '21', text: 'secret words' }, '22');
+  logTo(store, '22');
+  log(store, guild, 'automod', { title: 'No Links', action: 'Added <@&11> in <#21>, not <@&99>', who: { id: '5', displayName: 'An*n' }, channelId: '21', text: 'secret words' });
   const { entries } = readLog(store, '1', {});
   assert.partialDeepStrictEqual(entries[0], { moduleId: 'automod', title: 'No Links', action: 'Added @role11 in #channel21, not @Deleted Role', userId: '5', userName: 'An*n', channel: 'channel21' });
   assert.equal(entries[0].text, 'secret words');
@@ -20,9 +21,12 @@ test('an entry is kept by name and posted, and what someone wrote is locked away
   assert.equal(readLog(store, '1', { search: 'nope' }).entries.length, 0);
   assert.doesNotMatch(Buffer.from(store.db.prepare('SELECT text FROM log_entry').get()!.text as Uint8Array).toString('latin1'), /secret/);
   const embed = guild.channels.cache.get('22').sent[0].embeds[0].data;
+  assert.deepEqual([embed.author.name, embed.title], ['Auto Mod', 'No Links']);
   assert.equal(embed.description, 'secret words');
   assert.equal(embed.fields[0].value, '<@5> (An\\*n, 5)');
   assert.equal(readLog(store, '2', {}).entries.length, 0, 'other servers see nothing of it');
+  log(store, guild, 'levels', { title: 'Level Up', quiet: true });
+  assert.deepEqual([readLog(store, '1', {}).entries.length, guild.channels.cache.get('22').sent.length], [2, 1], 'what happens all the time is only on the page');
 });
 
 test('entries are found, turned page by page, and forgotten in time', () => {
@@ -47,7 +51,7 @@ test('each server decides how long its log is kept', () => {
   const set = (settings: any) => store.save('1', { id: 'dashboard' }, { enabled: true, settings });
   const day = 86_400_000;
   const aged = (days: number) => {
-    log(store, guild, 'automod', { title: `${days}`, text: 'words' }, '22');
+    log(store, guild, 'automod', { title: `${days}`, text: 'words' });
     store.db.prepare('UPDATE log_entry SET at = ? WHERE title = ?').run(Date.now() - days * day, `${days}`);
   };
   const seen = () => readLog(store, '1', {}).entries.map((e) => `${e.title} ${e.text}`);
@@ -130,7 +134,8 @@ test('changes on the website are logged, and only administrators can read them',
   const { logIn, call, guild } = await website();
   const admin = await logIn('101');
   const put = (id: string, body: any) => call(admin, 'PUT', `servers/1/modules/${id}`, body);
-  await put('dashboard', { settings: { roles: [], members: ['102'], colors: false, accent: '#f2b84b', background: '#1b1d24', logDays: 30, log: '21' } });
+  const saved: any = await (await put('dashboard', { settings: { roles: [], members: ['102'], colors: false, accent: '#f2b84b', background: '#1b1d24', logDays: 30, log: '21' } })).json();
+  assert.match(saved.warning, /everyone can see #channel21/);
   await put('roll', { enabled: true, settings: { sides: 20 } });
   await put('roll', { enabled: true, settings: { sides: 20 } });
   await put('roll', { enabled: true, settings: { sides: 6 } });
@@ -141,7 +146,7 @@ test('changes on the website are logged, and only administrators can read them',
     ['Turned On', 'Default Sides', '101'],
     ['Settings Changed', 'Members, Log Channel', '101'],
   ], 'saving without a change is not worth a line');
-  assert.deepEqual(guild.channels.cache.get('21').sent.map((m: any) => m.embeds[0].data.title), ['Dashboard: Settings Changed', 'Dice Roller: Turned On', 'Dice Roller: Settings Changed']);
+  assert.deepEqual(guild.channels.cache.get('21').sent.map((m: any) => `${m.embeds[0].data.author.name}: ${m.embeds[0].data.title}`), ['Dashboard: Settings Changed', 'Dice Roller: Turned On', 'Dice Roller: Settings Changed']);
   assert.equal((await read(admin, '?module=roll&q=turned')).entries.length, 1);
 
   const helper = await logIn('102');
@@ -149,22 +154,24 @@ test('changes on the website are logged, and only administrators can read them',
   assert.equal((await call(helper, 'GET', 'servers/1/log')).status, 404);
 });
 
-test('General comes first, and holds every log channel', () => {
+test('General comes first, and only the dashboard has a log channel', () => {
   for (const { id, settings } of modules) {
     const tabs = Object.values(settings).map((f: any) => f.tab).filter(Boolean);
     if (tabs.includes('General')) assert.equal(tabs[0], 'General', id);
-    if ('log' in settings) assert.ok(tabs.includes('General'), id);
+    assert.ok(!('log' in settings), id);
+    assert.notEqual(new Set(tabs).size, 1, `${id}: a single tab has nothing to switch to`);
   }
 });
 
 test('a flood of entries goes out in batches, in order, and never holds up the bot', async () => {
   const { guild } = fakeServer();
   const store = openStore();
+  logTo(store, '22');
   const channel = guild.channels.cache.get('22');
   const sent: any[] = [];
   let release = () => {};
   channel.send = (message: any) => (sent.push(message.embeds.map((e: any) => e.data.title)), new Promise<void>((done) => (release = done)));
-  for (let i = 0; i < 25; i++) log(store, guild, 'automod', { title: `${i}`, text: i > 20 ? 'x'.repeat(2000) : '' }, '22');
+  for (let i = 0; i < 25; i++) log(store, guild, 'automod', { title: `${i}`, text: i > 20 ? 'x'.repeat(2000) : '' });
   assert.deepEqual(sent, [['0']], 'the first one at once');
   for (let i = 0; i < 6; i++) {
     release();

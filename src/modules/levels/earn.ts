@@ -48,10 +48,10 @@ export async function earn(desk: Desk, member: GuildMember, channelId: string, a
   const level = levelAt(settings, xp);
   if (level <= levelAt(settings, xp - amount)) return;
   const rewards = await giveRewards(settings, member, level).catch((error) => {
-    logFailure(store, member.guild, 'levels', error, { who: member }, settings.log);
+    logFailure(store, member.guild, 'levels', error, { who: member });
     return [];
   });
-  log(store, member.guild, 'levels', { title: 'Level Up', action: [`Level ${level}`, ...rewards].join('. '), who: member }, settings.log);
+  log(store, member.guild, 'levels', { title: 'Level Up', quiet: true, action: [`Level ${level}`, ...rewards].join('. '), who: member });
   if (settings.destination === 'off') return;
   const to = { here: channelId, channel: settings.channel ?? '', dm: null }[settings.destination] as string | null;
   await deliver(member.guild, member.user, to, levelUpMessage(settings, member, factsOf(desk, member))).catch((error) => {

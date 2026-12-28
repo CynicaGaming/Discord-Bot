@@ -1,4 +1,3 @@
-import { logField } from '../../core/log.ts';
 import type { Fields, Values } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
 
@@ -12,7 +11,6 @@ export const settings = {
     section: 'Permissions',
   },
   protectedRoles: { type: 'roles', half: true, label: 'Protected Roles', help: "Members with any of these roles can't be punished with these commands." },
-  log: logField,
 
   requireReason: { type: 'toggle', label: 'Require A Reason', tab: 'Commands', section: 'Commands', default: false },
   hidden: { type: 'toggle', label: 'Ephemeral Replies', help: 'Only the moderator sees the reply. Turn this off to let the channel see who was punished and why.', default: true },

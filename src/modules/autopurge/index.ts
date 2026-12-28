@@ -1,18 +1,16 @@
 import { GatewayIntentBits, type Guild, type Message } from 'discord.js';
-import { log, logFailure, logField } from '../../core/log.ts';
+import { log, logFailure } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
 import { erase, filters, lacking, lengthOf, LENGTHS, picks, ruleSwitch, units } from '../../core/messages.ts';
 import { defineModule, type Context, type Fields } from '../../core/module.ts';
 import { states, tables, type State } from './data.ts';
 
 const settings = {
-  log: { ...logField, tab: 'General' },
   rules: {
     type: 'list',
     item: 'Rule',
     titleKey: 'name',
     label: 'Rules',
-    tab: 'Rules',
     section: 'Rules',
     max: 50,
     fields: {
@@ -97,9 +95,9 @@ export function look(guild: Guild, { settings, store }: Desk, now = Date.now()) 
         purge(guild, channelId, rule)
           .then((count) => {
             const action = `${count} ${count === 1 ? 'message' : 'messages'}${rule.name && `, by ${rule.name}`}`;
-            if (count) log(store, guild, 'autopurge', { title: 'Channel Purged', action, channelId }, settings.log);
+            if (count) log(store, guild, 'autopurge', { title: 'Channel Purged', action, channelId });
           })
-          .catch((error) => logFailure(store, guild, 'autopurge', error, { channelId }, settings.log))
+          .catch((error) => logFailure(store, guild, 'autopurge', error, { channelId }))
           .finally(() => busy.delete(channelId)),
       );
     }

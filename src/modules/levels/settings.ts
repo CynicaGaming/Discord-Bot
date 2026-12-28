@@ -1,4 +1,3 @@
-import { logField } from '../../core/log.ts';
 import type { Fields, Values } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
 import { CARD } from './card.ts';
@@ -87,7 +86,6 @@ export const settings = {
 
   ignoredChannels: { type: 'channels', voice: true, half: true, label: 'Ignored Channels', help: 'Nobody earns XP in these channels, or in their threads.', section: 'Ignored' },
   ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: 'Members with any of these roles earn no XP.' },
-  log: logField,
 
   rewards: { type: 'list', item: 'Reward', titleKey: 'level', prefix: 'Level ', label: 'Role Rewards', tab: 'Rewards', section: 'Role Rewards', max: 50, fields: reward },
   replace: { type: 'toggle', label: 'Only Keep The Highest Reward', help: 'Takes away the roles of earlier rewards when a member reaches a later one.', default: false },

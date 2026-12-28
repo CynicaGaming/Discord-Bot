@@ -114,6 +114,8 @@ export function openStore(path: string, modules: AnyModule[], secret = '') {
   const known = new Map<string, Map<AnyModule, ModuleState>>();
 
   const store = {
+    /** What the modules are called, by their id. */
+    names: Object.fromEntries(modules.map((m) => [m.id, m.name])) as Record<string, string>,
     get(guildId: string, module: AnyModule): ModuleState {
       const found = known.get(guildId)?.get(module);
       if (found) return found;

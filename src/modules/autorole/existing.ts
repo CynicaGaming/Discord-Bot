@@ -1,6 +1,7 @@
 import { DiscordAPIError, GatewayIntentBits, type Guild, type GuildMember } from 'discord.js';
 import { log, logFailure } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
+import type { Store } from '../../core/store.ts';
 
 type Job = { done: number; all: number };
 // shortcut: a restart ends it. Pressing the button again goes on where it stopped, since those who have the roles are skipped.
@@ -10,7 +11,7 @@ const people = (n: number, what: string) => `${n.toLocaleString('en-US')} ${n ==
 
 /** Gives everyone who is here already what newcomers get. Goes on in the background, at the pace Discord allows. */
 export async function giveToExisting(
-  { guild, by, bots, lacks, give, goesOn, wait, note }: {
+  { guild, by, bots, lacks, give, goesOn, wait, store }: {
     guild: Guild;
     by: GuildMember;
     bots: boolean;
@@ -21,7 +22,7 @@ export async function giveToExisting(
     goesOn: () => boolean;
     /** For those who haven't accepted the server's rules yet. */
     wait: (member: GuildMember) => void;
-    note: { store: Parameters<typeof log>[0]; channel: string | null };
+    store: Store;
   },
 ) {
   const what = bots ? 'bot' : 'member';
@@ -48,12 +49,12 @@ export async function giveToExisting(
             // Left in the meantime.
             if (error instanceof DiscordAPIError && error.code === 10007) return;
             failed++;
-            logFailure(note.store, guild, 'autorole', error, { who: member }, note.channel);
+            logFailure(store, guild, 'autorole', error, { who: member });
           });
           job.done++;
         }
         const action = [`${people(job.done - failed, what)} got their roles`, failed && `${people(failed, what)} didn't`, job.done < job.all && 'Stopped before the end'].filter(Boolean).join('. ');
-        log(note.store, guild, 'autorole', { title: 'Roles Given To Existing Members', level: failed ? 'warning' : 'info', action, who: by }, note.channel);
+        log(store, guild, 'autorole', { title: 'Roles Given To Existing Members', level: failed ? 'warning' : 'info', action, who: by });
       } finally {
         jobs.delete(guild.id);
       }

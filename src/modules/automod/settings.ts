@@ -1,4 +1,3 @@
-import { logField } from '../../core/log.ts';
 import type { Fields, Item, Values } from '../../core/module.ts';
 import { byBot, kindFields, kinds, ruleSwitch } from '../../core/messages.ts';
 import { common } from '../../core/placeholders.ts';
@@ -124,7 +123,6 @@ const joinRule = {
 export const settings = {
   ignoredChannels: { type: 'channels', half: true, label: 'Ignored Channels', help: 'Message rules are off in these channels and their threads.', tab: 'General', section: 'Ignored' },
   ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: 'Members with any of these roles are left alone. Add your moderator roles here if the rules should not apply to them.' },
-  log: logField,
   rules: { type: 'list', item: 'Rule', titleKey: 'name', label: 'Message Rules', tab: 'Message Rules', section: 'Message Rules', max: 50, fields: rule },
   joinRules: { type: 'list', item: 'Rule', titleKey: 'name', label: 'New Member Rules', tab: 'New Member Rules', section: 'New Member Rules', max: 20, fields: joinRule },
 } as const satisfies Fields;

@@ -1,6 +1,5 @@
 import type { Guild } from 'discord.js';
 import { emojiOf } from '../../core/emoji.ts';
-import { logField } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
 import { ruleSwitch } from '../../core/messages.ts';
 import type { Fields, Item, Values } from '../../core/module.ts';
@@ -92,7 +91,6 @@ const post = {
 export const settings = {
   allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Only members with one of these can pick roles. Leave empty for everyone.', tab: 'General', section: 'Permissions' },
   ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: "Members with any of these can't pick roles, even if they also have an allowed role." },
-  log: logField,
   posts: { type: 'list', item: 'Message', titleKey: 'name', label: 'Messages', tab: 'Messages', section: 'Messages', max: 50, fields: post },
 } as const satisfies Fields;
 

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { cases } from '../../core/cases.ts';
 import { modules } from '../../core/modules.ts';
 import { openStore as open, withDefaults } from '../../core/store.ts';
-import { fakeServer, feature, openStore, run, website } from '../../../test/fake.ts';
+import { fakeServer, feature, logTo, openStore, run, website } from '../../../test/fake.ts';
 import { judge } from './index.ts';
 
 const client = { user: { id: '999' } };
@@ -19,7 +19,8 @@ function setup(rules: any[], more: any = {}) {
   // Its own id, because what members said last is remembered per server.
   guild.id = `80${++servers}`;
   const store = openStore();
-  const settings: any = withDefaults(fields, { log: '22', rules: rules.map((r, i) => ({ id: `r${i}`, name: `Rule ${i + 1}`, words: 'bad', ...r })), ...more } as any);
+  logTo(store, '22', guild.id);
+  const settings: any = withDefaults(fields, { rules: rules.map((r, i) => ({ id: `r${i}`, name: `Rule ${i + 1}`, words: 'bad', ...r })), ...more } as any);
   const channel = guild.channels.cache.get('21');
   const deleted: string[] = [];
   channel.bulkDelete = async (ids: string[]) => void deleted.push(...ids);
@@ -228,11 +229,11 @@ test("Auto Delete's rules move in once, and none deletes more than before", () =
   start({ autodelete: { enabled: true, settings: old } }).close();
   start().close();
   const alone = start();
-  assert.deepEqual([read(alone).enabled, read(alone).settings.log, read(alone).rules], [true, '30', moved]);
+  assert.deepEqual([read(alone).enabled, read(alone).rules], [true, moved]);
   assert.equal(alone.db.prepare("SELECT COUNT(*) AS n FROM module_state WHERE module_id = 'autodelete'").get()!.n, 0);
 
   // Auto Mod was off, so its own rules stay out of use, and the roles Auto Delete spared are spared.
-  const mine = { rules: [{ id: 'm', name: 'Mine', kind: 'caps' }], ignoredRoles: ['11'], log: null };
+  const mine = { rules: [{ id: 'm', name: 'Mine', kind: 'caps' }], ignoredRoles: ['11'] };
   const again = (enabled: boolean, on: boolean) => {
     start({ automod: { enabled, settings: mine }, autodelete: { enabled: on, settings: { ...old, ignoredRoles: ['12'] } } }).close();
     const { enabled: isOn, settings, rules } = read(start());

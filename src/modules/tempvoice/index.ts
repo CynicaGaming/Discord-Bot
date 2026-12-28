@@ -38,7 +38,7 @@ async function arrived(desk: Desk, creatorId: string, { id, channelId, member: k
     // They left voice in the meantime.
     if (error?.code === 40032) return;
     notBefore.set(key, Date.now() + AFTER_FAILURE);
-    logFailure(desk.store, guild, 'tempvoice', error, { who: id, channelId: home.id }, settings.log);
+    logFailure(desk.store, guild, 'tempvoice', error, { who: id, channelId: home.id });
   } finally {
     busy.delete(key);
   }
@@ -139,7 +139,7 @@ const module = defineModule({
       // Also while the module is off, or its last channels would stay forever.
       else await close(desk, channel_id).catch((error) => {
         notBefore.set(channel_id, now + AFTER_FAILURE);
-        logFailure(store, desk.guild, 'tempvoice', error, { channelId: channel_id }, desk.settings.log);
+        logFailure(store, desk.guild, 'tempvoice', error, { channelId: channel_id });
       });
     }
     for (const guild of client.guilds.cache.values()) {
@@ -153,7 +153,7 @@ const module = defineModule({
       else if (desk.settings.creators.some(({ id }) => !known.some((c) => c.creator_id === id)) && !notBefore.has(guild.id) && !lacking(guild, [...NEEDED])) {
         await publishInTurn(desk, true).catch((error) => {
           notBefore.set(guild.id, now + AFTER_FAILURE);
-          logFailure(store, guild, 'tempvoice', error, {}, desk.settings.log);
+          logFailure(store, guild, 'tempvoice', error, {});
         });
       }
       if (!guild.voiceStates.cache.size) continue;

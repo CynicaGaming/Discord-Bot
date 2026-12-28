@@ -46,5 +46,5 @@ export function upgrade({ autoDelete, ...saved }: Settings): Settings {
       enabled: !!on && rule.enabled !== false && !!isSame && !(kind.kind === 'bots' && kind.not),
     }));
   });
-  return { ...mine, ignoredRoles, log: mine.log ?? old.log ?? null, rules: [...(mine.rules ?? []), ...moved] };
+  return { ...mine, ignoredRoles, rules: [...(mine.rules ?? []), ...moved] };
 }

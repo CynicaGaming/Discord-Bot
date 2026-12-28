@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { AuditLogEvent as A, Collection, PermissionFlagsBits as P } from 'discord.js';
 import { readLog } from '../../core/log.ts';
 import { ours } from '../../core/messages.ts';
-import { fakeServer, feature, openStore, run, website, defaults } from '../../../test/fake.ts';
+import { fakeServer, feature, openStore, logTo, run, website, defaults } from '../../../test/fake.ts';
 import { patience } from './index.ts';
 
 patience.ms = 0;
@@ -14,8 +14,8 @@ function setup(more: any = {}) {
   guild.client = client;
   guild.members.cache = new Map(Object.entries(members));
   const store = openStore();
-  const settings = { log: '22', ...more };
-  const fire = (event: string, ...args: any[]) => run('activity', event, settings, store, ...args);
+  logTo(store, '22');
+  const fire = (event: string, ...args: any[]) => run('activity', event, more, store, ...args);
   let count = 0;
   const message = (content: string, extra: any = {}): any => ({
     id: `m${++count}`, guild, client, channelId: '21', channel: guild.channels.cache.get('21'), content, partial: false, author: { id: '102', bot: false, displayName: 'user102' }, member: members[102], createdTimestamp: Date.now() - 65_000,
@@ -23,7 +23,7 @@ function setup(more: any = {}) {
   });
   const audit = (action: A, more: any) => fire('guildAuditLogEntryCreate', { action, executorId: '101', targetId: '102', changes: [], reason: null, extra: null, target: null, ...more }, guild);
   const all = () => readLog(store, '1', { moduleId: 'activity' }).entries as any[];
-  return { guild, members, store, fire, message, audit, all, last: () => all()[0], posted: (id = '22') => guild.channels.cache.get(id).sent };
+  return { guild, members, store, fire, message, audit, all, last: () => all()[0], posted: guild.channels.cache.get('22').sent };
 }
 
 test('deleted and edited messages are logged with their text, and say who if Discord does', async () => {
@@ -45,7 +45,7 @@ test('deleted and edited messages are logged with their text, and say who if Dis
   await t.fire('messageUpdate', t.message('same'), t.message('same'));
   await t.fire('messageUpdate', { partial: true }, t.message('old', { editedTimestamp: null }));
   assert.equal(t.all().length, before, 'a link preview is not an edit');
-  assert.equal(t.posted().length > 0, true);
+  assert.equal(t.posted.length > 0, true);
 });
 
 test('what is ignored, turned off or in another entry is left out', async () => {
@@ -137,15 +137,15 @@ test("Discord's audit log is told in words", async () => {
   assert.equal(await say(A.HomeSettingsUpdate, {}), null);
 });
 
-test('voice and each page can have a channel of their own', async () => {
-  const t = setup({ voice: true, voiceLog: '21' });
+test('joining and switching voice channels is logged, but not muting', async () => {
+  const t = setup({ voice: true });
   const state = (channelId: string | null) => ({ guild: t.guild, member: t.members[102], channelId });
   await t.fire('voiceStateUpdate', state(null), state('21'));
   await t.fire('voiceStateUpdate', state('21'), state('22'));
   assert.partialDeepStrictEqual(t.last(), { title: 'Switched Voice Channels', action: 'From #channel21', channel: 'channel22' });
   await t.fire('voiceStateUpdate', state('22'), state('22'));
   assert.equal(t.all().length, 2);
-  assert.deepEqual([t.posted('21').length, t.posted('22').length], [2, 0]);
+  assert.equal(t.posted.length, 2);
 });
 
 test('the website says which permission is missing', async () => {

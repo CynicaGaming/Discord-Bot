@@ -1,10 +1,7 @@
-// What the bot did: kept for the Logs page, and posted in a feature's log channel if it has one.
+// What the bot did: kept for the Logs page, and posted in the server's log channel if it has one.
 import { embedLength, EmbedBuilder, escapeMarkdown, type Guild, type SendableChannels } from 'discord.js';
 import type { AnyModule, Fields, Values } from './module.ts';
 import type { Store } from './store.ts';
-
-/** The setting for a feature's own log channel. Goes in its General tab. */
-export const logField = { type: 'channel', optional: true, label: 'Log Channel', help: 'What this module does is posted here. The Logs page has it either way.', section: 'Log' } as const;
 
 /** How a server's logs are kept. Part of the dashboard's settings. */
 export const logSettings = {
@@ -17,6 +14,12 @@ export const logSettings = {
     default: 30,
     min: 1,
     max: 365,
+  },
+  log: {
+    type: 'channel',
+    optional: true,
+    label: 'Log Channel',
+    help: 'What every module does is posted here, and every change on this website. That includes deleted messages, so pick a channel that only staff can see. Level-ups and used custom commands are left out, because there are so many. The Logs page has everything.',
   },
 } as const satisfies Fields;
 
@@ -35,8 +38,8 @@ export type Entry = {
   title: string;
   /** info, unless something else is said. */
   level?: keyof typeof LEVELS;
-  /** A title for Discord, where the feature isn't shown next to it. */
-  postedTitle?: string;
+  /** Happens too often to post. It is only on the Logs page. */
+  quiet?: true;
   /** What was done about it. May mention roles, channels and people by their codes. */
   action?: string;
   /** Whom it is about, or who did it. An id is enough. */
@@ -86,15 +89,15 @@ async function post(channel: SendableChannels, embed: EmbedBuilder) {
   waiting.delete(channel.id);
 }
 
-export function log(store: Store, guild: Guild, moduleId: string, { title, level = 'info', postedTitle = title, action = '', who, channelId, url, text }: Entry, logChannel?: string | null) {
+export function log(store: Store, guild: Guild, moduleId: string, { title, level = 'info', quiet, action = '', who, channelId, url, text }: Entry) {
   const person = typeof who === 'string' ? { id: who, displayName: guild.members.cache?.get(who)?.displayName ?? who } : who;
   store.db
     .prepare('INSERT INTO log_entry (guild_id, at, module_id, title, action, user_id, user_name, channel_name, level, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(guild.id, Date.now(), moduleId, title, named(guild, action), person?.id ?? null, person?.displayName ?? null, channelId ? (guild.channels.cache.get(channelId)?.name ?? 'deleted-channel') : null, LEVELS[level], text ? store.seal(text.slice(0, 4000)) : null);
 
-  const channel = guild.channels.cache.get(logChannel ?? '');
+  const channel = guild.channels.cache.get((!quiet && settingsOf(store, guild.id).log) || '');
   if (!channel?.isSendable()) return;
-  const embed = new EmbedBuilder().setTitle(postedTitle.slice(0, 256)).setColor(COLORS[level]).setTimestamp();
+  const embed = new EmbedBuilder().setAuthor({ name: moduleId === keeper.id ? 'Dashboard' : (store.names[moduleId] ?? moduleId) }).setTitle(title.slice(0, 256)).setColor(COLORS[level]).setTimestamp();
   if (url) embed.setURL(url);
   if (text) embed.setDescription(text.slice(0, 4000));
   if (person) embed.addFields({ name: 'Member', value: `<@${person.id}> (${escapeMarkdown(person.displayName)}, ${person.id})` });
@@ -107,7 +110,7 @@ export function log(store: Store, guild: Guild, moduleId: string, { title, level
 const told = new Map<string, number>();
 
 /** Something that didn't work. The details stay in the bot's own log. */
-export function logFailure(store: Store, guild: Guild, moduleId: string, error: unknown, more: Partial<Entry> = {}, logChannel?: string | null) {
+export function logFailure(store: Store, guild: Guild, moduleId: string, error: unknown, more: Partial<Entry> = {}) {
   console.error(`${moduleId} failed in ${guild.id}:`, error);
   const action = error instanceof Error ? error.message : String(error);
   const key = `${guild.id} ${moduleId} ${action}`;
@@ -115,7 +118,7 @@ export function logFailure(store: Store, guild: Guild, moduleId: string, error: 
   for (const [old, at] of told) if (now - at > 600_000) told.delete(old);
   if (told.has(key)) return;
   told.set(key, now);
-  log(store, guild, moduleId, { title: 'Something Went Wrong', level: 'error', action, ...more }, logChannel);
+  log(store, guild, moduleId, { title: 'Something Went Wrong', level: 'error', action, ...more });
 }
 
 const PAGE = 50;

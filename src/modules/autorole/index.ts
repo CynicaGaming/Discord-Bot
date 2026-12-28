@@ -1,13 +1,12 @@
 import { GatewayIntentBits, type GuildMember } from 'discord.js';
 import { FormError } from '../../core/form.ts';
-import { log, logField } from '../../core/log.ts';
+import { log } from '../../core/log.ts';
 import { defineModule, type Context, type Fields } from '../../core/module.ts';
 import { roleProblem } from '../../core/roles.ts';
 import { giveToExisting } from './existing.ts';
 import { pending, tables } from './pending.ts';
 
 const settings = {
-  log: { ...logField, tab: 'General' },
   roles: { type: 'roles', give: true, label: 'Roles', tab: 'Members', section: 'Members' },
   giveMembers: {
     type: 'button',
@@ -42,7 +41,7 @@ async function giveRoles(desk: Desk, member: GuildMember) {
   const roles = missing(desk, member);
   if (!roles.length) return;
   await member.roles.add(roles, 'Auto Roles');
-  log(store, member.guild, 'autorole', { title: 'Roles Given', action: roles.map((id) => `<@&${id}>`).join(' '), who: member }, settings.log);
+  log(store, member.guild, 'autorole', { title: 'Roles Given', action: roles.map((id) => `<@&${id}>`).join(' '), who: member });
 }
 
 async function giveAll(desk: Desk, by: GuildMember, bots: boolean): Promise<string> {
@@ -57,7 +56,7 @@ async function giveAll(desk: Desk, by: GuildMember, bots: boolean): Promise<stri
     give: (member) => member.roles.add(missing(desk, member), 'Auto Roles, for existing members'),
     goesOn: (): boolean => store.get(guild.id, module).enabled,
     wait: (member) => pending(store).add(guild.id, member.id),
-    note: { store, channel: settings.log },
+    store,
   });
 }
 

@@ -16,6 +16,9 @@ export const feature = (id: string) => modules.find((m) => m.id === id)!;
 /** Settings before anyone changes them, of a feature or another page. */
 export const defaults = (page: string | AnyModule) => openStore().get('1', typeof page === 'string' ? feature(page) : page).settings;
 
+/** Picks the server's log channel. */
+export const logTo = (store: ReturnType<typeof openStore>, channel: string, guildId = '1') => store.save(guildId, { id: 'dashboard' }, { enabled: true, settings: { log: channel } });
+
 /** Triggers one of a feature's events. */
 export const run = (id: string, event: string, settings: any, store: any, ...args: any[]) =>
   (feature(id).events as any)[event]({ settings: { ...defaults(id), ...settings }, store }, ...args);

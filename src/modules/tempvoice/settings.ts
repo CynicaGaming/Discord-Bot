@@ -1,4 +1,3 @@
-import { logField } from '../../core/log.ts';
 import type { Fields, Item, Values } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
 
@@ -48,7 +47,6 @@ export const settings = {
     multiline: true,
     optional: true,
   },
-  log: logField,
   creators: { type: 'list', item: 'Creator Channel', titleKey: 'name', label: 'Creator Channels', tab: 'Creator Channels', section: 'Creator Channels', max: 20, fields: creator },
 } as const satisfies Fields;
 

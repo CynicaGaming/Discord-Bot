@@ -25,7 +25,7 @@ type Desk = Context<typeof settings>;
 /** Writes down what a member picked, if anything changed, and passes it on. */
 async function noted({ settings, store }: Desk, member: GuildMember, channelId: string, change: Promise<string> | string) {
   const said = await change;
-  if (said !== NOTHING && said !== STAYS) log(store, member.guild, 'reactionroles', { title: 'Roles Picked', level: said.includes("couldn't") ? 'warning' : 'info', action: said, who: member, channelId }, settings.log);
+  if (said !== NOTHING && said !== STAYS) log(store, member.guild, 'reactionroles', { title: 'Roles Picked', level: said.includes("couldn't") ? 'warning' : 'info', action: said, who: member, channelId });
   return said;
 }
 

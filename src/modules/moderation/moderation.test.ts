@@ -31,7 +31,7 @@ function setup(more: any = {}) {
   guild.client = { user: { id: '999' }, users: { cache: new Map(), fetch: async (id: string) => members[id]?.user ?? { id, displayName: `user${id}` } } };
   guild.bans = { create: async (id: string, options: any) => void did.push(['ban', id, options.deleteMessageSeconds]), remove: async (id: string) => void did.push(['unban', id]) };
   const store = openStore();
-  const settings = { ...defaults('moderation'), log: '22', ...more };
+  const settings = { ...defaults('moderation'), ...more };
   store.save('1', feature('moderation'), { enabled: true, settings });
   async function use(who: string, commandName: string, inputs: Record<string, any> = {}) {
     const said: any[] = [];

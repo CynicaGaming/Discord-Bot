@@ -18,7 +18,7 @@ import {
 } from 'discord.js';
 import { brand } from '../brand.ts';
 import { isTaken, syncCommands } from './commands.ts';
-import { dashboard, hasAccess, isAdmin, isShared, logChannel, theme } from './dashboard.ts';
+import { dashboard, hasAccess, isAdmin, isShared, theme } from './dashboard.ts';
 import { deliver } from './deliver.ts';
 import { FormError, readSettings, spaced } from './form.ts';
 import { log, readLog } from './log.ts';
@@ -403,7 +403,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const isSwitched = module !== dashboard && enabled !== before.enabled;
       if (isSwitched || changes.length) {
         const title = !isSwitched ? 'Settings Changed' : enabled ? 'Turned On' : 'Turned Off';
-        log(store, member.guild, module.id, { title, postedTitle: `${module.name}: ${title}`, action: [...new Set(changes)].join(', '), who: member }, logChannel(store, guildId));
+        log(store, member.guild, module.id, { title, action: [...new Set(changes)].join(', '), who: member });
       }
       let warning = await module.saved?.({ settings, store, enabled }, member.guild).catch((error) => {
         console.error(`${module.id} failed after saving:`, error);

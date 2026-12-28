@@ -4,10 +4,11 @@ import { spaced } from '../../core/form.ts';
 import type { Entry } from '../../core/log.ts';
 import { hasPowers } from '../../core/roles.ts';
 import { inWords } from '../../core/time.ts';
-import type { EventKey, Tab } from './settings.ts';
+import type { EventKey } from './settings.ts';
 
 type Change = { key: string; old?: unknown; new?: unknown };
 /** about: 'member' when it happened to someone, 'server' when only who did it matters. */
+type Tab = 'messages' | 'members' | 'moderation' | 'server';
 type Kind = { tab: Tab; key: EventKey; title: string; about?: 'member'; level?: Entry['level']; icon?: string };
 
 const server = (key: EventKey, title: string, icon = '', level?: Entry['level']): Kind => ({ tab: 'server', key, title, icon, level });

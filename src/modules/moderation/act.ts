@@ -51,7 +51,7 @@ export function note({ settings, store }: Desk, guild: Guild, kind: CaseKind, wh
   const number = cases(store).add(guild.id, kind, who, by, reason, length);
   const isHarmless = kind === 'unban' || kind === 'untimeout';
   const action = [`Case ${number}`, length && `For ${inWords(length)}`, typeof by !== 'string' && `By <@${by.id}>`, `Reason: ${reason || NO_REASON}`].filter(Boolean).join('\n');
-  log(store, guild, 'moderation', { title: KINDS[kind].title, level: isHarmless ? 'info' : 'warning', action, who }, settings.log);
+  log(store, guild, 'moderation', { title: KINDS[kind].title, level: isHarmless ? 'info' : 'warning', action, who });
   return number;
 }
 
@@ -163,7 +163,6 @@ export async function correct(interaction: Command, desk: Desk) {
     guild,
     'moderation',
     { title: isRemoval ? 'Case Removed' : 'Reason Changed', action: [what, `Reason: ${found.reason || NO_REASON}${isRemoval ? '' : ` → ${reason}`}`, `By <@${by.id}>`].join('\n'), who: { id: found.user_id, displayName: found.user_name } },
-    desk.settings.log,
   );
   return interaction.reply({ content: isRemoval ? `Removed case ${number}. That doesn't undo what was done.` : `Changed the reason of case ${number}.`, flags: MessageFlags.Ephemeral });
 }
