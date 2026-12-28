@@ -1,5 +1,6 @@
 // The controls for each type of setting.
 
+import { colorField } from './color.js';
 import { api, h, say } from './lib.js';
 import { picker } from './picker.js';
 
@@ -93,7 +94,19 @@ function drawField(key, field, value, set, context, values) {
         ),
       );
     case 'color':
-      return row(h('input', { id, type: 'color', value, oninput: (e) => set(e.target.value) }));
+      return row(
+        colorField({
+          id,
+          label: field.label,
+          value,
+          groups: [
+            ['Default', [field.default]],
+            // Discord's black means that a role has no color.
+            ['Your Roles', [...new Set(server.roles.map((r) => r.color))].filter((color) => color !== '#000000').slice(0, 24)],
+          ],
+          onchange: set,
+        }),
+      );
     case 'text': {
       const input = h(field.multiline ? 'textarea' : 'input', { id, value, maxLength: field.maxLength, oninput: (e) => set(e.target.value) });
       const insert = (text) => {
