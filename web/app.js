@@ -1,423 +1,412 @@
-import { drawForm } from './fields.js';
-import { icon } from './icons.js';
-import { colorOf, key, named } from './key.js';
-import { drawLanding } from './landing.js';
-import { api, ask, h, picture, say } from './lib.js';
-import { drawLogs } from './logs.js';
-import { drawMessage } from './message.js';
-import { drawOverview } from './overview.js';
-import { openPalette, reveal } from './palette.js';
-import { applyTheme, switchLook } from './theme.js';
+// The frame around every page, and the way from one to the next.
+import { drive } from './backdrop.js';
+import { api, brand, byId, features, forgetMe, iconOf, isAdmin, link, loadBrand, loadMe, me, nameOf, openServer, server } from './data.js';
+import { h, isPhone, mine, onDevice } from './dom.js';
+import { entryTitle } from './form.js';
+import { face, icon } from './icons.js';
+import { logsPage } from './logs.js';
+import { enter, exit, glide, isQuiet, springs, stagger } from './motion.js';
+import { flick, libraryPage, modulePage, modulesPage, overviewPage } from './pages.js';
+import { round, skin } from './shape.js';
+import { landingPage, loginPage, problemPage, serversPage } from './start.js';
+import { draftOf, forget, forgetAll, isDirty, refreshDrafts, unsaved } from './state.js';
+import { applyTheme, isLightNow, isOwn, switchLook } from './theme.js';
+import './eyes.js';
+import { ask, avatar, chip, closeAll, colorOf, contextMenu, openMenu, say } from './ui.js';
 
 const app = document.getElementById('app');
+/** [part of the address, name, icon]. The last two are for administrators only. */
+const SECTIONS = [['', 'Overview', 'overview'], ['modules', 'Modules', 'modules'], ['logs', 'Logs', 'logs'], ['dashboard', 'Settings', 'settings']];
+const sections = () => SECTIONS.slice(0, isAdmin() ? 4 : 2);
+let lastModule = null;
+const copyLink = (hash) => navigator.clipboard.writeText(`${location.href.split('#')[0]}${hash}`).then(() => say('Link Copied'));
 
-let brand;
-let me;
-let server;
-/** What is on screen for the open module: { enabled, settings }. */
-let draft;
-let saved = '';
-const isDirty = () => draft && JSON.stringify(draft) !== saved;
+// ---------- The bar at the side ----------
 
-// ---------- Frame ----------
+const main = h('main', { id: 'main' });
+const item = (path, sign, name, more = {}) => h('a', { href: link(path), className: 'nav-item', 'data-path': path, 'data-tip': name, ...more }, sign, h('span', { className: 'nav-name' }, name));
+const scroller = h('div', { className: 'nav-scroll' });
+const fold = h('button', { type: 'button', className: 'icon-button', onclick: () => setFold(!shell.classList.contains('folded')) }, icon('panel'));
+const home = h('a', { className: 'logo' }, face());
+const bot = h('span', { className: 'nav-name brand' });
+const self = h('button', { type: 'button', className: 'me', 'data-tip': 'Server And Account', 'aria-label': 'Server And Account', 'aria-haspopup': 'listbox', onclick: (e) => account(e.currentTarget) });
+const nav = h('nav', { className: 'nav', 'aria-label': 'Main' }, h('div', { className: 'nav-top' }, home, bot, fold), scroller, self);
+const hover = glide(scroller, 'thumb hover');
+scroller.addEventListener('pointerover', (e) => {
+  const over = e.target.closest('.nav-item');
+  if (over && e.pointerType !== 'touch') hover(over.hasAttribute('aria-current') ? null : over);
+});
+scroller.addEventListener('pointerleave', () => hover(null));
 
-/** Names the browser tab. What sets it apart comes first, because a narrow tab cuts off the end. */
-const nameTab = (...parts) => {
-  document.title = [...parts, brand.name].join(' | ');
+/** Everything there is to do with a module, for right clicks. */
+export const moduleActions = (m, after) => [
+  { label: `Open ${m.name}`, icon: 'next', run: () => (location.hash = link(m.id)) },
+  { label: m.enabled ? 'Turn Off' : 'Add And Turn On', icon: m.enabled ? 'power' : 'plus', run: () => flick(m, !m.enabled, after) },
+  isAdmin() && { label: 'Show In Logs', icon: 'logs', run: () => (mine.set('logs-once', { modules: [m.id] }), (location.hash = link('logs'))) },
+  { label: 'Copy Link', icon: 'link', run: () => copyLink(link(m.id)) },
+  isDirty(m) && { label: 'Drop Unsaved Changes', icon: 'refresh', bad: true, run: () => (forget(m), drawNav(), refresh(), say('Changes Reset')) },
+];
+
+/**
+ * The open page takes a bite out of the right side of the bar. A solid pill follows underneath, so that its name is easy to read.
+ * Both slide on one spring, and stretch a little while they are fast. at: [middle, how deep from 0 to 1].
+ */
+let bite = [80, 0];
+let rush = 0;
+const paintNav = skin(nav, (w, tall) => {
+  const [y, deep] = bite;
+  const half = 24 + Math.min(8, Math.abs(rush) / 170);
+  if (deep < 0.02) return round([[0, 0, 26], [w, 0, 26], [w, tall, 26], [0, tall, 26]]);
+  const x = w - (w - 9) * Math.min(1.02, deep);
+  return round([[0, 0, 26], [w, 0, 26], [w, y - half, 18], [x, y - half, 24], [x, y + half, 24], [w, y + half, 18], [w, tall, 26], [0, tall, 26]]);
+});
+const pill = h('i', { className: 'nav-pill' });
+nav.querySelector('.skin-edge').after(pill);
+const biteSpring = springs(bite, (at, speed) => {
+  bite = at;
+  rush = speed[0];
+  pill.style.transform = `translateY(${at[0] - 19}px) scaleY(${1 + Math.min(0.3, Math.abs(rush) / 4000)})`;
+  pill.style.opacity = Math.max(0, Math.min(1, at[1]));
+  paintNav();
+}, { stiffness: 230, damping: 22 });
+let current = null;
+function aim(isInstant) {
+  if (!current?.offsetHeight) return biteSpring.to([bite[0], 0], isInstant);
+  const y = current.offsetTop - scroller.scrollTop + scroller.offsetTop + current.offsetHeight / 2;
+  const [top, end] = [scroller.offsetTop + 2, scroller.offsetTop + scroller.clientHeight - 6];
+  const isIn = y > top && y < end;
+  biteSpring.to([Math.max(top + 24, Math.min(end - 24, y)), isIn ? 1 : 0], isInstant);
+}
+scroller.addEventListener('scroll', () => aim(true), { passive: true });
+new ResizeObserver(() => aim(true)).observe(scroller);
+
+
+// ---------- The bar at the bottom, on phones ----------
+
+const ball = h('i', { className: 'bar-ball' });
+let spots = [];
+const bar = h('nav', { className: 'bar', 'aria-label': 'Main' }, ball);
+let dip = [40];
+const paintBar = skin(bar, (w, tall) => {
+  const [x] = dip;
+  const c = 45;
+  return round([[0, 0, 26], [Math.max(8, x - c), 0, 17], [x, c, 30], [Math.min(w - 8, x + c), 0, 17], [w, 0, 26], [w, tall, 0], [0, tall, 0]]);
+});
+const dipSpring = springs(dip, (at) => ((dip = at), (ball.style.translate = `${at[0] - 24}px 0`), paintBar()), { stiffness: 240, damping: 21 });
+const aimBar = (isInstant) => {
+  const spot = bar.querySelector('[aria-current]');
+  if (spot?.offsetWidth) dipSpring.to([spot.offsetLeft + spot.offsetWidth / 2], isInstant);
 };
+new ResizeObserver(() => aimBar(true)).observe(bar);
 
-function frame(...content) {
-  if (!draft) applyTheme(null);
-  // Each server has logs of its own, for administrators only.
-  const hasLogs = server?.modules.some((m) => m.alwaysOn);
-  app.replaceChildren(
-    h(
-      'header',
-      { className: 'top' },
-      h('a', { href: '#', className: 'brand' }, key({ name: brand.name }, { className: 'mini' }), h('span', {}, brand.name)),
-      // Looks like the search box it opens, which needs more room than the bar has.
-      me && h('button', { type: 'button', className: 'find', 'aria-haspopup': 'dialog', onclick: search }, icon('search'), 'Search or jump to…'),
-      h(
-        'div',
-        { className: 'account' },
-        me && picture('avatars', me.user),
-        me && h('span', {}, me.user.name),
-        hasLogs && h('a', { href: `#${server.id}/logs`, className: 'quiet', 'aria-current': location.hash === `#${server.id}/logs` && 'page' }, icon('logs'), 'Logs'),
-        h('button', { type: 'button', className: 'quiet only-icon look', title: 'Light Or Dark', 'aria-label': 'Light Or Dark', onclick: switchLook }, icon('light'), icon('dark')),
-        me && h('button', { type: 'button', className: 'quiet only-icon', title: 'Log Out', 'aria-label': 'Log Out', onclick: logOut }, icon('leave')),
-      ),
-    ),
-    ...content,
-  );
+/** Where the bar with Save sits: outside of the page, which fades out above the bar at the bottom. */
+export const dock = h('div', { className: 'dock' });
+const shell = h('div', { className: 'shell' }, nav, main, bar, dock);
+function setFold(isFolded, isFirst) {
+  shell.classList.toggle('folded', isFolded);
+  const name = isFolded ? 'Open The Menu' : 'Fold The Menu';
+  fold.setAttribute('aria-label', name);
+  fold.dataset.tip = name;
+  fold.setAttribute('aria-expanded', !isFolded);
+  if (!isFirst) mine.set('folded', isFolded);
+}
+setFold(mine.get('folded', innerWidth < 1100), true);
+
+/** Fills both bars for the server that was just opened. */
+function dressFrame() {
+  const role = me.guilds.find((g) => g.id === server.id)?.role;
+  home.href = link();
+  home.setAttribute('aria-label', `${brand.name}, Overview`);
+  bot.textContent = brand.name;
+  self.replaceChildren(avatar(server.name, 'square', iconOf(server)), h('span', { className: 'nav-name' }, h('strong', {}, server.name), h('small', {}, [me.user.name, role].filter(Boolean).join(', '))), icon('swap'));
+  for (const old of scroller.querySelectorAll(':scope > :not(.thumb)')) old.remove();
+  scroller.append(
+    ...sections().filter(([path]) => path !== 'modules').map(([path, name, sign]) => item(path, icon(sign), name)),
+    h('button', { type: 'button', className: 'nav-item find', 'aria-haspopup': 'dialog', 'data-tip': 'Search', 'data-key': 'Ctrl K', onclick: search }, icon('search'), h('span', { className: 'nav-name' }, 'Search'), h('kbd', {}, 'Ctrl K')),
+    h('div', { className: 'nav-heading' }, h('h2', {}, 'Modules'), h('a', { href: link('library'), className: 'icon-button plus', 'data-path': 'library', 'aria-label': 'Add Modules', 'data-tip': 'Add Modules' }, icon('plus'))),
+    h('p', { className: 'nav-none nav-name', hidden: true }, 'None yet. Press + to add one.'));
+  spots = sections().map(([path, name, sign]) => h('a', { href: link(path), 'data-section': path }, icon(sign), h('span', {}, name)));
+  const find = h('button', { type: 'button', 'aria-haspopup': 'dialog', onclick: search }, icon('search'), h('span', {}, 'Search'));
+  bar.replaceChildren(...[...bar.children].filter((e) => e === ball || e.matches('.skin, .skin-edge') || e.namespaceURI !== ball.namespaceURI), ...spots.toSpliced(2, 0, find));
+  bar.style.gridTemplateColumns = `repeat(${spots.length + 1}, 1fr)`;
 }
 
-/** Draws the next page. Where the browser can, what both pages have flies from one place to the other. */
-function turnTo(draw) {
-  if (!app.firstChild || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return draw();
-  return document.startViewTransition(draw).updateCallbackDone;
+/** The modules that are on, the open one, and those with changes that aren't saved. The rest is in the library. */
+export function drawNav() {
+  if (!server) return;
+  const rows = new Map([...scroller.querySelectorAll('[data-module]:not([inert])')].map((row) => [row.dataset.module, row]));
+  const isFirst = !rows.size;
+  const wanted = features.filter((m) => m.enabled || isDirty(m) || m.id === here?.page);
+  scroller.querySelector('.nav-none').hidden = wanted.length > 0;
+  for (const [id, row] of rows) if (!wanted.some((m) => m.id === id)) exit(row, { x: -30 }).then(() => (row.remove(), aim(true)));
+  let before = scroller.querySelector('.nav-none');
+  for (const m of wanted) {
+    let row = rows.get(m.id);
+    const isNew = !row;
+    if (isNew) row = item(m.id, chip(m, 'mini'), m.name, { 'data-module': m.id, oncontextmenu: (e) => contextMenu(e, m.name, moduleActions(m, () => (drawNav(), here?.page === m.id && refresh()))) });
+    if (before.nextElementSibling !== row) before.after(row);
+    before = row;
+    if (isNew && !isFirst) enter(row, { x: -30, kind: 'slide' });
+    row.classList.toggle('is-off', !m.enabled);
+    const old = row.querySelector('.unsaved');
+    if (isDirty(m) && !old) (row.append(h('i', { className: 'unsaved', 'data-tip': 'Unsaved Changes' })), enter(row.lastChild, { scale: 0, kind: 'pop' }));
+    if (!isDirty(m)) old?.remove();
+    const sign = row.querySelector('.chip');
+    if (sign.classList.contains('off') === m.enabled) sign.replaceWith(chip(m, 'mini'));
+  }
+  aim();
 }
 
-async function logOut() {
-  await api('logout', 'POST').catch(() => {});
-  me = server = draft = null;
-  location.hash = '';
-  route();
+// ---------- Menus of the frame ----------
+
+const lookOption = () => !isOwn() && { label: isLightNow() ? 'Dark Look' : 'Light Look', icon: isLightNow() ? 'moon' : 'sun', run: switchLook };
+export function account(anchor) {
+  openMenu({ anchor, title: server.name, search: false, options: [{ run: () => (location.hash = 'servers'), label: 'All Servers', icon: 'swap' }, lookOption(), { run: leave, label: 'Log Out', icon: 'leave' }].filter(Boolean).map(({ run, ...o }) => ({ ...o, value: run })), onpick: (run) => run() });
+}
+export function leave() {
+  const open = unsaved();
+  const go = async () => {
+    try {
+      await api('logout', 'POST');
+    } catch (error) {
+      if (error.status !== 401) return say("That Didn't Work", { detail: error.message, bad: true });
+    }
+    forgetAll();
+    forgetMe();
+    location.hash === '' ? route() : (location.hash = '');
+  };
+  if (!open.length) return go();
+  ask({ title: 'Log Out?', text: `Changes to ${[...new Set(open.map(nameOf))].join(', ')} aren't saved. They are lost when you log out.`, yes: 'Log Out', sign: 'leave', onyes: go });
 }
 
-// ---------- Command palette ----------
-
-/** What to show once the next page is there, from the palette. */
-let target = null;
-
+let find = null;
+/** One search for pages, modules, settings, entries, servers and actions. */
 function search() {
-  openPalette({
-    guilds: me.guilds,
-    server,
-    // The open page may have changes that aren't saved yet.
-    settingsOf: (module) => (draft && location.hash.slice(1).split('/')[1] === module.id ? draft.settings : module.settings),
-    go(page, setting = null, serverId = server?.id) {
-      const hash = `#${[serverId, page].filter(Boolean).join('/')}`;
-      if (hash === location.hash) return setting && reveal(setting);
-      target = setting;
-      location.hash = hash;
-    },
-    toggle,
-    logOut,
-  });
-}
-
-async function toggle(module) {
-  if (isDirty()) return say('Save or reset your changes first.', true);
-  try {
-    const { warning, ...updated } = await api(`servers/${server.id}/modules/${module.id}`, 'PUT', { enabled: !module.enabled, settings: module.settings });
-    Object.assign(module, updated);
-    say(warning ?? `${module.name} Is ${module.enabled ? 'On' : 'Off'}`, !!warning);
-    route();
-  } catch (error) {
-    say(`${module.name}: ${error.message}`, true);
-  }
-}
-
-// ---------- Log in ----------
-
-function loginPage() {
-  nameTab('Log In');
-  const to = location.hash.slice(1).split('/')[0];
-  frame(drawLanding(brand, to ? `/login?to=${encodeURIComponent(to)}` : '/login'));
-}
-
-// ---------- Servers ----------
-
-function serversPage() {
-  nameTab('Your Servers');
-  const byName = (a, b) => b.hasBot - a.hasBot || a.name.localeCompare(b.name);
-  frame(
-    h(
-      'main',
-      { className: 'servers' },
-      h('h1', {}, 'Your Servers'),
-      me.guilds.length
-        ? h(
-            'ul',
-            {},
-            [...me.guilds].sort(byName).map((guild) =>
-              h(
-                'li',
-                {},
-                h(
-                  'a',
-                  guild.hasBot ? { href: `#${guild.id}` } : { href: guild.invite, className: 'absent' },
-                  picture('icons', guild),
-                  h('span', { className: 'name' }, guild.name),
-                  h('span', { className: guild.hasBot ? 'button' : 'button plain' }, guild.hasBot ? 'Open' : 'Add Bot'),
-                ),
-              ),
-            ),
-          )
-        : h('p', {}, "You don't have access to any server's dashboard. Ask an administrator of your server to add you, or to add the bot."),
-    ),
-  );
-}
-
-// ---------- One server ----------
-
-/** The server and its modules. `current` is the open one, or the name of a page that isn't a module's. */
-function sidebar(current) {
-  // Only administrators get the dashboard's own settings.
-  const settingsPage = server.modules.find((m) => m.alwaysOn);
-  return h(
-    'nav',
-    { 'aria-label': 'Modules' },
-    h(
-      settingsPage ? 'a' : 'div',
-      settingsPage
-        ? { href: `#${server.id}/${settingsPage.id}`, className: 'server', title: 'Dashboard Settings', 'aria-current': settingsPage === current && 'page' }
-        : { className: 'server' },
-      picture('icons', server),
-      h('span', { className: 'name', title: server.name }, server.name),
-      settingsPage && h('span', { className: 'gear', role: 'img', 'aria-label': 'Dashboard Settings' }, icon('gear')),
-    ),
-    h(
-      'div',
-      { className: 'modules' },
-      h('a', { href: `#${server.id}`, className: 'module', title: 'Overview', 'aria-current': current === 'overview' && 'page' }, h('span', { className: 'key mini off' }, icon('board')), h('span', { className: 'name' }, 'Overview')),
-      server.modules.filter((m) => m !== settingsPage).map((m) =>
-        h(
-          'a',
-          { href: `#${server.id}/${m.id}`, className: 'module', title: m.name, 'aria-current': m === current && 'page' },
-          key(m, { className: 'mini', isOn: m.enabled }),
-          h('span', { className: 'name' }, m.name),
-          h('span', { className: 'hidden' }, m.enabled ? ', On' : ', Off'),
-        ),
-      ),
-    ),
-  );
-}
-
-/** On phones the modules are a row to swipe through. */
-const showCurrent = () => document.querySelector('.module[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-
-function overviewPage() {
-  frame(h('div', { className: 'editor' }, sidebar('overview'), drawOverview(server)));
-  applyTheme(server.theme);
-  nameTab(server.name);
-}
-
-function logsPage() {
-  frame(h('div', { className: 'editor' }, sidebar('logs'), drawLogs(server)));
-  // frame() goes back to the bot's own colors when no settings are open.
-  applyTheme(server.theme);
-  nameTab('Logs', server.name);
-}
-
-function serverPage(moduleId) {
-  const module = server.modules.find((m) => m.id === moduleId);
-  if (!module) return overviewPage();
-  draft = structuredClone({ enabled: module.enabled, settings: module.settings });
-  saved = JSON.stringify(draft);
-
-  const preview = h('div', { className: 'stage', 'aria-live': 'off' });
-  const bar = h(
-    'div',
-    { className: 'savebar', hidden: true },
-    h('span', {}, 'Unsaved Changes'),
-    h('button', { className: 'quiet', onclick: () => serverPage(module.id) }, 'Reset'),
-    h('button', { className: 'button', onclick: save }, 'Save Changes'),
-  );
-  const testButton = h('button', { className: 'button plain', onclick: sendTest }, 'Send Test');
-
-  let previewTimer;
-  let previewRun = 0;
-  function changed() {
-    // Colors show while they are being picked. Leaving without saving brings the old ones back.
-    applyTheme(module.id === 'dashboard' ? themeOf(draft.settings) : server.theme, module.look?.hue !== undefined && colorOf(module.look));
-    bar.hidden = !isDirty();
-    testButton.disabled = isDirty();
-    if (!module.canPreview) return;
-    clearTimeout(previewTimer);
-    previewTimer = setTimeout(drawPreview, 350);
-  }
-
-  async function drawPreview() {
-    const run = ++previewRun;
-    try {
-      const messages = await api(`servers/${server.id}/modules/${module.id}/preview`, 'POST', { settings: draft.settings, focus: context.focus, tab: context.tab });
-      if (run !== previewRun) return;
-      const names = Object.fromEntries([
-        [me.user.id, me.user.name],
-        ...server.roles.map((r) => [r.id, r.name]),
-        ...server.channels.map((c) => [c.id, c.name]),
-      ]);
-      preview.replaceChildren(
-        ...messages.map((message) => h('section', {}, h('h3', {}, message.label), drawMessage(message, names, brand.name))),
-      );
-    } catch (error) {
-      if (run === previewRun) preview.replaceChildren(h('p', { className: 'problem' }, error.message));
-    }
-  }
-
-  async function save(event) {
-    const button = event.currentTarget;
-    button.disabled = true;
-    try {
-      const { warning, ...updated } = await api(`servers/${server.id}/modules/${module.id}`, 'PUT', draft);
-      Object.assign(module, updated);
-      // The page stays as it is, with the same entries open. New ones only need the ids they were given.
-      adoptIds(draft.settings, updated.settings);
-      saved = JSON.stringify(draft);
-      side.replaceWith((side = sidebar(module)));
-      showCurrent();
-      if (module.id === 'dashboard') server.theme = themeOf(draft.settings);
-      changed();
-      say(warning ?? 'Changes Saved', !!warning);
-    } catch (error) {
-      say(error.message, true);
-    } finally {
-      button.disabled = false;
-    }
-  }
-
-  async function sendTest() {
-    testButton.disabled = true;
-    try {
-      await api(`servers/${server.id}/modules/${module.id}/test`, 'POST', { focus: context.focus, tab: context.tab });
-      say('Test Sent');
-    } catch (error) {
-      say(error.message, true);
-    } finally {
-      testButton.disabled = isDirty();
-    }
-  }
-
-  let side = sidebar(module);
-  const context = { isDirty, server, module, updates: new Set(), root: draft.settings, changed };
-  const form = drawForm(module.fields, draft.settings, changed, context);
-  const sections = form.filter((section) => section.dataset.tab);
-  const tabs = [...new Set(sections.map((section) => section.dataset.tab))];
-  for (const tab of tabs) sections.find((section) => section.dataset.tab === tab).classList.add('first');
-  const tabBar = tabs.length > 0 && drawTabs(tabs, sections, (name) => {
-    context.tab = name;
-    changed();
-  });
-
-  frame(
-    h(
-      'div',
-      { className: `editor${module.canPreview ? ' with-preview' : ''}` },
-      side,
-      h(
-        'main',
-        {},
-        h(
-          'header',
-          { className: 'title' },
-          module.alwaysOn ? named(key(module, { className: 'big' }), module) : power(module, changed),
-          h('div', {}, h('h1', {}, module.alwaysOn ? 'Dashboard Settings' : module.name), h('p', {}, module.description)),
-        ),
-        module.missing &&
-          h(
-            'p',
-            { className: 'problem' },
-            `The bot is missing permissions: ${module.missing}. `,
-            h('a', { href: server.invite, target: '_blank', rel: 'noopener' }, 'Grant Them'),
-          ),
-        tabBar,
-        form,
-      ),
-      module.canPreview &&
-        h('aside', { 'aria-label': 'Preview' }, h('div', { className: 'aside-top' }, h('h2', {}, 'Preview'), module.canTest && testButton), preview),
-    ),
-    bar,
-  );
-  nameTab(module.alwaysOn ? 'Dashboard Settings' : module.name, server.name);
-  changed();
-  showCurrent();
-}
-
-/** The module's key. Pressing it turns the module on or off, once that is saved. */
-function power(module, changed) {
-  const word = h('span', { className: 'word' });
-  const button = key(module, { tag: 'button', type: 'button', className: 'big', role: 'switch', 'aria-label': `Turn On ${module.name}`, onclick: () => {
-    draft.enabled = !draft.enabled;
-    show();
-    changed();
+  const inside = (m) => {
+    const { settings } = draftOf(m);
+    const mark = () => chip(m, 'mini');
+    let tab;
+    return Object.entries(m.fields).flatMap(([key, f]) => {
+      tab = f.tab ?? tab;
+      const more = { detail: [nameOf(m), tab].filter(Boolean).join(', '), quiet: true, mark };
+      // A part of another setting is found where that one is.
+      const option = { value: `${m.id}?${f.partOf ?? key}`, label: f.label, group: 'Settings', ...more };
+      if (f.type !== 'list') return [option];
+      return [option, { value: `+${m.id}/${key}`, label: `Add ${f.item}`, group: 'Actions', ...more },
+        ...settings[key].map((entry, i) => ({ value: `${m.id}/${key}/${i}`, label: entryTitle(f, entry, i), group: 'Entries', ...more })),
+        ...Object.values(f.fields).filter((inner) => !inner.entry).map((inner) => ({ value: `${m.id}?${key}&${inner.label}`, label: inner.label, group: 'Settings', ...more, detail: `${nameOf(m)}, in each ${f.item}` }))];
+    });
+  };
+  const run = {
+    '!look': () => (isOwn() ? say('This Server Has Its Own Colors', { detail: 'Change them in Settings.' }) : switchLook()),
+    '!out': leave, '!servers': () => (location.hash = 'servers'),
+  };
+  const all = [
+    ...sections().map(([value, label, sign]) => ({ value, label, icon: sign, group: 'Go To' })), { value: 'library', label: 'Module Library', detail: 'Add modules', icon: 'plus', group: 'Go To' },
+    ...[...features].sort((a, b) => b.enabled - a.enabled).map((m) => ({ value: m.id, label: m.name, detail: m.enabled ? m.description : 'Not added', group: 'Modules', mark: () => chip(m, 'mini') })),
+    ...features.map((m) => ({ value: `!${m.id}`, label: m.enabled ? `Turn Off ${m.name}` : `Add ${m.name}`, detail: 'Action', group: 'Actions', quiet: true, icon: m.enabled ? 'power' : 'plus' })),
+    { value: '!look', label: 'Switch Between Light And Dark', detail: 'Action', group: 'Actions', icon: 'moon' },
+    { value: '!servers', label: 'All Servers', group: 'Servers', icon: 'swap' },
+    ...me.guilds.filter((g) => g.hasBot && g.id !== server.id).map((g) => ({ value: `@${g.id}`, label: g.name, detail: 'Server', group: 'Servers', quiet: true, mark: () => avatar(g.name, 'square tiny', iconOf(g)) })),
+    { value: '!out', label: 'Log Out', detail: 'Action', group: 'Actions', quiet: true, icon: 'leave' },
+    ...server.modules.flatMap(inside),
+  ];
+  const lately = mine.get('searched', []).map((v) => all.find((o) => o.value === v)).filter(Boolean).map((o) => ({ ...o, group: 'Lately', quiet: false }));
+  openMenu({ title: 'Search Everything', placeholder: 'Search pages, settings and actions', wide: true, search: true, options: [...lately, ...all.filter((o) => !lately.some((l) => l.value === o.value))], onpick: (v) => {
+    mine.set('searched', [v, ...mine.get('searched', []).filter((o) => o !== v)].slice(0, 4));
+    if (run[v]) return run[v]();
+    if (v[0] === '@') return void (location.hash = v.slice(1));
+    if (v[0] === '!') return void flick(byId(v.slice(1)), !byId(v.slice(1)).enabled, () => (drawNav(), here.page === '' && refresh()));
+    const isAdding = v[0] === '+';
+    const [path, key] = isAdding ? v.slice(1).split('/') : v.split('?');
+    find = key && { key: key.split('&')[0], isAdding };
+    if (location.hash === link(path)) reveal();
+    else location.hash = link(path);
   } });
-  const show = () => {
-    button.classList.toggle('off', !draft.enabled);
-    button.setAttribute('aria-checked', draft.enabled);
-    word.textContent = draft.enabled ? 'On' : 'Off';
-  };
-  show();
-  return h('div', { className: 'power' }, named(button, module), word);
 }
-
-/** Copies the ids of saved list entries into the same entries on screen, at every depth. */
-function adoptIds(shown, stored) {
-  for (const [key, value] of Object.entries(stored)) {
-    if (!Array.isArray(value) || typeof value[0] !== 'object') continue;
-    value.forEach((entry, i) => {
-      shown[key][i].id = entry.id;
-      adoptIds(shown[key][i], entry);
-    });
+/** Shows the setting that was searched for, or adds the entry that was asked for. */
+function reveal() {
+  const wanted = find;
+  find = null;
+  if (!wanted) return;
+  const page = main.querySelector('.page:not([inert])');
+  page?.reveal?.(wanted.key);
+  if (wanted.isAdding) page?.querySelector(`[data-setting="${wanted.key}"] .entries > .button`)?.click();
+}
+addEventListener('keydown', (e) => {
+  const typing = e.target.closest?.('input, textarea, dialog');
+  if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing)) {
+    if (!shell.isConnected) return;
+    e.preventDefault();
+    if (!document.querySelector('dialog')) search();
   }
+});
+// Right clicks where nothing has a menu of its own. Links and text keep what the browser offers.
+app.addEventListener('contextmenu', (e) => {
+  if (e.target.closest('input, textarea, a, .editor') || String(getSelection())) return;
+  contextMenu(e, 'Page', [
+    here?.rest?.length > 0 && { label: 'Back', icon: 'back', run: () => history.back() },
+    shell.isConnected && { label: 'Search', icon: 'search', keys: 'Ctrl K', run: search },
+    { label: 'Copy Link To This Page', icon: 'link', run: () => copyLink(location.hash) },
+    lookOption()]);
+});
+
+// ---------- Ways ----------
+
+/** #<server>/<page>/<list>/<position>…, or a page that has no server: nothing, login or servers. */
+function parse(hash = location.hash) {
+  const [first = '', page = '', ...rest] = hash.slice(1).split('/').filter(Boolean).map((part) => { try { return decodeURIComponent(part); } catch { return part; } });
+  if (!/^\d{5,}$/.test(first)) return { hash, outside: first, depth: { '': 0, login: 0.5 }[first] ?? 1 };
+  return { hash, serverId: first, page, rest, section: ['', 'logs', 'dashboard'].includes(page) ? page : 'modules', depth: 2 + (page ? 1 : 0) + rest.length + (page === 'modules' || page === 'library' ? -0.5 : 0) };
 }
+const scrolls = new Map();
+let here = null;
 
-const themeOf = ({ colors, accent, background }) => (colors ? { accent, background } : null);
-
-function drawTabs(names, sections, opened) {
-  const open = (name, focus) => {
-    for (const section of sections) section.classList.toggle('other-tab', section.dataset.tab !== name);
-    for (const tab of bar.children) {
-      const isOpen = tab.textContent === name;
-      tab.setAttribute('aria-selected', isOpen);
-      tab.tabIndex = isOpen ? 0 : -1;
-      if (isOpen && focus) tab.focus();
-    }
-  };
-  const onkeydown = (event) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    const next = step && names[names.indexOf(event.target.textContent) + step];
-    if (next) show(next, true);
-  };
-  const show = (name, focus) => {
-    open(name, focus);
-    opened(name);
-  };
-  const bar = h('div', { role: 'tablist', className: 'tabs', onkeydown }, names.map((name) => h('button', { type: 'button', role: 'tab', onclick: () => show(name) }, name)));
-  open(names[0]);
-  return bar;
-}
-
-// ---------- Routing ----------
-
-let shownHash = location.hash;
-
-async function route() {
-  if (location.hash !== shownHash && isDirty()) {
-    const wanted = location.hash;
-    history.replaceState(null, '', shownHash || '#');
-    if (!(await ask('Leave without saving your changes?', 'Leave'))) {
-      target = null;
-      return;
-    }
-    history.replaceState(null, '', wanted || '#');
+/** Which way the next page comes from: deeper from the right, back from the left, and what is beside it from its side. */
+function way(from, to) {
+  if (!from) return { x: 0, y: 24 };
+  if (!from.serverId || !to.serverId || (to.depth !== from.depth && to.section === from.section && (to.rest.length || from.rest.length || isPhone()))) return { x: to.depth > from.depth ? 56 : -56, y: 0 };
+  if (isPhone() && to.section !== from.section) {
+    const at = (r) => SECTIONS.findIndex(([path]) => path === r.section);
+    return { x: 40 * Math.sign(at(to) - at(from)), y: 0 };
   }
-  const isNew = location.hash !== shownHash;
-  shownHash = location.hash;
-  draft = null;
-  const [serverId, moduleId] = location.hash.slice(1).split('/');
-  const show = (draw) =>
-    turnTo(() => {
-      if (isNew) scrollTo(0, 0);
-      draw();
-      if (target) reveal(target);
-      target = null;
-    });
+  const order = ['', 'logs', 'dashboard', 'library', ...features.map((m) => m.id)];
+  return { x: 0, y: 44 * Math.sign(order.indexOf(to.page) - order.indexOf(from.page)) };
+}
+
+/** A line at the top while the next page takes longer than a moment. */
+const waiting = h('i', { className: 'waiting-line', role: 'progressbar', 'aria-label': 'Loading', hidden: true });
+document.body.append(waiting);
+
+let run = 0;
+/** Gets what the page needs, then shows it. Only the newest way counts. */
+async function route({ isStill = false, isFresh = false } = {}) {
+  const id = ++run;
+  const to = parse();
+  const slow = setTimeout(() => id === run && (waiting.hidden = false), 160);
+  let make;
   try {
-    me ??= await api('me');
-    if (!serverId) {
-      server = null;
-      return await show(serversPage);
+    const isKnown = !!me;
+    if (to.outside !== 'login' && (!me || (to.serverId && !me.guilds.some((g) => g.id === to.serverId)))) await loadMe();
+    if (id !== run) return;
+    if (to.serverId) {
+      if (server?.id !== to.serverId || isFresh) {
+        await openServer(to.serverId);
+        if (id !== run) return;
+        refreshDrafts();
+        mine.set('last-server', server.id);
+        dressFrame();
+      }
+      make = () => insidePage(to);
+    } else {
+      make = () => (to.outside === 'login' ? loginPage() : ['', 'servers'].includes(to.outside) ? serversPage(isKnown) : problemPage('missing'));
     }
-    if (server?.id !== serverId) server = await api(`servers/${serverId}`);
-    if (moduleId === 'logs' && server.modules.some((m) => m.alwaysOn)) return await show(logsPage);
-    await show(() => serverPage(moduleId));
   } catch (error) {
-    if (error.status === 401) {
-      me = server = null;
-      return loginPage();
+    if (id !== run) return;
+    if (!('status' in error)) console.error(error);
+    if (error.status === 401) make = () => (to.serverId || to.outside === 'servers' ? loginPage(to.serverId) : to.outside ? problemPage('missing') : landingPage());
+    else make = () => problemPage([403, 404].includes(error.status) ? 'denied' : 'error', { error });
+    // Next time everything is asked again.
+    if (to.serverId) await openServer(null);
+  } finally {
+    clearTimeout(slow);
+    if (id === run) waiting.hidden = true;
+  }
+  // A page of a module that is gone, or phones only.
+  if (server && to.page === 'modules' && !isPhone()) return history.replaceState(null, '', link(byId(lastModule)?.enabled ? lastModule : 'library')), route();
+  show(to, make, isStill);
+}
+export const retry = () => route({ isFresh: true });
+/** Draws the open page again. isFresh: with what the bot says now. */
+export const refresh = (isFresh = false) => route({ isStill: true, isFresh });
+
+function insidePage({ page, rest }) {
+  if (!page) return overviewPage();
+  if (page === 'modules') return modulesPage();
+  if (page === 'library') return libraryPage(rest[0]);
+  if (page === 'logs') return isAdmin() ? logsPage() : problemPage('missing', { home: link() });
+  const module = byId(page);
+  return module ? modulePage(module, rest, link(page)) : problemPage('missing', { home: link() });
+}
+
+function show(to, make, isStill) {
+  // Nothing that was opened on the last page stays behind.
+  closeAll();
+  for (const stale of dock.children) exit(stale, { y: 60 }).then(() => stale.remove());
+  const old = main.querySelector('.page:not([inert])') ?? app.querySelector(':scope > .page');
+  // What runs by itself on a page ends with it.
+  old?.leave?.();
+  if (here && old) scrolls.set(here.hash, old.scrollTop);
+  const wasWide = old?.querySelector('.column')?.offsetWidth;
+  const { x, y } = isStill ? { x: 0, y: 0 } : way(here, to);
+  const from = here;
+  here = to;
+  const module = to.serverId && server ? byId(to.page) : null;
+  if (module && !module.alwaysOn) lastModule = module.id;
+  applyTheme(server?.theme ?? null, module && colorOf(module.look));
+
+  const page = make();
+  page.classList.add('page');
+  const isFull = !server || !to.serverId;
+  if (isFull) (page.id = 'main'), app.replaceChildren(page);
+  else {
+    const isNew = !shell.isConnected;
+    if (isNew) (main.replaceChildren(), app.replaceChildren(shell));
+    for (const stale of main.querySelectorAll('.page[inert]')) stale.remove();
+    if (old?.isConnected && old.parentElement === main) isStill ? old.remove() : exit(old, { x: -x / 2, y: -y / 2 }).then(() => old.remove());
+    main.append(page);
+    for (const e of [...scroller.querySelectorAll('[aria-current]'), ...spots]) e.removeAttribute('aria-current');
+    drawNav();
+    const open = scroller.querySelector(`[data-path="${CSS.escape(to.page)}"]:not([inert])`);
+    open?.setAttribute('aria-current', 'page');
+    current = open?.matches('.nav-item') ? open : null;
+    spots.find((a) => a.dataset.section === to.section)?.setAttribute('aria-current', 'page');
+    hover(null);
+    if (current?.offsetHeight) {
+      const at = current.offsetTop;
+      if (at < scroller.scrollTop + 30 || at + 76 > scroller.scrollTop + scroller.clientHeight) scroller.scrollTop = at - scroller.clientHeight / 2;
     }
-    nameTab("Can't Open That Server");
-    frame(h('main', { className: 'servers' }, h('h1', {}, "Can't Open That Server"), h('p', {}, error.message), h('a', { className: 'button', href: '#' }, 'Your Servers')));
+    aim(isNew);
+    aimBar(isNew);
+    if (isNew && from) (enter(nav, { x: -60 }), enter(bar, { y: 60 }));
+  }
+  const isBack = from && to.depth < from.depth;
+  page.scrollTop = isBack || isStill ? scrolls.get(to.hash) ?? 0 : 0;
+  // Whole blocks come in one after another. What is inside them stays still.
+  const blocks = page.querySelectorAll('[data-in]');
+  if (isStill) enter(page);
+  else if (blocks.length) stagger(blocks, { x, y: y || (x ? 0 : 24) });
+  else enter(page, { x, y });
+  // With a preview there is less room. The settings grow or shrink to it instead of jumping.
+  const column = page.querySelector('.column');
+  const isWide = column?.offsetWidth;
+  if (wasWide && isWide && Math.abs(wasWide - isWide) > 20 && !isQuiet()) column.animate([{ width: `${wasWide}px` }, { width: `${isWide}px` }], { duration: 460, easing: 'cubic-bezier(0.3, 1.15, 0.4, 1)' });
+  drive(x * 5, y * 5);
+  document.title = [page.dataset.title, !isFull && server.name, brand.name].filter(Boolean).join(' | ');
+  if (from && !isStill) page.querySelector('h1')?.focus({ preventScroll: true });
+  if (find) reveal();
+}
+
+addEventListener('hashchange', () => route());
+// The login ran out, or ended in another tab. What was typed stays, and is there again after logging in.
+addEventListener('loggedout', () => shell.isConnected && (say('Please Log In Again', { detail: unsaved().length ? 'To keep your unsaved changes, log in in another tab, then come back here.' : 'Your login ran out.', bad: true }), route()));
+addEventListener('focus', () => !me && unsaved().length > 0 && route());
+addEventListener('beforeunload', (e) => unsaved().length > 0 && e.preventDefault());
+onDevice(() => route());
+
+/** The bot may still be starting. */
+async function start() {
+  try {
+    await loadBrand();
+  } catch {
+    app.replaceChildren(h('div', { className: 'page login' }, h('div', { className: 'login-box plain-box' }, h('span', { className: 'bite-face' }, face('asleep')), h('h1', {}, 'The bot is starting'), h('p', { className: 'soft' }, 'This page opens by itself as soon as it answers.'))));
+    applyTheme(null);
+    return setTimeout(start, 3000);
+  }
+  await route();
+  if (new URLSearchParams(location.search).get('login') === 'failed') {
+    history.replaceState(null, '', `/${location.hash}`);
+    say("That Login Didn't Work", { detail: 'Try again in a moment.', bad: true });
   }
 }
-
-window.addEventListener('hashchange', route);
-window.addEventListener('beforeunload', (event) => isDirty() && event.preventDefault());
-
-brand = await api('brand');
-if (new URLSearchParams(location.search).get('login') === 'failed') {
-  history.replaceState(null, '', '/');
-  say("Discord didn't complete the login. Try again.", true);
-}
-await route();
+start();

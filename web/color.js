@@ -1,135 +1,87 @@
-// A button that opens a color picker: an area for shade, a slider for hue, a code to type, and swatches.
+// The color picker: a field for shade, a bar for hue, the exact number, and colors that are ready to use.
+import { clamp, h, mine } from './dom.js';
+import { icon } from './icons.js';
+import { enter } from './motion.js';
+import { brand, server } from './data.js';
+import { readHex, toHex, toHsv } from './hsv.js';
+import { toRgb } from './backdrop.js';
+import { colorOf, openPop } from './ui.js';
 
-import { toHex, toHsv, readHex } from './hsv.js';
-import { h } from './lib.js';
+const hex = (rgb) => `#${rgb.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`;
+/** From a color as #rrggbb to [hue, saturation, value], and back. */
+const split = (color) => { const { hue, saturation, value } = toHsv(color); return [hue, saturation, value]; };
+const join = ([hue, saturation, value]) => toHex(hue, saturation, value);
+const rgbOf = (color) => [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16));
+const DISCORD = ['#5865f2', '#57f287', '#fee75c', '#eb459e', '#ed4245', '#ffffff', '#2b2d31', '#111214'];
 
-const PRESETS = ['#ed4245', '#e67e22', '#f2b84b', '#57f287', '#1abc9c', '#3498db', '#5865f2', '#9b59b6', '#eb459e', '#ffffff', '#99aab5', '#23272a'];
-const clamp = (n) => Math.min(1, Math.max(0, n));
-
-/** groups: [[title, colors]] to offer besides the usual ones. */
-export function colorField({ id, label, value, groups, onchange }) {
-  // Kept apart from the color itself: gray and black have no hue, and would lose it.
-  let hsv = toHsv(value);
-  let panel;
-
-  const chip = h('span', { className: 'chip' });
-  const code = h('span', {});
-  const button = h('button', { type: 'button', id, className: 'color', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onclick: () => (panel ? close() : open()) }, chip, code);
-  const box = h('div', { className: 'color-field' }, button);
-  const show = () => {
-    chip.style.background = value;
-    code.textContent = value;
+/** A slider or a field that is moved by pointer and arrow keys. at(x, y) gets both from 0 to 1. */
+function surface(className, label, at, keys) {
+  const knob = h('i', { className: 'knob' });
+  const box = h('div', { className, tabIndex: 0, role: 'slider', 'aria-label': label, onkeydown: (e) => {
+    const step = e.shiftKey ? 0.1 : 0.01;
+    const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (by) (e.preventDefault(), keys(...by));
+  }, onpointerdown: (e) => {
+    box.setPointerCapture(e.pointerId);
+    move(e);
+    box.classList.add('held');
+  }, onpointermove: (e) => box.hasPointerCapture(e.pointerId) && move(e), onlostpointercapture: () => box.classList.remove('held') }, knob);
+  const move = (e) => {
+    const r = box.getBoundingClientRect();
+    at(clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1));
   };
-
-  function open() {
-    const thumb = h('div', { className: 'thumb', tabIndex: 0, role: 'slider', 'aria-label': 'Shade', 'aria-valuemin': 0, 'aria-valuemax': 100, onkeydown: onArrow });
-    const area = h('div', { className: 'area', onpointerdown: onDrag, onpointermove: (event) => area.hasPointerCapture(event.pointerId) && onDrag(event) }, thumb);
-    const hue = h('input', { type: 'range', className: 'hue', min: 0, max: 359, 'aria-label': 'Hue', oninput: () => change({ ...hsv, hue: hue.valueAsNumber }) });
-    const typed = h('input', {
-      maxLength: 7,
-      spellcheck: false,
-      autocomplete: 'off',
-      'aria-label': 'Color Code',
-      oninput: () => readHex(typed.value) && pick(readHex(typed.value), typed),
-      onblur: () => (typed.value = value),
-    });
-
-    const draw = (source) => {
-      show();
-      area.style.setProperty('--hue', hsv.hue);
-      thumb.style.left = `${hsv.saturation * 100}%`;
-      thumb.style.top = `${(1 - hsv.value) * 100}%`;
-      thumb.style.background = value;
-      thumb.setAttribute('aria-valuenow', Math.round(hsv.value * 100));
-      thumb.setAttribute('aria-valuetext', `Saturation ${Math.round(hsv.saturation * 100)}%, brightness ${Math.round(hsv.value * 100)}%`);
-      hue.value = Math.round(hsv.hue);
-      if (source !== typed) typed.value = value;
-      for (const swatch of panel?.querySelectorAll('.swatches button') ?? []) swatch.setAttribute('aria-pressed', swatch.title === value);
-    };
-    const set = (next, source) => {
-      value = next;
-      draw(source);
-      onchange(value);
-    };
-    function change(next) {
-      hsv = next;
-      set(toHex(hsv.hue, hsv.saturation, hsv.value));
-    }
-    function pick(hex, source) {
-      const next = toHsv(hex);
-      hsv = next.saturation ? next : { ...next, hue: hsv.hue };
-      set(hex, source);
-    }
-    function onDrag(event) {
-      if (event.button > 0) return;
-      event.preventDefault();
-      if (event.type === 'pointerdown') area.setPointerCapture(event.pointerId);
-      thumb.focus();
-      const { left, top, width, height } = area.getBoundingClientRect();
-      change({ ...hsv, saturation: clamp((event.clientX - left) / width), value: clamp(1 - (event.clientY - top) / height) });
-    }
-    function onArrow(event) {
-      const [x, y] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key] ?? [];
-      if (x === undefined) return;
-      event.preventDefault();
-      const step = event.shiftKey ? 0.1 : 0.01;
-      change({ ...hsv, saturation: clamp(hsv.saturation + x * step), value: clamp(hsv.value + y * step) });
-    }
-
-    const swatches = ([title, colors]) =>
-      colors.length > 0 &&
-      h(
-        'div',
-        { role: 'group', 'aria-label': title },
-        h('p', {}, title),
-        h('div', { className: 'swatches' }, colors.map((color) => {
-          const swatch = h('button', { type: 'button', title: color, 'aria-label': color, onclick: () => pick(color) });
-          swatch.style.background = color;
-          return swatch;
-        })),
-      );
-    panel = h(
-      'div',
-      { className: 'color-panel', role: 'dialog', 'aria-label': `${label} Color` },
-      area,
-      hue,
-      h(
-        'div',
-        { className: 'code' },
-        typed,
-        // Not in every browser, and only on a secure address.
-        window.EyeDropper && h('button', { type: 'button', className: 'button plain', onclick: () => new EyeDropper().open().then(({ sRGBHex }) => pick(readHex(sRGBHex) ?? value), () => {}) }, 'Pick From Screen'),
-      ),
-      [...groups, ['Standard', PRESETS]].map(swatches),
-    );
-    box.append(panel);
-    button.setAttribute('aria-expanded', 'true');
-    draw();
-    thumb.focus({ preventScroll: true });
-    panel.scrollIntoView({ block: 'nearest' });
-    document.addEventListener('pointerdown', onOutside);
-    box.addEventListener('focusout', onLeave);
-    box.addEventListener('keydown', onEscape);
-  }
-
-  function close() {
-    document.removeEventListener('pointerdown', onOutside);
-    box.removeEventListener('focusout', onLeave);
-    box.removeEventListener('keydown', onEscape);
-    // First, so that removing it doesn't count as leaving it.
-    const old = panel;
-    panel = null;
-    old?.remove();
-    button.setAttribute('aria-expanded', 'false');
-  }
-  const onOutside = (event) => !box.contains(event.target) && close();
-  const onLeave = (event) => event.relatedTarget && !box.contains(event.relatedTarget) && close();
-  function onEscape(event) {
-    if (event.key !== 'Escape') return;
-    close();
-    button.focus();
-  }
-
-  show();
+  box.knob = knob;
   return box;
+}
+
+/** opaque: a hex color comes in and goes out, at every change. */
+export function colorBoard(value, onchange, usual) {
+  let hsv = split(value);
+  const field = surface('shade', 'Shade', (x, y) => change([hsv[0], x, 1 - y]), (x, y) => change([hsv[0], clamp(hsv[1] + x, 0, 1), clamp(hsv[2] - y, 0, 1)]));
+  const bar = surface('hue', 'Hue', (x) => change([x * 359.9, hsv[1] || 0.7, hsv[2] || 0.9]), (x, y) => change([clamp(hsv[0] + (x - y) * 360, 0, 359.9), hsv[1], hsv[2]]));
+  const text = h('input', { type: 'text', value, maxLength: 7, spellcheck: false, 'aria-label': 'Hex Color', oninput: () => readHex(text.value) && change(split(readHex(text.value)), true, -1, false, readHex(text.value)), onblur: () => (text.value = join(hsv)) });
+  const parts = ['Red', 'Green', 'Blue'].map((name, i) => h('label', {}, h('span', {}, name[0]), h('input', { type: 'text', inputMode: 'numeric', maxLength: 3, 'aria-label': name, oninput: (e) => {
+    const rgb = rgbOf(join(hsv));
+    rgb[i] = clamp(Number(e.target.value) || 0, 0, 255);
+    change(split(hex(rgb.map((v) => v / 255))), false, i);
+  } })));
+  const well = h('span', { className: 'well' });
+  const swatches = (name, list) => list.length > 0 && h('div', { className: 'swatches' }, h('span', { className: 'soft' }, name), h('div', {}, list.map((c) => {
+    const swatch = h('button', { type: 'button', 'aria-label': c, 'data-tip': c, onclick: () => (change(split(c), false, -1, false, c), enter(swatch, { scale: 0.7, kind: 'pop' })) });
+    swatch.style.background = c;
+    return swatch;
+  })));
+  function change(next, isTyping = false, typed = -1, isFirst = false, exact = null) {
+    // Gray and black have no hue, so they keep the one that was there.
+    hsv = next[1] ? next : [hsv[0], next[1], next[2]];
+    const color = exact ?? join(hsv);
+    const rgb = rgbOf(color);
+    board.style.setProperty('--picked', color);
+    board.style.setProperty('--pure', join([hsv[0], 1, 1]));
+    Object.assign(field.knob.style, { left: `${hsv[1] * 100}%`, top: `${(1 - hsv[2]) * 100}%` });
+    bar.knob.style.left = `${hsv[0] / 3.6}%`;
+    field.setAttribute('aria-valuetext', color);
+    bar.setAttribute('aria-valuenow', Math.round(hsv[0]));
+    if (!isTyping) text.value = color;
+    parts.forEach((p, i) => i !== typed && (p.lastChild.value = rgb[i]));
+    if (!isFirst) onchange(color);
+  }
+  const board = h('div', { className: 'color-board' }, field, h('div', { className: 'color-line' }, well, bar,
+    'EyeDropper' in window && h('button', { type: 'button', className: 'icon-button', 'aria-label': 'Take A Color From The Screen', 'data-tip': 'Take A Color From The Screen', onclick: () => new EyeDropper().open().then(({ sRGBHex }) => change(split(readHex(sRGBHex) ?? value)), () => {}) }, icon('dropper'))),
+  h('div', { className: 'color-numbers' }, text, ...parts),
+  swatches('Usual', usual ? [usual] : []), swatches('Recent', mine.get('colors', [])),
+  // Discord's black means that a role has no color.
+  swatches('Your Roles', [...new Set(server.roles.map((r) => r.color))].filter((c) => c !== '#000000').slice(0, 24)),
+  swatches('Modules', [...new Set(brand.modules.filter((m) => colorOf(m.look)).map((m) => hex(toRgb(colorOf(m.look)))))].slice(0, 15)), swatches('Discord', DISCORD));
+  change(hsv, false, -1, true);
+  return board;
+}
+
+/** The button for a color setting. It opens the board and shows what is picked. */
+export function colorButton({ id, label, value, usual, set }) {
+  const name = h('span', {}, value);
+  const show = (c) => (button.style.setProperty('--picked', c), (name.textContent = c));
+  const button = h('button', { type: 'button', id, className: 'pick pick-color', 'aria-label': `${label}, ${value}`, onclick: () => openPop({ anchor: button, title: label, width: 312, content: colorBoard(value, (c) => ((value = c), show(c), set(c)), usual), onclose: () => mine.set('colors', [value, ...mine.get('colors', []).filter((c) => c !== value)].slice(0, 8)) }) }, h('i', { className: 'well' }), name, icon('down'));
+  show(value);
+  return button;
 }

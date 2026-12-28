@@ -2,17 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Discord-Bot</title>
-    <link rel="icon" href="data:,">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="preload" href="/sans.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/style.css">
     <script src="/look.js"></script>
     <script src="/app.js" type="module"></script>
   </head>
   <body>
+    <canvas id="map" aria-hidden="true"></canvas>
+    <a class="skip" href="#main">Skip To Content</a>
     <div id="app"></div>
-    <p id="toast" role="status"></p>
+    <div id="toast" role="status"></div>
     <noscript>This website needs JavaScript.</noscript>
   </body>
 </html>
