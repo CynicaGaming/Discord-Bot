@@ -122,7 +122,7 @@ export default defineModule({
     const useless = (what: string, i: number) => new FormError(`${what} ${i + 1}: Pick something for it to do.`);
     rules.forEach((r, i) => {
       if (!r.remove && r.punish === 'none' && !r.tell) throw useless('Message Rules, Rule', i);
-      if (r.kind === 'bots' && !r.remove) throw new FormError(`Message Rules, Rule ${i + 1}: Bots can't be punished, so turn on Delete The Message.`);
+      if (r.kind === 'bots' && !r.remove) throw new FormError(`Message Rules, Rule ${i + 1}: Bots can't be punished, so turn on Delete Message.`);
       if ((r.kind === 'any' || (r.not && kinds.some((k) => k.value === r.kind))) && !r.channels.length) {
         throw new FormError(`Message Rules, Rule ${i + 1}: Pick at least one channel. In every channel, this would hit nearly everything.`);
       }

@@ -72,7 +72,7 @@ const rule = {
   },
   channels: { type: 'channels', narrows: true, label: 'Channels', help: 'Leave empty for every channel. Their threads are included.' },
 
-  remove: { type: 'toggle', label: 'Delete The Message', section: 'Actions', default: true },
+  remove: { type: 'toggle', label: 'Delete Message', section: 'Actions', default: true },
   ...punishment,
   // The section starts with the switch above. Only here is there a chat to warn someone in.
   punish: { ...punishment.punish, section: undefined, options: [none, { value: 'warn', label: 'Warning' }, ...harsh] },

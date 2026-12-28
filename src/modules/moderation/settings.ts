@@ -12,7 +12,7 @@ export const settings = {
   },
   protectedRoles: { type: 'roles', half: true, label: 'Protected Roles', help: "Members with any of these roles can't be punished with these commands." },
 
-  requireReason: { type: 'toggle', label: 'Require A Reason', tab: 'Commands', section: 'Commands', default: false },
+  requireReason: { type: 'toggle', label: 'Require Reason', tab: 'Commands', section: 'Commands', default: false },
   hidden: { type: 'toggle', label: 'Ephemeral Replies', help: 'Only the moderator sees the reply. Turn this off to let the channel see who was punished and why.', default: true },
   banDeletes: {
     type: 'choice',

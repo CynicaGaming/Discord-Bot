@@ -88,7 +88,7 @@ export const settings = {
   ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: 'Members with any of these roles earn no XP.' },
 
   rewards: { type: 'list', item: 'Reward', titleKey: 'level', prefix: 'Level ', label: 'Role Rewards', tab: 'Rewards', section: 'Role Rewards', max: 50, fields: reward },
-  replace: { type: 'toggle', label: 'Only Keep The Highest Reward', help: 'Takes away the roles of earlier rewards when a member reaches a later one.', default: false },
+  replace: { type: 'toggle', label: 'Only Keep Highest Reward', help: 'Takes away the roles of earlier rewards when a member reaches a later one.', default: false },
 
   cardImage: { type: 'image', label: 'Background Image', tab: 'Rank Card', section: 'Rank Card', ...CARD },
   cardColor: { type: 'color', label: 'Background Color', default: '#1f3a47' },

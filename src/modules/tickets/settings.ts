@@ -169,13 +169,13 @@ export const settings = {
 
   transcripts: { type: 'toggle', header: true, label: 'Transcripts', section: 'Transcripts', default: true },
   transcriptChannel: { type: 'channel', optional: true, label: 'Transcript Channel', showIf: 'transcripts' },
-  sendTranscript: { type: 'toggle', label: 'Send The Member A Transcript', default: true, showIf: 'transcripts' },
+  sendTranscript: { type: 'toggle', label: 'Send Transcript To Member', default: true, showIf: 'transcripts' },
   images: { type: 'toggle', label: 'Include Images', default: true, showIf: 'transcripts' },
 
   panels: { type: 'list', item: 'Panel', titleKey: 'title', label: 'Panels', tab: 'Panels', section: 'Panels', max: 100, fields: panel },
 
   memberCloses: { type: 'toggle', tab: 'Closing', label: 'Member Can Close Their Ticket', section: 'Closing', default: true },
-  rating: { type: 'toggle', label: 'Ask The Member For A Rating', default: true },
+  rating: { type: 'toggle', label: 'Ask For Rating', default: true },
   deleteAfter: { type: 'number', label: 'Delete Channel After', unit: 'hours', default: 24, min: 0, max: 720 },
 
   replies: {
