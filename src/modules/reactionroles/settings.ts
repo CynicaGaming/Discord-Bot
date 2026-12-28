@@ -5,14 +5,8 @@ import { ruleSwitch } from '../../core/messages.ts';
 import type { Fields, Item, Values } from '../../core/module.ts';
 
 const option = {
-  emoji: {
-    type: 'text',
-    label: 'Emoji',
-    help: "Paste an emoji, or type the name of one of this server's own, such as :party:. Reactions need one. Buttons and menus can go without.",
-    default: '',
-    maxLength: 60,
-    optional: true,
-  },
+  // On a message it's a reaction. On a button or in a menu, Discord calls it an emoji.
+  emoji: { type: 'emoji', label: 'Reaction', default: '', relabel: { parent: 'style', is: ['buttons', 'menu'], label: 'Emoji' } },
   roles: { type: 'roles', give: true, label: 'Roles' },
   label: { type: 'text', label: 'Display Name', help: "What members see. Leave empty to use the role's name.", default: '', maxLength: 80, optional: true },
   color: {
@@ -90,16 +84,7 @@ export type Option = Post['options'][number];
 /** Someone else's message can only hold reactions. */
 export const styleOf = (post: Post) => (post.source === 'existing' ? 'reactions' : post.style);
 
-/** What someone typed as Discord wants it, or null if this server can't use it. */
-export function emojiOf(guild: Guild, typed: string): string | null {
-  const custom = /^<a?:\w+:(\d+)>$/.exec(typed)?.[1];
-  const name = /^:(\w+):$/.exec(typed)?.[1];
-  if (custom || name) return guild.emojis.cache.find((e) => e.id === custom || e.name === name)?.toString() ?? null;
-  // Copied emoji may lack the invisible mark that makes them colorful.
-  return [typed, `${typed}\uFE0F`].find((e) => /^\p{RGI_Emoji}$/v.test(e)) ?? null;
-}
-
-/** The same for an emoji however it is written, so a reaction can be matched to its choice. */
+/** An emoji however it is written, so a reaction can be matched to its choice. */
 export const emojiKey = (emoji: string) => /:(\d+)>$/.exec(emoji)?.[1] ?? emoji.replaceAll('\uFE0F', '');
 
 export function parseLink(link: string) {
@@ -123,12 +108,10 @@ export function check({ posts }: RoleSettings, _isTaken: unknown, guild: Guild) 
     const used = new Set<string>();
     post.options.forEach(({ emoji, roles }, i) => {
       if (!roles.length) throw fail(`Role ${i + 1}: Pick a role.`);
-      const found = emoji && emojiOf(guild, emoji);
-      if (emoji && !found) throw fail(`Role ${i + 1}: ${emoji} isn't an emoji this server can use.`);
       if (!isReactions) return;
-      if (!found) throw fail(`Role ${i + 1}: Reactions need an emoji.`);
-      if (used.has(emojiKey(found))) throw fail(`Role ${i + 1}: ${emoji} is already used for another role.`);
-      used.add(emojiKey(found));
+      if (!emoji) throw fail(`Role ${i + 1}: Pick a reaction.`);
+      if (used.has(emojiKey(emoji))) throw fail(`Role ${i + 1}: That reaction is already used for another role.`);
+      used.add(emojiKey(emoji));
     });
   });
 }

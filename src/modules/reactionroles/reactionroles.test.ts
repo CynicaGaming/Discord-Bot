@@ -6,7 +6,8 @@ import { modules } from '../../core/modules.ts';
 import { withDefaults } from '../../core/store.ts';
 import { fakeServer, feature, openStore, run, website } from '../../../test/fake.ts';
 import { places } from './data.ts';
-import { emojiKey, emojiOf } from './settings.ts';
+import { emojiOf } from '../../core/emoji.ts';
+import { emojiKey } from './settings.ts';
 
 const fields = feature('reactionroles').settings;
 const ID = '102';
@@ -194,8 +195,8 @@ test('the website explains what is wrong', async () => {
   const game = { emoji: '🎮', roles: ['11'] };
   assert.match(await error({}), /Message 1: Add at least one role/);
   assert.match(await error({ options: [{ emoji: '🎮' }] }), /Role 1: Pick a role/);
-  assert.match(await error({ options: [{ roles: ['11'] }] }), /need an emoji/);
-  assert.match(await error({ options: [{ emoji: 'wow', roles: ['11'] }] }), /wow isn't an emoji/);
+  assert.match(await error({ options: [{ roles: ['11'] }] }), /Role 1: Pick a reaction/);
+  assert.match(await error({ options: [{ emoji: 'wow', roles: ['11'] }] }), /Role 1: Reaction must be an emoji this server can use/);
   assert.match(await error({ options: [game, game] }), /already used/);
   assert.match(await error({ options: [{ emoji: '🎮', roles: ['13'] }] }), /Moderator Powers/);
   assert.match(await error({ source: 'existing', link: 'https://discord.com/channels/2/3/4', options: [game] }), /isn't a link to a message in this server/);

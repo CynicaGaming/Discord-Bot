@@ -280,6 +280,9 @@ button.color { display: flex; align-items: center; gap: 0.625rem; padding: 0.312
 .suggestions li[role='option']:hover, .suggestions li[aria-selected='true'] { background: var(--line); }
 .suggestions li[aria-disabled], .suggestions .group { color: var(--soft); cursor: default; background: none !important; }
 .suggestions .group { min-height: 30px; font-size: 0.875rem; }
+.suggestions.grid:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); width: min(100%, 420px); max-height: 340px; }
+.grid li[role='option'] { justify-content: center; height: 40px; padding: 0; font-size: 1.5rem; }
+.grid .group { position: sticky; top: -0.25rem; grid-column: 1 / -1; background: var(--raised) !important; font-weight: 650; }
 .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: #99aab5; }
 
 /* Command palette */

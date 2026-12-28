@@ -1,7 +1,8 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type Guild, type Message } from 'discord.js';
 import type { Store } from '../../core/store.ts';
 import { places, type Place } from './data.ts';
-import { emojiKey, emojiOf, parseLink, styleOf, type Option, type Post } from './settings.ts';
+import { emojiOf } from '../../core/emoji.ts';
+import { emojiKey, parseLink, styleOf, type Option, type Post } from './settings.ts';
 
 export const nameOf = (guild: Guild, { label, roles }: Option) =>
   (label || roles.map((id) => guild.roles.cache.get(id)?.name ?? 'Deleted Role').join(', ')).slice(0, 80);

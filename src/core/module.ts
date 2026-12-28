@@ -21,6 +21,8 @@ export type Field = {
   help?: string;
   /** Half as wide, so two in a row sit side by side. */
   half?: true;
+  /** Another name for it while a choice around the list it is in has one of these values. */
+  relabel?: { parent: string; is: string[]; label: string };
   /** Starts a new tab on the website. */
   tab?: string;
   /** Starts a new titled group on the website. */
@@ -50,6 +52,8 @@ export type Field = {
   // entry: inside a list, the switch sits on the entry's own row.
   | { type: 'toggle'; default: boolean; header?: true; entry?: true }
   | { type: 'color'; default: string }
+  // Empty for none.
+  | { type: 'emoji'; default: '' }
   | { type: 'choice'; default: string; options: { value: string; label: string }[] }
   // Unless optional, a module can't be turned on until its channel is picked.
   | { type: 'channel'; optional?: boolean; category?: boolean }
@@ -75,6 +79,7 @@ interface ValueOf {
   number: number;
   toggle: boolean;
   color: string;
+  emoji: string;
   choice: string;
   channel: string | null;
   channels: string[];

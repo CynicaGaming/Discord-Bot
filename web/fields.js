@@ -1,6 +1,7 @@
 // The controls for each type of setting.
 
 import { colorField } from './color.js';
+import { findEmoji, nameEmoji } from './emoji.js';
 import { api, h, say } from './lib.js';
 import { picker } from './picker.js';
 
@@ -20,7 +21,8 @@ export function drawForm(fields, values, changed, context, parent = {}) {
   const rows = [];
   const update = () => {
     for (const { field, row } of rows) {
-      const { showIf } = field;
+      const { showIf, relabel } = field;
+      if (relabel) row.querySelector('label').textContent = relabel.is.includes(parent[relabel.parent]) ? relabel.label : field.label;
       row.hidden = !!showIf && !(typeof showIf === 'string' ? values[showIf] : showIf.is.includes('parent' in showIf ? parent[showIf.parent] : values[showIf.field]));
     }
   };
@@ -119,6 +121,19 @@ function drawField(key, field, value, set, context, values) {
         field.placeholders && variables(field, values, server, insert),
       );
     }
+    case 'emoji':
+      return row(
+        picker({
+          id,
+          grid: true,
+          search: (text) => findEmoji(text, server.emojis),
+          names: (values) => nameEmoji(values, server.emojis),
+          values: value ? [value] : [],
+          single: true,
+          placeholder: 'Find An Emoji',
+          onchange: ([v]) => set(v ?? ''),
+        }),
+      );
     case 'choice':
       if (field.options.length > LONG) {
         return row(picker({ id, options: field.options, values: [value], single: true, fixed: true, onchange: ([v]) => set(v) }));

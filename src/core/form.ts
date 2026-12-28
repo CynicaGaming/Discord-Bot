@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { ChannelType, type GuildMember, type PermissionsString } from 'discord.js';
+import { emojiOf } from './emoji.ts';
 import type { AnyModule, Field, Fields } from './module.ts';
 import { outranks, roleProblem } from './roles.ts';
 import type { ModuleState, Settings, Store, Value } from './store.ts';
@@ -79,6 +80,11 @@ export function readSettings(
       case 'color':
         if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) throw invalid('must be a color like #1f3a47');
         return value.toLowerCase();
+      case 'emoji': {
+        const emoji = typeof value === 'string' && value ? emojiOf(guild, value) : value;
+        if (typeof emoji !== 'string') throw invalid('must be an emoji this server can use');
+        return emoji;
+      }
       case 'choice':
         if (!field.options.some((o) => o.value === value)) throw invalid('must be one of the choices');
         return value as string;

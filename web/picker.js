@@ -1,6 +1,6 @@
 // A text field that suggests matches as you type and holds what you picked. Used for roles, channels and long lists.
 
-import { h, say } from './lib.js';
+import { emojiIcon, h, say } from './lib.js';
 
 const MAX_SHOWN = 100;
 let count = 0;
@@ -11,9 +11,10 @@ let count = 0;
  * One with a code shows that at the end, and its detail below the label.
  * Instead of options, a long or remote list gives search(text), and names(values) for what is already picked. Both may
  * be async.
+ * One with an emoji is shown with that. grid: only the emoji, many in a row and all of them, with names on hover.
  * values: what is picked now. single: a new pick replaces the old one. fixed: there is always a pick, so no removing.
  */
-export function picker({ id, options = [], search, names, values, single = false, fixed = false, placeholder, label, onchange }) {
+export function picker({ id, options = [], search, names, values, single = false, fixed = false, grid = false, placeholder, label, onchange }) {
   const listId = `picker-${++count}`;
   let matches = [];
   let active = -1;
@@ -44,7 +45,7 @@ export function picker({ id, options = [], search, names, values, single = false
     onkeydown: onKey,
   });
   // Keeps the cursor in the field while the mouse is used on the list.
-  const list = h('ul', { id: listId, role: 'listbox', className: 'suggestions', hidden: true, onmousedown: (e) => e.preventDefault() });
+  const list = h('ul', { id: listId, role: 'listbox', className: grid ? 'suggestions grid' : 'suggestions', hidden: true, onmousedown: (e) => e.preventDefault() });
   const box = h('div', { className: 'field', onmousedown: (e) => e.target === box && (e.preventDefault(), input.focus(), open()) });
 
   function draw() {
@@ -64,7 +65,8 @@ export function picker({ id, options = [], search, names, values, single = false
     input.placeholder = picked.length ? '' : placeholder;
   }
 
-  const dot = ({ color }) => {
+  const dot = ({ color, emoji }) => {
+    if (emoji) return emojiIcon(emoji);
     if (color === undefined) return null;
     const element = h('span', { className: 'dot' });
     if (color !== '#000000') element.style.background = color;
@@ -90,7 +92,7 @@ export function picker({ id, options = [], search, names, values, single = false
   }
 
   function open() {
-    const wanted = input.value.trim().toLowerCase().replace(/^[{#@]+/, '');
+    const wanted = input.value.trim().toLowerCase().replace(/^[{#@:]+|:$/g, '');
     if (!search) return show(filter(wanted), wanted);
     const current = ++run;
     Promise.resolve(search(wanted)).then(
@@ -116,18 +118,18 @@ export function picker({ id, options = [], search, names, values, single = false
   }
 
   function show(found, wanted) {
-    matches = found.slice(0, MAX_SHOWN);
+    matches = grid ? found : found.slice(0, MAX_SHOWN);
     let group;
     list.replaceChildren(
       ...matches.flatMap((option, index) => {
         const heading = !wanted && option.group && option.group !== group && h('li', { role: 'presentation', className: 'group' }, (group = option.group));
         const item = h(
           'li',
-          { id: `${listId}-${index}`, role: 'option', 'aria-selected': 'false', 'aria-disabled': option.problem ? 'true' : null, onclick: () => pick(option) },
+          { id: `${listId}-${index}`, role: 'option', 'aria-selected': 'false', 'aria-disabled': option.problem ? 'true' : null, onclick: () => pick(option), ...(grid && { title: option.label, 'aria-label': option.label }) },
           dot(option),
-          h('span', { className: 'name' }, option.label, option.code && option.detail && h('small', {}, option.detail)),
+          !grid && h('span', { className: 'name' }, option.label, option.code && option.detail && h('small', {}, option.detail)),
           option.code && h('code', {}, option.code),
-          !option.code && (option.problem || option.detail || (wanted && option.group)) && h('small', {}, option.problem || option.detail || option.group),
+          !grid && !option.code && (option.problem || option.detail || (wanted && option.group)) && h('small', {}, option.problem || option.detail || option.group),
         );
         return heading ? [heading, item] : [item];
       }),
@@ -159,9 +161,24 @@ export function picker({ id, options = [], search, names, values, single = false
     item.scrollIntoView({ block: 'nearest' });
   }
 
+  /** The option above or below the active one in a grid. */
+  function nextRow(step) {
+    const items = [...list.querySelectorAll('[role="option"]')];
+    const from = items[active];
+    if (!from) return step === 1 ? 0 : -1;
+    const row = (step === 1 ? items : items.toReversed()).find((item) => (item.offsetTop - from.offsetTop) * step > 0)?.offsetTop;
+    const away = (item) => Math.abs(item.offsetLeft - from.offsetLeft);
+    const [nearest] = items.filter((item) => item.offsetTop === row).sort((a, b) => away(a) - away(b));
+    return items.indexOf(nearest);
+  }
+
   function onKey(event) {
     const { key } = event;
-    if (key === 'ArrowDown' || key === 'ArrowUp') {
+    if (grid && active >= 0 && key.startsWith('Arrow')) {
+      event.preventDefault();
+      const next = { ArrowLeft: active - 1, ArrowRight: active + 1 }[key] ?? nextRow(key === 'ArrowDown' ? 1 : -1);
+      if (matches[next]) highlight(next);
+    } else if (key === 'ArrowDown' || key === 'ArrowUp') {
       event.preventDefault();
       if (list.hidden) open();
       const step = key === 'ArrowDown' ? 1 : -1;
