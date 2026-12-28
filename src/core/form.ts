@@ -14,8 +14,9 @@ const MAX_IDS = 1000;
 
 type Raw = Record<string, unknown>;
 
-function isVisible({ showIf }: Field, raw: Raw, parent: Raw) {
+function isVisible({ showIf }: Pick<Field, 'showIf'>, raw: Raw, parent: Raw): boolean {
   if (!showIf) return true;
+  if (Array.isArray(showIf)) return showIf.some((one) => isVisible({ showIf: one }, raw, parent));
   if (typeof showIf === 'string') return raw[showIf] === true;
   return showIf.is.includes(('parent' in showIf ? parent[showIf.parent] : raw[showIf.field]) as string);
 }

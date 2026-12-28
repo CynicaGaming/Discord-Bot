@@ -19,11 +19,12 @@ const newItem = (fields) => Object.fromEntries(Object.entries(fields).map(([key,
  */
 export function drawForm(fields, values, changed, context, parent = {}) {
   const rows = [];
+  const holds = (condition) => (typeof condition === 'string' ? values[condition] : condition.is.includes('parent' in condition ? parent[condition.parent] : values[condition.field]));
   const update = () => {
     for (const { field, row } of rows) {
       const { showIf, relabel } = field;
       if (relabel) row.querySelector('label').textContent = relabel.is.includes(parent[relabel.parent]) ? relabel.label : field.label;
-      row.hidden = !!showIf && !(typeof showIf === 'string' ? values[showIf] : showIf.is.includes('parent' in showIf ? parent[showIf.parent] : values[showIf.field]));
+      row.hidden = !!showIf && ![showIf].flat().some(holds);
     }
   };
   // A choice can show or hide fields inside the lists next to it, so every form on the page is checked after a change.

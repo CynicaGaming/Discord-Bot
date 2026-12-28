@@ -29,7 +29,7 @@ function setup(post: any = {}, more: any = {}) {
 
   const removed: string[] = [];
   const reaction = (message: any, emoji: string): any => ({
-    message, me: true, emoji: emoji.startsWith('<') ? { id: '7', name: 'pog' } : { id: null, name: strip(emoji) },
+    message, me: true, count: 1, remove: async () => void removed.push(`all ${emojiKey(emoji)}`), emoji: emoji.startsWith('<') ? { id: '7', name: 'pog' } : { id: null, name: strip(emoji) },
     users: { remove: async (who: string) => { removed.push(`${who} ${emojiKey(emoji)}`); if (who === '999') message.reactions.cache.delete(emojiKey(emoji)); } },
   });
   let count = 0;
@@ -141,8 +141,8 @@ test('reacting gives, and taking it back removes', async () => {
   assert.deepEqual(t.has(), ['12']);
 });
 
-test('only one at a time swaps the role and the reaction', async () => {
-  const t = setup({ one: true });
+test('without multiple roles, a new pick swaps the role and the reaction', async () => {
+  const t = setup({ multiple: false });
   await t.save();
   await t.react('🎮');
   t.removed.length = 0;
@@ -152,6 +152,39 @@ test('only one at a time swaps the role and the reaction', async () => {
   // Discord reports the bot's cleaning up too. Both choices hold role 11, which must stay.
   await t.unreact('🎮');
   assert.deepEqual(t.has(), ['11', '12']);
+});
+
+test('reset reactions leaves only those of the bot, and a second click takes the role away', async () => {
+  const t = setup({ reset: true });
+  await t.save();
+  await t.react('🎮');
+  // What Discord reports about the bot taking the reaction back.
+  await t.unreact('🎮');
+  assert.deepEqual([t.has(), t.removed], [['11'], [`${ID} 🎮`]]);
+  await t.react('🎮');
+  await t.unreact('🎮');
+  assert.deepEqual([t.has(), t.removed.length], [[], 2]);
+  await t.react(':pog:');
+  await t.unreact(':pog:');
+  t.post.removable = false;
+  await t.react(':pog:');
+  await t.unreact(':pog:');
+  assert.deepEqual(t.has(), ['12'], 'a role that should stay does');
+
+  // Reactions from before go when it is saved.
+  t.removed.length = 0;
+  await t.save();
+  assert.deepEqual(t.removed, []);
+  t.only().reactions.cache.get('7').count = 3;
+  await t.save();
+  assert.deepEqual(t.removed, ['all 🎮', 'all 7', 'all ❤']);
+  assert.deepEqual([...t.only().reactions.cache.keys()], ['🎮', '7', '❤']);
+});
+
+test('Only One At A Time turns into Allow Multiple Roles', () => {
+  const store = openStore();
+  store.save('1', feature('reactionroles'), { enabled: true, settings: { posts: [{ id: 'a', one: true }, { id: 'b', one: false }, { id: 'c', multiple: false }] } });
+  assert.deepEqual((store.get('1', feature('reactionroles')).settings.posts as any[]).map((p) => [p.multiple, 'one' in p]), [[false, false], [true, false], [false, false]]);
 });
 
 test('permissions hold, and roles with power are never given', async () => {

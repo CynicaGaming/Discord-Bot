@@ -15,6 +15,8 @@ import type {
 import type { Placeholders } from './placeholders.ts';
 import type { Settings, Store } from './store.ts';
 
+type Condition = string | { field: string; is: string[] } | { parent: string; is: string[] };
+
 export type Field = {
   label: string;
   /** Explains the setting behind a ? icon. Only for names that can't speak for themselves. */
@@ -30,9 +32,9 @@ export type Field = {
   /**
    * The field is hidden, and may be empty, unless this holds. A key means that toggle is on.
    * A pair means that choice has one of those values. Both look among the field's neighbors, and `parent` looks
-   * around the list the field is in.
+   * around the list the field is in. Of several, one is enough.
    */
-  showIf?: string | { field: string; is: string[] } | { parent: string; is: string[] };
+  showIf?: Condition | Condition[];
 } & (
   | {
       type: 'text';

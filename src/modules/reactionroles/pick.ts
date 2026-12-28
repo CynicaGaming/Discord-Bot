@@ -37,14 +37,14 @@ export async function change(member: GuildMember, add: Option[], remove: Option[
 /** What picking one choice does: it's added, or removed if the member has it. */
 export function toggle(post: Post, option: Option, member: GuildMember) {
   if (isPicked(option, member)) return post.removable ? change(member, [], [option]) : STAYS;
-  return change(member, [option], post.one ? post.options.filter((o) => o !== option) : []);
+  return change(member, [option], post.multiple ? [] : post.options.filter((o) => o !== option));
 }
 
 /** Exactly these choices, as picked in the menu. */
 export function set(post: Post, ids: string[], member: GuildMember) {
   const chosen = post.options.filter((o) => ids.includes(o.id));
   const others = post.options.filter((o) => !ids.includes(o.id) && isPicked(o, member));
-  // With one at a time, a new choice replaces the old one even if roles can't just be handed back.
-  const dropped = post.removable || (post.one && chosen.length) ? others : [];
+  // Without multiple roles, a new choice replaces the old one even if roles can't just be handed back.
+  const dropped = post.removable || (!post.multiple && chosen.length) ? others : [];
   return change(member, chosen, dropped);
 }

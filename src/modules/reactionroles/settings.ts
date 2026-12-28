@@ -3,6 +3,7 @@ import { logField } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
 import { ruleSwitch } from '../../core/messages.ts';
 import type { Fields, Item, Values } from '../../core/module.ts';
+import type { Settings } from '../../core/store.ts';
 
 const option = {
   // On a message it's a reaction. On a button or in a menu, Discord calls it an emoji.
@@ -66,8 +67,16 @@ const post = {
     showIf: NEW,
   },
   options: { type: 'list', item: 'Role', titleKey: 'roles', label: 'Choices', max: 25, fields: option },
-  one: { type: 'toggle', label: 'Only One At A Time', help: 'Picking another choice takes away the one before it.', default: false },
+  multiple: { type: 'toggle', label: 'Allow Multiple Roles', help: 'When this is off, picking another choice takes away the one before it.', default: true },
   removable: { type: 'toggle', label: 'Members Can Remove Them', help: 'Turn this off for something like accepting your rules, where a role should stay.', default: true },
+  reset: {
+    type: 'toggle',
+    label: 'Reset Reactions',
+    help: "Takes back each member's reaction right after they click, so only the bot's stays. Clicking again removes the role.",
+    default: false,
+    // Someone else's message always gets reactions, whatever was picked above.
+    showIf: [{ field: 'style', is: ['reactions'] }, { field: 'source', is: ['existing'] }],
+  },
 } as const satisfies Fields;
 
 export const settings = {
@@ -80,6 +89,12 @@ export const settings = {
 export type RoleSettings = Values<typeof settings>;
 export type Post = Item<typeof post>;
 export type Option = Post['options'][number];
+
+/** Allow Multiple Roles used to be the opposite: Only One At A Time. */
+export const upgrade = (saved: Settings): Settings => ({
+  ...saved,
+  posts: ((saved.posts ?? []) as Settings[]).map(({ one, ...post }) => (one === undefined ? post : { multiple: !one, ...post })),
+});
 
 /** Someone else's message can only hold reactions. */
 export const styleOf = (post: Post) => (post.source === 'existing' ? 'reactions' : post.style);

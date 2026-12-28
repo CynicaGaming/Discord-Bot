@@ -39,8 +39,16 @@ export function build(guild: Guild, post: Post) {
 const reactionsOf = (guild: Guild, post: Post) => (styleOf(post) === 'reactions' ? post.options.map((o) => emojiOf(guild, o.emoji)).filter((e) => e !== null) : []);
 
 /** Adds the bot's own reactions, for members to click, and takes back those that are no longer a choice. */
-async function react(message: Message, wanted: string[]) {
+async function react(message: Message, wanted: string[], reset = false) {
   const keys = new Set(wanted.map(emojiKey));
+  const ofChoices = [...message.reactions.cache.values()].filter(({ emoji }) => keys.has(emoji.id ?? emojiKey(emoji.name ?? '')));
+  // Members reacted before Reset Reactions was on. All of them go, so the bot's own go back in the right order.
+  if (reset && ofChoices.some((r) => r.count > (r.me ? 1 : 0))) {
+    for (const reaction of ofChoices) {
+      await reaction.remove();
+      message.reactions.cache.delete(reaction.emoji.id ?? reaction.emoji.name!);
+    }
+  }
   const mine = new Set<string>();
   for (const reaction of message.reactions.cache.values()) {
     if (!reaction.me) continue;
@@ -91,7 +99,7 @@ export async function publish(guild: Guild, posts: Post[], store: Store) {
       }
       // Saved before the reactions, which can fail: otherwise the next save would post it twice.
       data.save(guild.id, { post_id: post.id, channel_id: message.channelId, message_id: message.id, own: post.source === 'existing' ? 0 : 1 });
-      await react(message, reactionsOf(guild, post));
+      await react(message, reactionsOf(guild, post), post.reset);
     } catch (error) {
       console.error(`reactionroles: publishing ${post.id} in ${guild.id} failed:`, error);
       failed.push(post.name || `Message ${index + 1}`);

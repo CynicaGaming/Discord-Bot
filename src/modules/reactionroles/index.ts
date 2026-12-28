@@ -17,7 +17,7 @@ import { places, tables } from './data.ts';
 import { change, isPicked, NOTHING, refusal, set, STAYS, toggle } from './pick.ts';
 import { build, nameOf, publish } from './publish.ts';
 import { emojiOf } from '../../core/emoji.ts';
-import { check, emojiKey, settings, styleOf, type Post } from './settings.ts';
+import { check, emojiKey, settings, styleOf, upgrade, type Post } from './settings.ts';
 
 type Desk = Context<typeof settings>;
 
@@ -67,14 +67,14 @@ function menu(post: Post, member: GuildMember) {
   const { guild } = member;
   const select = new StringSelectMenuBuilder()
     .setCustomId(`reactionroles:set:${post.id}`)
-    .setPlaceholder(post.one ? 'Pick A Role' : 'Pick Your Roles')
+    .setPlaceholder(post.multiple ? 'Pick Your Roles' : 'Pick A Role')
     .setMinValues(0)
-    .setMaxValues(post.one ? 1 : post.options.length);
+    .setMaxValues(post.multiple ? post.options.length : 1);
   let picked = false;
   for (const o of post.options) {
     const emoji = o.emoji && emojiOf(guild, o.emoji);
     // Discord refuses more marked choices than can be picked.
-    const mark: boolean = isPicked(o, member) && !(post.one && picked);
+    const mark: boolean = isPicked(o, member) && (post.multiple || !picked);
     picked ||= mark;
     select.addOptions({ label: nameOf(guild, o), value: o.id, default: mark, ...(emoji && { emoji }) });
   }
@@ -90,11 +90,12 @@ export default defineModule({
   tables,
   settings,
   noTest: true,
+  upgrade,
   check,
 
   async saved({ settings, store, enabled }, guild) {
     if (!enabled) return;
-    const tidies = settings.posts.some((p) => p.enabled && styleOf(p) === 'reactions' && (p.one || settings.allowedRoles.length || settings.ignoredRoles.length));
+    const tidies = settings.posts.some((p) => p.enabled && styleOf(p) === 'reactions' && (!p.multiple || p.reset || settings.allowedRoles.length || settings.ignoredRoles.length));
     return (await publish(guild, settings.posts, store)) ?? lacking(guild, ['ManageRoles', ...(tidies ? (['ManageMessages'] as const) : [])]);
   },
 
@@ -132,10 +133,15 @@ export default defineModule({
       if (!found) return;
       const { post, option, member } = found;
       if (refusal(desk.settings, post, member)) return takeBack(reaction, member.id);
-      const others = post.one ? post.options.filter((o) => o !== option) : [];
+      if (post.reset) {
+        await takeBack(reaction, member.id);
+        // With no reaction to take back, a second click does that.
+        if (isPicked(option, member)) return noted(desk, member, reaction.message.channelId, toggle(post, option, member));
+      }
+      const others = post.multiple ? [] : post.options.filter((o) => o !== option);
       const before = others.filter((o) => isPicked(o, member)).map((o) => emojiKey(emojiOf(member.guild, o.emoji) ?? ''));
       await noted(desk, member, reaction.message.channelId, change(member, [option], others));
-      if (!before.length) return;
+      if (post.reset || !before.length) return;
       // Their other reactions would say they still have those roles.
       const message = await reaction.message.fetch();
       for (const other of message.reactions.cache.values()) if (before.includes(keyOf(other))) await takeBack(other, member.id);
