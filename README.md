@@ -10,7 +10,7 @@ One bot for many servers, including what other bots charge for. Each server sets
   <a href="docs/development.md"><img src="docs/images/button-development.webp" alt="Development" height="46"></a>
 </p>
 
-- **19 modules, each with its own switch.** Turn on what a server needs. The rest stays out of the way.
+- **20 modules, each with its own switch.** Turn on what a server needs. The rest stays out of the way.
 - **Set up on a website.** Every message is previewed while you type it, on phones and computers.
 - **Nothing is tied to one server.** Every choice is saved per server, down to the bot's own name, avatar, banner and bio.
 - **Updates itself.** Every start installs the newest version, tests it, and keeps the last good one if anything fails.
@@ -48,6 +48,7 @@ One bot for many servers, including what other bots charge for. Each server sets
 | <img src="docs/images/modules/suggestions.svg" alt="" width="32"> | **[Suggestion&nbsp;Box](docs/modules.md#suggestion-box)** | Members share ideas and vote on them, and your administrators decide.<br>`/suggest` |
 | <img src="docs/images/modules/lfg.svg" alt="" width="32"> | **[Looking&nbsp;for&nbsp;Group](docs/modules.md#looking-for-group)** | Members start a party, others join with a button, and everyone is told when it is full.<br>`/lfg` |
 | <img src="docs/images/modules/birthdays.svg" alt="" width="32"> | **[Birthdays](docs/modules.md#birthdays)** | Celebrates members' birthdays with a message and a role for the day.<br>`/birthday` |
+| <img src="docs/images/modules/starboard.svg" alt="" width="32"> | **[Starboard](docs/modules.md#starboard)** | Posts messages with enough reactions to a dedicated channel. |
 
 ### Utilities
 

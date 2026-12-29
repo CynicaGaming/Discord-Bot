@@ -7,7 +7,7 @@ server adds it.
 
 **Moderation and Safety:** [Moderation](#moderation), [Auto Mod](#auto-mod), [Honeypot](#honeypot), [Auto Purge](#auto-purge), [Activity Logs](#activity-logs)
 
-**Engagement:** [Levels](#levels), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Looking for Group](#looking-for-group), [Birthdays](#birthdays)
+**Engagement:** [Levels](#levels), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Looking for Group](#looking-for-group), [Birthdays](#birthdays), [Starboard](#starboard)
 
 **Utilities:** [Custom Commands](#custom-commands), [Social Alerts](#social-alerts), [AFK Status](#afk-status), [Dice Roller](#dice-roller)
 
@@ -278,6 +278,21 @@ Celebrates members' birthdays with a message and a role for the day.
 - **Once a year:** changing the date doesn't bring a second celebration.
 - **February 29** is celebrated on February 28 in other years.
 - **Allowed Roles** and **Ignored Roles:** who can add a birthday.
+
+## Starboard
+
+<img src="images/modules/starboard.svg" alt="" width="44">
+
+Posts messages with enough reactions to a dedicated channel.
+
+Each post shows the message, its first picture, the number of reactions, and a button that leads to the original.
+
+- **Reaction** and **Reactions Required:** ⭐ and 3, unless you change them. The bot updates the number as reactions come and go.
+- **Count Own Reactions:** off, so members can't push their own messages.
+- **Taking a post down:** a post goes when its message is deleted or loses too many reactions. If an administrator deletes a post, it stays gone.
+- **Private channels** are left out unless you turn on **Include Private Channels**. A channel counts as private if a role that sees the starboard can't see it.
+- **Age-restricted channels** are left out unless the starboard is age-restricted too.
+- **Ignored Channels** and **Ignored Roles:** whose messages are never posted. Those of bots never are.
 
 ---
 
