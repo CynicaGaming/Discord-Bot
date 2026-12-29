@@ -41,7 +41,7 @@ Members earn XP for messages, 20 at a time and once a minute unless you change i
 - **Voice XP:** counts with someone else in the channel. Deafened members and the server's AFK channel don't count.
 - **Level-Up Message:** where they leveled up, in one channel, in private, or not at all.
 - **Role Rewards:** up to 50, all kept or only the highest.
-- **Rank Card:** members design their own on the website, in five styles. It is the same in every server.
+- **Rank Card:** members design their own in the website's **Account Settings**, in five styles. It is the same in every server.
 
 ## Quotes
 

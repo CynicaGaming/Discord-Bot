@@ -7,7 +7,7 @@ import { face, icon } from './icons.js';
 import { format, message } from './message.js';
 import { enter, exit, isQuiet, stagger } from './motion.js';
 import { bitten, skin } from './shape.js';
-import { leave, ownPages, retry } from './app.js';
+import { leave, retry } from './app.js';
 import { since } from './time.js';
 import { chip, colorOf, contextMenu, openMenu, openSheet, say, segments } from './ui.js';
 
@@ -207,7 +207,7 @@ export function serversPage(isKnown) {
   return page('Your Servers', 'servers',
     h('header', { className: 'landing-top' }, wordmark('#'), h('button', { type: 'button', className: 'button plain', onclick: leave }, icon('leave'), 'Log Out')),
     h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, title('Your Servers'), h('p', { className: 'soft' }, 'Every server where you can manage the bot, or add it.')),
-      ownPages().map(([name, sign, path]) => h('a', { className: 'own-page', href: `#${path}` }, icon(sign), h('span', {}, h('strong', {}, name), h('small', {}, 'The same in every server')), icon('next')))),
+      h('a', { className: 'own-page', href: '#me/account' }, icon('settings'), h('span', {}, h('strong', {}, 'Account Settings'), h('small', {}, [...me.pages.map((p) => p.name), 'Size', 'Animations'].join(', '))), icon('next'))),
     // Most members manage no server, and are here for these.
     ...(me.guilds.length ? [h('div', { className: 'tools', 'data-in': '' }, h('span', { className: 'search-box' }, icon('search'), input), kinds, sort), list, lists] : [lists || list]).filter(Boolean));
 }

@@ -118,14 +118,14 @@ function dressFrame() {
   bot.textContent = brand.name;
   self.replaceChildren(isProfile() ? avatar(me.user.name, '', pictureOf(me.user)) : avatar(server.name, 'square', iconOf(server)), h('span', { className: 'nav-name' }, h('strong', {}, server.name), h('small', {}, isProfile() ? 'Your Profile' : [me.user.name, role].filter(Boolean).join(', '))), icon('swap'));
   for (const old of scroller.querySelectorAll(':scope > :not(.thumb)')) old.remove();
-  scroller.append(
+  scroller.append(...[
     ...sections().filter(([path]) => path !== 'modules').map(([path, name, sign]) => item(path, icon(sign), name)),
     ...(isProfile() ? [item('', icon('swap'), 'Your Servers', { href: '#servers', 'data-path': 'servers' }), item('account', icon('settings'), 'Account Settings')] : []),
     h('button', { type: 'button', className: 'nav-item find', 'aria-haspopup': 'dialog', 'data-tip': 'Search', 'data-key': 'Ctrl K', onclick: search }, icon('search'), h('span', { className: 'nav-name' }, 'Search'), h('kbd', {}, 'Ctrl K')),
-    h('div', { className: 'nav-heading' }, h('h2', {}, isProfile() ? 'Your Profile' : 'Modules'), !isProfile() && h('a', { href: link('library'), className: 'icon-button plus', 'data-path': 'library', 'aria-label': 'Add Modules', 'data-tip': 'Add Modules' }, icon('plus'))),
-    h('p', { className: 'nav-none nav-name', hidden: true }, 'None yet. Press + to add one.'));
+    !isProfile() && h('div', { className: 'nav-heading' }, h('h2', {}, 'Modules'), h('a', { href: link('library'), className: 'icon-button plus', 'data-path': 'library', 'aria-label': 'Add Modules', 'data-tip': 'Add Modules' }, icon('plus'))),
+    h('p', { className: 'nav-none nav-name', hidden: true }, 'None yet. Press + to add one.')].filter(Boolean));
   // The profile has its own pages there, and the way back to the servers.
-  const places = isProfile() ? [...features.map((m) => [link(m.id), m.name, m.sign, m.id]), [link('account'), 'Account', 'settings', 'account'], ['#servers', 'Servers', 'swap', 'servers']] : sections().map(([path, name, sign]) => [link(path), name, sign, path]);
+  const places = isProfile() ? [[link('account'), 'Account', 'settings', 'account'], ['#servers', 'Servers', 'swap', 'servers']] : sections().map(([path, name, sign]) => [link(path), name, sign, path]);
   spots = places.map(([href, name, sign, path]) => h('a', { href, 'data-section': path }, icon(sign), h('span', {}, name)));
   const find = h('button', { type: 'button', 'aria-haspopup': 'dialog', onclick: search }, icon('search'), h('span', {}, 'Search'));
   bar.replaceChildren(...[...bar.children].filter((e) => e === ball || e.matches('.skin, .skin-edge')), ...spots.toSpliced(isProfile() ? -1 : 2, 0, find));
@@ -137,9 +137,16 @@ export function drawNav() {
   if (!server) return;
   const rows = new Map([...scroller.querySelectorAll('[data-module]:not([inert])')].map((row) => [row.dataset.module, row]));
   const isFirst = !rows.size;
-  const wanted = features.filter((m) => m.enabled || isDirty(m) || m.id === here?.page);
-  scroller.querySelector('.nav-none').hidden = wanted.length > 0;
+  const wanted = isProfile() ? [] : features.filter((m) => m.enabled || isDirty(m) || m.id === here?.page);
+  scroller.querySelector('.nav-none').hidden = isProfile() || wanted.length > 0;
   for (const [id, row] of rows) if (!wanted.some((m) => m.id === id)) exit(row, { x: -30 }).then(() => (row.remove(), aim(true)));
+  /** The dot next to a name. */
+  const mark = (row, isOpen) => {
+    const old = row.querySelector('.unsaved');
+    if (isOpen && !old) (row.append(h('i', { className: 'unsaved', 'data-tip': 'Unsaved Changes' })), enter(row.lastChild, { scale: 0, kind: 'pop' }));
+    if (!isOpen) old?.remove();
+  };
+  if (isProfile()) mark(scroller.querySelector('[data-path="account"]'), features.some(isDirty));
   let before = scroller.querySelector('.nav-none');
   for (const m of wanted) {
     let row = rows.get(m.id);
@@ -149,9 +156,7 @@ export function drawNav() {
     before = row;
     if (isNew && !isFirst) enter(row, { x: -30, kind: 'slide' });
     row.classList.toggle('is-off', !m.enabled);
-    const old = row.querySelector('.unsaved');
-    if (isDirty(m) && !old) (row.append(h('i', { className: 'unsaved', 'data-tip': 'Unsaved Changes' })), enter(row.lastChild, { scale: 0, kind: 'pop' }));
-    if (!isDirty(m)) old?.remove();
+    mark(row, isDirty(m));
     const sign = row.querySelector('.chip');
     if (sign.classList.contains('off') === m.enabled) sign.replaceWith(chip(m, 'mini'));
   }
@@ -160,11 +165,11 @@ export function drawNav() {
 
 // ---------- Menus of the frame ----------
 
-const lookOption = () => !isOwn() && { label: isLightNow() ? 'Dark Look' : 'Light Look', icon: isLightNow() ? 'moon' : 'sun', run: switchLook };
-/** What everyone sets for themselves: [name, icon, part of the address]. */
-export const ownPages = () => [...me.pages.map(({ id, name }) => [`Your ${name}`, MODULE_ICONS[`me-${id}`] ? `me-${id}` : 'user', `me/${id}`]), ['Account Settings', 'settings', 'me/account']];
+const lookOption = () => !isOwn() && { label: isLightNow() ? 'Dark Mode' : 'Light Mode', icon: isLightNow() ? 'moon' : 'sun', run: switchLook };
+/** What everyone sets for themselves, all of it in the account settings: [name, icon, part of the address]. */
+export const ownPages = () => [...me.pages.map(({ id, name }) => [name, MODULE_ICONS[`me-${id}`] ? `me-${id}` : 'user', `me/${id}`]), ['Account Settings', 'settings', 'me/account']];
 export function account(anchor) {
-  openMenu({ anchor, title: server.name, search: false, options: [{ run: () => (location.hash = 'servers'), label: 'All Servers', icon: 'swap' }, ...ownPages().map(([label, sign, path]) => ({ run: () => (location.hash = path), label, icon: sign })), lookOption(), { run: leave, label: 'Log Out', icon: 'leave' }].filter(Boolean).map(({ run, ...o }) => ({ ...o, value: run })), onpick: (run) => run() });
+  openMenu({ anchor, title: server.name, search: false, options: [{ run: () => (location.hash = 'servers'), label: 'All Servers', icon: 'swap' }, { run: () => (location.hash = 'me/account'), label: 'Account Settings', icon: 'settings' }, lookOption(), { run: leave, label: 'Log Out', icon: 'leave' }].filter(Boolean).map(({ run, ...o }) => ({ ...o, value: run })), onpick: (run) => run() });
 }
 export function leave() {
   const open = unsaved();
@@ -206,9 +211,9 @@ function search() {
   };
   const all = [
     ...sections().map(([value, label, sign]) => ({ value, label, icon: sign, group: 'Go To' })), ...(isProfile() ? [] : [{ value: 'library', label: 'Module Library', detail: 'Add modules', icon: 'plus', group: 'Go To' }]),
-    ...[...features].sort((a, b) => b.enabled - a.enabled).map((m) => ({ value: m.id, label: m.name, detail: m.enabled ? m.description : 'Not added', group: isProfile() ? 'Your Profile' : 'Modules', mark: () => chip(m, 'mini') })),
+    ...(isProfile() ? [] : [...features]).sort((a, b) => b.enabled - a.enabled).map((m) => ({ value: m.id, label: m.name, detail: m.enabled ? m.description : 'Not added', group: 'Modules', mark: () => chip(m, 'mini') })),
     ...(isProfile() ? [] : features).map((m) => ({ value: `!${m.id}`, label: m.enabled ? `Turn Off ${m.name}` : `Add ${m.name}`, detail: 'Action', group: 'Actions', quiet: true, icon: m.enabled ? 'power' : 'plus' })),
-    ...(isProfile() ? [] : ownPages()).map(([label, sign, path]) => ({ value: `@${path}`, label, detail: 'Your profile', group: 'Go To', icon: sign })),
+    ...ownPages().map(([label, sign, path]) => ({ value: `@${path}`, label, detail: 'For You', group: 'Go To', icon: sign })),
     { value: '!look', label: 'Switch Between Light And Dark', detail: 'Action', group: 'Actions', icon: 'moon' },
     { value: '!servers', label: 'All Servers', group: 'Servers', icon: 'swap' },
     ...me.guilds.filter((g) => g.hasBot && g.id !== server.id).map((g) => ({ value: `@${g.id}`, label: g.name, detail: 'Server', group: 'Servers', quiet: true, mark: () => avatar(g.name, 'square tiny', iconOf(g)) })),
@@ -273,6 +278,7 @@ function way(from, to) {
     const at = (r) => SECTIONS.findIndex(([path]) => path === r.section);
     return { x: 26 * Math.sign(at(to) - at(from)), y: 0 };
   }
+  if (to.serverId === 'me') return { x: to.page === 'account' ? -30 : 30, y: 0 };
   const order = ['', 'logs', 'dashboard', 'library', ...features.map((m) => m.id)];
   return { x: 0, y: 24 * Math.sign(order.indexOf(to.page) - order.indexOf(from.page)) };
 }
@@ -319,8 +325,7 @@ async function route({ isStill = false, isFresh = false } = {}) {
     clearTimeout(slow);
     if (id === run) waiting.hidden = true;
   }
-  // The profile opens on its first page.
-  if (isProfile() && to.serverId && !to.page && features.length) return history.replaceState(null, '', link(features[0].id)), route();
+  if (isProfile() && to.serverId && !to.page) return history.replaceState(null, '', link('account')), route();
   // A page of a module that is gone, or phones only.
   if (server && !isProfile() && to.page === 'modules' && !isPhone()) return history.replaceState(null, '', link(byId(lastModule)?.enabled ? lastModule : 'library')), route();
   show(to, make, isStill);
@@ -368,10 +373,12 @@ function show(to, make, isStill) {
     main.append(page);
     for (const e of [...scroller.querySelectorAll('[aria-current]'), ...spots]) e.removeAttribute('aria-current');
     drawNav();
-    const open = scroller.querySelector(`[data-path="${CSS.escape(to.page)}"]:not([inert])`);
+    // Every page of the profile is a tab of the account settings.
+    const path = isProfile() ? 'account' : to.page;
+    const open = scroller.querySelector(`[data-path="${CSS.escape(path)}"]:not([inert])`);
     open?.setAttribute('aria-current', 'page');
     current = open?.matches('.nav-item') ? open : null;
-    spots.find((a) => a.dataset.section === (isProfile() ? to.page : to.section))?.setAttribute('aria-current', 'page');
+    spots.find((a) => a.dataset.section === (isProfile() ? path : to.section))?.setAttribute('aria-current', 'page');
     hover(null);
     if (current?.offsetHeight) {
       const at = current.offsetTop;

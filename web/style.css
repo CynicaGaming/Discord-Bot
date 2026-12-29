@@ -41,7 +41,7 @@
   --r-control: 8px;
   --r-small: 5px;
   --control: 42px;
-  --nav: 256px;
+  --nav: 286px;
   color-scheme: dark;
 }
 :root[data-light] {
@@ -790,7 +790,6 @@ body:has(.saver:not([inert])) #toast { bottom: calc(92px + env(safe-area-inset-b
   .head { gap: 14px; }
   .head > div:not(.head-tools) { flex-basis: 9rem; }
   h1 { font-size: clamp(1.25rem, calc(14 * var(--vw) - 22px), 2rem); }
-  .not-phone { display: none; }
   .stepper input[type] { min-width: 44px; width: 44px; }
   .chip.big { width: 56px; height: 56px; }
   .module .head-tools { flex-basis: 100%; flex-wrap: wrap; justify-content: space-between; gap: 6px; }

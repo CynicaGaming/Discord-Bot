@@ -161,7 +161,7 @@ export function previewPanel(module, draft) {
   }
   const problem = h('p', { className: 'preview-problem', role: 'status', hidden: true }, icon('warning'), h('span', {}));
   // The profile is only about the person who looks at it.
-  const element = h('div', { className: 'preview-stage' }, pick, screen, problem, h('div', { className: 'preview-tools' }, !isProfile() && people, h('span', { className: 'push' }), flick('narrow', 'Phone Width', 'phone', 'desktop'), flick('light', "Discord's Light Look", 'sun', 'moon')));
+  const element = h('div', { className: 'preview-stage' }, pick, screen, problem, h('div', { className: 'preview-tools' }, !isProfile() && people, h('span', { className: 'push' }), flick('narrow', 'Phone Width', 'phone', 'desktop'), flick('light', "Discord's Light Mode", 'sun', 'moon')));
   return { element, update(nextTab, nextFocus) {
     const isNew = !posts || tab !== nextTab || focus !== nextFocus;
     [tab, focus] = [nextTab, nextFocus];

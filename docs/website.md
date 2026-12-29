@@ -67,10 +67,11 @@ columns to resize them, or hide them.
 
 Anyone can log in. Nobody needs to manage a server for these.
 
-### Rank Card
+### Account Settings
 
-Members design their own card, with a choice of style, colors and a background image. It is the same in every server. The button
-under `/rank` leads here, and a server can still turn background images off under **Levels**.
+- **General:** **Size**, from 80% to 125%, and **Animations**. They are kept in your browser, so each device has its own.
+- **Rank Card:** members design their own card, with a choice of style, colors and a background image. It is the same in every
+  server. The button under `/rank` leads here, and a server can still turn background images off under **Levels**.
 
 ![Picking a style for a rank card](images/rank-card.webp)
 
@@ -79,10 +80,6 @@ under `/rank` leads here, and a server can still turn background images off unde
 Every quote of a server, with a search. It is there for each server you are in that has **Quotes** on.
 
 ![The quotes of a server](images/quotes.webp)
-
-### Account Settings
-
-**Size**, from 80% to 125%, and **Animations**. They are kept in your browser, so each device has its own.
 
 ## Phones And Tablets
 

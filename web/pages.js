@@ -18,9 +18,15 @@ export const page = (name, className, ...content) => h('div', { className, 'data
 
 // ---------- Account settings ----------
 
+/** The pages of the profile, as tabs: the general one, and one for each module that members set up for themselves. */
+const accountTabs = (current) => {
+  const names = ['General', ...features.map((m) => m.name)];
+  return h('div', { className: 'tabs-row', 'data-in': '' }, tabs(names, current, (name) => (location.hash = link(features.find((m) => m.name === name)?.id ?? 'account'))));
+};
 /** What everyone picks for themselves. It counts at once and stays in this browser, so there is nothing to save. */
 export const accountPage = () => page('Account Settings', 'module', h('div', { className: 'column' },
   h('header', { className: 'head', 'data-in': '' }, h('div', {}, title('Account Settings'), h('p', { className: 'soft' }, 'Only for you, in this browser.'))),
+  accountTabs('General'),
   h('div', { className: 'form', 'data-in': '' }, h('section', { className: 'group' }, h('div', { className: 'body' },
     h('label', { className: 'row inline tappable' }, h('div', { className: 'words' }, h('span', { className: 'label' }, 'Animations')), toggle({ checked: !isQuiet(), id: 'animations', label: 'Animations', onchange: switchMotion })),
     h('div', { className: 'row' }, h('div', { className: 'words' }, h('span', { className: 'label' }, 'Size'), h('p', { className: 'help' }, 'Automatic is a bit smaller in a small window.')),
@@ -248,7 +254,7 @@ export function modulePage(module, path, base) {
   const isEntry = path.length > 0;
   let tab = openTabs.get(module.id);
 
-  const heading = title(isEntry ? crumbs.at(-1).name : module.alwaysOn ? 'Dashboard Settings' : module.name);
+  const heading = title(isEntry ? crumbs.at(-1).name : module.alwaysOn ? 'Dashboard Settings' : isProfile() ? 'Account Settings' : module.name);
   const shown = module.canPreview && previewPanel(module, draft);
   const preview = () => shown && shown.update(tab, focus);
   function changed() {
@@ -289,7 +295,7 @@ export function modulePage(module, path, base) {
       keep(module, sent, updated);
       if (module.alwaysOn) server.theme = themeOf(module.settings);
       drawNav();
-      say(warning ? 'Saved, But' : 'Changes Saved', { detail: warning ?? (isProfile() ? `Your ${module.name}, in every server` : `${module.alwaysOn ? 'Settings' : module.name}, for everyone in ${server.name}`), bad: !!warning });
+      say(warning ? 'Saved, But' : 'Changes Saved', { detail: warning ?? (isProfile() ? `${module.name}, in every server` : `${module.alwaysOn ? 'Settings' : module.name}, for everyone in ${server.name}`), bad: !!warning });
     } catch (error) {
       if (error.status !== 401) say('Not Saved Yet', { detail: error.message, bad: true });
     }
@@ -379,8 +385,9 @@ export function modulePage(module, path, base) {
   grid.append(...[
     h('div', { className: 'column' },
       back && h('nav', { className: `crumbs${isEntry ? '' : ' only-phone'}`, 'aria-label': 'Way Back' }, isEntry && crumbs.length > 2 && h('ol', {}, crumbs.slice(0, -2).map((c) => h('li', {}, h('a', { href: c.href }, c.name)))), h('a', { className: 'back', href: back.href }, icon('back'), h('span', {}, back.name))),
-      h('header', { className: 'head', 'data-in': '' }, !isEntry && sign, h('div', {}, heading, !isEntry && h('p', { className: 'soft' }, words(module.description))), h('div', { className: 'head-tools' }, module.list && module.enabled && !isEntry && h('a', { className: 'button plain small', href: `#list/${server.id}/${module.id}` }, icon('rows'), module.list), ownPage && h('a', { className: 'button plain small', href: `#${ownPage[2]}` }, icon(ownPage[1]), h('span', {}, h('span', { className: 'not-phone' }, 'Your '), ownPage[0].replace('Your ', ''))), module.canPreview && h('button', { type: 'button', className: 'button plain small preview-button', onclick: showPreview }, icon('eye'), 'Preview'), power && h('label', { className: 'power' }, word, power))),
+      h('header', { className: 'head', 'data-in': '' }, !isEntry && !isProfile() && sign, h('div', {}, heading, !isEntry && h('p', { className: 'soft' }, words(module.description))), h('div', { className: 'head-tools' }, module.list && module.enabled && !isEntry && h('a', { className: 'button plain small', href: `#list/${server.id}/${module.id}` }, icon('rows'), module.list), ownPage && h('a', { className: 'button plain small', href: `#${ownPage[2]}` }, icon(ownPage[1]), ownPage[0]), module.canPreview && h('button', { type: 'button', className: 'button plain small preview-button', onclick: showPreview }, icon('eye'), 'Preview'), power && h('label', { className: 'power' }, word, power))),
       module.missing && !isEntry && h('div', { className: 'alert', 'data-in': '' }, icon('warning'), h('div', {}, h('strong', {}, 'The bot is missing permissions'), h('p', {}, module.missing)), grant('Grant Them')),
+      isProfile() && !isEntry && accountTabs(module.name),
       tabBar && h('div', { className: 'tabs-row', 'data-in': '' }, tabBar),
       form),
     splitter,
