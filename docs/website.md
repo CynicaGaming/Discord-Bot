@@ -26,7 +26,7 @@ Two weeks of activity, what happened last, and a switch for every module.
 
 ### Module Library
 
-The + next to **Modules** opens it. Adding a module puts it in the menu, and removing it keeps its settings. If a module needs
+The + next to **Modules** opens it. Installing a module puts it in the menu, and uninstalling it keeps its settings. If a module needs
 something first, such as a channel, it opens there instead of failing.
 
 ![The module library](images/library.webp)

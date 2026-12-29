@@ -19,7 +19,7 @@ server adds it.
   and manage every temporary channel.
 - **The Default Embed Color** is picked there too. A module's **Color** set to **Default** follows it.
 - **The Log Channel** is picked there too. Every module writes to it, and to the **Logs** page.
-- **Removing a module** keeps its settings for when it comes back.
+- **Uninstalling a module** keeps its settings for when it comes back.
 
 ![The module library](images/library.webp)
 

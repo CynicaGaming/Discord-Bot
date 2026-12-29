@@ -127,7 +127,7 @@ function activity(perDay) {
 }
 
 /** Opens the library, on a group if there is one. */
-const plus = (group) => h('a', { className: 'icon-button plus', href: link(group ? `library/${encodeURIComponent(group)}` : 'library'), 'aria-label': group ? `Add Modules to ${group}` : 'Add Modules', 'data-tip': 'Add Modules' }, icon('plus'));
+const plus = (group) => h('a', { className: 'icon-button plus', href: link(group ? `library/${encodeURIComponent(group)}` : 'library'), 'aria-label': group ? `Install Modules in ${group}` : 'Install Modules', 'data-tip': 'Install Modules' }, icon('plus'));
 
 export function overviewPage() {
   const count = h('p', { className: 'soft' });
@@ -158,7 +158,7 @@ export function overviewPage() {
     const before = new Map([...groups.querySelectorAll('.tile')].map((t) => [t.dataset.id, rectOf(t)]));
     groups.replaceChildren(...groupsOf(features).map(([name, all]) => [name, all.filter((m) => m.enabled)]).map(([name, items]) => h('section', {},
       h('div', { className: 'group-head' }, h('h2', { className: 'group-name' }, name), plus(name)),
-      items.length ? h('ul', { className: 'tiles' }, items.map(tile)) : h('a', { className: 'add-tile', href: link(`library/${encodeURIComponent(name)}`) }, icon('plus'), 'Add a module'))));
+      items.length ? h('ul', { className: 'tiles' }, items.map(tile)) : h('a', { className: 'add-tile', href: link(`library/${encodeURIComponent(name)}`) }, icon('plus'), 'Install a module'))));
     if (isFirst === true) return;
     // What stays slides to its new place, and what is new pops in.
     for (const t of groups.querySelectorAll('.tile')) before.has(t.dataset.id) ? flip(t, before.get(t.dataset.id), 'soft') : enter(t, { scale: 0.8, kind: 'pop' });
@@ -181,9 +181,9 @@ const grant = (text) => h('a', { className: 'button small', href: server.invite,
 export const modulesPage = () => {
   const on = features.filter((m) => m.enabled || isDirty(m));
   return page('Modules', 'modules',
-    h('header', { className: 'head', 'data-in': '' }, h('div', {}, title('Modules')), h('a', { className: 'button', href: link('library') }, icon('plus'), 'Add')),
+    h('header', { className: 'head', 'data-in': '' }, h('div', {}, title('Modules')), h('a', { className: 'button', href: link('library') }, icon('plus'), 'Install')),
     on.length ? h('ul', { className: 'module-rows', 'data-in': '' }, on.map((m) => h('li', {}, h('a', { href: link(m.id), oncontextmenu: (e) => contextMenu(e, m.name, moduleActions(m, () => refresh())) }, chip(m), h('span', {}, h('strong', {}, m.name), h('small', {}, m.enabled ? 'On' : 'Off', isDirty(m) && ' · Unsaved Changes')), icon('next')))))
-      : h('div', { className: 'empty', 'data-in': '' }, icon('modules'), h('strong', {}, 'No modules yet'), h('p', { className: 'soft' }, 'Add modules from the library.')));
+      : h('div', { className: 'empty', 'data-in': '' }, icon('modules'), h('strong', {}, 'No modules yet'), h('p', { className: 'soft' }, 'Install modules from the library.')));
 };
 
 // ---------- Library ----------
@@ -198,25 +198,25 @@ export function libraryPage(only) {
   const change = (m, on) => flick(m, on, () => draw());
   function about(m) {
     const buttons = m.enabled
-      ? [h('button', { type: 'button', className: 'button plain', onclick: () => (close(), change(m, false)) }, 'Remove'), h('a', { className: 'button', href: link(m.id) }, 'Open')]
-      : [h('a', { className: 'button plain', href: link(m.id) }, 'Set Up First'), h('button', { type: 'button', className: 'button', onclick: () => (close(), change(m, true)) }, icon('plus'), 'Add')];
+      ? [h('button', { type: 'button', className: 'button plain', onclick: () => (close(), change(m, false)) }, 'Uninstall'), h('a', { className: 'button', href: link(m.id) }, 'Open')]
+      : [h('a', { className: 'button plain', href: link(m.id) }, 'Set Up First'), h('button', { type: 'button', className: 'button', onclick: () => (close(), change(m, true)) }, icon('plus'), 'Install')];
     const box = h('div', { className: 'tell' }, h('p', { className: 'soft' }, words(m.description)), exampleOf(m), m.missing && h('p', { className: 'server-problem' }, icon('warning'), `Missing permissions: ${m.missing}`));
     if (colorOf(m.look) && !server.theme) box.style.setProperty('--accent', colorOf(m.look));
     const close = openSheet({ title: m.name, middle: true, className: 'about', content: box, foot: buttons });
   }
   const card = (m) => h('li', { className: `shelf-card${m.enabled ? ' added' : ''}`, 'data-id': m.id, oncontextmenu: (e) => contextMenu(e, m.name, moduleActions(m, () => draw())) },
     chip(m, '', true), h('div', {}, h('h3', {}, h('button', { type: 'button', 'aria-haspopup': 'dialog', onclick: () => about(m) }, m.name)), h('p', { className: 'soft' }, words(m.description))),
-    h('div', { className: 'shelf-foot' }, m.enabled ? [h('span', { className: 'added-word' }, icon('check'), 'Added'), h('button', { type: 'button', className: 'button plain small', 'aria-label': `Remove ${m.name}`, onclick: () => change(m, false) }, 'Remove'), h('a', { className: 'button plain small', href: link(m.id), 'aria-label': `Open ${m.name}` }, 'Open')]
-      : [m.missing && h('span', { className: 'soft', 'data-tip': m.missing }, 'Needs a permission'), h('button', { type: 'button', className: 'button small', 'aria-label': `Add ${m.name}`, onclick: () => change(m, true) }, icon('plus'), 'Add')]));
+    h('div', { className: 'shelf-foot' }, m.enabled ? [h('span', { className: 'added-word' }, icon('check'), 'Installed'), h('button', { type: 'button', className: 'button plain small', 'aria-label': `Uninstall ${m.name}`, onclick: () => change(m, false) }, 'Uninstall'), h('a', { className: 'button plain small', href: link(m.id), 'aria-label': `Open ${m.name}` }, 'Open')]
+      : [m.missing && h('span', { className: 'soft', 'data-tip': m.missing }, 'Needs a permission'), h('button', { type: 'button', className: 'button small', 'aria-label': `Install ${m.name}`, onclick: () => change(m, true) }, icon('plus'), 'Install')]));
   let was = '';
   function draw() {
     const on = features.filter((m) => m.enabled).length;
-    status.textContent = `${on} added, ${features.length - on} available. Removed modules keep their settings.`;
+    status.textContent = `${on} installed, ${features.length - on} available. Uninstalled modules keep their settings.`;
     const held = document.activeElement?.closest?.('.shelf-card')?.dataset.id;
     const fits = (m) => `${m.name} ${m.description}`.toLowerCase().includes(search) && (kind === 'all' || (kind === 'added') === m.enabled);
     const shelves = all.filter(([name]) => !group || name === group).map(([name, items]) => [name, items.filter(fits)]).filter(([, items]) => items.length);
     list.replaceChildren(...shelves.map(([name, items]) => h('section', {}, h('h2', { className: 'group-name' }, name), h('ul', {}, items.map(card)))),
-      ...(shelves.length ? [] : [h('div', { className: 'empty' }, icon('search'), h('strong', {}, search ? 'No modules found' : kind === 'added' ? 'No modules added' : 'All modules added'), h('button', { type: 'button', className: 'button plain small', onclick: () => ((search = input.value = ''), (group = ''), (kind = 'all'), kinds.set('all'), groups.set(''), draw()) }, 'Show All'))]));
+      ...(shelves.length ? [] : [h('div', { className: 'empty' }, icon('search'), h('strong', {}, search ? 'No modules found' : kind === 'added' ? 'No modules installed' : 'All modules installed'), h('button', { type: 'button', className: 'button plain small', onclick: () => ((search = input.value = ''), (group = ''), (kind = 'all'), kinds.set('all'), groups.set(''), draw()) }, 'Show All'))]));
     const now = `${search}|${kind}|${group}`;
     if (now !== was && was) stagger(list.querySelectorAll('.shelf-card'), { y: 20, kind: 'soft' });
     was = now;
@@ -224,7 +224,7 @@ export function libraryPage(only) {
     if (held) (list.querySelector(`[data-id="${held}"] .shelf-foot button`))?.focus({ preventScroll: true });
   }
   const input = h('input', { type: 'search', placeholder: 'Search modules', 'aria-label': 'Search Modules', oninput: () => ((search = input.value.trim().toLowerCase()), draw()) });
-  const kinds = segments({ label: 'Show', value: 'all', options: [{ value: 'all', label: 'All' }, { value: 'more', label: 'Not Added' }, { value: 'added', label: 'Added' }], onchange: (v) => ((kind = v), draw()) });
+  const kinds = segments({ label: 'Show', value: 'all', options: [{ value: 'all', label: 'All' }, { value: 'more', label: 'Not Installed' }, { value: 'added', label: 'Installed' }], onchange: (v) => ((kind = v), draw()) });
   const groups = segments({ label: 'Category', value: group, options: [{ value: '', label: 'All Categories' }, ...all.map(([name]) => ({ value: name, label: name }))], onchange: (v) => ((group = v), draw()) });
   draw();
   return page('Module Library', 'library-page',

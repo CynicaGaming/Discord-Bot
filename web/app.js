@@ -40,7 +40,7 @@ scroller.addEventListener('pointerleave', () => hover(null));
 /** Everything there is to do with a module, for right clicks. */
 export const moduleActions = (m, after) => [
   { label: `Open ${m.name}`, icon: 'next', run: () => (location.hash = link(m.id)) },
-  !isProfile() && { label: m.enabled ? 'Turn Off' : 'Add and Turn On', icon: m.enabled ? 'power' : 'plus', run: () => flick(m, !m.enabled, after) },
+  !isProfile() && { label: m.enabled ? 'Turn Off' : 'Install', icon: m.enabled ? 'power' : 'plus', run: () => flick(m, !m.enabled, after) },
   isAdmin() && { label: 'Show in Logs', icon: 'logs', run: () => (mine.set('logs-once', { modules: [m.id] }), (location.hash = link('logs'))) },
   isDirty(m) && { label: 'Drop Unsaved Changes', icon: 'refresh', bad: true, run: () => (forget(m), drawNav(), refresh(), say('Changes Reset')) },
 ];
@@ -122,8 +122,8 @@ function dressFrame() {
     ...sections().filter(([path]) => path !== 'modules').map(([path, name, sign]) => item(path, icon(sign), name)),
     ...(isProfile() ? [item('', icon('swap'), 'Your Servers', { href: '#servers', 'data-path': 'servers' }), item('account', icon('settings'), 'Account Settings')] : []),
     h('button', { type: 'button', className: 'nav-item find', 'aria-haspopup': 'dialog', 'data-tip': 'Search', 'data-key': 'Ctrl K', onclick: search }, icon('search'), h('span', { className: 'nav-name' }, 'Search'), h('kbd', {}, 'Ctrl K')),
-    !isProfile() && h('div', { className: 'nav-heading' }, h('h2', {}, 'Modules'), h('a', { href: link('library'), className: 'icon-button plus', 'data-path': 'library', 'aria-label': 'Add Modules', 'data-tip': 'Add Modules' }, icon('plus'))),
-    h('p', { className: 'nav-none nav-name', hidden: true }, 'No modules added yet.')].filter(Boolean));
+    !isProfile() && h('div', { className: 'nav-heading' }, h('h2', {}, 'Modules'), h('a', { href: link('library'), className: 'icon-button plus', 'data-path': 'library', 'aria-label': 'Install Modules', 'data-tip': 'Install Modules' }, icon('plus'))),
+    h('p', { className: 'nav-none nav-name', hidden: true }, 'No modules installed yet.')].filter(Boolean));
   // The profile has its own pages there, and the way back to the servers. Customize Bot is reached through the settings, for lack of room.
   const places = isProfile() ? [[link('account'), 'Account', 'settings', 'account'], ['#servers', 'Servers', 'swap', 'servers']] : sections().filter(([path]) => path !== 'bot').map(([path, name, sign]) => [link(path), name, sign, path]);
   spots = places.map(([href, name, sign, path]) => h('a', { href, 'data-section': path }, icon(sign), h('span', {}, name)));
@@ -210,9 +210,9 @@ function search() {
     '!out': leave, '!servers': () => (location.hash = 'servers'),
   };
   const all = [
-    ...sections().map(([value, label, sign]) => ({ value, label, icon: sign, group: 'Go To' })), ...(isProfile() ? [] : [{ value: 'library', label: 'Module Library', detail: 'Add modules', icon: 'plus', group: 'Go To' }]),
-    ...(isProfile() ? [] : [...features]).sort((a, b) => b.enabled - a.enabled).map((m) => ({ value: m.id, label: m.name, detail: m.enabled ? m.description : 'Not added', group: 'Modules', mark: () => chip(m, 'mini') })),
-    ...(isProfile() ? [] : features).map((m) => ({ value: `!${m.id}`, label: m.enabled ? `Turn Off ${m.name}` : `Add ${m.name}`, detail: 'Action', group: 'Actions', quiet: true, icon: m.enabled ? 'power' : 'plus' })),
+    ...sections().map(([value, label, sign]) => ({ value, label, icon: sign, group: 'Go To' })), ...(isProfile() ? [] : [{ value: 'library', label: 'Module Library', detail: 'Install modules', icon: 'plus', group: 'Go To' }]),
+    ...(isProfile() ? [] : [...features]).sort((a, b) => b.enabled - a.enabled).map((m) => ({ value: m.id, label: m.name, detail: m.enabled ? m.description : 'Not installed', group: 'Modules', mark: () => chip(m, 'mini') })),
+    ...(isProfile() ? [] : features).map((m) => ({ value: `!${m.id}`, label: m.enabled ? `Turn Off ${m.name}` : `Install ${m.name}`, detail: 'Action', group: 'Actions', quiet: true, icon: m.enabled ? 'power' : 'plus' })),
     ...ownPages().map(([label, sign, path]) => ({ value: `@${path}`, label, detail: 'For You', group: 'Go To', icon: sign })),
     { value: '!look', label: 'Switch Between Light and Dark', detail: 'Action', group: 'Actions', icon: 'moon' },
     { value: '!servers', label: 'All Servers', group: 'Servers', icon: 'swap' },
