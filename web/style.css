@@ -25,11 +25,13 @@
   --edge: color-mix(in oklab, var(--ground), var(--text) 42%);
   --soft: color-mix(in oklab, var(--ground), var(--text) 72%);
   --mark: var(--accent);
+  /* How strong the background's gradient is. */
+  --glow: 8%;
   --bad: #ff9484;
   --warn: #f5c451;
   --good: #7fdca4;
   --shadow: 0 10px 34px rgb(0 8 12 / 0.36);
-  /* What lies on the ground: a soft shadow keeps it from sinking into the tide. */
+  /* What lies on the ground: a soft shadow keeps it from blending into the background. */
   --shade: rgb(0 6 10 / 0.26);
   --lift: 0 1px 2px rgb(0 6 10 / 0.2), 0 6px 20px rgb(0 6 10 / 0.24);
   --lift-small: 0 1px 3px rgb(0 6 10 / 0.24);
@@ -60,6 +62,7 @@
   --edge: color-mix(in oklab, var(--ground), var(--text) 50%);
   --soft: color-mix(in oklab, var(--ground), var(--text) 78%);
   --mark: color-mix(in oklab, var(--accent), #04161c 65%);
+  --glow: 16%;
   --bad: #951d13;
   --warn: #684400;
   --good: #14693b;
@@ -72,7 +75,13 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; scrollbar-width: thin; scrollbar-color: var(--hover) transparent; }
-html { height: 100%; background: var(--ground); }
+html {
+  height: 100%;
+  background:
+    radial-gradient(120% 90% at 0 0, color-mix(in oklab, transparent, var(--accent) var(--glow)), transparent 70%),
+    radial-gradient(120% 90% at 100% 100%, color-mix(in oklab, transparent, var(--second) var(--glow)), transparent 70%),
+    var(--ground);
+}
 body { zoom: var(--zoom); height: 100%; overflow: hidden; color: var(--text); font: 450 1rem/1.5 Mona, Twemoji, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
 p, small, .help { text-wrap-style: pretty; }
 /* break-word and not anywhere: a word only breaks when it has a whole line and still doesn't fit. */
@@ -101,7 +110,6 @@ kbd { flex: none; padding: 1px 6px; border-radius: 6px; background: var(--raised
 .icon .cut { fill: var(--solid); }
 .emoji { font-family: Twemoji; font-size: 1.25rem; line-height: 1; }
 .push { flex: 1; }
-#map { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #app { position: relative; height: 100%; }
 code { font: 600 0.92em/1.4 ui-monospace, 'Cascadia Code', Consolas, monospace; }
 .command { padding: 1px 6px; border-radius: 7px; background: color-mix(in oklab, transparent, #8ea1ff 20%); color: #b9c5ff; white-space: nowrap; }

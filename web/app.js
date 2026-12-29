@@ -1,5 +1,4 @@
 // The frame around every page, and the way from one to the next.
-import { drive } from './backdrop.js';
 import { api, brand, byId, features, forgetMe, iconOf, isAdmin, isProfile, link, loadBrand, loadMe, me, nameOf, openServer, pictureOf, server } from './data.js';
 import { h, isPhone, mine, onDevice } from './dom.js';
 import { entryTitle } from './form.js';
@@ -399,7 +398,6 @@ function show(to, make, isStill) {
   const column = page.querySelector('.column');
   const isWide = column?.offsetWidth;
   if (wasWide && isWide && Math.abs(wasWide - isWide) > 20 && !isQuiet()) column.animate([{ width: `${wasWide}px` }, { width: `${isWide}px` }], { duration: 220, easing: 'cubic-bezier(0.3, 1.15, 0.4, 1)' });
-  drive(x * 9, y * 9);
   document.title = [page.dataset.title, !isFull && server.name, brand.name].filter(Boolean).join(' | ');
   if (from && !isStill) page.querySelector('h1')?.focus({ preventScroll: true });
   if (find) reveal();

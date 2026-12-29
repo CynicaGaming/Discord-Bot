@@ -56,7 +56,7 @@ it is, and the website is plain JavaScript.
 | `pages.js`, `start.js`, `logs.js` | The pages: a server's, those before one is open, and the logs |
 | `form.js`, `editor.js`, `curve.js`, `card.js`, `color.js` | The controls for settings |
 | `ui.js`, `tip.js`, `sort.js`, `virtual.js` | Menus, dialogs, hints, sorting by dragging, long lists |
-| `motion.js`, `backdrop.js`, `hero.js` | Animations, the background, the scene on the front page |
+| `motion.js`, `hero.js` | Animations, the scene on the front page |
 | `icons.js`, `theme.js`, `style.css` | Icons, colors and the design |
 
 ## Add, Change or Remove a Module

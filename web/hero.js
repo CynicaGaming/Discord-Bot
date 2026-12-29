@@ -1,7 +1,7 @@
 // The scene on the front page: the bot, cast from its own logo, with the icons of its modules floating around it.
 // It looks at the pointer, blinks, and hops when it is clicked. The modules can be clicked too.
 import { ACESFilmicToneMapping, Color, DirectionalLight, ExtrudeGeometry, Group, Mesh, MeshPhysicalMaterial, PerspectiveCamera, PMREMGenerator, PointLight, RoomEnvironment, Scene, SVGLoader, Vector2, Vector3, WebGLRenderer } from './three.js';
-import { toRgb } from './backdrop.js';
+import { toRgb } from './color.js';
 import { MODULE_ICONS } from './icons.js';
 import { isQuiet } from './motion.js';
 import { colorOf } from './ui.js';

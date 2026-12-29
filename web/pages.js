@@ -1,6 +1,5 @@
 // The pages of one server: the overview, the list of modules, and the settings of a module.
 import { account, dock, drawNav, moduleActions, ownPages, refresh } from './app.js';
-import { drive } from './backdrop.js';
 import { ask, features, groupsOf, iconOf, isAdmin, isProfile, link, moduleOf, nameOf, server, settingsPage } from './data.js';
 import { clamp, h, mine, own, pickSize, rectOf, sizePicked, words } from './dom.js';
 import { drawForm, entryTitle } from './form.js';
@@ -335,7 +334,6 @@ export function modulePage(module, path, base) {
     openTabs.set(module.id, name);
     fill();
     stagger(form.children, { x: by * 48 });
-    drive(by * 160, 0);
     preview();
   });
   preview();

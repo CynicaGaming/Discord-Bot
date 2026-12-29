@@ -4,9 +4,16 @@ import { icon } from './icons.js';
 import { enter } from './motion.js';
 import { brand, server } from './data.js';
 import { readHex, toHex, toHsv } from './hsv.js';
-import { toRgb } from './backdrop.js';
 import { colorOf, openPop } from './ui.js';
 
+const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+/** Any CSS color as numbers from 0 to 1. */
+export function toRgb(css) {
+  pen.clearRect(0, 0, 1, 1);
+  pen.fillStyle = css;
+  pen.fillRect(0, 0, 1, 1);
+  return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => v / 255);
+}
 const hex = (rgb) => `#${rgb.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`;
 /** From a color as #rrggbb to [hue, saturation, value], and back. */
 const split = (color) => { const { hue, saturation, value } = toHsv(color); return [hue, saturation, value]; };
