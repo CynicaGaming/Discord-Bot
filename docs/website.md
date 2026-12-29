@@ -96,6 +96,8 @@ details, form answers, rating and conversation.
   from before this feature have only their details.
 - **How long:** a year after closing, or as set under **Ticketing > General > Ticket History**, where saving can also be turned off.
   Details such as type, times and rating stay.
+- **Names:** people are listed by username, which rarely changes, and can be found by it after they left. The number of a ticket is the one
+  in its channel's name.
 - **Encryption:** answers and conversations are encrypted with the client secret. A new secret can't open the old ones, so export them
   before you reset it. The search covers details only, not conversations.
 
@@ -105,7 +107,7 @@ details, form answers, rating and conversation.
 |---|---|
 | CSV | Power BI, Excel and other tools. Tickets, form answers and messages are separate files, joined by ticket number |
 | Google Sheets | A formula that keeps a sheet up to date, about once an hour. It always covers every ticket |
-| SQL | A script that creates and fills three tables in PostgreSQL, SQLite, MySQL, MariaDB or SQL Server |
+| SQL | A script that creates and fills three tables in PostgreSQL, SQLite, MySQL, MariaDB or SQL Server, with the ticket number as the key |
 
 > [!WARNING]
 > Anyone who has the Google Sheets link can read its data without logging in. It leaves out names, reasons, answers and messages

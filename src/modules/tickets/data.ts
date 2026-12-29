@@ -31,6 +31,11 @@ export const tables = `
   );
   CREATE UNIQUE INDEX IF NOT EXISTS ticket_channel ON ticket (channel_id);
   CREATE INDEX IF NOT EXISTS ticket_status ON ticket (status);
+  -- Usernames of whoever has to do with tickets, to show and find them by, also after they left.
+  CREATE TABLE IF NOT EXISTS ticket_user (
+    id       TEXT PRIMARY KEY,
+    username TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS ticket_panel (
     guild_id   TEXT NOT NULL,
     panel_id   TEXT NOT NULL,

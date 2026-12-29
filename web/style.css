@@ -983,25 +983,32 @@ body:has(.saver:not([inert])) #toast { bottom: calc(92px + env(safe-area-inset-b
 .tickets-view { container: tickets / inline-size; }
 .kept-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding-left: 6px; } .kept-head + div .tools { margin-top: 12px; }
 .tickets { margin-bottom: 18px; border-radius: var(--r-card); background: var(--panel); box-shadow: var(--lift); overflow: hidden; }
-.ticket-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 96px 84px 150px 64px 116px; gap: 16px; align-items: center; min-height: 66px; padding: 8px 22px; color: inherit; transition: background-color 0.15s; }
+.ticket-row { position: relative; display: grid; grid-template-columns: 74px minmax(0, 1.2fr) minmax(0, 1fr) 96px 72px minmax(0, 1fr) 56px 104px; gap: 16px; align-items: center; min-height: 56px; padding: 8px 22px; color: inherit; transition: background-color 0.15s; }
 a.ticket-row:hover { background: var(--raised); }
 a.ticket-row:focus-visible { outline-offset: -3px; border-radius: var(--r-control); }
 a.ticket-row + .ticket-row { border-top: 1px solid var(--line); }
 .ticket-row > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ticket-row strong, .ticket-row small { display: block; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
-.ticket-row small, .t-opened { color: var(--soft); font-size: 0.875rem; }
+.t-number, .t-opened { font-variant-numeric: tabular-nums; } .t-opened { color: var(--soft); font-size: 0.875rem; }
 .ticket-head { min-height: 50px; background: var(--line); color: var(--soft); font-size: 0.875rem; font-weight: 640; }
 .badge { justify-self: start; display: inline-block; padding: 3px 11px; border-radius: var(--r-control); background: var(--field); color: var(--soft); font-size: 0.875rem; font-weight: 620; }
-.badge.open { background: color-mix(in oklab, transparent, #46c97e 24%); color: var(--text); }
+.badge.open { background: color-mix(in oklab, transparent, var(--accent) 26%); color: var(--text); }
+.badge.approved { background: color-mix(in oklab, transparent, #46c97e 24%); color: var(--text); } .badge.denied { background: color-mix(in oklab, transparent, #ff6b5a 24%); color: var(--text); }
 .unseen { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .servers-head .text-button { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 6px -10px; }
-.ticket { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 26px; }
+.ticket { display: grid; grid-template-columns: 350px minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 26px; }
 .ticket .panel { padding: 22px 24px; } .ticket-main { display: grid; gap: 16px; min-width: 0; }
 .ticket aside dl { margin-bottom: 0; } .ticket aside dl > div { grid-template-columns: 96px minmax(0, 1fr); }
 .ticket .answers { margin-bottom: 0; } .ticket .answers > div { display: block; }
-.ticket .discord { margin-top: 16px; } .ticket .discord-feed { display: grid; gap: 18px; }
-.ticket .message { content-visibility: auto; contain-intrinsic-size: auto 44px; }
-.ticket .discord + p, .ticket h2 + p { margin-top: 12px; }
+.ticket h2 + p { margin-top: 12px; }
+.talk { margin-top: 6px; --d-embed: var(--field); --d-line: var(--field); --d-soft: var(--soft); --d-mention: color-mix(in oklab, transparent, var(--accent) 22%); --d-on-mention: var(--text); }
+.talk li { display: grid; gap: 6px; padding: 16px 0; overflow-wrap: anywhere; line-height: 1.5; content-visibility: auto; contain-intrinsic-size: auto 60px; } .talk li + li { border-top: 1px solid var(--line); } .talk li:last-child { padding-bottom: 0; }
+.talk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; } .talk-head strong { font-weight: 680; } .talk-head .badge { padding: 1px 8px; font-size: 0.75rem; }
+.talk-head time, .talk small { color: var(--soft); font-size: 0.8125rem; } .talk-head time { margin-left: auto; }
+.talk p, .talk pre { white-space: pre-wrap; } .talk .big { font-weight: 720; } .talk .link { color: var(--mark); }
+.talk blockquote { padding-left: 14px; border-left: 3px solid var(--edge); color: var(--soft); }
+.talk code, .talk pre { border-radius: var(--r-small); background: var(--field); font: 400 0.875em/1.45 ui-monospace, Consolas, monospace; } .talk code { padding: 2px 6px; } .talk pre { padding: 10px 14px; }
+.talk-box { display: grid; gap: 4px; padding: 14px 18px; border-radius: var(--r-control); background: var(--field); }
+.talk-file { display: inline-flex; align-items: center; justify-self: start; gap: 8px; padding: 6px 14px; border-radius: var(--r-control); background: var(--field); font-size: 0.9375rem; } .talk-file .icon { width: 1rem; height: 1rem; color: var(--soft); }
 .export-link { display: grid; gap: 16px; }
 .formula { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; } .formula code { grid-row: 2; padding: 10px 14px; border-radius: var(--r-control); background: var(--field); font-size: 0.8125rem; overflow-x: auto; white-space: nowrap; }
 .formula .button { grid-row: 2; }
@@ -1060,12 +1067,15 @@ a.ticket-row + .ticket-row { border-top: 1px solid var(--line); }
 
 @container tickets (max-width: 760px) {
   .ticket { grid-template-columns: minmax(0, 1fr); }
+  .ticket .panel { padding: 18px; }
+}
+@container tickets (max-width: 860px) {
   .ticket-head { display: none; }
   .ticket-tools .search-box { flex-basis: 100%; }
-  a.ticket-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 18px; }
-  a.ticket-row > .t-opened { grid-area: 2 / 2; } a.ticket-row > .badge { grid-area: 1 / 2; justify-self: end; }
-  a.ticket-row > .t-name { grid-row: 1 / 3; } a.ticket-row > :is(.t-priority, .t-assigned, .t-rating) { display: none; }
-  .ticket .panel { padding: 18px; }
+  a.ticket-row { grid-template: 'number type badge' auto 'member member opened' auto / auto minmax(0, 1fr) auto; gap: 4px 10px; padding: 12px 18px; }
+  .t-number { grid-area: number; } .t-type { grid-area: type; } .t-member { grid-area: member; color: var(--soft); font-size: 0.875rem; }
+  a.ticket-row > .t-opened { grid-area: opened; } a.ticket-row > .badge { grid-area: badge; justify-self: end; }
+  a.ticket-row > :is(.t-priority, .t-assigned, .t-rating) { display: none; }
 }
 @media (max-width: 359px) {
   .stepper input[type] { min-width: 38px; width: 38px; }

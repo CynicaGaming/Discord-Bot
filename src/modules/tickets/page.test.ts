@@ -15,7 +15,7 @@ async function setup() {
   site.guild.members.cache = new Map();
   staffIs(store, []);
   const add = (number: number, typeId: string, more: any = {}) => {
-    const row: any = { guild_id: '1', number, type_id: typeId, type_name: { a: 'Support', b: 'Appeals', gone: 'Old' }[typeId], opener_id: '102', opener_name: 'mia', status: 'closed', opened_at: number * DAY, closed_at: number * DAY + 1, last_at: 0, ...more };
+    const row: any = { guild_id: '1', number, type_id: typeId, type_name: { a: 'Support', b: 'Appeals', gone: 'Old' }[typeId], opener_id: `90${number}`, opener_name: 'mia', status: 'closed', opened_at: number * DAY, closed_at: number * DAY + 1, last_at: 0, ...more };
     store.db.prepare(`INSERT INTO ticket (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`).run(...(Object.values(row) as any[]));
   };
   add(1, 'a', { rating: 5, close_reason: 'Solved 100%' });
@@ -61,11 +61,26 @@ test('tickets are found by number, words and filters', async () => {
   assert.deepEqual(await find('q=%232'), [2]);
   assert.deepEqual(await find('q=100%25'), [1]);
   assert.deepEqual(await find("q=o'neil"), [2]);
+  assert.deepEqual(await find('q=0002'), [2], 'as the channel writes it');
   assert.deepEqual(await find('status=open'), [4]);
+  t.store.db.exec("UPDATE ticket SET decision = 'denied' WHERE number = 2; UPDATE ticket SET decision = 'approved' WHERE number = 3");
+  assert.deepEqual([await find('status=denied'), await find('status=approved,open'), await find('status=closed')], [[2], [4, 3], [1]], 'as the list calls them');
   assert.deepEqual(await find('assigned=100'), [4]);
   assert.deepEqual(await find('assigned=none&order=asc'), [1, 2, 3]);
   assert.deepEqual(await find('type=b'), [2]);
   assert.deepEqual(await find('days=7'), []);
+});
+
+test('people go by their usernames, also once they left', async () => {
+  const t = await setup();
+  const asked: string[] = [];
+  t.guild.client.users.fetch = async (id: string) => (asked.push(id), id === '901' ? { username: 'mia.rose' } : null);
+  t.guild.members.cache.set('100', t.members[OWNER]);
+  const { entries } = (await t.get(t.admin, '')).body;
+  assert.deepEqual([entries[0].assigned, entries[3].member, entries[2].member], ['name100', 'mia.rose', "O'Neil"], 'without one, the name from back then');
+  assert.deepEqual(numbers(await t.get(t.admin, '?q=mia.ro')), [1]);
+  assert.equal(asked.filter((id) => id === '901').length, 1, 'asked once');
+  assert.match((await t.get(t.admin, '/export?as=csv&table=tickets')).text, /^1,Support,Closed,Normal,mia\.rose,/m);
 });
 
 test('what was written is locked in the database, and thrown out in time', async () => {
@@ -87,7 +102,8 @@ test('exports hold what is filtered, and nothing in them runs', async () => {
   assert.match((await t.get(t.admin, '/export?as=csv&table=messages')).text, /mia,No,"a secret message\n\[File: x\.png\]"/);
   const sql = (await t.get(t.admin, '/export?as=postgres')).text;
   assert.match(sql, /'O''Neil'/);
-  assert.match(sql, /CREATE TABLE ticket_messages/);
+  assert.match(sql, /CREATE TABLE tickets \(\n  ticket_number INTEGER PRIMARY KEY,/);
+  assert.match(sql, /CREATE TABLE ticket_messages[^;]+FOREIGN KEY \(ticket_number\) REFERENCES tickets \(ticket_number\)\n\);/);
   for (const path of ['/export', '/export?as=csv&table=constructor', '/export?as=toString']) assert.equal((await t.get(t.admin, path)).status, 404, path);
 
   const table: Table = { name: 't', columns: [{ key: 'a', label: 'A', type: 'text' }, { key: 'b', label: 'B', type: 'time' }], rows: [{ a: "\\' ; DROP", b: 0 }, { a: ' +1', b: null }] };
@@ -104,7 +120,7 @@ test('the link needs no login, leaves out names until they are wanted, and ends 
   const { path } = (await t.get(t.admin, '/link', 'POST', {})).body;
   const [status, text] = await read(path);
   assert.equal(status, 200);
-  assert.match(text, /^Ticket,Type,Status/);
+  assert.match(text, /^Ticket Number,Type,Status/);
   assert.doesNotMatch(text, /mia|Solved|HYPERLINK/);
   assert.equal((await read(path, 'messages.csv'))[0], 404);
   await t.get(t.admin, '/link', 'POST', { isFull: true });

@@ -8,6 +8,8 @@ export interface Column {
   label: string;
   type: 'text' | 'number' | 'time';
   isPrivate?: true;
+  /** The table whose rows it tells apart: its own, or one that these rows belong to. */
+  keyOf?: string;
 }
 export type Row = Record<string, string | number | null>;
 export interface Table {
@@ -70,7 +72,8 @@ export function toSql(tables: Table[], zone: string, dialect: Dialect) {
     const inserts = [];
     // SQL Server takes 1000 rows at a time.
     for (let i = 0; i < lines.length; i += 500) inserts.push(`INSERT INTO ${name} (${columns.map((c) => c.key).join(', ')}) VALUES\n${lines.slice(i, i + 500).join(',\n')};\n`);
-    return `CREATE TABLE ${name} (\n${columns.map((c) => `  ${c.key} ${TYPES[c.type]}`).join(',\n')}\n);\n${inserts.join('')}`;
+    const keys = columns.flatMap((c) => (c.keyOf && c.keyOf !== name ? [`  FOREIGN KEY (${c.key}) REFERENCES ${c.keyOf} (${c.key})`] : []));
+    return `CREATE TABLE ${name} (\n${[...columns.map((c) => `  ${c.key} ${TYPES[c.type]}${c.keyOf === name ? ' PRIMARY KEY' : ''}`), ...keys].join(',\n')}\n);\n${inserts.join('')}`;
   }).join('\n');
 }
 

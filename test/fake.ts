@@ -53,7 +53,7 @@ export function fakeServer() {
     return {
       id, guild, given, pending: false, displayName: `user${id}`, displayAvatarURL: () => 'http://127.0.0.1:1/none.png',
       user: {
-        id, bot: false, displayName: `user${id}`, toString: () => `<@${id}>`,
+        id, bot: false, username: `name${id}`, displayName: `user${id}`, toString: () => `<@${id}>`,
         displayAvatarURL: () => 'http://127.0.0.1:1/none.png',
       },
       permissions: new PermissionsBitField(permissions),

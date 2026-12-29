@@ -23,7 +23,7 @@ export interface Said {
   /** Whether this bot wrote it, or another one. */
   by: 'member' | 'bot' | 'app';
   text: string;
-  embeds?: { title?: string; description?: string; fields?: { name: string; value: string }[]; footer?: string; color?: number }[];
+  embeds?: { title?: string; description?: string; fields?: { name: string; value: string }[]; footer?: string }[];
   /** Names of files. Discord's links to them stop working, and the files themselves would take a lot of room. */
   files?: string[];
 }
@@ -50,10 +50,14 @@ export const contents = ({ db, seal, unseal }: Store) => {
 
 /** The conversation without what the page shows anyway: the ticket's details, and the answers as the bot repeated them. */
 export function conversationOf(guild: Guild, messages: Message[], ticket: Ticket, repeated: string[]): Said[] {
-  const words = (text: string) => named(guild, text);
+  // By their usernames, like whoever wrote it.
+  const words = (text: string) => named(guild, text.replace(/<@!?(\d+)>/g, (mention, id: string) => {
+    const user = guild.members.cache.get(id)?.user ?? guild.client.users.cache.get(id);
+    return user ? `@${user.username}` : mention;
+  }));
   return messages.filter((m) => m.id !== ticket.header_id && !(m.author.id === guild.client.user.id && repeated.includes(m.content))).map((m) => ({
     at: m.createdTimestamp,
-    name: m.member?.displayName ?? m.author.displayName,
+    name: m.author.username,
     by: m.author.id === guild.client.user.id ? 'bot' : m.author.bot ? 'app' : 'member',
     text: m.content ? words(m.content) : m.stickers.size ? `[Sticker: ${m.stickers.first()!.name}]` : m.embeds.length || m.attachments.size ? '' : '[Text not available]',
     ...(m.embeds.length && {
@@ -62,7 +66,6 @@ export function conversationOf(guild: Guild, messages: Message[], ticket: Ticket
         ...(e.description && { description: words(e.description) }),
         ...(e.fields.length && { fields: e.fields.map((f) => ({ name: words(f.name), value: words(f.value) })) }),
         ...(e.footer?.text && { footer: e.footer.text }),
-        ...(e.color !== null && e.color !== undefined && { color: e.color }),
       })),
     }),
     ...(m.attachments.size && { files: [...m.attachments.values()].map((f) => f.name) }),

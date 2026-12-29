@@ -29,7 +29,7 @@ function pick(guildId: string, types: string[] | null, query: URLSearchParams) {
   };
   const list = (name: string) => query.get(name)?.split(',').filter(Boolean).slice(0, 100) ?? [];
   if (types) among('type_id', types);
-  for (const [name, column] of [['status', 'status'], ['type', 'type_id']]) if (list(name).length) among(column, list(name));
+  for (const [name, column] of [['status', 'COALESCE(decision, status)'], ['type', 'type_id']]) if (list(name).length) among(column, list(name));
   // none: those that nobody took.
   if (list('assigned').length) among("COALESCE(claimed_by, 'none')", list('assigned'));
   const days = Number(query.get('days'));
@@ -37,29 +37,37 @@ function pick(guildId: string, types: string[] | null, query: URLSearchParams) {
   const search = query.get('q')?.trim().slice(0, 100);
   if (search) {
     const number = /^#?(\d{1,9})$/.exec(search)?.[1];
-    parts.push(`(number = ? OR ${['opener_name', 'type_name', 'close_reason', 'rating_comment'].map((c) => `${c} LIKE ? ESCAPE '\\'`).join(' OR ')})`);
-    values.push(number ? Number(number) : -1, ...Array(4).fill(`%${search.replace(/[\\%_]/g, '\\$&')}%`));
+    parts.push(`(number = ? OR opener_id IN (SELECT id FROM ticket_user WHERE username LIKE ? ESCAPE '\\') OR ${['opener_name', 'type_name', 'close_reason', 'rating_comment'].map((c) => `${c} LIKE ? ESCAPE '\\'`).join(' OR ')})`);
+    values.push(number ? Number(number) : -1, ...Array(5).fill(`%${search.replace(/[\\%_]/g, '\\$&')}%`));
   }
   return { where: parts.join(' AND '), values };
 }
 
-/** Names of people by id. Those who left are asked for, but only so many at once. */
-async function namesOf(guild: Guild, ids: (string | null)[]) {
+/** Usernames by id, since the names that members show change often. Those the bot never saw are asked for, but only so many at once. */
+async function namesOf({ guild, store: { db } }: Desk, ids: (string | null)[]) {
+  const known = db.prepare('SELECT username FROM ticket_user WHERE id = ?');
+  const keep = db.prepare('INSERT INTO ticket_user VALUES (?, ?) ON CONFLICT DO UPDATE SET username = excluded.username');
   const names = new Map<string, string>();
   const unknown: string[] = [];
   for (const id of new Set(ids)) {
     if (!id) continue;
-    const name = guild.members.cache.get(id)?.displayName ?? guild.client.users.cache.get(id)?.displayName;
-    if (name) names.set(id, name);
-    else unknown.push(id);
+    const before = known.get(id)?.username as string | undefined;
+    const name = (guild.members.cache.get(id)?.user ?? guild.client.users.cache.get(id))?.username ?? before;
+    if (!name) unknown.push(id);
+    else if (names.set(id, name) && name !== before) keep.run(id, name);
   }
-  await Promise.all(unknown.slice(0, 50).map(async (id) => names.set(id, (await guild.client.users.fetch(id).catch(() => null))?.displayName ?? id)));
-  return (id: string | null) => (id ? (names.get(id) ?? id) : null);
+  await Promise.all(unknown.slice(0, 50).map(async (id) => {
+    const user = await guild.client.users.fetch(id).catch(() => null);
+    if (user) (names.set(id, user.username), keep.run(id, user.username));
+  }));
+  return names;
 }
+type Names = Awaited<ReturnType<typeof namesOf>>;
+const nameOf = (names: Names, id: string | null) => (id ? (names.get(id) ?? id) : null);
 
-const sumUp = (ticket: Ticket, name: (id: string | null) => string | null) => ({
+const sumUp = (ticket: Ticket, names: Names) => ({
   number: ticket.number, type: ticket.type_name, status: ticket.status, priority: ticket.priority, decision: ticket.decision,
-  member: ticket.opener_name, assigned: name(ticket.claimed_by), openedAt: ticket.opened_at, closedAt: ticket.closed_at, rating: ticket.rating,
+  member: names.get(ticket.opener_id) ?? ticket.opener_name, assigned: nameOf(names, ticket.claimed_by), openedAt: ticket.opened_at, closedAt: ticket.closed_at, rating: ticket.rating,
 });
 
 export async function answer(desk: Desk, request: PageRequest): Promise<unknown> {
@@ -77,34 +85,36 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
     const scope = pick(guild.id, types, new URLSearchParams());
     const ticket = db.prepare(`SELECT * FROM ticket WHERE ${scope.where} AND number = ?`).get(...scope.values, Number(first) || 0) as unknown as Ticket | undefined;
     if (!ticket) throw new HttpError(404, 'Not found.');
-    const name = await namesOf(guild, [ticket.claimed_by, ticket.closed_by]);
+    const names = await namesOf(desk, [ticket.opener_id, ticket.claimed_by, ticket.closed_by]);
     const channel = channelOf(guild, ticket);
     return {
-      ...sumUp(ticket, name), firstReplyAt: ticket.first_reply_at, closedBy: name(ticket.closed_by), closeReason: ticket.close_reason, comment: ticket.rating_comment,
+      ...sumUp(ticket, names), firstReplyAt: ticket.first_reply_at, closedBy: nameOf(names, ticket.closed_by), closeReason: ticket.close_reason, comment: ticket.rating_comment,
       channel: channel ? { name: channel.name, url: `https://discord.com/channels/${guild.id}/${channel.id}` } : null,
       ...contents(store).get(ticket),
     };
   }
 
+  // Before the search, which looks through the usernames.
+  const all = pick(guild.id, types, new URLSearchParams());
+  const people = db.prepare(`SELECT opener_id AS id FROM ticket WHERE ${all.where} UNION SELECT claimed_by FROM ticket WHERE ${all.where}`).all(...all.values, ...all.values) as { id: string | null }[];
+  const names = await namesOf(desk, people.map(({ id }) => id));
   const { where, values } = pick(guild.id, types, query);
   const skip = Math.max(0, Math.trunc(Number(query.get('skip')) || 0));
   const found = db.prepare(`SELECT * FROM ticket WHERE ${where} ORDER BY number ${query.get('order') === 'asc' ? 'ASC' : 'DESC'} LIMIT ${TAKE} OFFSET ?`).all(...values, skip) as unknown as Ticket[];
-  const all = pick(guild.id, types, new URLSearchParams());
   const claimed = db.prepare(`SELECT DISTINCT claimed_by AS id FROM ticket WHERE ${all.where} AND claimed_by IS NOT NULL`).all(...all.values) as { id: string }[];
-  const name = await namesOf(guild, [...found.map((t) => t.claimed_by), ...claimed.map(({ id }) => id)]);
   return {
     total: db.prepare(`SELECT COUNT(*) AS n FROM ticket WHERE ${where}`).get(...values)!.n,
-    entries: found.map((ticket) => sumUp(ticket, name)),
+    entries: found.map((ticket) => sumUp(ticket, names)),
     // A type is called what it was in its last ticket.
     types: db.prepare(`SELECT type_id AS id, type_name AS name, MAX(number) AS last FROM ticket WHERE ${all.where} GROUP BY type_id ORDER BY type_name`).all(...all.values).map(({ id, name }) => ({ id, name })),
-    people: claimed.map(({ id }) => ({ id, name: name(id) })),
+    people: claimed.map(({ id }) => ({ id, name: nameOf(names, id) })),
     canExport: isAdmin(member),
   };
 }
 
 // ---------- Files ----------
 
-const NUMBER = { key: 'ticket_number', label: 'Ticket', type: 'number' } as const;
+const NUMBER = { key: 'ticket_number', label: 'Ticket Number', type: 'number', keyOf: 'tickets' } as const;
 const COLUMNS = {
   tickets: [
     NUMBER, { key: 'ticket_type', label: 'Type', type: 'text' }, { key: 'status', label: 'Status', type: 'text' }, { key: 'priority', label: 'Priority', type: 'text' },
@@ -121,21 +131,22 @@ const isTable = (name: string | null): name is TableName => !!name && Object.has
 /** Names in a database, where these stand among others. */
 const SQL_NAMES = { tickets: 'tickets', answers: 'ticket_answers', messages: 'ticket_messages' };
 
-async function tablesOf({ guild, store }: Desk, names: TableName[], query = new URLSearchParams()): Promise<Table[]> {
+async function tablesOf(desk: Desk, tables: TableName[], query = new URLSearchParams()): Promise<Table[]> {
+  const { guild, store } = desk;
   // Only administrators export, so every type is in it.
   const { where, values } = pick(guild.id, null, query);
   const found = store.db.prepare(`SELECT * FROM ticket WHERE ${where} ORDER BY number`).all(...values) as unknown as Ticket[];
-  const name = names.includes('tickets') ? await namesOf(guild, found.flatMap((t) => [t.claimed_by, t.closed_by])) : () => null;
+  const names = tables.includes('tickets') ? await namesOf(desk, found.flatMap((t) => [t.opener_id, t.claimed_by, t.closed_by])) : new Map();
   const { get } = contents(store);
   const rows: Record<TableName, () => Row[]> = {
     tickets: () => found.map((t) => ({
-      ticket_number: t.number, ticket_type: t.type_name, status: NAMES.status[t.status], priority: NAMES.priority[t.priority as 'low'], opened_by: t.opener_name, opened_at: t.opened_at, first_reply_at: t.first_reply_at,
-      assigned_to: name(t.claimed_by), closed_at: t.closed_at, closed_by: name(t.closed_by), close_reason: t.close_reason, decision: t.decision && NAMES.decision[t.decision], rating: t.rating, rating_comment: t.rating_comment,
+      ticket_number: t.number, ticket_type: t.type_name, status: NAMES.status[t.status], priority: NAMES.priority[t.priority as 'low'], opened_by: names.get(t.opener_id) ?? t.opener_name, opened_at: t.opened_at, first_reply_at: t.first_reply_at,
+      assigned_to: nameOf(names, t.claimed_by), closed_at: t.closed_at, closed_by: nameOf(names, t.closed_by), close_reason: t.close_reason, decision: t.decision && NAMES.decision[t.decision], rating: t.rating, rating_comment: t.rating_comment,
     })),
     answers: () => found.flatMap((t) => (get(t).answers ?? []).map((a) => ({ ticket_number: t.number, ...a }))),
     messages: () => found.flatMap((t) => (get(t).messages ?? []).map((m) => ({ ticket_number: t.number, sent_at: m.at, author: m.name, from_bot: m.by === 'member' ? 'No' : 'Yes', message: textOf(m) }))),
   };
-  return names.map((table) => ({ name: SQL_NAMES[table], columns: COLUMNS[table], rows: rows[table]() }));
+  return tables.map((table) => ({ name: SQL_NAMES[table], columns: COLUMNS[table], rows: rows[table]() }));
 }
 
 async function exportAs(desk: Desk, member: GuildMember, query: URLSearchParams) {
