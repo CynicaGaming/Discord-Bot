@@ -83,7 +83,7 @@ Then add it to the [README](../README.md) and to [Modules](modules.md).
 
 ## How It Reaches the Bot
 
-A push to `main` runs the checks and publishes a new image. A bot that is already running doesn't need it: it installs `main` at
+A push to `main` runs the checks. A new image is only published when `Dockerfile` or `start.sh` changes, and once a month: the bot installs `main` at
 its next start, and only keeps it if the tests pass there too. Those tests also run on other people's machines, so they must not
 depend on a time zone.
 
