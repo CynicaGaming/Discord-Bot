@@ -98,7 +98,8 @@ Members open a ticket from a panel you design, with buttons or a menu for each t
 
 - **Questions** before a ticket opens: text, a list or files, and some only after a certain answer.
 - **Approve Or Reject** for applications, with roles on approval.
-- **Different Staff, category and messages** for each type.
+- **Custom Roles** and **Custom Message** for a type that other staff handle, or that needs its own message, category and channel
+  name.
 - **Staff Reminders** for new tickets and for those nobody answered.
 - **Spam Protection:** a wait between tickets, and a minimum account age or time in the server.
 - **Transcripts** in a channel and for the member, and a rating of up to five stars.
@@ -125,7 +126,7 @@ Watches channels and posts in the Discord channel you pick for each. The bot's h
 - **Twitch and Kick:** when someone goes live.
 - **YouTube:** videos, Shorts and live streams, each with a switch.
 - **Notify:** nobody, roles, online members or everyone.
-- **Message:** one for each website, or a different one for a single alert.
+- **Message:** one for each website, or a **Custom Message** for a single alert.
 - **Delete Alert When Stream Ends**, ten minutes later, in case the stream comes back.
 
 ## Custom Commands

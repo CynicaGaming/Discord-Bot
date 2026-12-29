@@ -40,7 +40,7 @@ function tab<const P extends keyof typeof TEXTS, const F extends Fields>(id: P, 
     },
     roles: { type: 'roles', label: 'Roles', help: 'Everyone with one of these is notified.', showIf: { field: 'notify', is: ['roles'] } },
     ...more,
-    ownText: { type: 'toggle', header: true, label: 'Different Message', help: 'Off, this alert uses the message all alerts here share.', section: 'Different Message', default: false },
+    ownText: { type: 'toggle', header: true, label: 'Custom Message', help: 'Off, this alert uses the message all alerts here share.', section: 'Custom Message', default: false },
     text: { type: 'text', label: 'Message', help: 'What this alert says instead.', default: TEXTS[id], maxLength: 1500, multiline: true, placeholders, showIf: 'ownText' },
   } as const satisfies Fields;
   const message = messageFields(id, name, { text: TEXTS[id], title: '{title}', color, type: 'embed', image: '{preview}', thumbnail: '{avatar}', placeholders, pictures });

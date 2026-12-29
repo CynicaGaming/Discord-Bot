@@ -123,12 +123,12 @@ const type = {
     showIf: 'tellDenied',
   },
 
-  ownStaff: { type: 'toggle', header: true, label: 'Different Staff', help: 'Other people handle this type than your usual staff.', section: 'Different Staff', default: false },
+  ownStaff: { type: 'toggle', header: true, label: 'Custom Roles', help: 'Other roles than your Staff Roles handle this type.', section: 'Custom Roles', default: false },
   ...only('ownStaff', staff),
   // Without it, the usual staff could read these tickets' transcripts in the shared channel.
   ownTranscripts: { type: 'channel', optional: true, label: 'Transcript Channel', help: 'Only for this type. Leave empty for the usual channel, where your other staff can read along.', showIf: 'ownStaff' },
 
-  ownChannel: { type: 'toggle', header: true, label: 'Different Channel And Message', help: 'This type gets its own category, channel name and opening message.', section: 'Different Channel And Message', default: false },
+  ownChannel: { type: 'toggle', header: true, label: 'Custom Message', help: 'This type gets its own opening message, category and channel name.', section: 'Custom Message', default: false },
   ...only('ownChannel', channel),
 } as const satisfies Fields;
 
