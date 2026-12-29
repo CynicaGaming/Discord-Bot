@@ -121,7 +121,7 @@ async function announce(store: Store, site: Site, post: Post, { guild, settings,
     const channel = guild.channels.cache.get(alert.channel ?? '');
     try {
       if (!channel?.isSendable()) throw new Error(`The channel for the ${site.name} alert about ${post.name} is gone`);
-      const message = await channel.send(buildAlert(settings, site, alert, post, guild));
+      const message = await channel.send(buildAlert({ settings, store }, site, alert, post, guild));
       sent.push([channel.id, message.id]);
       log(store, guild, 'alerts', { title: 'Alert Posted', action: `${post.name} ${NEWS[post.kind]} on ${site.name}`, channelId: channel.id, url: message.url });
     } catch (error) {

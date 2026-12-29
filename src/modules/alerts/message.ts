@@ -3,16 +3,22 @@ import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, type E
 import { buildMessage } from '../../core/embed.ts';
 import { harmless } from '../../core/fill.ts';
 import { drawBackground, fitText } from '../../core/image.ts';
+import type { Store } from '../../core/store.ts';
 import type { Alert, AlertSettings } from './settings.ts';
 import type { Post, Site } from './sites.ts';
+
+interface Desk {
+  settings: AlertSettings;
+  store: Store;
+}
 
 const TYPES = { stream: 'live stream', video: 'video', short: 'Short' };
 
 /** What an alert posts. */
-export function buildAlert(settings: AlertSettings, site: Site, alert: Alert, post: Post, guild: Guild): MessageCreateOptions {
+export function buildAlert({ settings, store }: Desk, site: Site, alert: Alert, post: Post, guild: Guild): MessageCreateOptions {
   const { name, title, category, link, preview, avatar } = post;
   const own = alert.ownText ? { ...settings, [`${site.id}Text`]: alert.text } : settings;
-  const message = buildMessage(own, site.id, {
+  const message = buildMessage({ settings: own, store }, guild.id, site.id, {
     name: harmless(name), title: harmless(title), category: harmless(category || 'no category'), type: TYPES[post.kind], link, preview, avatar, server: guild.name,
   });
   const embed = message.embeds?.[0] as EmbedBuilder | undefined;
@@ -30,10 +36,11 @@ export function buildAlert(settings: AlertSettings, site: Site, alert: Alert, po
 }
 
 /** The same with a made-up stream, for the website. It notifies nobody. */
-export async function buildExample(settings: AlertSettings, site: Site, alert: Alert, guild: Guild, avatar: string): Promise<MessageCreateOptions> {
+export async function buildExample(desk: Desk, site: Site, alert: Alert, guild: Guild, avatar: string): Promise<MessageCreateOptions> {
+  const { settings } = desk;
   const name = site.read(alert.account)?.replace(/^@/, '') ?? 'Channel';
   const kind = site.id !== 'youtube' || !(alert.videos || alert.shorts) ? 'stream' : alert.videos ? 'video' : 'short';
-  const message = buildAlert(settings, site, alert, { id: '', kind, live: true, at: 0, name, title: 'Friday Night With Friends', category: 'Minecraft', link: `https://www.${site.id}.com`, preview: '', avatar }, guild);
+  const message = buildAlert(desk, site, alert, { id: '', kind, live: true, at: 0, name, title: 'Friday Night With Friends', category: 'Minecraft', link: `https://www.${site.id}.com`, preview: '', avatar }, guild);
   message.allowedMentions = { parse: [] };
   const embed = message.embeds?.[0] as EmbedBuilder | undefined;
   if (!embed || !settings[`${site.id}Image`].includes('{preview}')) return message;

@@ -1,4 +1,5 @@
 import { GatewayIntentBits, type ButtonInteraction, type GuildMember, type StringSelectMenuInteraction } from 'discord.js';
+import { colorOf } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { defineModule } from '../../core/module.ts';
@@ -38,6 +39,7 @@ const module = defineModule({
   ],
   tables,
   settings,
+  stays: true,
   commands: [{ data, run, autocomplete }],
   noTest: true,
 
@@ -56,7 +58,7 @@ const module = defineModule({
   async messages({ settings: own, store }, member) {
     const settings = withStaff(own, store, member.guild.id);
     const [example] = allTypes(settings);
-    const panels = settings.panels.map((panel) => ({ label: `Panel: ${panel.title}`, channel: panel.channel ?? '', message: panelMessage(panel) }));
+    const panels = settings.panels.map((panel) => ({ label: `Panel: ${panel.title}`, channel: panel.channel ?? '', message: panelMessage(panel, colorOf(store, member.guild.id, panel.color)) }));
     if (!example) return panels;
     const ticket = {
       number: 1, type_id: example.id, type_name: example.name, opener_id: member.id, opener_name: member.user.displayName,

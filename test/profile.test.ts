@@ -21,12 +21,12 @@ async function setup() {
   const admin = await logIn('101');
   const told: any[] = [];
   guild.members.editMe = async (changes: any) => void told.push(changes);
-  const settings = async () => ((await (await call(admin, 'GET', 'servers/1')).json()) as any).modules.find((m: any) => m.id === 'dashboard').settings;
+  const settings = async () => ((await (await call(admin, 'GET', 'servers/1')).json()) as any).modules.find((m: any) => m.id === 'bot').settings;
   const save = async (more: object) => {
-    const answer = await call(admin, 'PUT', 'servers/1/modules/dashboard', { enabled: true, settings: { ...(await settings()), ...more } });
+    const answer = await call(admin, 'PUT', 'servers/1/modules/bot', { enabled: true, settings: { ...(await settings()), ...more } });
     return { status: answer.status, error: ((await answer.json()) as any).error };
   };
-  const upload = async (key: string, png: Buffer) => ((await (await call(admin, 'POST', `servers/1/modules/dashboard/images/${key}`, png as any)).json()) as any).value as string;
+  const upload = async (key: string, png: Buffer) => ((await (await call(admin, 'POST', `servers/1/modules/bot/images/${key}`, png as any)).json()) as any).value as string;
   return { store, guild, logIn, call, admin, told, settings, save, upload };
 }
 
@@ -35,7 +35,7 @@ test('a server gives the bot a name, pictures and a bio of its own', async () =>
   // Both pictures are picked before anything is saved.
   const botAvatar = await t.upload('botAvatar', await draw(512, 512, 'red'));
   const botBanner = await t.upload('botBanner', await draw(1020, 360, 'blue'));
-  const shown = await t.call(t.admin, 'GET', `servers/1/modules/dashboard/images/${botAvatar}`);
+  const shown = await t.call(t.admin, 'GET', `servers/1/modules/bot/images/${botAvatar}`);
   assert.deepEqual([shown.status, shown.headers.get('content-type')], [200, 'image/png'], 'the preview can show it');
   assert.equal((await t.save({ botName: ' Tide ', botAvatar, botBanner, botBio: 'Hi there' })).status, 200);
   assert.equal(t.told.length, 1, 'everything in one go');
@@ -43,8 +43,6 @@ test('a server gives the bot a name, pictures and a bio of its own', async () =>
   assert.deepEqual(words, { nick: 'Tide', bio: 'Hi there' });
   assert.deepEqual([avatar, banner].map((png) => Buffer.isBuffer(png) && png.readUInt32BE(16)), [512, 1020]);
 
-  await t.save({ timeZone: 'Europe/Berlin' });
-  assert.equal(t.told.length, 1, 'other settings leave it alone');
   await t.save({ botName: '', botAvatar: null });
   assert.deepEqual(t.told[1], { nick: null, avatar: null }, 'empty brings back the usual, and only what changed is sent');
 

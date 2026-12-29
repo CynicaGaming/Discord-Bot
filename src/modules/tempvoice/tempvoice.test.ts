@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ChannelType, Collection, OverwriteType, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
+import { ChannelType, Collection, OverwriteType, SnowflakeUtil, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 import { withDefaults } from '../../core/store.ts';
 import { fakeServer, feature, openStore, staffIs } from '../../../test/fake.ts';
 import { voices } from './data.ts';
 
 const module = feature('tempvoice');
-const { Connect, ViewChannel, Speak, Stream, Administrator } = PermissionFlagsBits;
+const { Connect, ViewChannel, SendMessages, Speak, Stream, Administrator } = PermissionFlagsBits;
 const CREATOR = { id: 'c1', name: 'Join Me', category: null, channelName: "{username}'s Room {number}", limit: 0, access: 'open' };
 
 /** Channel ids are never used twice. */
@@ -43,14 +43,14 @@ function setup(more: any = {}, creators: any[] = [CREATOR]) {
     const id = String(next++);
     const made: any = {
       parentId: null, rtcRegion: null, videoQualityMode: null, nsfw: false, bitrate: 64_000, userLimit: 0,
-      ...options, id, guild, isDMBased: () => false, isTextBased: () => true, isSendable: () => true,
+      ...options, id, guild, get parent() { return guild.channels.cache.get(made.parentId ?? options.parent) ?? null; }, isDMBased: () => false, isTextBased: () => true, isSendable: () => true,
       permissionOverwrites: overwritesOf(options.permissionOverwrites),
       async delete() { calls.push(`delete ${made.name}`); guild.channels.cache.delete(id); await fire('channelDelete', made); },
       async setName(name: string) { calls.push(`name ${name}`); made.name = name; },
       async setUserLimit(limit: number) { calls.push(`limit ${limit}`); made.userLimit = limit; },
       async edit(changes: any) { calls.push(`edit ${changes.name}`); Object.assign(made, changes); },
-      async send(message: any) { sent.push({ id: `p${id}`, channel: id, ...message }); return { id: `p${id}` }; },
-      messages: { edit: async (_: string, message: any) => void sent.push({ edited: true, channel: id, ...message }) },
+      async send(message: any) { made.lastMessageId = SnowflakeUtil.generate({ timestamp: Date.now() }).toString(); sent.push({ id: `p${id}`, channel: id, ...message }); return { id: `p${id}` }; },
+      messages: { edit: async (_: string, message: any) => { sent.push({ edited: true, channel: id, ...message }); return {}; } },
     };
     guild.channels.cache.set(id, made);
     calls.push(`create ${made.name}`);
@@ -83,7 +83,7 @@ function setup(more: any = {}, creators: any[] = [CREATOR]) {
         members: new Collection([].concat(input).filter((x) => members[x]).map((x) => [x, members[x]])),
         fields: { getTextInputValue: () => input },
         isButton: is('Button'), isStringSelectMenu: is('StringSelectMenu'), isUserSelectMenu: is('UserSelectMenu'), isModalSubmit: is('Modal'),
-        deferUpdate: async () => {}, reply: say, editReply: say, showModal: say,
+        channelId, deferUpdate: async () => {}, deferReply: async () => {}, reply: say, editReply: say, showModal: say,
       } as any,
       { settings: settings(), store, guild } as any, action, channelId,
     );
@@ -327,4 +327,96 @@ test('the bot catches up with what it missed', async () => {
   await t.tick();
   assert.ok(!t.guild.channels.cache.has(id));
   assert.ok(home.type === ChannelType.GuildVoice && t.guild.channels.cache.has(home.id));
+});
+
+/** A server with a creator channel for text, where user102 made a channel. */
+async function withText(more: any = {}, creator: any = {}) {
+  const t = setup(more, [{ ...CREATOR, name: 'Make One', kind: 'text', prompt: 'Press it.', idle: 2, ...creator }]);
+  await t.publish();
+  const home = t.named('Make One');
+  const ask = async (who: string) => {
+    const said: any[] = [];
+    await module.component!(
+      { guild: t.guild, member: t.members[who], channelId: home.id, inCachedGuild: () => true, deferReply: async () => {}, editReply: async (m: any) => void said.push(m) } as any,
+      { settings: t.settings(), store: t.store, guild: t.guild } as any, 'create', 'c1',
+    );
+    return said[0] as string;
+  };
+  const told = await ask('102');
+  const id = /<#(\d+)>/.exec(told)![1];
+  const mayWrite = (channel: string, who: string) => {
+    const { allow, deny } = t.guild.channels.cache.get(channel).permissionOverwrites.cache.get(who) ?? {};
+    return allow?.has(SendMessages) ? 'yes' : deny?.has(SendMessages) ? 'no' : '-';
+  };
+  return { ...t, home, ask, told, id, channel: t.guild.channels.cache.get(id), mayWrite };
+}
+
+test('a button makes a text channel, which goes once nobody writes anymore', async () => {
+  const t = await withText();
+  assert.deepEqual([t.home.type, t.mayWrite(t.home.id, '1'), t.sent[0].embeds[0].data.description], [ChannelType.GuildText, 'no', 'Press it.']);
+  assert.match(t.told, /^Your channel is ready/);
+  assert.deepEqual([t.channel.type, t.channel.name, t.mayWrite(t.id, '1'), t.mayWrite(t.id, '102')], [ChannelType.GuildText, "user102's Room 1", '-', 'yes']);
+  const [{ data }] = t.sent[1].embeds;
+  assert.match(data.description, /deleted after 2 hours without a message/);
+  assert.deepEqual(data.fields.map((f: any) => f.name), ['Who Can Write']);
+  assert.deepEqual(t.sent[1].components.flatMap((r: any) => r.components.map((c: any) => c.data.label ?? c.data.placeholder)), ['Who Can Write', 'Invite', 'Block', 'Rename', 'Transfer', 'Delete']);
+
+  assert.equal(await t.ask('102'), `You already have a channel: <#${t.id}>`);
+  assert.notEqual(await t.ask('101'), t.told);
+
+  ahead += 90 * 60_000;
+  t.channel.lastMessageId = SnowflakeUtil.generate({ timestamp: Date.now() }).toString();
+  ahead += 90 * 60_000;
+  await t.tick();
+  assert.ok(t.guild.channels.cache.has(t.id), 'someone wrote less than two hours ago');
+  assert.equal(t.data.inGuild('1').length, 1, 'nobody wrote in the other one');
+  ahead += 60 * 60_000;
+  await t.tick();
+  assert.ok(!t.guild.channels.cache.has(t.id));
+  assert.ok(t.named('Make One'), 'the creator channel stays');
+  assert.deepEqual(t.lines().filter((l) => /^Text/.test(l)).map((l) => l.split(':')[0]), ['Text Channel Created', 'Text Channel Created', 'Text Channel Deleted', 'Text Channel Deleted']);
+});
+
+test('the owner of a text channel decides who can write, and can give it away or delete it', async () => {
+  const t = await withText();
+  // Someone who isn't staff.
+  t.members[101].permissions = new PermissionsBitField();
+  await t.press('102', 'StringSelectMenu', 'access', t.id, ['locked']);
+  assert.deepEqual([t.can(t.id, '1'), t.mayWrite(t.id, '1')], ['see -, join -', 'no']);
+  await t.press('102', 'UserSelectMenu', 'invited', t.id, ['101']);
+  assert.equal(t.mayWrite(t.id, '101'), 'yes');
+  await t.press('102', 'StringSelectMenu', 'access', t.id, ['hidden']);
+  assert.deepEqual([t.can(t.id, '1'), t.can(t.id, '101')], ['see no, join -', 'see yes, join -']);
+  await t.press('102', 'UserSelectMenu', 'removed', t.id, ['101']);
+  assert.equal(t.can(t.id, '101'), 'see no, join -');
+  for (const action of ['kick', 'limit', 'claim']) await assert.rejects(t.press('102', 'Button', action, t.id), /turned off/, action);
+
+  await assert.rejects(t.press('101', 'Button', 'delete', t.id), /Only <@102>/);
+  await t.press('102', 'UserSelectMenu', 'given', t.id, ['101']);
+  assert.equal(t.data.get(t.id)!.owner_id, '101');
+  await assert.rejects(t.press('102', 'Button', 'deleted', t.id), /Only <@101>/);
+  assert.match((await t.press('101', 'Button', 'delete', t.id)).content, /Delete this channel/);
+  assert.ok(t.guild.channels.cache.has(t.id), 'not before it is confirmed');
+  await t.press('101', 'Button', 'deleted', t.id);
+  assert.deepEqual([t.guild.channels.cache.has(t.id), t.data.get(t.id)], [false, undefined], 'also right after someone wrote');
+});
+
+test('roles decide who can make a text channel, and a creator channel can change its kind', async () => {
+  const t = await withText();
+  t.store.save('1', module, { enabled: true, settings: { ...t.settings(), allowedRoles: ['13'] } });
+  await assert.rejects(t.ask('101'), /can't make a channel/);
+  await t.publish();
+  assert.equal(t.sent.at(-1).edited, true, 'the message with the button is kept');
+  t.store.save('1', module, { enabled: true, settings: { ...t.settings(), allowedRoles: [], creators: [{ ...t.settings().creators[0], kind: 'voice' }] } });
+  await t.publish();
+  assert.ok(!t.guild.channels.cache.has(t.home.id));
+  assert.equal(t.named('Make One').type, ChannelType.GuildVoice);
+  await t.go('100', t.named('Make One').id);
+  assert.ok(t.data.inGuild('1').some((v) => !v.choices.text), 'and works as one');
+});
+
+test('a voice channel can not be deleted with the button of a text channel', async () => {
+  const t = await withChannel();
+  await assert.rejects(t.press('102', 'Button', 'deleted', t.id), /turned off/);
+  assert.ok(t.guild.channels.cache.has(t.id));
 });

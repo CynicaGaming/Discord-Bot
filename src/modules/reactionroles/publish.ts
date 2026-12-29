@@ -1,4 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type Guild } from 'discord.js';
+import { colorOf } from '../../core/embed.ts';
 import type { Store } from '../../core/store.ts';
 import { places, type Place } from './data.ts';
 import { emojiOf, react } from '../../core/emoji.ts';
@@ -8,10 +9,10 @@ export const nameOf = (guild: Guild, { label, roles }: Option) =>
   (label || roles.map((id) => guild.roles.cache.get(id)?.name ?? 'Deleted Role').join(', ')).slice(0, 80);
 
 /** The message as Discord wants it. */
-export function build(guild: Guild, post: Post) {
+export function build(store: Store, guild: Guild, post: Post) {
   const text = textOf(guild, post);
   const isEmbed = post.source === 'embed';
-  const embed = new EmbedBuilder().setColor(Number.parseInt(post.embedColor.slice(1), 16));
+  const embed = new EmbedBuilder().setColor(colorOf(store, guild.id, post.embedColor));
   if (post.title) embed.setTitle(post.title);
   // Discord refuses an embed with nothing in it.
   if (text || !post.title) embed.setDescription(text || 'Pick your roles.');
@@ -63,11 +64,11 @@ export async function publish(guild: Guild, posts: Post[], store: Store) {
         message ??= await find({ channel_id: channelId, message_id: messageId });
         if (!message) throw new Error('No such message');
       } else if (message) {
-        await message.edit(build(guild, post));
+        await message.edit(build(store, guild, post));
       } else {
         const channel = guild.channels.cache.get(post.channel ?? '');
         if (!channel?.isSendable()) throw new Error('No such channel');
-        message = await channel.send(build(guild, post));
+        message = await channel.send(build(store, guild, post));
       }
       // Saved before the reactions, which can fail: otherwise the next save would post it twice.
       data.save(guild.id, { post_id: post.id, channel_id: message.channelId, message_id: message.id, own: post.source === 'existing' ? 0 : 1 });

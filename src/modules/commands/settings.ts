@@ -116,7 +116,7 @@ const command = {
   embed: { type: 'toggle', header: true, label: 'Embed', help: 'A box with a colored edge under the reply, with room for a title and pictures.', section: 'Embed', default: false },
   embedTitle: { type: 'text', label: 'Title', help: 'The bold line at the top.', default: '', maxLength: 200, optional: true, showIf: 'embed', ...plain },
   embedText: { type: 'text', label: 'Text', help: 'The main text of the box.', default: '', maxLength: 3500, multiline: true, optional: true, showIf: 'embed', ...text },
-  embedColor: { type: 'color', label: 'Color', help: 'The line along its left side.', default: '#f2b84b', showIf: 'embed' },
+  embedColor: { type: 'color', label: 'Color', help: 'The line along its left side.', default: '', embed: true, showIf: 'embed' },
   embedImage: { type: 'text', label: 'Image Link', help: 'A large picture at the bottom.', default: '', maxLength: 500, optional: true, showIf: 'embed', ...pictures },
   embedThumbnail: { type: 'text', label: 'Small Image Link', help: 'A small picture in the corner.', default: '', maxLength: 500, optional: true, showIf: 'embed', ...pictures },
   embedFooter: { type: 'text', label: 'Footer', help: 'Small text at the very bottom.', default: '', maxLength: 500, optional: true, showIf: 'embed', ...plain },

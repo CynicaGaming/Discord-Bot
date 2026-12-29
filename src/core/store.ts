@@ -109,6 +109,7 @@ export function openStore(path: string, modules: AnyModule[], secret = '') {
   db.function('unseal', (sealed) => lock.unseal(sealed as Uint8Array | null));
   for (const module of modules) if (module.tables) db.exec(module.tables);
   moveStaff(db);
+  bringUpToDate(db, modules);
   const select = db.prepare('SELECT enabled, settings FROM module_state WHERE guild_id = ? AND module_id = ?');
   const upsert = db.prepare('INSERT OR REPLACE INTO module_state VALUES (?, ?, ?, ?)');
   const selectImage = db.prepare('SELECT png FROM image WHERE guild_id = ? AND hash = ?');
@@ -187,4 +188,34 @@ export function openStore(path: string, modules: AnyModule[], secret = '') {
     close: () => db.close(),
   };
   return store;
+}
+
+/** Once for each database: what was saved before there was a default embed color, and before the bot's look had a page of its own. */
+function bringUpToDate(db: DatabaseSync, modules: AnyModule[]) {
+  if (db.prepare('PRAGMA user_version').get()!.user_version) return;
+  /** The color that every embed used to start with stood for no choice at all. */
+  const clear = (fields: Fields, values: Record<string, any>) => {
+    for (const [key, field] of Object.entries(fields)) {
+      if (field.type === 'list') for (const item of values[key] ?? []) clear(field.fields, item);
+      else if (field.type === 'color' && field.embed && !field.default && values[key] === '#f2b84b') values[key] = '';
+    }
+  };
+  const write = db.prepare('INSERT OR REPLACE INTO module_state VALUES (?, ?, ?, ?)');
+  db.exec('BEGIN');
+  try {
+    for (const { guild_id, module_id, enabled, settings } of db.prepare('SELECT * FROM module_state').all() as any[]) {
+      const values = JSON.parse(settings);
+      clear(modules.find((m) => m.id === module_id)?.settings ?? {}, values);
+      if (module_id === 'dashboard') {
+        const look = Object.entries(values).filter(([key]) => key.startsWith('bot'));
+        if (look.length) write.run(guild_id, 'bot', 1, JSON.stringify(Object.fromEntries(look)));
+        for (const [key] of look) delete values[key];
+      }
+      write.run(guild_id, module_id, enabled, JSON.stringify(values));
+    }
+    db.exec('PRAGMA user_version = 1; COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
 }

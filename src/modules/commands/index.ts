@@ -41,7 +41,7 @@ export default defineModule({
     return (all.length ? all : ['']).map((template, i) => ({
       label: `/${command.name}${all.length > 1 ? `, Reply ${i + 1}` : ''}`,
       channel: '',
-      message: reply(command, variables, member.guild, template),
+      message: reply(command, variables, member.guild, template, store),
     }));
   },
 });

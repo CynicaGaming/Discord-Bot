@@ -3,7 +3,7 @@
 What each module does, its commands and what you can change. All of it is set up on the website, and every module is off until a
 server adds it.
 
-**Community:** [Levels](#levels), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Ticketing](#ticketing), [Temporary Voice Channels](#temporary-voice-channels), [Social Alerts](#social-alerts), [Custom Commands](#custom-commands), [Dice Roller](#dice-roller)
+**Community:** [Levels](#levels), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Ticketing](#ticketing), [Temporary Channels](#temporary-channels), [Social Alerts](#social-alerts), [Custom Commands](#custom-commands), [Dice Roller](#dice-roller)
 
 **Keep It Safe:** [Moderation](#moderation), [Auto Mod](#auto-mod), [Honeypot](#honeypot), [Auto Purge](#auto-purge), [Activity Logs](#activity-logs)
 
@@ -14,7 +14,8 @@ server adds it.
 - **Allowed Roles** and **Ignored Roles** are in the **General** tab, which comes first. With no allowed role, everyone is allowed.
   An ignored role wins over an allowed one.
 - **Staff Roles** are picked once, in the server's **Settings**. They answer tickets, decide on suggestions, edit and delete quotes,
-  and manage every temporary voice channel.
+  and manage every temporary channel.
+- **The Default Embed Color** is picked there too. A module's **Color** set to **Default** follows it.
 - **The Log Channel** is picked there too. Every module writes to it, and to the **Logs** page.
 - **Removing a module** keeps its settings for when it comes back.
 
@@ -104,16 +105,25 @@ Members open a ticket from a panel you design, with buttons or a menu for each t
 - **Spam Protection:** a wait between tickets, and a minimum account age or time in the server.
 - **Transcripts** in a channel and for the member, and a rating of up to five stars.
 
-## Temporary Voice Channels
+## Temporary Channels
 
 <img src="images/modules/tempvoice.svg" alt="" width="44">
 
-Members get a voice channel of their own. It is deleted when everyone has left.
+Members get a voice or text channel of their own. It is deleted when nobody uses it anymore.
 
-Joining a creator channel makes a new voice channel for whoever joined. Its owner manages it with `/voice`.
+Members start from a creator channel. Their new channel has controls in it, which `/channel` also shows.
 
-- **Owner Permissions:** renaming, the member limit, kicking people, and deciding who can join. Each has its own switch.
-- **Creator Channels:** up to 20, each with its own names, limit and privacy.
+| Creator Channel | How It Starts | When It Is Deleted |
+|---|---|---|
+| **Voice** | Join it, and you are moved to a voice channel of your own | When everyone has left |
+| **Text** | Press its button, and you get a text channel of your own | After some hours without a message, 24 unless you change it |
+
+- **Owner Permissions:** renaming, the member limit, kicking people, and deciding who can join or write. Each has its own switch. The
+  limit and kicking are for voice channels.
+- **Creator Channels:** up to 20, each with its own names and privacy.
+
+> [!CAUTION]
+> Everything written in a temporary channel is deleted with it.
 
 ## Social Alerts
 

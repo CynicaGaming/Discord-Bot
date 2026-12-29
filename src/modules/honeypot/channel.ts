@@ -45,8 +45,8 @@ export const lacks = ({ settings, guild }: Desk) => {
 /** "banned", or what to say when nothing happens. */
 const wordFor = (kind: string) => (kind === 'none' ? 'left alone' : KINDS[kind as Exclude<Punishment, 'none'>].done);
 
-export const poster = (settings: HoneypotSettings, guild: Guild) =>
-  buildMessage(settings, 'message', { server: guild.name, posting: wordFor(settings.onPost), reacting: wordFor(settings.onReact) });
+export const poster = ({ settings, store, guild }: Desk) =>
+  buildMessage({ settings, store }, guild.id, 'message', { server: guild.name, posting: wordFor(settings.onPost), reacting: wordFor(settings.onReact) });
 
 /** Makes the channel and its message match the settings. Returns what the admin should know. */
 export async function publish(desk: Desk, enabled: boolean): Promise<string | undefined> {
@@ -84,7 +84,7 @@ export async function publish(desk: Desk, enabled: boolean): Promise<string | un
   // Saved before the message, or a failure there would make another channel next time.
   data.save(guild.id, { channel_id: channel.id, message_id: messageId, name });
   // Both, so that a plain message takes the place of an embed.
-  const content = { content: '', embeds: [], ...poster(settings, guild) };
+  const content = { content: '', embeds: [], ...poster(desk) };
   const old = messageId ? await channel.messages.fetch({ message: messageId, force: true }).catch((error) => {
     // Deleted by someone.
     if (error?.code !== 10008) throw error;

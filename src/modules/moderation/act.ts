@@ -1,5 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown, MessageFlags, type ChatInputCommandInteraction, type Guild, type GuildMember, type User } from 'discord.js';
 import { cases, KINDS, type Case, type CaseKind } from '../../core/cases.ts';
+import { colorOf } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { log } from '../../core/log.ts';
@@ -135,7 +136,7 @@ export function history({ store }: Desk, guild: Guild, user: User, wanted = 0) {
   const found = data.of(guild.id, user.id, PAGE, page * PAGE);
   const embed = new EmbedBuilder()
     .setAuthor({ name: guild.members.cache.get(user.id)?.displayName ?? user.displayName, iconURL: user.displayAvatarURL() })
-    .setColor(all ? 0xf2b84b : 0x8fdcb0)
+    .setColor(all ? colorOf(store, guild.id) : 0x8fdcb0)
     .setDescription(all ? `${summary(counts)}\n\n${found.map(line).join('\n\n')}`.slice(0, 4096) : 'Nothing on record.');
   if (pages === 1) return { embeds: [embed], components: [] };
   embed.setFooter({ text: `Page ${page + 1} of ${pages}` });

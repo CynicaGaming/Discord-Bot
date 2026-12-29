@@ -86,6 +86,7 @@ export function readSettings(
         if (typeof value !== 'boolean') throw invalid('must be on or off');
         return value;
       case 'color':
+        if (field.embed && value === '') return '';
         if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) throw invalid('must be a color like #1f3a47');
         return value.toLowerCase();
       case 'emoji': {

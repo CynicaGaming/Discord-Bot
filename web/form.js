@@ -1,5 +1,4 @@
 // The settings of a module, or of one entry in a list. Lists open as a page of their own, so nothing nests on screen.
-import { botPreview } from './bot.js';
 import { drawCard } from './card.js';
 import { colorButton } from './color.js';
 import { curveEditor } from './curve.js';
@@ -54,7 +53,6 @@ export function drawForm(fields, values, context, parent = {}) {
     for (const { element, body } of sections) body.hidden = ![...body.querySelectorAll('.row')].some((row) => !row.hidden && !row.parentElement.closest('[hidden]:not(.body)'));
   }
   const sections = [];
-  let preview = null;
   let tab;
   for (const [key, field] of Object.entries(fields)) {
     tab = field.tab ?? tab;
@@ -65,7 +63,6 @@ export function drawForm(fields, values, context, parent = {}) {
       // The numbers under the curve follow the other settings.
       if (field.type !== 'curve') for (const { row } of rows) row.querySelector('.curve-box')?.refresh();
       if (/^card(Color|Accent)$/.test(key)) for (const { row } of rows) row.querySelector('.card-styles')?.paint();
-      preview?.paint();
       context.changed();
     };
     if (field.section || !sections.length) {
@@ -84,11 +81,6 @@ export function drawForm(fields, values, context, parent = {}) {
     if (field.half) row.classList.add(field.type === 'toggle' ? 'side-by-side' : 'half');
     rows.push({ field, row });
     sections.at(-1).body.append(row);
-    if (key === 'botName') {
-      preview = botPreview(values);
-      sections.at(-1).element.classList.add('with-bot');
-    }
-    if (key === 'botBio') sections.at(-1).body.append(preview);
   }
   update(true);
   return sections;
@@ -115,7 +107,7 @@ function drawField(key, field, value, set, context, values) {
     case 'number':
       return inline(name, stepper(id, field, value, set, describe));
     case 'color':
-      return inline(name, colorButton({ id, label: field.label, value, usual: field.default, set }));
+      return inline(name, colorButton({ id, label: field.label, value, usual: field.default, auto: field.embed && server.embedColor, set }));
     case 'curve':
       return block(heading, curveEditor(values, () => set(values[key])));
     case 'choice': {

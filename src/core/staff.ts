@@ -9,7 +9,7 @@ export const staffSettings = {
     type: 'roles',
     label: 'Staff Roles',
     section: 'Staff',
-    help: "They can see and answer tickets, decide on suggestions, edit and delete quotes, and manage every temporary voice channel. Administrators always can. This doesn't let them use this website.",
+    help: "They can see and answer tickets, decide on suggestions, edit and delete quotes, and manage every temporary channel. Administrators always can. This doesn't let them use this website.",
   },
 } as const satisfies Fields;
 

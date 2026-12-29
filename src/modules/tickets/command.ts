@@ -8,6 +8,7 @@ import {
   type ChatInputCommandInteraction,
   type GuildMember,
 } from 'discord.js';
+import { colorOf } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import type { Context } from '../../core/module.ts';
@@ -118,10 +119,10 @@ export async function run(interaction: Command, context: Context<typeof settings
     if (!mine.size && !admin) throw new FormError('Only ticket staff can do that.');
     const visible = (ticket: Ticket) => admin || mine.has(ticket.type_id);
 
-    if (command === 'list') return interaction.editReply({ embeds: [listEmbed(db.open(guild.id).filter(visible))] });
+    if (command === 'list') return interaction.editReply({ embeds: [listEmbed(db.open(guild.id).filter(visible), colorOf(desk.store, guild.id))] });
     const days = interaction.options.getInteger('days') ?? 30;
     const found = db.since(guild.id, Date.now() - days * 24 * 60 * 60_000).filter(visible);
-    return interaction.editReply({ embeds: [statsEmbed(found, days, desk.settings.reminders ? desk.settings.replyTarget : 0)] });
+    return interaction.editReply({ embeds: [statsEmbed(found, days, desk.settings.reminders ? desk.settings.replyTarget : 0, colorOf(desk.store, guild.id))] });
   }
 
   const ticket = db.inChannel(interaction.channelId);
@@ -219,7 +220,7 @@ async function notesThread(desk: Desk, ticket: Ticket) {
   return thread;
 }
 
-function listEmbed(open: Ticket[]) {
+function listEmbed(open: Ticket[], color: number) {
   const order = ['urgent', 'high', 'normal', 'low'];
   const lines = open
     .sort((a, b) => order.indexOf(a.priority) - order.indexOf(b.priority) || (a.waiting_since ?? Infinity) - (b.waiting_since ?? Infinity))
@@ -232,5 +233,5 @@ function listEmbed(open: Ticket[]) {
   return new EmbedBuilder()
     .setTitle(open.length === 1 ? '1 Open Ticket' : `${open.length} Open Tickets`)
     .setDescription(shown.join('\n') || 'Nothing is waiting.')
-    .setColor(0xf2b84b);
+    .setColor(color);
 }

@@ -35,7 +35,7 @@ function surface(className, label, at, keys) {
 }
 
 /** opaque: a hex color comes in and goes out, at every change. */
-export function colorBoard(value, onchange, usual) {
+export function colorBoard(value, onchange, usual, auto) {
   let hsv = split(value);
   const field = surface('shade', 'Shade', (x, y) => change([hsv[0], x, 1 - y]), (x, y) => change([hsv[0], clamp(hsv[1] + x, 0, 1), clamp(hsv[2] - y, 0, 1)]));
   const bar = surface('hue', 'Hue', (x) => change([x * 359.9, hsv[1] || 0.7, hsv[2] || 0.9]), (x, y) => change([clamp(hsv[0] + (x - y) * 360, 0, 359.9), hsv[1], hsv[2]]));
@@ -69,6 +69,7 @@ export function colorBoard(value, onchange, usual) {
   const board = h('div', { className: 'color-board' }, field, h('div', { className: 'color-line' }, well, bar,
     'EyeDropper' in window && h('button', { type: 'button', className: 'icon-button', 'aria-label': 'Take a Color From the Screen', 'data-tip': 'Take a Color From the Screen', onclick: () => new EyeDropper().open().then(({ sRGBHex }) => change(split(readHex(sRGBHex) ?? value)), () => {}) }, icon('dropper'))),
   h('div', { className: 'color-numbers' }, text, ...parts),
+  auto && h('button', { type: 'button', className: 'button plain small', onclick: () => (change(split(auto), false, -1, true, auto), onchange('')) }, 'Use Default Embed Color'),
   swatches('Usual', usual ? [usual] : []), swatches('Recent', mine.get('colors', [])),
   // Discord's black means that a role has no color.
   swatches('Your Roles', [...new Set(server.roles.map((r) => r.color))].filter((c) => c !== '#000000').slice(0, 24)),
@@ -77,11 +78,11 @@ export function colorBoard(value, onchange, usual) {
   return board;
 }
 
-/** The button for a color setting. It opens the board and shows what is picked. */
-export function colorButton({ id, label, value, usual, set }) {
-  const name = h('span', {}, value);
-  const show = (c) => (button.style.setProperty('--picked', c), (name.textContent = c));
-  const button = h('button', { type: 'button', id, className: 'pick pick-color', 'aria-label': `${label}, ${value}`, onclick: () => openPop({ anchor: button, title: label, width: 312, content: colorBoard(value, (c) => ((value = c), show(c), set(c)), usual), onclose: () => mine.set('colors', [value, ...mine.get('colors', []).filter((c) => c !== value)].slice(0, 8)) }) }, h('i', { className: 'well' }), name, icon('down'));
+/** The button for a color setting. It opens the board and shows what is picked. auto: the color that stands in for none. */
+export function colorButton({ id, label, value, usual, auto, set }) {
+  const name = h('span', {});
+  const show = (c) => (button.style.setProperty('--picked', c || auto), (name.textContent = c || 'Default'));
+  const button = h('button', { type: 'button', id, className: 'pick pick-color', 'aria-label': `${label}, ${value || 'Default'}`, onclick: () => openPop({ anchor: button, title: label, width: 312, content: colorBoard(value || auto, (c) => ((value = c), show(c), set(c)), usual, auto), onclose: () => value && mine.set('colors', [value, ...mine.get('colors', []).filter((c) => c !== value)].slice(0, 8)) }) }, h('i', { className: 'well' }), name, icon('down'));
   show(value);
   return button;
 }

@@ -85,6 +85,7 @@ export default defineModule({
   permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'ReadMessageHistory', 'AddReactions', 'UseExternalEmojis', 'ManageMessages', 'ManageRoles'],
   tables,
   settings,
+  stays: true,
   noTest: true,
   upgrade,
   check,
@@ -95,11 +96,11 @@ export default defineModule({
     return (await publish(guild, settings.posts, store)) ?? lacking(guild, ['ManageRoles', ...(tidies ? (['ManageMessages'] as const) : [])]);
   },
 
-  async messages({ settings }, { guild }, focus = 0) {
+  async messages({ settings, store }, { guild }, focus = 0) {
     const post = settings.posts[focus] ?? settings.posts[0];
     if (!post || post.source === 'existing') return [];
     const reactions = styleOf(post) === 'reactions' ? post.options.map((o) => emojiOf(guild, o.emoji)!) : [];
-    return [{ label: post.name || 'Message', channel: '', message: build(guild, post), reactions }];
+    return [{ label: post.name || 'Message', channel: '', message: build(store, guild, post), reactions }];
   },
 
   async component(interaction, { settings, store, guild }, action, postId, optionId) {

@@ -34,7 +34,7 @@ export async function openServer(id) {
   // A page of the profile has the id of a module, but an icon of its own.
   if (isProfile()) for (const m of server.modules) m.sign = `me-${m.id}`;
   features = server?.modules.filter((m) => !m.alwaysOn) ?? [];
-  settingsPage = server?.modules.find((m) => m.alwaysOn);
+  settingsPage = server?.modules.find((m) => m.id === 'dashboard');
   return server;
 }
 
@@ -44,9 +44,9 @@ export const isProfile = () => server?.id === 'me';
 export const isAdmin = () => !!settingsPage;
 export const byId = (id) => server?.modules.find((m) => m.id === id);
 /** Also for modules that this person can't open, or that are gone. */
-export const moduleOf = (id) => byId(id) ?? brand.modules.find((m) => m.id === id) ?? { id, name: id === 'dashboard' ? 'Dashboard' : id };
+export const moduleOf = (id) => byId(id) ?? brand.modules.find((m) => m.id === id) ?? { id, name: { dashboard: 'Dashboard', bot: 'Customize Bot' }[id] ?? id };
 export const link = (path = '') => `#${server.id}${path && `/${path}`}`;
-export const nameOf = (m) => (m.alwaysOn ? 'Settings' : m.name);
+export const nameOf = (m) => (m.id === 'dashboard' ? 'Settings' : m.name);
 
 const GROUPS = [['Community', ['levels', 'quotes', 'suggestions', 'tickets', 'tempvoice', 'alerts', 'commands', 'roll']], ['Keep It Safe', ['moderation', 'automod', 'honeypot', 'autopurge', 'activity']], ['Welcome and Roles', ['welcome', 'autorole', 'reactionroles']]];
 /** Modules by what they are for: [[name, modules]]. One that isn't in a group yet comes last. */

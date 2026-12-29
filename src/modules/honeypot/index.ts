@@ -89,15 +89,16 @@ const module = defineModule({
   permissions: [...ALWAYS, 'AddReactions', 'KickMembers', 'BanMembers'],
   tables: `${caseTables}; ${tables}`,
   settings,
+  stays: true,
   noTest: true,
 
   saved: ({ settings, store, enabled }, guild) => publishInTurn({ settings, store, guild }, enabled),
 
-  async messages({ settings }, member) {
+  async messages({ settings, store }, member) {
     const kind = [settings.onPost, settings.onReact].find((k) => k !== 'none') as Exclude<Punishment, 'none'> | undefined;
     const emoji = bait(settings, member.guild);
     return [
-      { label: `In #${settings.name}`, channel: '', message: poster(settings, member.guild), reactions: emoji ? [emoji] : [] },
+      { label: `In #${settings.name}`, channel: '', message: poster({ settings, store, guild: member.guild }), reactions: emoji ? [emoji] : [] },
       ...(settings.dm && kind ? [{ label: 'Private Message', channel: null, message: privately(settings, member, kind, settings.name) }] : []),
     ];
   },

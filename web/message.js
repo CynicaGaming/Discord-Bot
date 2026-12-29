@@ -1,5 +1,6 @@
 // What the bot will post, drawn like Discord does.
-import { ask, brand, isProfile, me, server } from './data.js';
+import { botLook } from './bot.js';
+import { ask, brand, me, server } from './data.js';
 import { h, mine } from './dom.js';
 import { emojiMark, face, icon } from './icons.js';
 import { enter } from './motion.js';
@@ -93,8 +94,6 @@ export function message({ content = '', embed, buttons = [], reactions = [], ima
     reactions.length > 0 && h('div', { className: 'fake-buttons reactions' }, reactions.map((r) => h('span', {}, emojiMark(r), '1')))));
 }
 
-const PEOPLE = [[undefined, 'Usual', 'You'], ['long', 'Long Name', 'Someone with a long name'], ['new', 'New', 'Someone who just joined']];
-let who;
 /** How it will look in Discord, asked from the bot. The frame stays while the settings change, and only what is different moves. */
 export function previewPanel(module, draft) {
   let [tab, focus, shown, run, timer] = [undefined, 0, 0, 0, 0];
@@ -102,12 +101,13 @@ export function previewPanel(module, draft) {
   let last = '';
   /** The switch between the messages, when there are several. */
   let which = null;
+  /** The look of the bot is drawn here. Everything else comes from the bot. */
+  const look = module.id === 'bot' && botLook(draft.settings);
   const mode = mine.get('preview', { light: false, narrow: false });
   const feed = h('div', { className: 'discord-feed', 'aria-live': 'polite' }, h('div', { className: 'message ghost' }, h('span', { className: 'bone round' }), h('div', {}, h('span', { className: 'bone' }), h('span', { className: 'bone' }))));
   const place = h('div', { className: 'discord-top' }, h('strong', {}, '\u00a0'));
   const screen = h('div', { className: 'discord' }, place, feed);
   const pick = h('div', { className: 'preview-picks' });
-  const people = segments({ label: 'Shown As', value: who, options: PEOPLE.map(([value, label, tip]) => ({ value, label, tip })), onchange: (v) => ((who = v), load(1)) });
   const flick = (key, name, sign, off) => {
     const button = h('button', { type: 'button', className: 'icon-button', 'data-tip': name, 'aria-label': name, 'aria-pressed': String(mode[key]), onclick: () => {
       mode[key] = !mode[key];
@@ -131,9 +131,9 @@ export function previewPanel(module, draft) {
     } else which?.set(shown);
     const current = posts[shown];
     const channel = server.channels.find((c) => c.id === current?.channel)?.name;
-    place.replaceChildren(...(current?.channel === null ? [icon('user'), h('strong', {}, brand.name), h('small', {}, 'Private Message')] : [icon('hash'), h('strong', {}, channel ?? (current ? 'Where It Is Used' : 'Nothing to Show'))]));
-    const ids = Object.fromEntries([[me.user.id, !isProfile() && who ? { long: 'Moonlit Wanderer of the Tides', new: 'zed' }[who] : me.user.name], ...server.roles.map((r) => [r.id, r.name]), ...[...server.channels, ...server.voiceChannels].map((c) => [c.id, c.name])]);
-    const fresh = current ? message(current, ids) : h('p', { className: 'nothing' }, 'Add one to see it here.');
+    place.replaceChildren(...(current?.element ? [icon('user'), h('strong', {}, current.label)] : current?.channel === null ? [icon('user'), h('strong', {}, brand.name), h('small', {}, 'Private Message')] : [icon('hash'), h('strong', {}, channel ?? (current ? 'Where It Is Used' : 'Nothing to Show'))]));
+    const ids = Object.fromEntries([[me.user.id, me.user.name], ...server.roles.map((r) => [r.id, r.name]), ...[...server.channels, ...server.voiceChannels].map((c) => [c.id, c.name])]);
+    const fresh = current?.element ?? (current ? message(current, ids) : h('p', { className: 'nothing' }, 'Add one to see it here.'));
     const old = feed.firstChild;
     const wasReal = old && !old.classList.contains('ghost');
     feed.replaceChildren(fresh);
@@ -144,7 +144,7 @@ export function previewPanel(module, draft) {
     clearTimeout(timer);
     const id = ++run;
     try {
-      const found = await ask(`modules/${module.id}/preview`, 'POST', { settings: draft.settings, focus, tab, as: isProfile() ? undefined : who });
+      const found = look ? look() : await ask(`modules/${module.id}/preview`, 'POST', { settings: draft.settings, focus, tab });
       // Only the newest answer counts.
       if (id !== run) return;
       const isFirst = !posts;
@@ -160,8 +160,7 @@ export function previewPanel(module, draft) {
     }
   }
   const problem = h('p', { className: 'preview-problem', role: 'status', hidden: true }, icon('warning'), h('span', {}));
-  // The profile is only about the person who looks at it.
-  const element = h('div', { className: 'preview-stage' }, pick, screen, problem, h('div', { className: 'preview-tools' }, !isProfile() && people, h('span', { className: 'push' }), flick('narrow', 'Phone Width', 'phone', 'desktop'), flick('light', "Discord's Light Mode", 'sun', 'moon')));
+  const element = h('div', { className: 'preview-stage' }, pick, screen, problem, h('div', { className: 'preview-tools' }, h('span', { className: 'push' }), flick('narrow', 'Phone Width', 'phone', 'desktop'), flick('light', "Discord's Light Mode", 'sun', 'moon')));
   return { element, update(nextTab, nextFocus) {
     const isNew = !posts || tab !== nextTab || focus !== nextFocus;
     [tab, focus] = [nextTab, nextFocus];

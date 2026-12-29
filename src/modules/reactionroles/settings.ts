@@ -61,7 +61,7 @@ const post = {
   channel: { type: 'channel', label: 'Channel', help: 'Where the message is posted.', showIf: NEW },
   title: { type: 'text', label: 'Title', help: 'The bold line at the top.', default: 'Pick Your Roles', maxLength: 200, optional: true, showIf: { field: 'source', is: ['embed'] } },
   message: { type: 'text', label: 'Message', help: 'What members read above the choices.', default: 'Choose the roles you want.', maxLength: 1500, multiline: true, optional: true, showIf: NEW },
-  embedColor: { type: 'color', label: 'Color', help: 'The line along the left side of the message.', default: '#f2b84b', showIf: { field: 'source', is: ['embed'] } },
+  embedColor: { type: 'color', label: 'Color', help: 'The line along the left side of the message.', default: '', embed: true, showIf: { field: 'source', is: ['embed'] } },
   list: { type: 'toggle', label: 'List Roles', help: 'Adds a line for each choice under your message, with its role and description.', default: true, showIf: NEW },
 
   style: {

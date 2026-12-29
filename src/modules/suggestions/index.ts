@@ -22,6 +22,7 @@ export default defineModule({
   permissions: [...NEEDED, ...FOR_THREADS],
   tables,
   settings,
+  stays: true,
   upgrade,
   noTest: true,
   commands: [
@@ -36,7 +37,7 @@ export default defineModule({
     return enabled ? lacking(guild, [...NEEDED, ...(settings.threads ? FOR_THREADS : [])]) : undefined;
   },
 
-  async messages({ settings }, member, _focus, tab) {
+  async messages({ settings, store }, member, _focus, tab) {
     const title = 'Movie Night on Fridays';
     if (tab === 'Private Messages') {
       return ([['approved', 'On Approval'], ['denied', 'On Rejection']] as const).flatMap(([status, label]) => {
@@ -45,8 +46,8 @@ export default defineModule({
       });
     }
     return [
-      { label: 'Suggestion Box', channel: '', message: boxMessage(settings, member.guild) },
-      { label: 'A Suggestion', channel: '', message: buildSuggestion(settings, member, 1, title, 'We could vote on the movie each week.', { up: 12, down: 3 }) },
+      { label: 'Suggestion Box', channel: '', message: boxMessage({ settings, store, guild: member.guild }) },
+      { label: 'A Suggestion', channel: '', message: buildSuggestion({ settings, store }, member, 1, title, 'We could vote on the movie each week.', { up: 12, down: 3 }) },
     ];
   },
 

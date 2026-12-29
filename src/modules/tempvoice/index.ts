@@ -1,12 +1,14 @@
-import { GatewayIntentBits, SlashCommandBuilder, type VoiceState } from 'discord.js';
+import { ChannelType, EmbedBuilder, GatewayIntentBits, MessageFlags, SlashCommandBuilder, type MessageComponentInteraction, type ModalSubmitInteraction, type VoiceState } from 'discord.js';
+import { colorOf } from '../../core/embed.ts';
+import { FormError } from '../../core/form.ts';
 import { logFailure } from '../../core/log.ts';
 import { lacking } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
 import { inTurn } from '../../core/turns.ts';
-import { channelOf, close, forgetCreator, open, panel, publish, refresh, type Desk } from './channel.ts';
+import { channelOf, close, createButton, forgetCreator, open, openText, panel, publish, refresh, type Desk } from './channel.ts';
 import { command, control } from './controls.ts';
 import { tables, voices } from './data.ts';
-import { settings, type VoiceSettings } from './settings.ts';
+import { settings, type Creator, type VoiceSettings } from './settings.ts';
 
 const NEEDED = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'ReadMessageHistory', 'Connect', 'ManageChannels', 'ManageRoles', 'MoveMembers'] as const;
 
@@ -17,6 +19,24 @@ const notBefore = new Map<string, number>();
 const PAUSE = 5000;
 const AFTER_FAILURE = 5 * 60_000;
 
+const isAllowed = ({ settings }: Desk, member: { roles: { cache: { has(id: string): boolean } } }) => {
+  const has = (ids: string[]) => ids.some((role) => member.roles.cache.has(role));
+  return !has(settings.ignoredRoles) && (!settings.allowedRoles.length || has(settings.allowedRoles));
+};
+
+/** Someone pressed the button in a creator channel for text. */
+async function asked(desk: Desk, interaction: MessageComponentInteraction | ModalSubmitInteraction, creatorId: string) {
+  if (!interaction.inCachedGuild()) return;
+  const { member } = interaction;
+  const creator = desk.settings.creators.find((c) => c.id === creatorId);
+  const home = channelOf(desk.guild, interaction.channelId ?? '');
+  if (!creator || home?.type !== ChannelType.GuildText) throw new FormError('That is no longer offered.');
+  if (!isAllowed(desk, member)) throw new FormError("You can't make a channel here.");
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  // Two quick presses make one channel.
+  await interaction.editReply(await inTurn(`tempvoice ${desk.guild.id} ${member.id}`, () => openText(desk, creator, home, member)));
+}
+
 /** Someone is in a creator channel. */
 async function arrived(desk: Desk, creatorId: string, { id, channelId, member: known }: VoiceState) {
   const { settings, guild } = desk;
@@ -24,14 +44,13 @@ async function arrived(desk: Desk, creatorId: string, { id, channelId, member: k
   const home = channelOf(guild, channelId!);
   const key = `${guild.id} ${id}`;
   // The look around every few seconds comes back to whoever is too fast.
-  if (!creator || !home || busy.has(key) || Date.now() < (notBefore.get(key) ?? 0)) return;
+  if (!creator || home?.type !== ChannelType.GuildVoice || busy.has(key) || Date.now() < (notBefore.get(key) ?? 0)) return;
   busy.add(key);
   try {
     const member = known ?? (await guild.members.fetch(id));
     if (member.user.bot) return;
-    const has = (ids: string[]) => ids.some((role) => member.roles.cache.has(role));
     // Otherwise they would wait here for a channel that never comes.
-    if (has(settings.ignoredRoles) || (settings.allowedRoles.length && !has(settings.allowedRoles))) return void (await member.voice.disconnect());
+    if (!isAllowed(desk, member)) return void (await member.voice.disconnect());
     await open(desk, creator, home, member);
     notBefore.set(key, Date.now() + PAUSE);
   } catch (error: any) {
@@ -50,8 +69,9 @@ const publishInTurn = (desk: Desk, enabled: boolean) =>
 
 const module = defineModule({
   id: 'tempvoice',
-  name: 'Temporary Voice Channels',
-  description: 'Members get a voice channel of their own. It is deleted when everyone has left.',
+  // Its name used to be Temporary Voice Channels.
+  name: 'Temporary Channels',
+  description: 'Members get a voice or text channel of their own. It is deleted when nobody uses it anymore.',
   look: {
     hue: 205,
     icon: ['M2 10v3', 'M6 6v11', 'M10 3v18', 'M14 8v7', 'M18 5v13', 'M22 10v3'],
@@ -60,14 +80,15 @@ const module = defineModule({
       buttons: [{ label: 'Invite', style: 2 }, { label: 'Kick', style: 2 }, { label: 'Block', style: 2 }, { label: 'Rename', style: 2 }],
     },
   },
-  intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates],
+  intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates],
   permissions: [...NEEDED],
   tables,
   settings,
+  stays: true,
   noTest: true,
   commands: [
     {
-      data: new SlashCommandBuilder().setName('voice').setDescription('Manage your temporary voice channel').toJSON(),
+      data: new SlashCommandBuilder().setName('channel').setDescription('Manage your temporary channel').toJSON(),
       run: (interaction, context) => command({ ...context, guild: interaction.guild }, interaction),
     },
   ],
@@ -75,12 +96,16 @@ const module = defineModule({
   saved: ({ settings, store, enabled }, guild) => publishInTurn({ settings, store, guild }, enabled),
 
   async messages({ settings, store }, { guild, id }, focus = 0) {
-    const { access = 'open', limit = 0 } = settings.creators[focus] ?? settings.creators[0] ?? {};
-    const voice = { channel_id: '0', owner_id: id, choices: { access: access as 'open', invited: [], removed: [] } };
-    return [{ label: "In the Channel's Chat", channel: '', message: panel({ settings, store, guild }, voice, limit, true) }];
+    const creator = (settings.creators[focus] ?? settings.creators[0]) as Creator | undefined;
+    const isText = creator?.kind === 'text';
+    const voice = { channel_id: '0', owner_id: id, creator_id: creator?.id ?? '', choices: { access: (creator?.access ?? 'open') as 'open', invited: [], removed: [], ...(isText && { text: true as const }) } };
+    const controls = { label: isText ? 'In the New Channel' : "In the Channel's Chat", channel: '', message: panel({ settings, store, guild }, voice, creator?.limit ?? 0, true) };
+    if (!isText) return [controls];
+    const embed = new EmbedBuilder().setDescription(creator.prompt || null).setColor(colorOf(store, guild.id));
+    return [{ label: 'Creator Channel', channel: '', message: { embeds: [embed], components: [createButton(creator.id)] } }, controls];
   },
 
-  component: (interaction, desk, action, channelId) => control(desk, interaction, action, channelId),
+  component: (interaction, desk, action, id) => (action === 'create' ? asked(desk, interaction, id) : control(desk, interaction, action, id)),
 
   events: {
     async voiceStateUpdate({ settings, store }, before, now) {

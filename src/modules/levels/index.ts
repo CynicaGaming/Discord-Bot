@@ -66,12 +66,12 @@ const module = defineModule({
     await payVoice(client, store, (guildId) => store.get(guildId, module));
   },
 
-  /** An example: this admin, halfway through level 5. Someone with a long name is further, and someone new has just begun. */
-  async messages(desk, member, _focus, _tab, as) {
+  /** An example: this admin, halfway through level 5. */
+  async messages(desk, member) {
     const { settings } = desk;
-    const [level, rank, part] = { usual: [5, 1, 0.5], long: [27, 4, 0.8], new: [1, 212, 0.1] }[as ?? 'usual'];
+    const [level, rank] = [5, 1];
     const from = xpFor(settings, level);
-    const xp = Math.round(from + (xpFor(settings, level + 1) - from) * part);
+    const xp = Math.round(from + (xpFor(settings, level + 1) - from) / 2);
     const card = { label: 'Rank Card', channel: '', message: { files: [await rankCard(desk, member, xp, rank)] } };
     if (settings.destination === 'off') return [card];
     const facts = { level: String(level), xp: xp.toLocaleString('en-US'), rank: String(rank) };

@@ -1,7 +1,7 @@
 // The pages of one server: the overview, the list of modules, and the settings of a module.
 import { account, dock, drawNav, moduleActions, ownPages, refresh } from './app.js';
 import { drive } from './backdrop.js';
-import { ask, features, groupsOf, iconOf, isAdmin, isProfile, link, moduleOf, server, settingsPage } from './data.js';
+import { ask, features, groupsOf, iconOf, isAdmin, isProfile, link, moduleOf, nameOf, server, settingsPage } from './data.js';
 import { clamp, h, mine, own, pickSize, rectOf, sizePicked, words } from './dom.js';
 import { drawForm, entryTitle } from './form.js';
 import { icon } from './icons.js';
@@ -240,7 +240,8 @@ export function modulePage(module, path, base) {
   const draft = draftOf(module);
   // Down to the entry that is open: every pair of parts is a list and a position in it.
   let [fields, values, parent] = [module.fields, draft.settings, {}];
-  const crumbs = [{ name: module.alwaysOn ? 'Settings' : module.name, href: base }];
+  const crumbs = [{ name: nameOf(module), href: base }];
+  const isSettings = module.id === 'dashboard';
   let last = null;
   for (let i = 0; i < path.length; i += 2) {
     const field = fields[path[i]];
@@ -254,7 +255,7 @@ export function modulePage(module, path, base) {
   const isEntry = path.length > 0;
   let tab = openTabs.get(module.id);
 
-  const heading = title(isEntry ? crumbs.at(-1).name : module.alwaysOn ? 'Dashboard Settings' : isProfile() ? 'Account Settings' : module.name);
+  const heading = title(isEntry ? crumbs.at(-1).name : isSettings ? 'Dashboard Settings' : isProfile() ? 'Account Settings' : module.name);
   const shown = module.canPreview && previewPanel(module, draft);
   const preview = () => shown && shown.update(tab, focus);
   function changed() {
@@ -265,7 +266,7 @@ export function modulePage(module, path, base) {
   }
   /** The server's colors show while they are being picked. Leaving without saving brings the old ones back. */
   function dress() {
-    if (module.alwaysOn) applyTheme(themeOf(draft.settings), colorOf(module.look));
+    if (isSettings) applyTheme(themeOf(draft.settings), colorOf(module.look));
   }
 
   // The bar with Save comes up from below, and only when there is something to save.
@@ -293,9 +294,9 @@ export function modulePage(module, path, base) {
     try {
       const { warning, ...updated } = await ask(`modules/${module.id}`, 'PUT', sent);
       keep(module, sent, updated);
-      if (module.alwaysOn) server.theme = themeOf(module.settings);
+      if (isSettings) Object.assign(server, { theme: themeOf(module.settings), embedColor: module.settings.embedColor });
       drawNav();
-      say(warning ? 'Saved, But' : 'Changes Saved', { detail: warning ?? (isProfile() ? `${module.name}, in every server` : `${module.alwaysOn ? 'Settings' : module.name}, for everyone in ${server.name}`), bad: !!warning });
+      say(warning ? 'Saved, But' : 'Changes Saved', { detail: warning ?? (isProfile() ? `${module.name}, in every server` : `${nameOf(module)}, for everyone in ${server.name}`), bad: !!warning });
     } catch (error) {
       if (error.status !== 401) say('Not Saved Yet', { detail: error.message, bad: true });
     }
@@ -350,7 +351,7 @@ export function modulePage(module, path, base) {
     panel.update(tab, focus);
     openSheet({ title: 'Preview', content: panel.element, foot: test && [h('button', { type: 'button', className: 'button plain', onclick: () => test.click() }, icon('send'), 'Send Test')] });
   };
-  const back = crumbs.length > 1 ? crumbs.at(-2) : isProfile() ? { name: 'Your Servers', href: '#servers' } : !module.alwaysOn && { name: 'Modules', href: link('modules') };
+  const back = crumbs.length > 1 ? crumbs.at(-2) : isProfile() ? { name: 'Your Servers', href: '#servers' } : module.id === 'bot' ? { name: 'Settings', href: link('dashboard') } : !module.alwaysOn && { name: 'Modules', href: link('modules') };
   // What members set for themselves is on a page of their own, which is easy to miss from here.
   const ownPage = !isEntry && !isProfile() && ownPages().find(([, , path]) => path === `me/${module.id}`);
   const power = !isEntry && !module.alwaysOn && !isProfile() && toggle({ checked: draft.enabled, label: `Turn On ${module.name}`, onchange: (on) => {
@@ -385,7 +386,7 @@ export function modulePage(module, path, base) {
   grid.append(...[
     h('div', { className: 'column' },
       back && h('nav', { className: `crumbs${isEntry ? '' : ' only-phone'}`, 'aria-label': 'Way Back' }, isEntry && crumbs.length > 2 && h('ol', {}, crumbs.slice(0, -2).map((c) => h('li', {}, h('a', { href: c.href }, c.name)))), h('a', { className: 'back', href: back.href }, icon('back'), h('span', {}, back.name))),
-      h('header', { className: 'head', 'data-in': '' }, !isEntry && !isProfile() && sign, h('div', {}, heading, !isEntry && h('p', { className: 'soft' }, words(module.description))), h('div', { className: 'head-tools' }, module.list && module.enabled && !isEntry && h('a', { className: 'button plain small', href: `#list/${server.id}/${module.id}` }, icon('rows'), module.list), ownPage && h('a', { className: 'button plain small', href: `#${ownPage[2]}` }, icon(ownPage[1]), ownPage[0]), module.canPreview && h('button', { type: 'button', className: 'button plain small preview-button', onclick: showPreview }, icon('eye'), 'Preview'), power && h('label', { className: 'power' }, word, power))),
+      h('header', { className: 'head', 'data-in': '' }, !isEntry && !isProfile() && sign, h('div', {}, heading, !isEntry && h('p', { className: 'soft' }, words(module.description))), h('div', { className: 'head-tools' }, module.list && module.enabled && !isEntry && h('a', { className: 'button plain small', href: `#list/${server.id}/${module.id}` }, icon('rows'), module.list), ownPage && h('a', { className: 'button plain small', href: `#${ownPage[2]}` }, icon(ownPage[1]), ownPage[0]), isSettings && h('a', { className: 'button plain small only-phone', href: link('bot') }, icon('bot'), 'Customize Bot'), module.canPreview && h('button', { type: 'button', className: 'button plain small preview-button', onclick: showPreview }, icon('eye'), 'Preview'), power && h('label', { className: 'power' }, word, power))),
       module.missing && !isEntry && h('div', { className: 'alert', 'data-in': '' }, icon('warning'), h('div', {}, h('strong', {}, 'The bot is missing permissions'), h('p', {}, module.missing)), grant('Grant Them')),
       isProfile() && !isEntry && accountTabs(module.name),
       tabBar && h('div', { className: 'tabs-row', 'data-in': '' }, tabBar),

@@ -14,6 +14,7 @@ import {
   type MessageComponentInteraction,
   type ModalSubmitInteraction,
 } from 'discord.js';
+import { colorOf } from '../../core/embed.ts';
 import { FormError } from '../../core/form.ts';
 import { log, logFailure } from '../../core/log.ts';
 import { isStaff } from '../../core/staff.ts';
@@ -69,7 +70,7 @@ async function submit(desk: Desk, interaction: ModalSubmitInteraction<'cached'>)
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const number = data.add(guild.id, member.id);
-  const message = await channel.send(buildSuggestion(settings, member, number, title, details)).catch((error) => {
+  const message = await channel.send(buildSuggestion(desk, member, number, title, details)).catch((error) => {
     data.drop(guild.id, number);
     throw error;
   });
@@ -152,7 +153,7 @@ export async function act(desk: Desk, interaction: MessageComponentInteraction |
     if (!message?.embeds[0]) throw new FormError('The message of that suggestion was deleted.');
     const { label, color } = STATUS[status];
     const reason = interaction.isModalSubmit() ? interaction.fields.getTextInputValue('reason').trim() : '';
-    const embed = EmbedBuilder.from(message.embeds[0]).setColor(color).setFields(status === 'open' ? [] : [{ name: label, value: [`By <@${member.id}>`, reason].filter(Boolean).join('\n') }]);
+    const embed = EmbedBuilder.from(message.embeds[0]).setColor(color ?? colorOf(store, guild.id)).setFields(status === 'open' ? [] : [{ name: label, value: [`By <@${member.id}>`, reason].filter(Boolean).join('\n') }]);
     await message.edit({ embeds: [embed], components: [controls(number, data.votes(guild.id, number), status)] });
     data.setStatus(guild.id, number, status);
     log(store, guild, 'suggestions', { title: status === 'open' ? 'Suggestion Reopened' : `Suggestion ${label}`, action: [`Suggestion ${number}, by <@${member.id}>`, reason && `Reason: ${reason}`].filter(Boolean).join('\n'), who: now.author_id, channelId: now.channel_id ?? undefined, url: message.url });

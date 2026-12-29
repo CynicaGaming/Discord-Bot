@@ -31,6 +31,8 @@ const DAY = 86_400_000;
 
 /** How serious an entry is, from routine to a feature that isn't working at all. */
 const LEVELS = { info: 1, warning: 2, error: 3, fatal: 4 };
+/** What the pages that aren't modules are called in the log. */
+const NAMES: Record<string, string> = { dashboard: 'Dashboard', bot: 'Customize Bot' };
 const COLORS = { info: 0x5b7b88, warning: 0xf2b84b, error: 0xf07a6a, fatal: 0xb3261e };
 
 type Person = { id: string; displayName: string };
@@ -97,7 +99,7 @@ export function log(store: Store, guild: Guild, moduleId: string, { title, level
 
   const channel = guild.channels.cache.get((!quiet && settingsOf(store, guild.id).log) || '');
   if (!channel?.isSendable()) return;
-  const embed = new EmbedBuilder().setAuthor({ name: moduleId === keeper.id ? 'Dashboard' : (store.names[moduleId] ?? moduleId) }).setTitle(title.slice(0, 256)).setColor(COLORS[level]).setTimestamp();
+  const embed = new EmbedBuilder().setAuthor({ name: NAMES[moduleId] ?? store.names[moduleId] ?? moduleId }).setTitle(title.slice(0, 256)).setColor(COLORS[level]).setTimestamp();
   if (url) embed.setURL(url);
   if (text) embed.setDescription(text.slice(0, 4000));
   if (person) embed.addFields({ name: 'Member', value: `<@${person.id}> (${escapeMarkdown(person.displayName)}, ${person.id})` });

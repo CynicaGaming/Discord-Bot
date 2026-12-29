@@ -204,8 +204,6 @@ test('the website saves levels and previews them', async () => {
   assert.deepEqual((await own([[1, 10], [5, 20]])).settings.curvePoints, [[1, 10], [5, 20]]);
   const look = async (more = {}) => (await (await call(admin, 'POST', 'servers/1/modules/levels/preview', { settings: withDefaults(fields, { message: '{username} {level}' }), ...more })).json()) as any;
   assert.equal((await look())[0].content, 'user101 5');
-  assert.match((await look({ as: 'long' }))[0].content, /^Moonlit .* 27$/);
-  assert.equal((await look({ as: 'new' }))[0].content, 'zed 1');
   const preview = (await (await call(admin, 'POST', 'servers/1/modules/levels/preview', { settings: withDefaults(fields, {}) })).json()) as any;
   assert.match(preview[0].content, /reached level 5/);
   assert.match(preview[1].image, /^data:image\/png/);

@@ -9,6 +9,7 @@ import {
   type GuildMember,
 } from 'discord.js';
 import { linkTo } from '../../core/address.ts';
+import { colorOf } from '../../core/embed.ts';
 import { FormError } from '../../core/form.ts';
 import type { Context } from '../../core/module.ts';
 import { levelAt, xpFor } from './curve.ts';
@@ -63,7 +64,7 @@ export async function leaderboard({ settings, store }: Desk, guild: Guild, wante
   });
   const embed = new EmbedBuilder()
     .setTitle('Leaderboard')
-    .setColor(0xf2b84b)
+    .setColor(colorOf(store, guild.id))
     .setDescription(lines.join('\n') || 'Nobody has earned XP yet.');
   if (pages === 1) return { embeds: [embed], components: [] };
   embed.setFooter({ text: `Page ${page + 1} of ${pages}` });

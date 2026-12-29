@@ -67,6 +67,7 @@ and says so in the log.
 | Part | What It's For |
 |---|---|
 | `look` | A color, a symbol, and something for the front page to show |
+| `stays` | What it posts stays in a channel, so it is saved again when the server's default embed color changes |
 | `messageMenu` | Entries under **Apps** in the menu of a message |
 | `personal` | Something people set for themselves, such as their rank card. It has nothing to do with any server |
 | `list` | Something every member of a server may read on the website, such as its quotes. Whether they are in the server is checked every time |

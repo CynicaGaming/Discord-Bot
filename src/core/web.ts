@@ -27,7 +27,8 @@ import { redraw } from './image.ts';
 import { countLog, findInLog, lastChange, log, logFailure, readLog } from './log.ts';
 import type { AnyModule, Field, Fields, Personal } from './module.ts';
 import { modules } from './modules.ts';
-import { dressBot, usualLook } from './profile.ts';
+import { defaultColor } from './embed.ts';
+import { customize, dressBot, usualLook } from './profile.ts';
 import { outranks, roleProblem } from './roles.ts';
 import { personOf, type Store } from './store.ts';
 
@@ -280,17 +281,19 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   }
 
   /** What this person can open. Someone who was let in must not be able to let in others. */
-  const pagesFor = (member: GuildMember) => (isAdmin(member) ? [...modules, dashboard] : modules);
+  const pagesFor = (member: GuildMember) => (isAdmin(member) ? [...modules, dashboard, customize] : modules);
 
   const introduce = ({ id, name, description, look, settings }: AnyModule | Personal<any>) => ({ id, name, description, look: look && { hue: look.hue, icon: look.icon }, fields: settings });
+
+  const isAlwaysOn = (module: AnyModule) => module === dashboard || module === customize;
 
   function describeModule(module: AnyModule, { guild }: GuildMember) {
     const missing = guild.members.me!.permissions.missing(module.permissions ?? []);
     return {
       ...introduce(module),
-      alwaysOn: module === dashboard,
+      alwaysOn: isAlwaysOn(module),
       list: module.list?.name,
-      canPreview: !!module.messages,
+      canPreview: !!module.messages || module === customize,
       canTest: !!module.messages && !module.noTest,
       missing: missing.length ? spaced(missing) : null,
       ...store.get(guild.id, module),
@@ -341,6 +344,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
           problem: roleProblem(role) ?? (outranks(member, role) ? null : 'Above Your Role'),
         })),
       theme: theme(store, guild.id),
+      embedColor: defaultColor(store, guild.id),
       bot: usualLook(store, guild),
       modules: pagesFor(member).map((module) => describeModule(module, member)),
     };
@@ -374,16 +378,8 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     });
   }
 
-  /** What is open on the website: the position of a list entry, the tab, and whom the example is about. */
-  const view = ({ focus, tab, as }: Record<string, unknown>) =>
-    [Number.isInteger(focus) ? (focus as number) : undefined, typeof tab === 'string' ? tab : undefined, as === 'long' || as === 'new' ? as : undefined] as const;
-
-  /** The same member under another name, to see how a message holds up with it. */
-  function renamed(member: GuildMember, name: string): GuildMember {
-    const as = { displayName: { value: name }, displayAvatarURL: { value: () => client.user.displayAvatarURL({ size: 256, extension: 'png' }) } };
-    return Object.create(member, { ...as, user: { value: Object.create(member.user, { ...as, username: { value: name }, globalName: { value: name } }) } });
-  }
-  const STAND_INS = { long: 'Moonlit Wanderer of the Tides', new: 'zed' };
+  /** What is open on the website: the position of a list entry, and the tab. */
+  const view = ({ focus, tab }: Record<string, unknown>) => [Number.isInteger(focus) ? (focus as number) : undefined, typeof tab === 'string' ? tab : undefined] as const;
 
   /** The website crops and converts uploads itself, so anything but a PNG of the exact size was tampered with. */
   async function saveUpload(req: IncomingMessage, owner: string, field: Extract<Field, { type: 'image' }>) {
@@ -489,7 +485,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
         skip: Number(q.get('skip')) || 0,
         take: Number(q.get('take')) || 50,
         upTo: Number(q.get('upto')) || 0,
-        names: Object.fromEntries([...modules, dashboard].map((m) => [m.id, m.name])),
+        names: Object.fromEntries([...modules, dashboard, customize].map((m) => [m.id, m.name])),
       });
       return json(res, 200, page);
     }
@@ -500,15 +496,15 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
 
     if (req.method === 'PUT' && !action) {
       const body = await readJson(req);
-      const enabled = body.enabled === true || module === dashboard;
+      const enabled = body.enabled === true || isAlwaysOn(module);
       const settings = readSettings(module, body.settings, { member, before, store, enabled, isTaken });
-      if (module === dashboard) await dressBot(store, member.guild, before.settings, settings);
+      if (module === customize) await dressBot(store, member.guild, before.settings, settings);
       store.save(guildId, module, { enabled, settings });
       console.log(`${session.user.name} (${session.user.id}) saved ${module.id} in ${guildId}, ${enabled ? 'on' : 'off'}`);
       const changes = Object.entries(module.settings as Fields)
         .filter(([key]) => !isDeepStrictEqual(before.settings[key], settings[key]))
         .map(([, field]) => field.label);
-      const isSwitched = module !== dashboard && enabled !== before.enabled;
+      const isSwitched = !isAlwaysOn(module) && enabled !== before.enabled;
       if (isSwitched || changes.length) {
         const title = !isSwitched ? 'Settings Changed' : enabled ? 'Turned On' : 'Turned Off';
         log(store, member.guild, module.id, { title, action: [...new Set(changes)].join(', '), who: member });
@@ -523,6 +519,12 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
           if (state.enabled) void other.staffChanged?.({ settings: state.settings, store }, member.guild).catch((error) => logFailure(store, member.guild, other.id, error));
         }
       }
+      if (module === dashboard && before.settings.embedColor !== settings.embedColor) {
+        for (const other of modules) {
+          const state = store.get(guildId, other);
+          if (state.enabled && other.stays) void other.saved?.({ settings: state.settings, store, enabled: true }, member.guild).catch((error) => logFailure(store, member.guild, other.id, error));
+        }
+      }
       if (module.custom || module.commands?.some((c) => c.adapt) || (module.commands && enabled !== before.enabled)) {
         await syncCommands(member.guild, store).catch((error) => {
           console.error(`Publishing commands in ${guildId} failed:`, error);
@@ -534,13 +536,12 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     if (req.method === 'POST' && action === 'preview' && module.messages) {
       const { settings: draft, ...shown } = await readJson(req);
       const settings = readSettings(module, draft, { member, before, store, enabled: false, isTaken });
-      const [focus, tab, as] = view(shown);
-      const messages = await module.messages({ settings, store }, as ? renamed(member, STAND_INS[as]) : member, focus, tab, as);
+      const messages = await module.messages({ settings, store }, member, ...view(shown));
       return json(res, 200, messages.map(describeMessage));
     }
     if (req.method === 'POST' && action === 'test' && module.messages && !module.noTest) {
       // The same ones as in the preview.
-      const messages = await module.messages({ settings: before.settings, store }, member, ...view({ ...(await readJson(req)), as: null }));
+      const messages = await module.messages({ settings: before.settings, store }, member, ...view(await readJson(req)));
       for (const { label, channel, message } of messages) {
         await deliver(member.guild, member.user, channel, message).catch(() => {
           throw new FormError(`Discord didn't accept the ${label} message. Check the bot's permissions${channel === null ? ' and your privacy settings' : ''}.`);

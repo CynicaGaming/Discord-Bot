@@ -7,15 +7,16 @@ import {
   type MessageActionRowComponentBuilder,
   type MessageCreateOptions,
 } from 'discord.js';
+import { colorOf } from '../../core/embed.ts';
 import type { Store } from '../../core/store.ts';
 import { tickets } from './data.ts';
 import type { Panel, TicketSettings } from './settings.ts';
 
-export function panelMessage(panel: Panel): Pick<MessageCreateOptions, 'embeds' | 'components'> {
+export function panelMessage(panel: Panel, color: number): Pick<MessageCreateOptions, 'embeds' | 'components'> {
   const embed = new EmbedBuilder()
     .setTitle(panel.title)
     .setDescription(panel.message)
-    .setColor(Number.parseInt(panel.color.slice(1), 16));
+    .setColor(color);
   const row = () => new ActionRowBuilder<MessageActionRowComponentBuilder>();
 
   if (panel.style === 'menu' && panel.types.length) {
@@ -58,12 +59,12 @@ export async function publishPanels(settings: TicketSettings, store: Store, enab
       const old = posted.find((p) => p.panel_id === panel.id && p.channel_id === panel.channel);
       const existing = old && (await message(old));
       if (existing) {
-        await existing.edit(panelMessage(panel));
+        await existing.edit(panelMessage(panel, colorOf(store, guild.id, panel.color)));
         continue;
       }
       const channel = guild.channels.cache.get(panel.channel ?? '');
       if (!channel?.isSendable()) throw new Error('No such channel');
-      const sent = await channel.send(panelMessage(panel));
+      const sent = await channel.send(panelMessage(panel, colorOf(store, guild.id, panel.color)));
       data.savePanel(guild.id, { panel_id: panel.id, channel_id: channel.id, message_id: sent.id });
     } catch (error) {
       console.error(`Posting panel ${panel.id} in ${guild.id} failed:`, error);

@@ -170,7 +170,7 @@ export function serversPage(isKnown) {
     return mark;
   };
   const people = (s) => h('p', { className: 'people' }, s.members != null && h('span', { 'data-tip': `${s.members.toLocaleString()} members` }, icon('user'), `${number.format(s.members)} ${s.members === 1 ? 'member' : 'members'}`), s.online != null && h('span', {}, h('i', { className: 'online' }), `${number.format(s.online)} online`), h('span', {}, icon(s.role === 'Owner' ? 'crown' : 'role'), s.role));
-  const changeOf = ({ last: c }) => c && `${c.userId === me.user.id ? 'You' : c.userName ?? 'Someone'} changed ${c.moduleId === 'dashboard' ? 'the settings' : features.find((m) => m.id === c.moduleId)?.name ?? c.moduleId} ${since(c.at)}`;
+  const changeOf = ({ last: c }) => c && `${c.userId === me.user.id ? 'You' : c.userName ?? 'Someone'} changed ${{ dashboard: 'the settings', bot: 'the look of the bot' }[c.moduleId] ?? features.find((m) => m.id === c.moduleId)?.name ?? c.moduleId} ${since(c.at)}`;
   function card(s, isFirst) {
     // Someone's own server without the bot, or one where the bot is.
     const on = s.hasBot && (s.on ?? []).filter((id) => features.some((m) => m.id === id));

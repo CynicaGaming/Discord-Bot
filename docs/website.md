@@ -33,8 +33,8 @@ something first, such as a channel, it opens there instead of failing.
 
 ### Messages With a Live Preview
 
-The editor has formatting, Discord's emoji, and a list of every variable with what it stands for. The preview can show someone with
-a long name or someone new, on a computer or a phone, in Discord's dark or light look. Drag the bar next to it to make it wider.
+The editor has formatting, Discord's emoji, and a list of every variable with what it stands for. The preview can show a
+computer or a phone, in Discord's dark or light look. Drag the bar next to it to make it wider.
 
 ![Editing the message for new members](images/editor.webp)
 
@@ -61,8 +61,15 @@ columns to resize them, or hide them.
 | **Staff Roles** | Who helps run the server in Discord. This doesn't let them use the website |
 | **Keep Logs For** | 30 days, unless you pick something else |
 | **Log Channel** | Where the bot also posts its logs. That includes deleted messages, so pick one that only staff can see |
-| **Customize Bot** | The bot's name, avatar, banner and bio in this server, with a preview. Its status is the same everywhere, because Discord has only one for each bot |
+| **Default Embed Color** | For every embed without a color of its own. Messages that stay in a channel, such as ticket panels, change with it |
 | **Custom Colors** | How the website looks for everyone who manages the server |
+
+### Customize Bot
+
+The bot's name, avatar, banner and bio in this server. Only administrators can change them. The bot's status is the same everywhere,
+because Discord has only one for each bot.
+
+![Customizing the bot](images/customize-bot.webp)
 
 ## For Every Member
 

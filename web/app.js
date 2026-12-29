@@ -15,9 +15,9 @@ import './eyes.js';
 import { ask, avatar, chip, closeAll, closeNotes, colorOf, contextMenu, openMenu, say } from './ui.js';
 
 const app = document.getElementById('app');
-/** [part of the address, name, icon]. The last two are for administrators only. */
-const SECTIONS = [['', 'Overview', 'overview'], ['modules', 'Modules', 'modules'], ['logs', 'Logs', 'logs'], ['dashboard', 'Settings', 'settings']];
-const sections = () => (isProfile() ? [] : SECTIONS.slice(0, isAdmin() ? 4 : 2));
+/** [part of the address, name, icon]. The last three are for administrators only. */
+const SECTIONS = [['', 'Overview', 'overview'], ['modules', 'Modules', 'modules'], ['logs', 'Logs', 'logs'], ['dashboard', 'Settings', 'settings'], ['bot', 'Customize Bot', 'bot']];
+const sections = () => (isProfile() ? [] : SECTIONS.slice(0, isAdmin() ? 5 : 2));
 let lastModule = null;
 
 // ---------- The bar at the side ----------
@@ -124,8 +124,8 @@ function dressFrame() {
     h('button', { type: 'button', className: 'nav-item find', 'aria-haspopup': 'dialog', 'data-tip': 'Search', 'data-key': 'Ctrl K', onclick: search }, icon('search'), h('span', { className: 'nav-name' }, 'Search'), h('kbd', {}, 'Ctrl K')),
     !isProfile() && h('div', { className: 'nav-heading' }, h('h2', {}, 'Modules'), h('a', { href: link('library'), className: 'icon-button plus', 'data-path': 'library', 'aria-label': 'Add Modules', 'data-tip': 'Add Modules' }, icon('plus'))),
     h('p', { className: 'nav-none nav-name', hidden: true }, 'None yet. Press + to add one.')].filter(Boolean));
-  // The profile has its own pages there, and the way back to the servers.
-  const places = isProfile() ? [[link('account'), 'Account', 'settings', 'account'], ['#servers', 'Servers', 'swap', 'servers']] : sections().map(([path, name, sign]) => [link(path), name, sign, path]);
+  // The profile has its own pages there, and the way back to the servers. Customize Bot is reached through the settings, for lack of room.
+  const places = isProfile() ? [[link('account'), 'Account', 'settings', 'account'], ['#servers', 'Servers', 'swap', 'servers']] : sections().filter(([path]) => path !== 'bot').map(([path, name, sign]) => [link(path), name, sign, path]);
   spots = places.map(([href, name, sign, path]) => h('a', { href, 'data-section': path }, icon(sign), h('span', {}, name)));
   const find = h('button', { type: 'button', 'aria-haspopup': 'dialog', onclick: search }, icon('search'), h('span', {}, 'Search'));
   bar.replaceChildren(...[...bar.children].filter((e) => e === ball || e.matches('.skin, .skin-edge')), ...spots.toSpliced(isProfile() ? -1 : 2, 0, find));
@@ -265,7 +265,7 @@ app.addEventListener('contextmenu', (e) => {
 function parse(hash = location.hash) {
   const [first = '', page = '', ...rest] = hash.slice(1).split('/').filter(Boolean).map((part) => { try { return decodeURIComponent(part); } catch { return part; } });
   if (!/^(\d{5,}|me)$/.test(first)) return { hash, outside: first, path: [first, page, ...rest].join('/'), depth: { '': 0, login: 0.5, list: 1.5 }[first] ?? 1 };
-  return { hash, serverId: first, page, rest, section: ['', 'logs', 'dashboard'].includes(page) ? page : 'modules', depth: 2 + (page ? 1 : 0) + rest.length + (page === 'modules' || page === 'library' ? -0.5 : 0) };
+  return { hash, serverId: first, page, rest, section: page === 'bot' ? 'dashboard' : ['', 'logs', 'dashboard'].includes(page) ? page : 'modules', depth: 2 + (page ? 1 : 0) + rest.length + (page === 'modules' || page === 'library' ? -0.5 : 0) };
 }
 const scrolls = new Map();
 let here = null;
@@ -279,7 +279,7 @@ function way(from, to) {
     return { x: 26 * Math.sign(at(to) - at(from)), y: 0 };
   }
   if (to.serverId === 'me') return { x: to.page === 'account' ? -30 : 30, y: 0 };
-  const order = ['', 'logs', 'dashboard', 'library', ...features.map((m) => m.id)];
+  const order = ['', 'logs', 'dashboard', 'bot', 'library', ...features.map((m) => m.id)];
   return { x: 0, y: 24 * Math.sign(order.indexOf(to.page) - order.indexOf(from.page)) };
 }
 

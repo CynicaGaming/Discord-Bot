@@ -19,12 +19,18 @@ export const tables = `
     choices    TEXT NOT NULL,
     created_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS voice_prompt (
+    channel_id TEXT PRIMARY KEY,
+    message_id TEXT NOT NULL
+  );
   CREATE INDEX IF NOT EXISTS voice_channel_guild ON voice_channel (guild_id);
   -- What members chose last time used to be kept for their next channel.
   DROP TABLE IF EXISTS voice_memory`;
 
-/** Who an owner lets into their channel. Its name and limit are in Discord. */
+/** What kind of channel it is, and who its owner lets in. Its name and limit are in Discord. */
 export interface Choices {
+  /** Left out for a voice channel. */
+  text?: true;
   access: Access;
   invited: string[];
   removed: string[];
@@ -59,7 +65,13 @@ export const voices = ({ db }: Store) => {
     /** The entry in the settings that a channel belongs to, if it is a creator channel. */
     creatorAt: (channelId: string) => db.prepare('SELECT creator_id FROM voice_creator WHERE channel_id = ?').get(channelId)?.creator_id as string | undefined,
     saveCreator: (guildId: string, id: string, channelId: string) => run('INSERT OR REPLACE INTO voice_creator VALUES (?, ?, ?)', guildId, id, channelId),
-    dropCreator: (channelId: string) => run('DELETE FROM voice_creator WHERE channel_id = ?', channelId),
+    dropCreator(channelId: string) {
+      run('DELETE FROM voice_creator WHERE channel_id = ?', channelId);
+      run('DELETE FROM voice_prompt WHERE channel_id = ?', channelId);
+    },
+    /** The message with the button, in a creator channel for text. */
+    prompt: (channelId: string) => db.prepare('SELECT message_id FROM voice_prompt WHERE channel_id = ?').get(channelId)?.message_id as string | undefined,
+    savePrompt: (channelId: string, messageId: string) => run('INSERT OR REPLACE INTO voice_prompt VALUES (?, ?)', channelId, messageId),
 
     get: (channelId: string) => read(db.prepare('SELECT * FROM voice_channel WHERE channel_id = ?').get(channelId)),
     all: () => db.prepare('SELECT * FROM voice_channel').all().map((row) => read(row)!),

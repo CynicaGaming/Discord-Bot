@@ -14,6 +14,7 @@ import {
   type MessageMentionOptions,
   type RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from 'discord.js';
+import { colorOf } from '../../core/embed.ts';
 import { harmless, isLink } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { placeOf } from '../../core/messages.ts';
@@ -56,7 +57,7 @@ export function register(command: Command): RESTPostAPIChatInputApplicationComma
 }
 
 /** The reply, plus what it may ping: people, and any role or everyone that the admin wrote into it. */
-export function reply(command: Command, variables: Variables, guild: Guild, template: string) {
+export function reply(command: Command, variables: Variables, guild: Guild, template: string, store: Store) {
   const fill = (text: string, limit?: number) => render(text, variables, guild, limit);
   const link = (text: string) => {
     const url = fill(text, 1000);
@@ -64,7 +65,7 @@ export function reply(command: Command, variables: Variables, guild: Guild, temp
   };
   const embeds = [];
   if (command.embed) {
-    const embed = new EmbedBuilder().setColor(Number.parseInt(command.embedColor.slice(1), 16));
+    const embed = new EmbedBuilder().setColor(colorOf(store, guild.id, command.embedColor));
     if (command.embedTitle) embed.setTitle(fill(command.embedTitle, 256));
     if (command.embedText) embed.setDescription(fill(command.embedText, 4000));
     if (command.embedFooter) embed.setFooter({ text: fill(command.embedFooter, 1000) });
@@ -140,7 +141,7 @@ export async function runCommand(interaction: ChatInputCommandInteraction<'cache
   }
 
   const options = templates(command);
-  const answer = reply(command, variables, guild, options.length ? options[randomInt(options.length)] : '');
+  const answer = reply(command, variables, guild, options.length ? options[randomInt(options.length)] : '', store);
   const flags = command.hidden ? MessageFlags.Ephemeral : undefined;
   // Discord wants an answer within 3 seconds, so the reply comes before the slower actions.
   if (answer.content || answer.embeds.length) await interaction.reply({ ...answer, flags });

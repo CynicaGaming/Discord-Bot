@@ -21,11 +21,11 @@ const count = (values: (string | number)[]) => {
   return [...totals].sort((a, b) => b[1] - a[1]);
 };
 
-export function statsEmbed(tickets: Ticket[], days: number, targetMinutes: number) {
+export function statsEmbed(tickets: Ticket[], days: number, targetMinutes: number, color: number) {
   const replied = tickets.filter((t) => t.first_reply_at);
   const closed = tickets.filter((t) => t.closed_at);
   const rated = tickets.filter((t) => t.rating);
-  const embed = new EmbedBuilder().setTitle(`Tickets in the Last ${days === 1 ? 'Day' : `${days} Days`}`).setColor(0xf2b84b);
+  const embed = new EmbedBuilder().setTitle(`Tickets in the Last ${days === 1 ? 'Day' : `${days} Days`}`).setColor(color);
   const field = (name: string, value: string, inline = true) => embed.addFields({ name, value, inline });
 
   field('Opened', `${tickets.length}`);

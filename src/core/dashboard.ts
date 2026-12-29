@@ -1,8 +1,8 @@
-import { PermissionFlagsBits, type GuildMember } from 'discord.js';
+import { EmbedBuilder, PermissionFlagsBits, type GuildMember } from 'discord.js';
+import { embedSettings } from './embed.ts';
 import { FormError } from './form.ts';
 import { logSettings } from './log.ts';
 import { defineModule, type Values } from './module.ts';
-import { profileSettings } from './profile.ts';
 import { staffSettings } from './staff.ts';
 import type { Store } from './store.ts';
 import { zoneSettings } from './zone.ts';
@@ -20,7 +20,7 @@ const settings = {
 
   ...staffSettings,
   ...logSettings,
-  ...profileSettings,
+  ...embedSettings,
 
   colors: { type: 'toggle', header: true, label: 'Custom Colors', help: 'How this website looks for everyone who manages this server.', section: 'Custom Colors', default: false },
   // The defaults are the colors in web/style.css.
@@ -32,12 +32,17 @@ const settings = {
 export const dashboard = defineModule({
   id: 'dashboard',
   name: 'Dashboard',
-  description: 'Who can use this website for your server, who your staff are, your time zone, where logs go, and how the bot and this website look.',
+  description: 'Who can use this website for your server, who your staff are, your time zone, where logs go, and how embeds and this website look.',
   look: { icon: ['M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915', 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'] },
   settings,
   check({ colors, accent, background }) {
     // Buttons and outlines in the accent color have to stand out. 3 is the usual minimum for that.
     if (colors && contrast(accent, background) < 3) throw new FormError('The accent and background colors are too similar. Pick ones that differ more.');
+  },
+  noTest: true,
+  async messages({ settings }) {
+    const embed = new EmbedBuilder().setTitle('Title').setDescription('An embed without a color of its own.').setColor(Number.parseInt(settings.embedColor.slice(1), 16));
+    return [{ label: 'Default Embed Color', channel: '', message: { embeds: [embed] } }];
   },
   async saved({ settings }, guild) {
     const channel = guild.channels.cache.get(settings.log ?? '');

@@ -28,11 +28,12 @@ const values = (user: User, guild: Guild) => ({
 });
 
 /** The message of an event, as set in its tab. */
-const build = (settings: AnnouncementSettings, event: Event, user: User, guild: Guild, why?: Why) => buildMessage(settings, event, { ...values(user, guild), ...why });
+const build = (desk: Desk, event: Event, user: User, guild: Guild, why?: Why) => buildMessage(desk, guild.id, event, { ...values(user, guild), ...why });
 
 /** The join message, with its card. */
-async function greeting({ settings, store }: Desk, { user, guild }: GuildMember) {
-  const message = build(settings, 'join', user, guild);
+async function greeting(desk: Desk, { user, guild }: GuildMember) {
+  const { settings, store } = desk;
+  const message = build(desk, 'join', user, guild);
   message.allowedMentions = { users: [user.id] };
   const embed = message.embeds?.[0] as EmbedBuilder | undefined;
   // A tag inside an embed notifies nobody, so it also goes above it.
@@ -90,7 +91,7 @@ export default defineModule({
     return [
       ...(isShown('join') ? [{ label: label('join'), channel, message: await greeting(context, member) }] : []),
       ...(isShown('join') && settings.dm ? [{ label: 'Private Message', channel: null, message: privately(settings, member) }] : []),
-      ...(['leave', 'kick', 'ban'] as const).filter(isShown).map((event) => ({ label: label(event), channel, message: build(settings, event, user, guild, example) })),
+      ...(['leave', 'kick', 'ban'] as const).filter(isShown).map((event) => ({ label: label(event), channel, message: build(context, event, user, guild, example) })),
     ];
   },
 
@@ -103,11 +104,12 @@ export default defineModule({
       if (settings.dm) await deliver(member.guild, member.user, null, privately(settings, member)).catch(() => {});
     },
 
-    async guildMemberRemove({ settings }, { user, guild }) {
+    async guildMemberRemove(desk, { user, guild }) {
+      const { settings } = desk;
       if (!settings.leave) return;
       await sleep(patience.ms);
       if (Date.now() - (sentAway.get(`${guild.id} ${user.id}`) ?? 0) < MOMENT) return;
-      await deliver(guild, user, settings.channel ?? '', build(settings, 'leave', user, guild));
+      await deliver(guild, user, settings.channel ?? '', build(desk, 'leave', user, guild));
     },
 
     async guildAuditLogEntryCreate({ settings, store }, { action, targetId, executorId, reason }, guild) {
@@ -127,7 +129,7 @@ export default defineModule({
         const [last] = cases(store).of(guild.id, targetId, 1);
         if (last?.kind === event && last.at > now - MOMENT) Object.assign(why, { moderator: last.by_name }, last.reason && { reason: last.reason });
       }
-      await deliver(guild, user, settings.channel ?? '', build(settings, event, user, guild, why));
+      await deliver(guild, user, settings.channel ?? '', build({ settings, store }, event, user, guild, why));
     },
   },
 });

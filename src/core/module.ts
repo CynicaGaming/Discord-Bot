@@ -57,7 +57,8 @@ export type Field = {
   // header: the switch sits in the section's title and turns the whole section on or off.
   // entry: inside a list, the switch sits on the entry's own row.
   | { type: 'toggle'; default: boolean; header?: true; entry?: true }
-  | { type: 'color'; default: string }
+  // embed: the edge of an embed. Empty stands for the server's default embed color.
+  | { type: 'color'; default: string; embed?: true }
   // Empty for none.
   | { type: 'emoji'; default: string }
   // cards: the website shows each choice as a rank card in that style, with the colors in cardColor and cardAccent next to it.
@@ -195,6 +196,8 @@ export interface Module<S extends Fields> {
   saved?(context: Context<S> & { enabled: boolean }, guild: Guild): Promise<string | undefined>;
   /** Runs when the server's staff roles change, for access that was given to them. */
   staffChanged?(context: Context<S>, guild: Guild): Promise<unknown>;
+  /** What it posts stays in a channel, so saved() also runs when the server's default embed color changes. */
+  stays?: true;
   /** Hides the Send Test button. */
   noTest?: true;
   /** What the module would post, as shown on the website and sent by its Send Test button. */
@@ -205,8 +208,6 @@ export interface Module<S extends Fields> {
     focus?: number,
     /** The tab that is open on the website. */
     tab?: string,
-    /** Whom the example is about, for modules that know more about a member than the name: someone with a long name, or someone new. */
-    as?: 'long' | 'new',
   ): Promise<{ label: string; channel: string | null; message: MessageCreateOptions; reactions?: string[] }[]>;
   /** Something that every member of a server can read on the website, such as its quotes. The newest first, a page at a time. */
   list?: {

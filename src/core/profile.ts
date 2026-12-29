@@ -1,18 +1,23 @@
 // How the bot looks in one server: its name, avatar, banner and bio there. Its status can't differ, since Discord has one for each bot.
 import { DiscordAPIError, RateLimitError, type Guild } from 'discord.js';
 import { FormError } from './form.ts';
-import type { AnyModule, Fields } from './module.ts';
+import { defineModule } from './module.ts';
 import type { Settings, Store } from './store.ts';
 
-/** Part of the dashboard's settings. */
-export const profileSettings = {
-  botName: { type: 'text', optional: true, label: 'Bot Name', section: 'Customize Bot', help: "Leave anything here empty to keep the bot's usual one.", default: '', maxLength: 32 },
-  botAvatar: { type: 'image', label: 'Bot Avatar', width: 512, height: 512 },
-  botBanner: { type: 'image', label: 'Bot Banner', width: 1020, height: 360 },
-  botBio: { type: 'text', optional: true, multiline: true, label: 'Bot Bio', default: '', maxLength: 190 },
-} as const satisfies Fields;
+/** A page of the website for each server. Like the dashboard's own settings it is always on, and only administrators see it. */
+export const customize = defineModule({
+  id: 'bot',
+  name: 'Customize Bot',
+  description: 'How the bot looks in this server.',
+  look: { icon: ['M12 8V4H8', 'M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z', 'M2 14h2', 'M20 14h2', 'M15 13v2', 'M9 13v2'] },
+  settings: {
+    botName: { type: 'text', optional: true, label: 'Bot Name', help: "Leave anything here empty to keep the bot's usual one.", default: '', maxLength: 32 },
+    botAvatar: { type: 'image', label: 'Bot Avatar', width: 512, height: 512 },
+    botBanner: { type: 'image', label: 'Bot Banner', width: 1020, height: 360 },
+    botBio: { type: 'text', optional: true, multiline: true, label: 'Bot Bio', default: '', maxLength: 190 },
+  },
+});
 
-const keeper = { id: 'dashboard', settings: profileSettings } as unknown as AnyModule;
 const NONE = { botName: '', botAvatar: null, botBanner: null, botBio: '' };
 
 /** Tells Discord what changed. Throws a FormError when it says no, so that nothing is saved that isn't shown. */
@@ -52,13 +57,13 @@ function reasonOf(value: unknown): string | undefined {
 }
 
 /** Discord forgets all of it when the bot is kicked. This brings it back with the bot. */
-export const redressBot = (store: Store, guild: Guild) => dressBot(store, guild, NONE, store.get(guild.id, keeper).settings);
+export const redressBot = (store: Store, guild: Guild) => dressBot(store, guild, NONE, store.get(guild.id, customize).settings);
 
 /** What the bot looks like without any of it, for the preview. */
 export function usualLook(store: Store, guild: Guild) {
   const { user, application } = guild.client;
   // Somebody may have renamed it in Discord. That stays until there is a name here.
-  const isNamed = !!store.get(guild.id, keeper).settings.botName;
+  const isNamed = !!store.get(guild.id, customize).settings.botName;
   return {
     name: isNamed ? user.displayName : guild.members.me!.displayName,
     username: user.username,

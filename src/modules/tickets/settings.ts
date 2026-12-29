@@ -143,7 +143,7 @@ const panel = {
     maxLength: 3000,
     multiline: true,
   },
-  color: { type: 'color', label: 'Color', help: 'The line along the left side of the panel.', default: '#f2b84b' },
+  color: { type: 'color', label: 'Color', help: 'The line along the left side of the panel.', default: '', embed: true },
   style: {
     type: 'choice',
     label: 'Ticket Types Shown As',

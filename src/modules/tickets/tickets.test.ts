@@ -444,12 +444,12 @@ test('tickets of a deleted type stay with administrators', () => {
 
 test('stats add up', () => {
   const t = (more: any) => ({ type_id: 't', type_name: 'Support', opened_at: 0, status: 'closed', claimed_by: HELPER, ...more });
-  const embed = statsEmbed([t({ first_reply_at: 10 * MINUTE, closed_at: HOUR, rating: 5 }), t({ first_reply_at: 60 * MINUTE, closed_at: 3 * HOUR, rating: 4 })], 7, 30);
+  const embed = statsEmbed([t({ first_reply_at: 10 * MINUTE, closed_at: HOUR, rating: 5 }), t({ first_reply_at: 60 * MINUTE, closed_at: 3 * HOUR, rating: 4 })], 7, 30, 0);
   const value = (name: string) => embed.data.fields!.find((f) => f.name === name)?.value;
   assert.equal(value('Usual First Reply'), '35 min');
   assert.equal(value('Answered in Time'), '50%');
   assert.equal(value('Rating'), '4.5 ★ from 2');
-  assert.doesNotThrow(() => statsEmbed([], 30, 0).toJSON());
+  assert.doesNotThrow(() => statsEmbed([], 30, 0, 0).toJSON());
 });
 
 // ---------- Website ----------

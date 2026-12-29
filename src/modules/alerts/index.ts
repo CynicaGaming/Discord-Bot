@@ -56,7 +56,7 @@ const module: AnyModule = defineModule({
     if (problems.length) return `Saved. ${problems.join(' ')}`;
   },
 
-  async messages({ settings }, member, focus = 0, tab) {
+  async messages({ settings, store }, member, focus = 0, tab) {
     const open = SITES.find(({ name }) => name === tab);
     const used = SITES.filter(({ id }) => settings[id].length);
     return Promise.all((open ? [open] : used.length ? used : [SITES[0]]).map(async (site) => {
@@ -64,7 +64,7 @@ const module: AnyModule = defineModule({
       // Without any, the message can still be seen.
       const alert = alerts[focus] ?? alerts[0] ?? ({ account: '', notify: 'nobody', roles: [], videos: true } as unknown as Alert);
       const picture = member.user.displayAvatarURL({ size: 256, extension: 'png' });
-      return { label: `${site.name} Alert`, channel: alert.channel ?? '', message: await buildExample(settings, site, alert, member.guild, picture) };
+      return { label: `${site.name} Alert`, channel: alert.channel ?? '', message: await buildExample({ settings, store }, site, alert, member.guild, picture) };
     }));
   },
 

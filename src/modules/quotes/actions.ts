@@ -39,7 +39,7 @@ const MOST = 10_000;
 export const build = (desk: Desk, guild: Guild, quote: Quote, who?: GuildMember | User | null) => {
   const name = who?.displayName ?? quote.author_name;
   return {
-    ...buildMessage(desk.settings, 'post', {
+    ...buildMessage(desk, guild.id, 'post', {
       quote: quote.text, number: String(quote.number), author: quote.author_id ? `<@${quote.author_id}>` : name, authorname: name,
       avatar: who?.displayAvatarURL({ size: 256 }) ?? '', user: `<@${quote.by_id}>`, username: quote.by_name, server: guild.name,
       date: `<t:${Math.floor(quote.at / 1000)}:D>`,
