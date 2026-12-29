@@ -50,7 +50,7 @@ export const nameOf = (m) => (m.id === 'dashboard' ? 'Settings' : m.name);
 
 const GROUPS = [
   ['Server Management', ['welcome', 'autorole', 'reactionroles', 'tickets', 'tempvoice']],
-  ['Moderation and Safety', ['moderation', 'automod', 'honeypot', 'autopurge', 'activity']],
+  ['Moderation and Safety', ['moderation', 'automod', 'protection', 'honeypot', 'autopurge', 'activity']],
   ['Engagement', ['levels', 'quotes', 'suggestions', 'lfg', 'birthdays', 'starboard']],
   ['Utilities', ['commands', 'alerts', 'afk', 'roll']],
 ];

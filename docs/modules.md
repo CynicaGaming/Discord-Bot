@@ -5,7 +5,7 @@ server adds it.
 
 **Server Management:** [Announcements](#announcements), [Auto Roles](#auto-roles), [Reaction Roles](#reaction-roles), [Ticketing](#ticketing), [Temporary Channels](#temporary-channels)
 
-**Moderation and Safety:** [Moderation](#moderation), [Auto Mod](#auto-mod), [Honeypot](#honeypot), [Auto Purge](#auto-purge), [Activity Logs](#activity-logs)
+**Moderation and Safety:** [Moderation](#moderation), [Auto Mod](#auto-mod), [Server Protection](#server-protection), [Honeypot](#honeypot), [Auto Purge](#auto-purge), [Activity Logs](#activity-logs)
 
 **Engagement:** [Levels](#levels), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Looking for Group](#looking-for-group), [Birthdays](#birthdays), [Starboard](#starboard)
 
@@ -140,6 +140,36 @@ Each rule has its own channels, punishment and message.
   messages by bots. Most can be reversed, such as for a channel that is only for pictures.
 - **New Member Rules:** new Discord accounts, no profile picture, or words in a name.
 - **Punishments:** a warning, a timeout, a kick or a ban, at once or after several times.
+
+## Server Protection
+
+<img src="images/modules/protection.svg" alt="" width="44">
+
+Stops raids and mass deletions, and verifies new members.
+
+It starts in **Log Only**: raids and staff actions are reported, and nothing is done about them. Watch it for a week or two, then turn that off.
+Alerts go to the **Log Channel**, with buttons that only members with Discord's Administrator permission can use.
+
+- **Raid Protection:** when too many members join at once, invites are paused and everyone in that wave is timed out, kicked or banned.
+  The lockdown ends once nobody has joined for a while, or with **End Lockdown**. **Undo** lifts the timeouts and bans.
+- **Staff Protection:** whoever deletes, creates, kicks or bans too much in a short time loses their roles, and **Undo** gives them back. Bots are
+  kicked. Kicks and bans through this bot's commands count for whoever used them.
+- **Remove Unapproved Bots:** kicks bots that weren't added by the server owner or someone trusted.
+- **Trusted Members** and **Trusted Roles** are exempt from Staff Protection. Add other bots that manage channels or bans.
+- **Verification:** new members press a button to get a role, and may have to type a code from a picture first.
+
+**Set up Verification** in this order, or members who are already here lose sight of the channels:
+
+1. Make a role for verified members, and give it to everyone with [Auto Roles](#auto-roles), **Give to Existing Members**. Take it off that list again afterwards,
+   or new members get it without verifying.
+2. In Discord, let that role see your channels, and hide them from @everyone. Leave the verification channel visible.
+3. Turn on **Verification** and pick the channel and the role.
+
+What it can't do:
+
+- Act on the server owner, or on anyone whose highest role is above the bot's. Move the bot's role near the top.
+- Stop the first few actions. Discord only reports them once they have happened.
+- Bring back what was deleted.
 
 ## Honeypot
 

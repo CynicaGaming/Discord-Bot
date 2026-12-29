@@ -10,7 +10,7 @@ One bot for many servers, including what other bots charge for. Each server sets
   <a href="docs/development.md"><img src="docs/images/button-development.webp" alt="Development" height="46"></a>
 </p>
 
-- **20 modules, each with its own switch.** Turn on what a server needs. The rest stays out of the way.
+- **21 modules, each with its own switch.** Turn on what a server needs. The rest stays out of the way.
 - **Set up on a website.** Every message is previewed while you type it, on phones and computers.
 - **Nothing is tied to one server.** Every choice is saved per server, down to the bot's own name, avatar, banner and bio.
 - **Updates itself.** Every start installs the newest version, tests it, and keeps the last good one if anything fails.
@@ -35,6 +35,7 @@ One bot for many servers, including what other bots charge for. Each server sets
 |---|---|---|
 | <img src="docs/images/modules/moderation.svg" alt="" width="32"> | **[Moderation](docs/modules.md#moderation)** | Warn, time out, kick and ban, with a history for every member.<br>`/warn` `/timeout` `/untimeout` `/kick` `/ban` `/unban` `/history` |
 | <img src="docs/images/modules/automod.svg" alt="" width="32"> | **[Auto&nbsp;Mod](docs/modules.md#auto-mod)** | Rules for messages and new members, and what happens to those who break them. |
+| <img src="docs/images/modules/protection.svg" alt="" width="32"> | **[Server&nbsp;Protection](docs/modules.md#server-protection)** | Stops raids and mass deletions, and verifies new members. |
 | <img src="docs/images/modules/honeypot.svg" alt="" width="32"> | **[Honeypot](docs/modules.md#honeypot)** | A channel that catches spam bots: whoever posts or reacts there is punished. |
 | <img src="docs/images/modules/autopurge.svg" alt="" width="32"> | **[Auto&nbsp;Purge](docs/modules.md#auto-purge)** | Empties channels on a schedule, when they fill up, or when they go quiet. |
 | <img src="docs/images/modules/activity.svg" alt="" width="32"> | **[Activity&nbsp;Logs](docs/modules.md#activity-logs)** | Writes down what happens in your server, with a switch for each event. |

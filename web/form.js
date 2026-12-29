@@ -41,7 +41,7 @@ function about(field, item) {
 export function drawForm(fields, values, context, parent = {}) {
   const rows = [];
   const isShown = ({ showIf }) => !showIf || [showIf].flat().some(holds);
-  const holds = (c) => (typeof c === 'string' ? values[c] && isShown(fields[c]) : c.is.includes('parent' in c ? parent[c.parent] : values[c.field]));
+  const holds = (c) => (typeof c === 'string' ? values[c] && isShown(fields[c]) : 'parent' in c ? c.is.includes(parent[c.parent]) : c.is.includes(values[c.field]) && isShown(fields[c.field]));
   function update(isFirst) {
     for (const { field, row } of rows) {
       if (field.relabel) row.querySelector('label, .label').textContent = field.relabel.is.includes(parent[field.relabel.parent]) ? field.relabel.label : field.label;

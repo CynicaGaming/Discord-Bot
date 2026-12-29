@@ -1,5 +1,5 @@
 // What the bot did: kept for the Logs page, and posted in the server's log channel if it has one.
-import { embedLength, EmbedBuilder, escapeMarkdown, type Guild, type SendableChannels } from 'discord.js';
+import { ActionRowBuilder, embedLength, EmbedBuilder, escapeMarkdown, type ButtonBuilder, type Guild, type SendableChannels } from 'discord.js';
 import type { AnyModule, Fields, Values } from './module.ts';
 import type { Store } from './store.ts';
 
@@ -51,7 +51,13 @@ export type Entry = {
   url?: string;
   /** What someone wrote, such as a message that was deleted. */
   text?: string;
+  /** What administrators can do about it from the log channel. */
+  buttons?: ButtonBuilder[];
+  /** Roles to notify there. */
+  notify?: string[];
 };
+
+export const hasLogChannel = (store: Store, guildId: string) => !!settingsOf(store, guildId).log;
 
 /** Discord's codes as names, for a page that outlives the roles and channels. */
 export const named = (guild: Guild, text: string) =>
@@ -91,7 +97,7 @@ async function post(channel: SendableChannels, embed: EmbedBuilder) {
   waiting.delete(channel.id);
 }
 
-export function log(store: Store, guild: Guild, moduleId: string, { title, level = 'info', quiet, action = '', who, channelId, url, text }: Entry) {
+export function log(store: Store, guild: Guild, moduleId: string, { title, level = 'info', quiet, action = '', who, channelId, url, text, buttons = [], notify = [] }: Entry) {
   const person = typeof who === 'string' ? { id: who, displayName: guild.members.cache?.get(who)?.displayName ?? who } : who;
   store.db
     .prepare('INSERT INTO log_entry (guild_id, at, module_id, title, action, user_id, user_name, channel_name, level, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -105,7 +111,16 @@ export function log(store: Store, guild: Guild, moduleId: string, { title, level
   if (person) embed.addFields({ name: 'Member', value: `<@${person.id}> (${escapeMarkdown(person.displayName)}, ${person.id})` });
   if (channelId) embed.addFields({ name: 'Channel', value: `<#${channelId}>`, inline: true });
   if (action) embed.addFields({ name: 'Action', value: action.slice(0, 1024), inline: true });
-  void post(channel, embed);
+  if (!buttons.length && !notify.length) return void post(channel, embed);
+  // On its own and past the queue: it is urgent, and buttons belong to a whole message.
+  channel
+    .send({
+      content: notify.map((id) => `<@&${id}>`).join(' '),
+      embeds: [embed],
+      components: buttons.length ? [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)] : [],
+      allowedMentions: { roles: notify },
+    })
+    .catch((error) => console.error(`Posting in log channel ${channel.id} failed:`, error));
 }
 
 /** The same fault over and over is written down once in ten minutes. */
