@@ -79,7 +79,7 @@ client.once(Events.ClientReady, async (ready) => {
   // shortcut: one request per server at startup, skip unchanged servers once there are hundreds.
   for (const guild of ready.guilds.cache.values()) await publish(guild);
   for (const { id } of broken) {
-    for (const guild of ready.guilds.cache.values()) log(store, guild, id, { title: "Module Couldn't Start", level: 'fatal', action: 'It is off until the bot is fixed' });
+    for (const guild of ready.guilds.cache.values()) log(store, guild, id, { title: "Module Couldn't Start", level: 'fatal', action: 'Unavailable until the bot is fixed' });
   }
 
   works();

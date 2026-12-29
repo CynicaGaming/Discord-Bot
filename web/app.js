@@ -40,7 +40,7 @@ scroller.addEventListener('pointerleave', () => hover(null));
 /** Everything there is to do with a module, for right clicks. */
 export const moduleActions = (m, after) => [
   { label: `Open ${m.name}`, icon: 'next', run: () => (location.hash = link(m.id)) },
-  !isProfile() && { label: m.enabled ? 'Turn Off' : 'Install', icon: m.enabled ? 'power' : 'plus', run: () => flick(m, !m.enabled, after) },
+  !isProfile() && { label: m.enabled ? 'Uninstall' : 'Install', icon: m.enabled ? 'power' : 'plus', run: () => flick(m, !m.enabled, after) },
   isAdmin() && { label: 'Show in Logs', icon: 'logs', run: () => (mine.set('logs-once', { modules: [m.id] }), (location.hash = link('logs'))) },
   isDirty(m) && { label: 'Drop Unsaved Changes', icon: 'refresh', bad: true, run: () => (forget(m), drawNav(), refresh(), say('Changes Reset')) },
 ];
@@ -212,7 +212,7 @@ function search() {
   const all = [
     ...sections().map(([value, label, sign]) => ({ value, label, icon: sign, group: 'Go To' })), ...(isProfile() ? [] : [{ value: 'library', label: 'Module Library', detail: 'Install modules', icon: 'plus', group: 'Go To' }]),
     ...(isProfile() ? [] : [...features]).sort((a, b) => b.enabled - a.enabled).map((m) => ({ value: m.id, label: m.name, detail: m.enabled ? m.description : 'Not installed', group: 'Modules', mark: () => chip(m, 'mini') })),
-    ...(isProfile() ? [] : features).map((m) => ({ value: `!${m.id}`, label: m.enabled ? `Turn Off ${m.name}` : `Install ${m.name}`, detail: 'Action', group: 'Actions', quiet: true, icon: m.enabled ? 'power' : 'plus' })),
+    ...(isProfile() ? [] : features).map((m) => ({ value: `!${m.id}`, label: m.enabled ? `Uninstall ${m.name}` : `Install ${m.name}`, detail: 'Action', group: 'Actions', quiet: true, icon: m.enabled ? 'power' : 'plus' })),
     ...ownPages().map(([label, sign, path]) => ({ value: `@${path}`, label, detail: 'For You', group: 'Go To', icon: sign })),
     { value: '!look', label: 'Switch Between Light and Dark', detail: 'Action', group: 'Actions', icon: 'moon' },
     { value: '!servers', label: 'All Servers', group: 'Servers', icon: 'swap' },

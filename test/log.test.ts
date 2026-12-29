@@ -164,11 +164,11 @@ test('changes on the website are logged, and only administrators can read them',
   const { entries } = await read(admin);
   assert.deepEqual(entries.map((e: any) => [e.title, e.action, e.userId]), [
     ['Settings Changed', 'Default Sides', '101'],
-    ['Turned On', 'Default Sides', '101'],
+    ['Installed', 'Default Sides', '101'],
     ['Settings Changed', 'Members, Log Channel', '101'],
   ], 'saving without a change is not worth a line');
-  assert.deepEqual(guild.channels.cache.get('21').sent.map((m: any) => `${m.embeds[0].data.author.name}: ${m.embeds[0].data.title}`), ['Dashboard: Settings Changed', 'Dice Roller: Turned On', 'Dice Roller: Settings Changed']);
-  assert.equal((await read(admin, '?module=roll&q=turned')).entries.length, 1);
+  assert.deepEqual(guild.channels.cache.get('21').sent.map((m: any) => `${m.embeds[0].data.author.name}: ${m.embeds[0].data.title}`), ['Dashboard: Settings Changed', 'Dice Roller: Installed', 'Dice Roller: Settings Changed']);
+  assert.equal((await read(admin, '?module=roll&q=install')).entries.length, 1);
   assert.equal((await read(admin, '?module=roll,dashboard&level=1&member=101&days=1&take=2')).total, 3);
   assert.deepEqual(await read(admin, `/days?at=${Date.now() - 60_000},${Date.now() + 60_000}`), [3]);
   assert.deepEqual(await read(admin, '/people?q=user1'), [{ id: '101', name: 'user101' }]);

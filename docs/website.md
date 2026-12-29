@@ -125,7 +125,7 @@ Anyone can log in. Nobody needs to manage a server for these.
 
 ### All Quotes
 
-Every quote of a server, with a search. It is there for each server you are in that has **Quotes** on.
+Every quote of a server, with a search. It is there for each server you are in that has **Quotes** installed.
 
 ![The quotes of a server](images/quotes.webp)
 
@@ -139,7 +139,7 @@ Phones have their menu at the bottom, and dialogs that slide up and can be swipe
 
 - **Light and dark** follow the device, or the choice in the menu.
 - **Search** with <kbd>Ctrl</kbd> <kbd>K</kbd> finds every page and setting.
-- **Undo** is offered after turning a module on or off.
+- **Undo** is offered after installing or uninstalling a module.
 - **Lists** can be sorted by dragging. A right-click opens their menu.
 - **Animations** are also off when the device asks for less motion.
 

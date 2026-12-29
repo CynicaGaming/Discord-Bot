@@ -253,8 +253,8 @@ export function listPage(path, first) {
 /** kind: [face, title, text, buttons]. */
 const PROBLEMS = {
   denied: ['lost', 'Access denied', "The bot isn't in this server, or you don't have dashboard access. A server administrator can change both.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers'), h('button', { type: 'button', className: 'button plain', onclick: () => navigator.clipboard.writeText(location.href).then(() => say('Link Copied', { detail: 'Send it to a server administrator.' })) }, icon('link'), 'Copy Link for an Admin')]],
-  unlisted: ['lost', 'List unavailable', "The list is turned off, or you aren't a member of that server.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers')]],
-  closed: ['lost', 'Page unavailable', "It's turned off or gone, or you don't have access to it.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers')]],
+  unlisted: ['lost', 'List unavailable', "The module isn't installed, or you aren't a member of that server.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers')]],
+  closed: ['lost', 'Page unavailable', "The module isn't installed, the entry is gone, or you don't have access to it.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers')]],
   missing: ['lost', 'Page not found', 'It may have been removed, or the link is incorrect.', (_, error, home) => [h('a', { className: 'button', href: home }, home === '#servers' ? 'Your Servers' : 'Overview'), h('button', { type: 'button', className: 'button plain', onclick: () => history.back() }, icon('back'), 'Go Back')]],
   error: ['stuck', "The bot isn't responding", 'It may be restarting, which takes about a minute. Your settings are safe.', (box, error) => {
     const again = h('button', { type: 'button', className: 'button', onclick: () => {

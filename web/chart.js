@@ -100,7 +100,7 @@ export function reportView(module) {
     try {
       const found = await ask(`modules/${module.id}/report?days=${days}`);
       if (turn !== asked) return;
-      if (!found.since) return box.replaceChildren(h('p', { className: 'nothing' }, module.enabled ? 'Nothing yet.' : `Turn on ${module.name} to start counting.`));
+      if (!found.since) return box.replaceChildren(h('p', { className: 'nothing' }, module.enabled ? 'Nothing yet.' : `Install ${module.name} to start counting.`));
       draw(found);
       enter(box, { y: 0 });
     } catch (error) {

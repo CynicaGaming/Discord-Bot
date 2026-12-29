@@ -1,7 +1,7 @@
 # Modules
 
-What each module does, its commands and what you can change. All of it is set up on the website, and every module is off until a
-server adds it.
+What each module does, its commands and what you can change. All of it is set up on the website, and a server only has the
+modules it installs.
 
 **Server Management:** [Announcements](#announcements), [Auto Roles](#auto-roles), [Reaction Roles](#reaction-roles), [Ticketing](#ticketing), [Temporary Channels](#temporary-channels), [Server Stats](#server-stats)
 
@@ -139,12 +139,12 @@ Without **days**, the commands show the last 30. Only channels that the person a
 - **Statistics** is a tab with the same numbers for up to a year, for everyone with dashboard access.
 - **Counters** are voice channels that nobody can join, with a number in their name: members, bots, online members, members in voice,
   members with a role, boosts, channels, roles, and today's messages or new members. Up to 25, each with a name of its own, updated every
-  six minutes because Discord allows no more. Removing a counter or turning the module off deletes its channel. After deleting one in
+  six minutes because Discord allows no more. Removing a counter or uninstalling the module deletes its channel. After deleting one in
   Discord, remove it here too, or the next save brings it back.
 - **Ignored Channels** aren't counted. Neither are bots and the server's AFK channel.
 - **Keep Statistics For** a year, unless you pick something else.
 
-Counting starts when the module is turned on: Discord doesn't tell a bot about the time before. Only numbers are kept for each day,
+Counting starts when the module is installed: Discord doesn't tell a bot about the time before. Only numbers are kept for each day,
 never what someone wrote or in which channel a member wrote it. Days follow the server's **Time Zone**.
 
 ![The Statistics tab](images/stats.webp)

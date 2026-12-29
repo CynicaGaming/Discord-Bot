@@ -10,7 +10,7 @@ One bot for many servers, including what other bots charge for. Each server sets
   <a href="docs/development.md"><img src="docs/images/button-development.webp" alt="Development" height="46"></a>
 </p>
 
-- **22 modules, each with its own switch.** Turn on what a server needs. The rest stays out of the way.
+- **22 modules, each with its own switch.** Install what a server needs. The rest stays out of the way.
 - **Set up on a website.** Every message is previewed while you type it, on phones and computers.
 - **Nothing is tied to one server.** Every choice is saved per server, down to the bot's own name, avatar, banner and bio.
 - **Updates itself.** Every start installs the newest version, tests it, and keeps the last good one if anything fails.

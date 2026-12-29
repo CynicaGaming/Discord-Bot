@@ -104,6 +104,8 @@ export function openStore(path: string, modules: AnyModule[], secret = '') {
   if (!columns.includes('level')) {
     db.exec("ALTER TABLE log_entry ADD COLUMN level INTEGER NOT NULL DEFAULT 1; UPDATE log_entry SET level = 3 WHERE title = 'Something Went Wrong'");
   }
+  // What these were called before modules were said to be installed.
+  db.exec("UPDATE log_entry SET title = IIF(title = 'Turned On', 'Installed', 'Uninstalled') WHERE title IN ('Turned On', 'Turned Off')");
   db.exec('CREATE INDEX IF NOT EXISTS log_entry_level ON log_entry (guild_id, level, id)');
   const lock = lockWith(secret);
   // So that a search can look inside.

@@ -256,7 +256,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     const module = listsOf(guildId).find((m) => m.id === moduleId);
     const member = module && (await memberOf(guildId, session.user.id));
     // One answer for every case, as for the dashboard.
-    if (!member) throw new HttpError(404, "The list is turned off, or you aren't a member of that server.");
+    if (!member) throw new HttpError(404, "The module isn't installed, or you aren't a member of that server.");
     const { id, name, icon } = member.guild;
     const { name: title, read } = module.list!;
     return { server: { id, name, icon }, name: title, ...read(store, member.guild, params.get('q')?.trim().slice(0, 100) ?? '', Math.max(0, Math.trunc(Number(params.get('skip')) || 0))) };
@@ -275,7 +275,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     const [, , , guildId, moduleId, ...path] = url.pathname.split('/');
     const open = await openPage(guildId, moduleId, session);
     // One answer for every case, as for the dashboard.
-    if (!open) throw new HttpError(404, "The page is turned off, or you don't have access to it.");
+    if (!open) throw new HttpError(404, "The module isn't installed, or you don't have access to it.");
     const { module, member, context } = open;
     const found = await module.page!.answer(context, { member, method: req.method!, path: path.filter(Boolean), query: url.searchParams, body: () => readJson(req) });
     if (!(found instanceof Download)) {
@@ -406,10 +406,10 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
         .map(([, field]) => field.label);
       const isSwitched = !isAlwaysOn(module) && enabled !== before.enabled;
       if (isSwitched || changes.length) {
-        const title = !isSwitched ? 'Settings Changed' : enabled ? 'Turned On' : 'Turned Off';
+        const title = !isSwitched ? 'Settings Changed' : enabled ? 'Installed' : 'Uninstalled';
         const action = [...new Set(changes)].join(', ');
         log(store, member.guild, module.id, { title, action, who: member });
-        say(module === dashboard ? 'Settings' : module.name, `${session.user.name} ${isSwitched ? `turned it ${enabled ? 'on' : 'off'}` : `changed ${action}`} in ${member.guild.name}`);
+        say(module === dashboard ? 'Settings' : module.name, `${session.user.name} ${isSwitched ? `${enabled ? 'installed' : 'uninstalled'} it` : `changed ${action}`} in ${member.guild.name}`);
       }
       let warning = await module.saved?.({ settings, store, enabled }, member.guild).catch((error) => {
         fail(module.name, `Saved, but something went wrong in ${member.guild.name}`, error);
@@ -452,7 +452,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       return json(res, 200, {});
     }
     if (req.method === 'POST' && action === 'run' && Object.hasOwn(module.actions ?? {}, key)) {
-      if (!before.enabled) throw new FormError(`Turn on ${module.name} first.`);
+      if (!before.enabled) throw new FormError(`Install ${module.name} first.`);
       return json(res, 200, { done: await module.actions![key]({ settings: before.settings, store }, member) });
     }
     if (req.method === 'GET' && action === 'report' && module.report) {

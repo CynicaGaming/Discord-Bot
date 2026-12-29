@@ -57,7 +57,7 @@ export async function publish(desk: Desk, enabled: boolean): Promise<string | un
   let channel = guild.channels.cache.get(pot?.channel_id ?? '') as TextChannel | undefined;
   if (!enabled) {
     // It would go on telling people that they get punished.
-    await channel?.delete('Honeypot was turned off');
+    await channel?.delete('Honeypot was uninstalled');
     return data.drop(guild.id);
   }
   const problem = lacks(desk);
@@ -101,5 +101,5 @@ export async function publish(desk: Desk, enabled: boolean): Promise<string | un
 export function turnOff({ settings, store, guild }: Desk) {
   pots(store).drop(guild.id);
   store.save(guild.id, { id: 'honeypot' }, { enabled: false, settings: settings as unknown as Settings });
-  log(store, guild, 'honeypot', { title: 'Turned Off', level: 'warning', action: 'Its channel was deleted in Discord' });
+  log(store, guild, 'honeypot', { title: 'Uninstalled', level: 'warning', action: 'Its channel was deleted in Discord' });
 }

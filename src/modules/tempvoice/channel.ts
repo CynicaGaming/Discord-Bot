@@ -271,7 +271,7 @@ export async function publish(desk: Desk, enabled: boolean): Promise<string | un
   };
   const made = new Map(data.creators(guild.id).map((c) => [c.creator_id, channelOf(guild, c.channel_id)]));
   // Kept, because their place and permissions in Discord would be lost.
-  if (!enabled) return [...made.values()].some(Boolean) ? 'Saved. Creator channels stay in the server, but are inactive while this module is off.' : undefined;
+  if (!enabled) return [...made.values()].some(Boolean) ? 'Saved. Creator channels stay in the server, but are inactive until the module is installed again.' : undefined;
   if (!settings.creators.length) return 'Saved. Add a creator channel to get started.';
 
   let isLate = false;

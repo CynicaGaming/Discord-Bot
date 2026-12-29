@@ -290,7 +290,7 @@ test('creator channels follow the settings, and the settings follow Discord', as
   assert.deepEqual(t.calls.slice(1), ['edit Start Here', 'create Duo']);
   await save([{ ...CREATOR, name: 'Start Here' }]);
   assert.ok(!t.named('Duo'));
-  assert.match((await t.publish(false))!, /Saved\. Creator channels stay in the server, but are inactive while this module is off/);
+  assert.match((await t.publish(false))!, /Saved\. Creator channels stay in the server, but are inactive until the module is installed again/);
   // Deleted in Discord, it doesn't come back.
   await t.named('Start Here').delete();
   assert.deepEqual(t.settings().creators, []);

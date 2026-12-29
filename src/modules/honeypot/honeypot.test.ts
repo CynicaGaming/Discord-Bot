@@ -174,7 +174,7 @@ test('deleting the channel in Discord turns it off, and a missing permission onl
   t.guild.channels.cache.delete(channel.id);
   await t.tick();
   assert.equal(t.store.get(t.guild.id, module).enabled, false);
-  assert.match(t.lines().at(-1)!, /Turned Off/);
+  assert.match(t.lines().at(-1)!, /Uninstalled/);
   t.did.length = 0;
   await t.tick();
   t.guild.members.me.permissions = new PermissionsBitField(PermissionsBitField.All & ~Administrator & ~ManageChannels);

@@ -51,7 +51,7 @@ test('the button gives everyone who is here what newcomers get, once', async () 
   const { logIn, call, store, guild, members } = await website();
   const admin = await logIn('101');
   const press = async () => (await call(admin, 'POST', 'servers/1/modules/autorole/run/giveMembers')).json() as any;
-  assert.match((await press()).error, /Turn on Auto Roles first/);
+  assert.match((await press()).error, /Install Auto Roles first/);
   store.save('1', autorole, { enabled: true, settings: { ...defaults('autorole'), roles: [] } });
   assert.match((await press()).error, /Select at least one role first/);
   store.save('1', autorole, { enabled: true, settings: { ...defaults('autorole'), roles: ['11'] } });

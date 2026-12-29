@@ -47,7 +47,7 @@ export async function flick(module, on, after) {
     const { warning, ...updated } = await ask(`modules/${module.id}`, 'PUT', { enabled: on, settings: module.settings });
     keepSwitch(module, updated);
     drawNav();
-    say(warning ? `${module.name} Is ${on ? 'On' : 'Off'}, But` : `${module.name} Is ${on ? 'On' : 'Off'}`, { sign: chip(module), detail: warning, bad: !!warning, action: ['Undo', () => flick(module, !on, after)] });
+    say(warning ? `${module.name} ${on ? 'Installed' : 'Uninstalled'}, But` : `${module.name} ${on ? 'Installed' : 'Uninstalled'}`, { sign: chip(module), detail: warning, bad: !!warning, action: ['Undo', () => flick(module, !on, after)] });
     return true;
   } catch (error) {
     module.enabled = was;
@@ -307,16 +307,16 @@ export function modulePage(module, path, base) {
   const back = crumbs.length > 1 ? crumbs.at(-2) : isProfile() ? { name: 'Your Servers', href: '#servers' } : module.id === 'bot' ? { name: 'Settings', href: link('dashboard') } : !module.alwaysOn && { name: 'Modules', href: link('modules') };
   // What members set for themselves is on a page of their own, which is easy to miss from here.
   const ownPage = !isEntry && !isProfile() && ownPages().find(([, , path]) => path === `me/${module.id}`);
-  const power = !isEntry && !module.alwaysOn && !isProfile() && toggle({ checked: draft.enabled, label: `Turn On ${module.name}`, onchange: (on) => {
+  const power = !isEntry && !module.alwaysOn && !isProfile() && toggle({ checked: draft.enabled, label: `Install ${module.name}`, onchange: (on) => {
     draft.enabled = on;
     const fresh = chip(module, 'big', on);
     sign.replaceWith(fresh);
     sign = fresh;
     enter(sign, { scale: 0.7, kind: 'pop' });
-    word.textContent = on ? 'On' : 'Off';
+    word.textContent = on ? 'Installed' : 'Not Installed';
     changed();
   } });
-  const word = h('span', { className: 'word' }, draft.enabled ? 'On' : 'Off');
+  const word = h('span', { className: 'word' }, draft.enabled ? 'Installed' : 'Not Installed');
   let sign = chip(module, 'big', draft.enabled || module.alwaysOn);
 
   // The preview is as wide as you like. Everyone keeps their own width.
