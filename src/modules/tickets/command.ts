@@ -12,10 +12,9 @@ import { colorOf } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { SHIELD, type Context } from '../../core/module.ts';
-import { fail } from '../../core/output.ts';
 import { zoneOf } from '../../core/zone.ts';
-import { claim, close, move, requireCloser, requireStaff, setMember, staffReplied } from './actions.ts';
-import { change, channelOf, isStaff, names, PRIORITIES, typeOf, type Desk } from './channel.ts';
+import { claim, close, move, rename, requireCloser, requireStaff, setMember, setPriority, staffReplied } from './actions.ts';
+import { channelOf, isStaff, names, PRIORITIES, typeOf, type Desk } from './channel.ts';
 import { tickets, type Ticket } from './data.ts';
 import { requireStaffFor, start } from './open.ts';
 import { allTypes, typeById, withStaff, type settings } from './settings.ts';
@@ -160,16 +159,11 @@ export async function run(interaction: Command, context: Context<typeof settings
     }
     case 'priority': {
       const level = interaction.options.getString('level', true) as keyof typeof PRIORITIES;
-      await change(desk, ticket, { priority: level }, {}, '');
+      await setPriority(desk, ticket, level, user.id);
       return answer(`Priority set to ${PRIORITIES[level]}.`);
     }
-    case 'rename': {
-      // Discord allows two renames per ten minutes, and the library waits when they are used up.
-      const done = channel.setName(interaction.options.getString('name', true)).then(() => true);
-      const quick = await Promise.race([done, new Promise<false>((resolve) => setTimeout(resolve, 3000, false))]);
-      done.catch((error) => fail('tickets', `Couldn't rename a ticket in ${interaction.guild?.name}`, error));
-      return answer(quick ? 'Renamed.' : 'Discord allows two renames every ten minutes. The new name will appear shortly.');
-    }
+    case 'rename':
+      return answer(await rename(desk, ticket, interaction.options.getString('name', true), user.id));
     case 'note': {
       const thread = await notesThread(desk, ticket);
       await thread.send(`**${member.displayName}:** ${interaction.options.getString('text', true)}`);

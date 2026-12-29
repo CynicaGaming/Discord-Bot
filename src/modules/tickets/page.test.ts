@@ -199,7 +199,7 @@ test('an open ticket is read live, and answered under the name of whoever does',
   assert.equal(t.asked(), before, "Discord isn't asked when nothing is new");
   t.say(t.people['901'], 'Hello?');
   const news = (await t.get(t.admin, '/4/new?after=5001')).body;
-  assert.deepEqual([news.status, news.last, news.messages.map((m: any) => m.text)], ['open', '5002', ['Hello?']]);
+  assert.deepEqual([news.state, news.last, news.messages.map((m: any) => m.text)], [page.state, '5002', ['Hello?']]);
 
   t.store.db.exec('UPDATE ticket SET waiting_since = 1 WHERE number = 4');
   const { messages } = (await t.get(t.admin, '/4/reply', 'POST', form(' On it ', new File(['abc'], 'fix ü.txt')))).body;
@@ -259,15 +259,16 @@ test('files outlive the channel, for whoever may read the ticket', async () => {
 
 test('the buttons of a ticket work on the website too, once, and for whoever handles it', async () => {
   const t = await withChannel();
-  const act = async (what: string, who = t.admin, reason?: string) => (await t.get(who, '/4/do', 'POST', { what, reason })).status;
+  const act = async (what: string, who = t.admin, value?: string) => (await t.get(who, '/4/do', 'POST', { what, value })).status;
   const now = () => (t.store.db.prepare('SELECT status, claimed_by, closed_by, close_reason, decision FROM ticket WHERE number = 4').get());
   t.store.db.exec('UPDATE ticket SET claimed_by = NULL WHERE number = 4');
   assert.equal(await act('close', t.member), 404);
   assert.deepEqual((await t.get(t.admin, '/4')).body.can, ['claim', 'close']);
+  const before = (await t.get(t.admin, '/4')).body.state;
   assert.deepEqual([await act('claim'), await act('claim')], [200, 409]);
   assert.equal((now() as any).claimed_by, '100');
-  assert.equal((await t.get(t.admin, '/4/new?after=1')).body.claimedBy, '100', 'open pages notice');
-  assert.deepEqual([await act('unclaim'), await act('unclaim'), await act('approve'), await act('explode'), await act('reopen')], [200, 400, 400, 400, 400]);
+  assert.notEqual((await t.get(t.admin, '/4/new?after=1')).body.state, before, 'open pages notice');
+  assert.deepEqual([await act('reassign'), await act('reassign'), await act('approve'), await act('explode'), await act('reopen')], [200, 400, 400, 400, 400]);
   assert.deepEqual([await act('close', t.admin, ' Done '), await act('close')], [200, 400]);
   assert.partialDeepStrictEqual({ ...now() }, { status: 'closed', closed_by: '100', close_reason: 'Done', decision: null });
   assert.deepEqual((await t.get(t.admin, '/4')).body.can, ['reopen', 'delete']);
@@ -278,4 +279,30 @@ test('the buttons of a ticket work on the website too, once, and for whoever han
   assert.ok(!t.guild.channels.cache.has('55'));
   assert.deepEqual([(await t.get(t.admin, '/4')).body.can, await act('close')], [[], 409]);
   assert.equal((await t.get(t.admin, '/4/do')).status, 404, 'only by asking for a change');
+});
+
+test('a ticket can be handed on, moved, renamed and given a priority on the website', async () => {
+  const t = await withChannel();
+  const act = async (what: string, value?: string, who = t.admin) => { const r = await t.get(who, '/4/do', 'POST', { what, value }); return r.status === 200 ? r.body : r.status; };
+  const now = () => t.store.db.prepare('SELECT claimed_by, priority, type_name FROM ticket WHERE number = 4').get() as any;
+  t.channel.setName = async (name: string) => void (t.channel.name = name);
+  t.members[MEMBER].roles.cache.set('11', {});
+  t.guild.members.cache = new Map(Object.entries(t.members));
+  t.guild.members.search = async ({ query }: any) => new Map(Object.entries(t.members).filter(([, m]) => m.user.username.startsWith(query)));
+
+  assert.deepEqual((await t.get(t.admin, '/4/people')).body.people.map((p: any) => p.id), ['100', '101', '102']);
+  assert.deepEqual((await t.get(t.admin, '/4/people?q=name102')).body.people, [{ id: '102', name: 'name102', detail: 'user102' }]);
+  assert.deepEqual([(await act('reassign', '102')).isGone, now().claimed_by, await act('reassign', '102'), await act('reassign', '901'), await act('reassign', 'x')], [false, '102', 409, 400, 400]);
+
+  assert.deepEqual([await act('priority', 'constructor'), (await act('priority', 'high')).isGone, now().priority], [400, false, 'high']);
+  assert.deepEqual([await act('rename', '  '), (await act('rename', 'vip-help')).said], [400, 'Renamed.']);
+  assert.equal((await t.get(t.admin, '')).body.entries[0].channelName, 'vip-help');
+
+  assert.equal(await act('type', 'nope'), 400);
+  assert.deepEqual([(await act('type', 'b', t.member)).isGone, now().type_name, now().claimed_by], [true, 'Appeals', null], 'who moves it to others lets go of it');
+  assert.equal((await t.get(t.member, '/4')).status, 404);
+
+  feature('tickets').events!.channelDelete!({ store: t.store, settings: {} } as any, t.channel);
+  t.guild.channels.cache.delete('55');
+  assert.deepEqual((await t.get(t.admin, '?q=vip')).body.entries.map((e: any) => [e.number, e.channelName]), [[4, 'vip-help']], 'the name outlives the channel');
 });

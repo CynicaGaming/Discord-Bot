@@ -17,7 +17,7 @@ import { fail } from '../../core/output.ts';
 import { givable } from '../../core/roles.ts';
 import { HOUR } from '../../core/time.ts';
 import { zoneOf } from '../../core/zone.ts';
-import { archive, change, channelOf, header, isStaff, names, note, typeOf, type Desk } from './channel.ts';
+import { PRIORITIES, archive, change, channelOf, header, isStaff, names, note, typeOf, type Desk } from './channel.ts';
 import { contents, filesOf, viewOf } from './content.ts';
 import { tickets, type Ticket } from './data.ts';
 import { keep, whenKept } from './keep.ts';
@@ -202,6 +202,21 @@ export async function move(desk: Desk, ticket: Ticket, to: TicketType, by: strin
     content: `<@${by}> moved this ticket to **${to.name}**. ${to.staff.map((id) => `<@&${id}>`).join(' ')}`,
     allowedMentions: { roles: to.ping ? to.staff : [] },
   });
+}
+
+export async function setPriority(desk: Desk, ticket: Ticket, level: string, by: string) {
+  if (!Object.hasOwn(PRIORITIES, level)) throw new FormError('Select a priority from the list.');
+  await change(desk, ticket, { priority: level }, {}, '');
+  note(desk, ticket, 'Priority Changed', by, PRIORITIES[level as keyof typeof PRIORITIES]);
+}
+
+/** Returns what to say. Discord allows two renames per ten minutes, and the library waits when they are used up. */
+export async function rename(desk: Desk, ticket: Ticket, name: string, by: string) {
+  const done = channelOf(desk.guild, ticket)!.setName(name).then(() => true);
+  const quick = await Promise.race([done, new Promise<false>((resolve) => setTimeout(resolve, 3000, false))]);
+  done.catch((error) => fail('tickets', `Couldn't rename a ticket in ${desk.guild.name}`, error));
+  note(desk, ticket, 'Renamed', by, name);
+  return quick ? 'Renamed.' : 'Discord allows two renames every ten minutes. The new name will appear shortly.';
 }
 
 export async function setMember(desk: Desk, ticket: Ticket, member: GuildMember, add: boolean, by: string) {

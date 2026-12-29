@@ -65,7 +65,7 @@ function listOf(home, address, query, first) {
   const more = h('button', { type: 'button', className: 'button plain', onclick: () => load(shown) }, 'Show More');
   const cell = (name, label, value) => h('span', { className: `t-${name}` }, value && h('span', { className: 'unseen' }, `${label}: `), value);
   const row = (t) => h('a', { className: 'ticket-row', href: `${address}/${t.number}` },
-    h('strong', { className: 't-number' }, numberOf(t)), h('span', { className: 't-type' }, t.type), h('span', { className: 't-member' }, t.member), badge(t),
+    h('strong', { className: 't-number' }, numberOf(t)), h('span', { className: 't-type' }, t.type), h('span', { className: 't-channel' }, t.channelName && `#${t.channelName}`), h('span', { className: 't-member' }, t.member), badge(t),
     cell('priority', 'Priority', PRIORITY[t.priority] ?? t.priority), cell('assigned', 'Assigned To', t.assigned), cell('rating', 'Rating', t.rating && `${t.rating} / 5`),
     h('time', { className: 't-opened', dateTime: new Date(t.openedAt).toISOString() }, day.format(t.openedAt)));
   const isFiltered = () => query.q || query.status.length || query.type.length || query.assigned.length || query.days;
@@ -113,7 +113,7 @@ function listOf(home, address, query, first) {
     filter('Opened', 'days', choices(DAYS), false),
     filter('Sort', 'order', choices([['desc', 'Newest First'], ['asc', 'Oldest First']]), false),
   ];
-  const input = h('input', { type: 'search', placeholder: 'Number, username, type or reason', 'aria-label': 'Search Tickets', value: query.q, oninput: () => ((query.q = input.value.trim()), clearTimeout(timer), (timer = setTimeout(load, 300))) });
+  const input = h('input', { type: 'search', placeholder: 'Number, username, channel or reason', 'aria-label': 'Search Tickets', value: query.q, oninput: () => ((query.q = input.value.trim()), clearTimeout(timer), (timer = setTimeout(load, 300))) });
   const exporting = first.canExport && h('button', { type: 'button', className: 'button', 'aria-haspopup': 'listbox', onclick: () => openMenu({ anchor: exporting, title: 'Export', options: FILES, search: false, onpick: (v) => {
     if (v === 'link') return openLink(home);
     const wanted = paramsOf(query);
@@ -123,7 +123,7 @@ function listOf(home, address, query, first) {
   return { status, tools: exporting, body: h('div', { className: 'tickets-view' },
     h('div', { className: 'tools ticket-tools' }, h('span', { className: 'search-box' }, icon('search'), input), filters),
     h('div', { className: 'tickets' },
-      h('div', { className: 'ticket-row ticket-head', 'aria-hidden': 'true' }, ['Number', 'Type', 'Username', 'Status', 'Priority', 'Assigned To', 'Rating', 'Opened'].map((name) => h('span', {}, name))), rows), more) };
+      h('div', { className: 'ticket-row ticket-head', 'aria-hidden': 'true' }, ['Number', 'Type', 'Channel', 'Username', 'Status', 'Priority', 'Assigned To', 'Rating', 'Opened'].map((name) => h('span', {}, name))), rows), more) };
 }
 
 // ---------- The link for Google Sheets ----------
@@ -252,15 +252,16 @@ function replyBox(home, t, add) {
   return box;
 }
 
-const ACTS = { approve: ['Approve', 'check', 'Approve This Request?', 'Approved'], deny: ['Reject', 'close', 'Reject This Request?', 'Rejected'], claim: ['Claim', 'user', '', 'Claimed'], unclaim: ['Unclaim', 'user', '', 'Unclaimed'], close: ['Close', 'power', 'Close This Ticket?', 'Closed'], reopen: ['Reopen', 'refresh', '', 'Reopened'], delete: ['Delete Now', 'trash', '', 'Channel Deleted'] };
-/** The buttons that the ticket has in Discord. Those that end it ask for a reason first. */
-function actions(home, t) {
+const ACTS = { approve: ['Approve', 'check', 'Approve This Request?', 'Approved'], deny: ['Reject', 'close', 'Reject This Request?', 'Rejected'], claim: ['Claim', 'user', '', 'Claimed'], reassign: ['Reassign', 'user', '', 'Reassigned'], priority: ['', '', '', 'Priority Changed'], type: ['', '', '', 'Moved'], rename: ['', '', '', 'Renamed'], close: ['Close', 'power', 'Close This Ticket?', 'Closed'], reopen: ['Reopen', 'refresh', '', 'Reopened'], delete: ['Delete Now', 'trash', '', 'Channel Deleted'] };
+/** Everything that can be done to a ticket. Buttons that end it ask for a reason first. list: the address of all tickets. */
+function actions(home, t, list) {
   const box = h('div', { className: 'head-tools ticket-actions' });
-  async function run(what, reason) {
+  async function run(what, value) {
     box.inert = true;
     try {
-      await api(`${home}/${t.number}/do`, 'POST', { what, reason });
-      say(`Ticket ${ACTS[what][3]}`);
+      const { said, isGone } = await api(`${home}/${t.number}/do`, 'POST', { what, value });
+      say(`Ticket ${ACTS[what][3]}`, { detail: said !== 'Renamed.' ? said : undefined });
+      if (isGone) return void (location.hash = list);
     } catch (error) {
       say('Not Changed', { detail: error.message, bad: true });
     }
@@ -276,11 +277,30 @@ function actions(home, t) {
       foot: [h('button', { type: 'button', className: 'button plain', onclick: () => close() }, 'Cancel'), h('button', { type: 'button', className: what === 'approve' ? 'button' : 'button danger', onclick: go }, icon(sign), label)] });
     input.focus();
   }
+  /** Those who handle this type, and nobody. Typing finds the ones the bot hasn't seen yet. */
+  function askPerson(anchor) {
+    const find = async (q) => (await api(`${home}/${t.number}/people?${new URLSearchParams({ q })}`)).people.map((p) => ({ value: p.id, label: p.name, detail: p.detail !== p.name ? p.detail : undefined }));
+    find('').then((people) => openMenu({ anchor, title: 'Reassign', options: [{ value: '', label: 'Nobody' }, ...people.filter((p) => p.label !== t.assigned)], find, onpick: (id) => run('reassign', id) }), (error) => say('Failed to Load', { detail: error.message, bad: true }));
+  }
+  const pick = (title, options, now, what) => {
+    const button = h('button', { type: 'button', className: 'detail-edit', 'aria-haspopup': 'listbox', 'aria-label': `${title}: ${options.find((o) => o.value === now)?.label ?? now}, Change`, onclick: () => openMenu({ anchor: button, title, options, selected: [now], onpick: (v) => v !== now && run(what, v) }) }, options.find((o) => o.value === now)?.label ?? now, icon('down'));
+    return button;
+  };
+  function askName() {
+    const input = h('input', { type: 'text', id: 'channel-name', maxLength: 100, value: t.channelName, autocomplete: 'off', onkeydown: (e) => e.key === 'Enter' && go() });
+    const go = () => (close(), input.value.trim() && input.value.trim() !== t.channelName && run('rename', input.value));
+    const close = openSheet({ title: 'Rename Channel', middle: true, className: 'ask', content: h('div', { className: 'reason' }, h('label', { className: 'label', htmlFor: 'channel-name' }, 'Name'), h('p', { className: 'help' }, 'Discord allows two renames every ten minutes.'), input),
+      foot: [h('button', { type: 'button', className: 'button plain', onclick: () => close() }, 'Cancel'), h('button', { type: 'button', className: 'button', onclick: go }, 'Rename')] });
+    input.select();
+  }
   const askDelete = () => ask({ title: 'Delete the Channel?', yes: 'Delete Now', sign: 'trash', onyes: () => run('delete'),
     text: `This deletes the ticket's channel in Discord and can't be undone. The ticket can't be reopened afterward. ${t.canDownload ? 'Its saved conversation stays on this page.' : 'Its conversation isn\u2019t saved here and will be lost.'}` });
-  box.append(...t.can.map((what) => h('button', { type: 'button', className: 'button plain', onclick: () => (what === 'delete' ? askDelete() : ACTS[what][2] ? askReason(what) : run(what)) }, icon(ACTS[what][1]), ACTS[what][0])),
+  box.append(...t.can.map((what) => h('button', { type: 'button', className: 'button plain', onclick: (e) => (what === 'delete' ? askDelete() : what === 'reassign' ? askPerson(e.currentTarget) : ACTS[what][2] ? askReason(what) : run(what)) }, icon(ACTS[what][1]), ACTS[what][0])),
     ...(t.channel ? [h('a', { className: 'button', href: t.channel.url, target: '_blank', rel: 'noopener' }, 'Open in Discord')] : []));
-  return box;
+  return { buttons: t.channel && box,
+    priority: t.channel ? pick('Priority', Object.entries(PRIORITY).map(([value, label]) => ({ value, label })), t.priority, 'priority') : PRIORITY[t.priority] ?? t.priority,
+    type: t.types.length ? pick('Type', t.types.map((o) => ({ value: o.id, label: o.name })), t.types.some((o) => o.id === t.typeId) ? t.typeId : t.type, 'type') : t.type,
+    channel: t.channelName && (t.channel ? h('button', { type: 'button', className: 'detail-edit', 'aria-label': `Channel: ${t.channelName}, Rename`, onclick: askName }, `#${t.channelName}`, icon('pencil')) : `#${t.channelName}`) };
 }
 
 /** inside: the server and the module, when it is open in the dashboard. */
@@ -309,9 +329,9 @@ function ticketPage(home, t, inside) {
   const talk = [list, !t.messages?.length && nothing, answerBox];
   const name = `Ticket ${numberOf(t)}`;
   const heading = title(`${numberOf(t)} ${t.type}`);
-  const buttons = t.channel && actions(home, t);
+  const { buttons, priority, type, channel } = actions(home, t, inside ? `#${inside.server}/${inside.module}` : `#${home}`);
   const body = h('div', { className: 'tickets-view', 'data-in': '' }, h('div', { className: 'ticket' },
-      h('aside', { className: 'panel' }, h('h2', {}, 'Details'), h('dl', {}, line('Number', numberOf(t)), line('Type', t.type), line('Status', badge(t)), line('Priority', PRIORITY[t.priority] ?? t.priority), line('Username', t.member), line('Assigned To', t.assigned), line('Opened', at(t.openedAt)), line('First Reply', at(t.firstReplyAt)),
+      h('aside', { className: 'panel' }, h('h2', {}, 'Details'), h('dl', {}, line('Number', numberOf(t)), line('Channel', channel), line('Type', type), line('Status', badge(t)), line('Priority', priority), line('Username', t.member), line('Assigned To', t.assigned), line('Opened', at(t.openedAt)), line('First Reply', at(t.firstReplyAt)),
         line('Closed', at(t.closedAt)), line('Closed By', t.closedBy), line('Reason', t.closeReason), line('Rating', t.rating && `${t.rating} / 5`), line('Comment', t.comment))),
       h('div', { className: 'ticket-main' },
         t.answers?.length > 0 && h('section', { className: 'panel' }, h('h2', {}, 'Form Answers'), h('dl', { className: 'answers' }, t.answers.map((a) => h('div', {}, h('dt', {}, a.question), h('dd', {}, a.answer, filesOf(a.files)))))),
@@ -326,7 +346,7 @@ function ticketPage(home, t, inside) {
       const news = await api(`${home}/${t.number}/new?after=${last}`);
       last = news.last;
       add(news.messages);
-      if (news.status !== t.status || news.claimedBy !== t.claimedBy) (leave(), refresh());
+      if (news.state !== t.state) (leave(), refresh());
     } catch (error) {
       // Too many requests, or the bot restarts. The next try may work.
       if ([401, 403, 404].includes(error.status)) leave();

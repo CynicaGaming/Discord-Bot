@@ -31,6 +31,7 @@ export async function check(desk: Desk, ticket: Ticket, now: number) {
   const data = tickets(desk.store);
   const channel = channelOf(desk.guild, ticket);
   if (!channel) return void gone(desk.store, ticket);
+  data.saveChannelName(ticket, channel.name);
   if (ticket.status === 'closed') {
     // Its files may still be on their way, and the other tickets don't wait for them.
     if (ticket.delete_at && ticket.delete_at <= now && !whenKept(ticket)) await remove(desk, ticket);

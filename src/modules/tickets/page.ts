@@ -9,14 +9,14 @@ import { fail } from '../../core/output.ts';
 import type { PageRequest } from '../../core/module.ts';
 import { DAY } from '../../core/time.ts';
 import { dayIn, zoneOf } from '../../core/zone.ts';
-import { claim, close, isTold, remove, reopen, unclaim } from './actions.ts';
+import { claim, close, isTold, move, remove, rename, reopen, setPriority, unclaim } from './actions.ts';
 import { channelOf, isStaff, names as variables, note, typeOf, type Desk } from './channel.ts';
 import { fill } from '../../core/fill.ts';
 import { answerText, contents, filesOf, textOf, type Answered, type FileInfo, type Said } from './content.ts';
-import type { Ticket } from './data.ts';
+import { tickets, type Ticket } from './data.ts';
 import { placeOf, whenKept } from './keep.ts';
 import { limitsOf, liveConversation, newMessages, reply } from './reply.ts';
-import { allTypes } from './settings.ts';
+import { allTypes, typeById } from './settings.ts';
 import { savedTranscript } from './transcript.ts';
 
 const TAKE = 50;
@@ -46,8 +46,8 @@ function pick(guildId: string, types: string[] | null, query: URLSearchParams) {
   const search = query.get('q')?.trim().slice(0, 100);
   if (search) {
     const number = /^#?(\d{1,9})$/.exec(search)?.[1];
-    parts.push(`(number = ? OR opener_id IN (SELECT id FROM ticket_user WHERE username LIKE ? ESCAPE '\\') OR ${['opener_name', 'type_name', 'close_reason', 'rating_comment'].map((c) => `${c} LIKE ? ESCAPE '\\'`).join(' OR ')})`);
-    values.push(number ? Number(number) : -1, ...Array(5).fill(`%${search.replace(/[\\%_]/g, '\\$&')}%`));
+    parts.push(`(number = ? OR opener_id IN (SELECT id FROM ticket_user WHERE username LIKE ? ESCAPE '\\') OR number IN (SELECT number FROM ticket_channel_name AS c WHERE c.guild_id = ticket.guild_id AND name LIKE ? ESCAPE '\\') OR ${['opener_name', 'type_name', 'close_reason', 'rating_comment'].map((c) => `${c} LIKE ? ESCAPE '\\'`).join(' OR ')})`);
+    values.push(number ? Number(number) : -1, ...Array(6).fill(`%${search.replace(/[\\%_]/g, '\\$&')}%`));
   }
   return { where: parts.join(' AND '), values };
 }
@@ -74,7 +74,13 @@ async function namesOf({ guild, store: { db } }: Desk, ids: (string | null)[]) {
 type Names = Awaited<ReturnType<typeof namesOf>>;
 const nameOf = (names: Names, id: string | null) => (id ? (names.get(id) ?? id) : null);
 
-const sumUp = (ticket: Ticket, names: Names) => ({
+/** As it is now, or as it was before the channel was deleted. */
+const channelName = ({ guild, store }: Desk, ticket: Ticket) => channelOf(guild, ticket)?.name ?? tickets(store).channelName(ticket) ?? null;
+/** What an open page looks at to know whether something changed. */
+const stateOf = (desk: Desk, ticket: Ticket) => [ticket.status, ticket.claimed_by, ticket.priority, ticket.type_id, channelName(desk, ticket)].join();
+
+const sumUp = (desk: Desk, ticket: Ticket, names: Names) => ({
+  channelName: channelName(desk, ticket),
   number: ticket.number, type: ticket.type_name, status: ticket.status, priority: ticket.priority, decision: ticket.decision,
   member: names.get(ticket.opener_id) ?? ticket.opener_name, assigned: nameOf(names, ticket.claimed_by), openedAt: ticket.opened_at, closedAt: ticket.closed_at, rating: ticket.rating,
 });
@@ -99,13 +105,15 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
     if (action === 'file') return sendFile(desk, ticket, filesOf(saved).find((f) => f.id === id));
     if (action === 'reply') return { messages: showFiles(desk, ticket, await reply(desk, ticket, member, request.form)) };
     if (action === 'do') {
-      const { what, reason } = await request.body();
-      await act(desk, ticket, member, what, typeof reason === 'string' ? reason.trim().slice(0, 500) : '');
-      return {};
+      const { what, value } = await request.body();
+      const said = await act(desk, ticket, member, what, typeof value === 'string' ? value.trim().slice(0, 500) : '');
+      // Moved to a type that someone else handles, it is out of reach.
+      return { said, isGone: !!types && !types.includes(tickets(store).get(guild.id, ticket.number)!.type_id) };
     }
+    if (action === 'people') return { people: await handlersOf(desk, ticket, query.get('q')?.trim().slice(0, 100) ?? '') };
     if (action === 'new') {
       const { messages, last } = await newMessages(desk, ticket, query.get('after') ?? '');
-      return { status: ticket.status, claimedBy: ticket.claimed_by, messages: showFiles(desk, ticket, messages), last };
+      return { state: stateOf(desk, ticket), messages: showFiles(desk, ticket, messages), last };
     }
     const names = await namesOf(desk, [ticket.opener_id, ticket.claimed_by, ticket.closed_by]);
     if (action === 'transcript') {
@@ -120,16 +128,18 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
     const isOpen = ticket.status === 'open';
     const type = typeOf(desk.settings, ticket);
     return {
-      ...sumUp(ticket, names), firstReplyAt: ticket.first_reply_at, closedBy: nameOf(names, ticket.closed_by), closeReason: ticket.close_reason, comment: ticket.rating_comment,
+      ...sumUp(desk, ticket, names), firstReplyAt: ticket.first_reply_at, closedBy: nameOf(names, ticket.closed_by), closeReason: ticket.close_reason, comment: ticket.rating_comment,
       channel: channel ? { name: channel.name, url: `https://discord.com/channels/${guild.id}/${channel.id}` } : null,
       answers: showFiles(desk, ticket, live?.answers ?? saved.answers ?? []),
       messages: live || !isOpen ? (live?.messages ?? saved.messages) && showFiles(desk, ticket, (live?.messages ?? saved.messages)!) : null,
       canDownload: !!saved.messages && !isOpen,
       // Where to go on reading. Without it, nothing new can come.
       last: isOpen ? live?.last : undefined,
-      claimedBy: ticket.claimed_by,
+      state: stateOf(desk, ticket),
       // Nothing can be done without the channel. told: whether the member sees the reason of a decision.
-      can: channel ? (isOpen ? [...(type.application ? ['approve', 'deny'] : []), ticket.claimed_by ? 'unclaim' : 'claim', 'close'] : ['reopen', 'delete']) : [],
+      can: channel ? (isOpen ? [...(type.application ? ['approve', 'deny'] : []), ticket.claimed_by ? 'reassign' : 'claim', 'close'] : ['reopen', 'delete']) : [],
+      types: isOpen && channel ? allTypes(desk.settings).map(({ id, name }) => ({ id, name })) : [],
+      typeId: ticket.type_id,
       told: { approve: isTold(type, 'approved'), deny: isTold(type, 'denied') },
       limits: limitsOf(guild),
       replies: isOpen && live ? desk.settings.replies.filter((r) => r.name && r.message).map((r) => ({ name: r.name, text: fill(r.message, variables(guild, ticket), 1950) })) : undefined,
@@ -146,7 +156,7 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
   const claimed = db.prepare(`SELECT DISTINCT claimed_by AS id FROM ticket WHERE ${all.where} AND claimed_by IS NOT NULL`).all(...all.values) as { id: string }[];
   return {
     total: db.prepare(`SELECT COUNT(*) AS n FROM ticket WHERE ${where}`).get(...values)!.n,
-    entries: found.map((ticket) => sumUp(ticket, names)),
+    entries: found.map((ticket) => sumUp(desk, ticket, names)),
     // A type is called what it was in its last ticket.
     types: db.prepare(`SELECT type_id AS id, type_name AS name, MAX(number) AS last FROM ticket WHERE ${all.where} GROUP BY type_id ORDER BY type_name`).all(...all.values).map(({ id, name }) => ({ id, name })),
     people: claimed.map(({ id }) => ({ id, name: nameOf(names, id) })),
@@ -155,7 +165,7 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
 }
 
 /** The same as the buttons in Discord. Whoever gets here may use them, since they see the ticket. */
-async function act(desk: Desk, ticket: Ticket, member: GuildMember, what: unknown, reason: string) {
+async function act(desk: Desk, ticket: Ticket, member: GuildMember, what: unknown, value: string): Promise<string | void> {
   if (!channelOf(desk.guild, ticket)) throw new HttpError(409, "This ticket's channel no longer exists.");
   if (what === 'claim' && ticket.claimed_by) throw new HttpError(409, 'Someone else has already claimed this ticket.');
   if (what === 'delete') {
@@ -164,17 +174,45 @@ async function act(desk: Desk, ticket: Ticket, member: GuildMember, what: unknow
   }
   const decision = ({ approve: 'approved', deny: 'denied' } as const)[what as 'approve'];
   if (decision && !typeOf(desk.settings, ticket).application) throw new HttpError(400, "This ticket type isn't an application.");
+  if (what === 'rename') {
+    if (!value) throw new HttpError(400, 'Enter a name.');
+    return rename(desk, ticket, value.slice(0, 100), member.id);
+  }
   const job = what === 'claim' ? claim(desk, ticket, member.id)
-    : what === 'unclaim' ? unclaim(desk, ticket, member.id)
+    : what === 'reassign' ? reassign(desk, ticket, member, value)
+    : what === 'priority' ? setPriority(desk, ticket, value, member.id)
+    : what === 'type' ? moveTo(desk, ticket, member, value)
     : what === 'reopen' ? reopen(desk, ticket, member.id)
     : what === 'delete' ? remove(desk, ticket)
-    : what === 'close' || decision ? close(desk, ticket, { by: member.id, reason, decision })
+    : what === 'close' || decision ? close(desk, ticket, { by: member.id, reason: value, decision })
     : Promise.reject(new HttpError(400, 'Not available.'));
   // A transcript with many pictures takes a while, and a channel waits for its files. It goes on without the page, which would give up at some point.
   let isWaiting = true;
   job.catch((error) => isWaiting || fail('tickets', `Couldn't finish a change to ticket #${ticket.number} in ${desk.guild.name}`, error));
   await Promise.race([job, sleep(PATIENCE, undefined, { ref: false })]);
   isWaiting = false;
+}
+
+/** To nobody if empty. */
+async function reassign(desk: Desk, ticket: Ticket, member: GuildMember, id: string) {
+  if (!id) return unclaim(desk, ticket, member.id);
+  const to = /^\d{1,20}$/.test(id) ? await desk.guild.members.fetch(id).catch(() => null) : null;
+  if (!to || !isStaff(to, typeOf(desk.settings, ticket))) throw new HttpError(400, "That member doesn't handle this type of ticket.");
+  if (ticket.claimed_by === to.id) throw new HttpError(409, `${to.user.username} has already claimed this ticket.`);
+  await claim(desk, ticket, member.id, to.id);
+}
+
+async function moveTo(desk: Desk, ticket: Ticket, member: GuildMember, id: string) {
+  const to = typeById(desk.settings, id);
+  if (!to) throw new HttpError(400, 'This ticket type is no longer available.');
+  await move(desk, ticket, to, member.id);
+}
+
+/** Whoever can take a ticket: those the bot has seen, or those found by the start of their name. */
+async function handlersOf(desk: Desk, ticket: Ticket, search: string) {
+  const type = typeOf(desk.settings, ticket);
+  const all = search ? await desk.guild.members.search({ query: search, limit: 100 }) : desk.guild.members.cache;
+  return [...all.values()].filter((m) => !m.user.bot && isStaff(m, type)).slice(0, 25).map((m) => ({ id: m.id, name: m.user.username, detail: m.displayName }));
 }
 
 // ---------- Screenshots and other files ----------
@@ -207,6 +245,8 @@ const COLUMNS = {
     { key: 'assigned_to', label: 'Assigned To', type: 'text', isPrivate: true }, { key: 'closed_at', label: 'Closed', type: 'time' }, { key: 'closed_by', label: 'Closed By', type: 'text', isPrivate: true },
     { key: 'close_reason', label: 'Close Reason', type: 'text', isPrivate: true }, { key: 'decision', label: 'Decision', type: 'text' }, { key: 'rating', label: 'Rating', type: 'number' },
     { key: 'rating_comment', label: 'Rating Comment', type: 'text', isPrivate: true },
+    // At the end, so that sheets which already read the others stay right.
+    { key: 'channel_name', label: 'Channel', type: 'text', isPrivate: true },
   ],
   answers: [NUMBER, { key: 'question', label: 'Question', type: 'text', isPrivate: true }, { key: 'answer', label: 'Answer', type: 'text', isPrivate: true }],
   messages: [NUMBER, { key: 'sent_at', label: 'Sent', type: 'time' }, { key: 'author', label: 'Author', type: 'text', isPrivate: true }, { key: 'from_bot', label: 'From a Bot', type: 'text' }, { key: 'message', label: 'Message', type: 'text', isPrivate: true }],
@@ -225,7 +265,7 @@ async function tablesOf(desk: Desk, tables: TableName[], query = new URLSearchPa
   const { get } = contents(store);
   const rows: Record<TableName, () => Row[]> = {
     tickets: () => found.map((t) => ({
-      ticket_number: t.number, ticket_type: t.type_name, status: NAMES.status[t.status], priority: NAMES.priority[t.priority as 'low'], opened_by: names.get(t.opener_id) ?? t.opener_name, opened_at: t.opened_at, first_reply_at: t.first_reply_at,
+      ticket_number: t.number, ticket_type: t.type_name, status: NAMES.status[t.status], priority: NAMES.priority[t.priority as 'low'], channel_name: channelName(desk, t), opened_by: names.get(t.opener_id) ?? t.opener_name, opened_at: t.opened_at, first_reply_at: t.first_reply_at,
       assigned_to: nameOf(names, t.claimed_by), closed_at: t.closed_at, closed_by: nameOf(names, t.closed_by), close_reason: t.close_reason, decision: t.decision && NAMES.decision[t.decision], rating: t.rating, rating_comment: t.rating_comment,
     })),
     answers: () => found.flatMap((t) => (get(t).answers ?? []).map((a) => ({ ticket_number: t.number, question: a.question, answer: answerText(a) }))),

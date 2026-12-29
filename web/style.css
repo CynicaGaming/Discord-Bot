@@ -984,12 +984,14 @@ body:has(.saver:not([inert])) #toast { bottom: calc(92px + env(safe-area-inset-b
 .tickets-view { container: tickets / inline-size; }
 .kept-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding-left: 6px; } .kept-head + div .tools { margin-top: 12px; }
 .tickets { margin-bottom: 18px; border-radius: var(--r-card); background: var(--panel); box-shadow: var(--lift); overflow: hidden; }
-.ticket-row { position: relative; display: grid; grid-template-columns: 74px minmax(0, 1.2fr) minmax(0, 1fr) 96px 72px minmax(0, 1fr) 56px 104px; gap: 16px; align-items: center; min-height: 56px; padding: 8px 22px; color: inherit; transition: background-color 0.15s; }
+.ticket-row { position: relative; display: grid; grid-template-columns: 66px minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1fr) 90px 64px minmax(0, 0.9fr) 50px 98px; gap: 14px; align-items: center; min-height: 56px; padding: 8px 22px; color: inherit; transition: background-color 0.15s; }
 a.ticket-row:hover { background: var(--raised); }
 a.ticket-row:focus-visible { outline-offset: -3px; border-radius: var(--r-control); }
 a.ticket-row + .ticket-row { border-top: 1px solid var(--line); }
 .ticket-row > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t-number, .t-opened { font-variant-numeric: tabular-nums; } .t-opened { color: var(--soft); font-size: 0.875rem; }
+.t-channel { color: var(--soft); }
+.detail-edit { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin: -5px 0 -5px -10px; padding: 5px 10px; border-radius: var(--r-control); text-align: left; overflow-wrap: anywhere; transition: background-color 0.2s; } .detail-edit:hover { background: var(--hover); } .detail-edit .icon { flex: none; width: 0.9375rem; height: 0.9375rem; color: var(--soft); }
 .ticket-head { min-height: 50px; background: var(--line); color: var(--soft); font-size: 0.875rem; font-weight: 640; }
 .badge { justify-self: start; display: inline-block; padding: 3px 11px; border-radius: var(--r-control); background: var(--field); color: var(--soft); font-size: 0.875rem; font-weight: 620; }
 .badge.open { background: color-mix(in oklab, transparent, var(--accent) 26%); color: var(--text); }
@@ -1085,7 +1087,7 @@ a.talk-file:hover { background: var(--hover); } .talk-file span { overflow-wrap:
   a.ticket-row { grid-template: 'number type badge' auto 'member member opened' auto / auto minmax(0, 1fr) auto; gap: 4px 10px; padding: 12px 18px; }
   .t-number { grid-area: number; } .t-type { grid-area: type; } .t-member { grid-area: member; color: var(--soft); font-size: 0.875rem; }
   a.ticket-row > .t-opened { grid-area: opened; } a.ticket-row > .badge { grid-area: badge; justify-self: end; }
-  a.ticket-row > :is(.t-priority, .t-assigned, .t-rating) { display: none; }
+  a.ticket-row > :is(.t-priority, .t-assigned, .t-rating, .t-channel) { display: none; }
 }
 @media (max-width: 359px) {
   .stepper input[type] { min-width: 38px; width: 38px; }

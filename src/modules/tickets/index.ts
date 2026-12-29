@@ -151,7 +151,9 @@ const module = defineModule({
     async channelDelete({ store }, channel) {
       forgetHook(channel.id);
       const ticket = tickets(store).inChannel(channel.id);
-      if (ticket) gone(store, ticket);
+      if (!ticket) return;
+      if ('name' in channel && channel.name) tickets(store).saveChannelName(ticket, channel.name);
+      gone(store, ticket);
     },
     async guildMemberRemove({ store }, member) {
       for (const ticket of tickets(store).open(member.guild.id)) {
