@@ -39,7 +39,7 @@ export const exampleOf = (m) => {
 const TRIED = {
   welcome: () => message({ embed: { title: 'Welcome, Alex!', description: 'You are member **1,204** of Tidepool Gaming. Say hi in {#general}.', color: '#4fb7e8' } }),
   levels: () => message({ content: 'GG **Alex**, you reached level **6**!', card: drawCard({ ...CARD, style: 'tide', accent: '#c2e05a', level: 6, rank: 4, part: 0.55 }) }),
-  tickets: () => message({ embed: { title: 'Need Help?', description: 'Pick a topic to open a private ticket with our staff.', color: '#6d9bff' }, buttons: [{ label: 'Support', style: 1 }, { label: 'Report a Member', style: 2 }] }),
+  tickets: () => message({ embed: { title: 'Need Help?', description: 'Pick a topic to open a private ticket with our administrators.', color: '#6d9bff' }, buttons: [{ label: 'Support', style: 1 }, { label: 'Report a Member', style: 2 }] }),
   moderation: () => message({ embed: { title: 'Member Warned', description: '**zed** was warned by {@Robin}\n> Spamming in #general', color: '#ff7b8a' } }),
 };
 export function landingPage() {

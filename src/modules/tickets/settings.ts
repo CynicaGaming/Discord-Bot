@@ -131,7 +131,7 @@ const panel = {
   message: {
     type: 'text',
     label: 'Message',
-    default: 'Pick a topic below to open a private ticket with our staff.',
+    default: 'Pick a topic below to open a private ticket with our administrators.',
     maxLength: 3000,
     multiline: true,
   },
@@ -162,7 +162,7 @@ export const settings = {
   accountAge: { type: 'number', label: 'Minimum Account Age', help: '0 for no minimum.', unit: 'days', default: 0, min: 0, max: 3650, showIf: 'spam' },
   memberAge: { type: 'number', label: 'Minimum Time in Server', help: '0 for no minimum.', unit: 'days', default: 0, min: 0, max: 3650, showIf: 'spam' },
 
-  ping: { ...staff.ping, help: 'Mentions the Administrator Roles chosen in Settings.', section: 'Staff Reminders' },
+  ping: { ...staff.ping, help: 'Mentions the Administrator Roles chosen in Settings.', section: 'Administrator Reminders' },
   reminders: { type: 'toggle', label: 'Reminder of Unanswered Tickets', help: 'Mentions administrators when a member is still waiting for a reply.', default: false },
   replyTarget: { type: 'number', label: 'Remind When Unanswered For', unit: 'minutes', default: 30, min: 1, max: 10080, showIf: 'reminders' },
   escalate: { type: 'roles', label: 'Also Notify These Roles', help: 'Only for unanswered tickets.', showIf: 'reminders' },

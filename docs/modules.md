@@ -89,7 +89,7 @@ Members open a ticket from a panel you design, with buttons or a menu for each t
 - **Approve or Reject** for applications, with roles on approval.
 - **Custom Roles** and **Custom Message** for a type that other roles handle, or that needs its own message, category and channel
   name.
-- **Staff Reminders** for new tickets and for those nobody answered.
+- **Administrator Reminders** for new tickets and for those nobody answered.
 - **Spam Protection:** a wait between tickets, and a minimum account age or time in the server.
 - **Transcripts** in a channel and for the member, and a rating of up to five stars.
 
@@ -156,17 +156,17 @@ Each rule has its own channels, punishment and message.
 
 Stops raids and mass deletions, and verifies new members.
 
-It starts in **Log Only**: raids and staff actions are reported, and nothing is done about them. Watch it for a week or two, then turn that off.
+It starts in **Log Only**: raids and administrator actions are reported, and nothing is done about them. Watch it for a week or two, then turn that off.
 Alerts go to the **Log Channel**, with buttons that only members with Discord's Administrator permission can use.
 
 - **Raid Protection:** when too many members join at once, invites are paused and everyone in that wave is timed out, kicked or banned.
   The lockdown ends once nobody has joined for a while, or with **End Lockdown**. **Undo** lifts the timeouts and bans.
-- **Staff Protection:** whoever deletes, creates, kicks or bans too much in a short time loses their roles, and **Undo** gives them back. Bots are
+- **Administrator Protection:** whoever deletes, creates, kicks or bans too much in a short time loses their roles, and **Undo** gives them back. Bots are
   kicked. Kicks and bans through this bot's commands count for whoever used them.
 - **Moderator Powers Granted:** each time someone gives a member a role with moderator permissions, or adds such permissions to a role, it is
   logged. Too many in a short time count like deletions do.
 - **Remove Unapproved Bots:** kicks bots that weren't added by the server owner or someone trusted.
-- **Trusted Members** and **Trusted Roles** are exempt from Staff Protection. Add other bots that manage channels or bans.
+- **Trusted Members** and **Trusted Roles** are exempt from Administrator Protection. Add other bots that manage channels or bans.
 - **Verification:** new members press a button to get a role, and may have to type a code from a picture first.
 
 **Set up Verification** in this order, or members who are already here lose sight of the channels:
