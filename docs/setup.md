@@ -126,7 +126,8 @@ To go back to one:
 **Restart the container.** Every start installs the newest version from `main` and runs its tests. If any of that fails, the last
 good version runs instead and the log says `UPDATE FAILED`.
 
-Pull a new image only when `Dockerfile` or `start.sh` changes, or to get a newer Node.
+A new image is published only when `Dockerfile` or `start.sh` changes, and once a month for security fixes. Update it when your NAS
+offers it.
 
 > [!IMPORTANT]
 > Anything on `main` runs on your machine with the bot's token, so only give push access to people you trust with both.

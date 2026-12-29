@@ -1,7 +1,11 @@
 name: Publish image
+# Only when the image itself changes, since the bot downloads its own code at every start. Monthly for security fixes in Node and Alpine.
 on:
   push:
     branches: [main]
+    paths: [Dockerfile, start.sh, .dockerignore]
+  schedule:
+    - cron: '23 9 1 * *'
   workflow_dispatch:
 
 permissions:
