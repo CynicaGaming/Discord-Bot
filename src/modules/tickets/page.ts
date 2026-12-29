@@ -9,13 +9,14 @@ import { fail } from '../../core/output.ts';
 import type { PageRequest } from '../../core/module.ts';
 import { DAY } from '../../core/time.ts';
 import { dayIn, zoneOf } from '../../core/zone.ts';
-import { claim, close, isTold, move, remove, rename, reopen, setPriority, unclaim } from './actions.ts';
+import { claim, close, isTold, move, remove, rename, reopen, setMember, setPriority, unclaim } from './actions.ts';
 import { channelOf, isStaff, names as variables, note, typeOf, type Desk } from './channel.ts';
 import { fill } from '../../core/fill.ts';
 import { answerText, contents, filesOf, textOf, type Answered, type FileInfo, type Said } from './content.ts';
 import { tickets, type Ticket } from './data.ts';
 import { placeOf, whenKept } from './keep.ts';
-import { limitsOf, liveConversation, newMessages, reply } from './reply.ts';
+import { roomFor } from './notes.ts';
+import { limitsOf, liveConversation, newMessages, reply, writeNote } from './reply.ts';
 import { allTypes, typeById } from './settings.ts';
 import { savedTranscript } from './transcript.ts';
 
@@ -77,7 +78,7 @@ const nameOf = (names: Names, id: string | null) => (id ? (names.get(id) ?? id) 
 /** As it is now, or as it was before the channel was deleted. */
 const channelName = ({ guild, store }: Desk, ticket: Ticket) => channelOf(guild, ticket)?.name ?? tickets(store).channelName(ticket) ?? null;
 /** What an open page looks at to know whether something changed. */
-const stateOf = (desk: Desk, ticket: Ticket) => [ticket.status, ticket.claimed_by, ticket.priority, ticket.type_id, channelName(desk, ticket)].join();
+const stateOf = (desk: Desk, ticket: Ticket) => [ticket.status, ticket.claimed_by, ticket.priority, ticket.type_id, ticket.added, channelName(desk, ticket)].join();
 
 const sumUp = (desk: Desk, ticket: Ticket, names: Names) => ({
   channelName: channelName(desk, ticket),
@@ -94,7 +95,7 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
     if (!isAdmin(member)) throw new HttpError(403, 'Only administrators can export tickets.');
     return first === 'link' ? changeLink(desk, request, action) : exportAs(desk, member, query);
   }
-  const isChange = action === 'reply' || action === 'do';
+  const isChange = ['reply', 'note', 'do'].includes(action);
   if (method !== (isChange ? 'POST' : 'GET')) throw new HttpError(404, 'Not found.');
 
   if (first) {
@@ -104,18 +105,21 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
     const saved = contents(store).get(ticket);
     if (action === 'file') return sendFile(desk, ticket, filesOf(saved).find((f) => f.id === id));
     if (action === 'reply') return { messages: showFiles(desk, ticket, await reply(desk, ticket, member, request.form)) };
+    if (action === 'note') return { messages: showFiles(desk, ticket, await writeNote(desk, ticket, member, request.form)) };
     if (action === 'do') {
       const { what, value } = await request.body();
       const said = await act(desk, ticket, member, what, typeof value === 'string' ? value.trim().slice(0, 500) : '');
       // Moved to a type that someone else handles, it is out of reach.
       return { said, isGone: !!types && !types.includes(tickets(store).get(guild.id, ticket.number)!.type_id) };
     }
+    if (action === 'members') return { people: await outsidersOf(desk, ticket, query.get('q')?.trim().slice(0, 100) ?? '') };
     if (action === 'people') return { people: await handlersOf(desk, ticket, query.get('q')?.trim().slice(0, 100) ?? '') };
     if (action === 'new') {
-      const { messages, last } = await newMessages(desk, ticket, query.get('after') ?? '');
-      return { state: stateOf(desk, ticket), messages: showFiles(desk, ticket, messages), last };
+      const { messages, ...read } = await newMessages(desk, ticket, query.get('after') ?? '', query.get('note') ?? '');
+      return { state: stateOf(desk, ticket), messages: showFiles(desk, ticket, messages), ...read };
     }
-    const names = await namesOf(desk, [ticket.opener_id, ticket.claimed_by, ticket.closed_by]);
+    const added = JSON.parse(ticket.added) as string[];
+    const names = await namesOf(desk, [ticket.opener_id, ticket.claimed_by, ticket.closed_by, ...added]);
     if (action === 'transcript') {
       if (!saved.messages) throw new HttpError(404, 'Not found.');
       log(store, guild, 'tickets', { title: 'Transcript Downloaded', action: `${ticket.type_name} #${ticket.number}`, who: member });
@@ -135,11 +139,15 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
       canDownload: !!saved.messages && !isOpen,
       // Where to go on reading. Without it, nothing new can come.
       last: isOpen ? live?.last : undefined,
+      lastNote: live?.lastNote,
+      roomForNote: roomFor(member),
       state: stateOf(desk, ticket),
       // Nothing can be done without the channel. told: whether the member sees the reason of a decision.
       can: channel ? (isOpen ? [...(type.application ? ['approve', 'deny'] : []), ticket.claimed_by ? 'reassign' : 'claim', 'close'] : ['reopen', 'delete']) : [],
       types: isOpen && channel ? allTypes(desk.settings).map(({ id, name }) => ({ id, name })) : [],
       typeId: ticket.type_id,
+      members: added.map((id) => ({ id, name: nameOf(names, id) })),
+      canAdd: isOpen && !!channel,
       told: { approve: isTold(type, 'approved'), deny: isTold(type, 'denied') },
       limits: limitsOf(guild),
       replies: isOpen && live ? desk.settings.replies.filter((r) => r.name && r.message).map((r) => ({ name: r.name, text: fill(r.message, variables(guild, ticket), 1950) })) : undefined,
@@ -181,6 +189,7 @@ async function act(desk: Desk, ticket: Ticket, member: GuildMember, what: unknow
   const job = what === 'claim' ? claim(desk, ticket, member.id)
     : what === 'reassign' ? reassign(desk, ticket, member, value)
     : what === 'priority' ? setPriority(desk, ticket, value, member.id)
+    : what === 'add' || what === 'remove' ? addOrRemove(desk, ticket, member, value, what === 'add')
     : what === 'type' ? moveTo(desk, ticket, member, value)
     : what === 'reopen' ? reopen(desk, ticket, member.id)
     : what === 'delete' ? remove(desk, ticket)
@@ -206,6 +215,20 @@ async function moveTo(desk: Desk, ticket: Ticket, member: GuildMember, id: strin
   const to = typeById(desk.settings, id);
   if (!to) throw new HttpError(400, 'This ticket type is no longer available.');
   await move(desk, ticket, to, member.id);
+}
+
+async function addOrRemove(desk: Desk, ticket: Ticket, by: GuildMember, id: string, add: boolean) {
+  const member = /^\d{1,20}$/.test(id) ? await desk.guild.members.fetch(id).catch(() => null) : null;
+  if (add && (!member || member.user.bot)) throw new HttpError(400, "That member isn't in this server.");
+  // Someone who left can still be taken off the list.
+  await setMember(desk, ticket, member ?? { id, displayName: id }, add, by.id);
+}
+
+/** Members who could be added, by the start of their name. */
+async function outsidersOf({ guild }: Desk, ticket: Ticket, search: string) {
+  if (!search) return [];
+  const there = [ticket.opener_id, ...(JSON.parse(ticket.added) as string[])];
+  return [...(await guild.members.search({ query: search, limit: 25 })).values()].filter((m) => !m.user.bot && !there.includes(m.id)).map((m) => ({ id: m.id, name: m.user.username, detail: m.displayName }));
 }
 
 /** Whoever can take a ticket: those the bot has seen, or those found by the start of their name. */
@@ -269,7 +292,7 @@ async function tablesOf(desk: Desk, tables: TableName[], query = new URLSearchPa
       assigned_to: nameOf(names, t.claimed_by), closed_at: t.closed_at, closed_by: nameOf(names, t.closed_by), close_reason: t.close_reason, decision: t.decision && NAMES.decision[t.decision], rating: t.rating, rating_comment: t.rating_comment,
     })),
     answers: () => found.flatMap((t) => (get(t).answers ?? []).map((a) => ({ ticket_number: t.number, question: a.question, answer: answerText(a) }))),
-    messages: () => found.flatMap((t) => (get(t).messages ?? []).map((m) => ({ ticket_number: t.number, sent_at: m.at, author: m.name, from_bot: m.by === 'member' ? 'No' : 'Yes', message: textOf(m) }))),
+    messages: () => found.flatMap((t) => (get(t).messages ?? []).filter((m) => !m.isNote).map((m) => ({ ticket_number: t.number, sent_at: m.at, author: m.name, from_bot: m.by === 'member' ? 'No' : 'Yes', message: textOf(m) }))),
   };
   return tables.map((table) => ({ name: SQL_NAMES[table], columns: COLUMNS[table], rows: rows[table]() }));
 }

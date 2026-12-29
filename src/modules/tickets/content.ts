@@ -32,6 +32,8 @@ export interface Answered {
 }
 export interface Said {
   id?: string;
+  /** Hidden from the member, so it is left out of transcripts and exports. */
+  isNote?: true;
   at: number;
   name: string;
   /** Whether this bot wrote it, or another one. */

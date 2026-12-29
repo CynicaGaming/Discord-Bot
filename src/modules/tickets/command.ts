@@ -16,6 +16,7 @@ import { zoneOf } from '../../core/zone.ts';
 import { claim, close, move, rename, requireCloser, requireStaff, setMember, setPriority, staffReplied } from './actions.ts';
 import { channelOf, isStaff, names, PRIORITIES, typeOf, type Desk } from './channel.ts';
 import { tickets, type Ticket } from './data.ts';
+import { addNote } from './notes.ts';
 import { requireStaffFor, start } from './open.ts';
 import { allTypes, typeById, withStaff, type settings } from './settings.ts';
 import { statsEmbed } from './stats.ts';
@@ -165,9 +166,8 @@ export async function run(interaction: Command, context: Context<typeof settings
     case 'rename':
       return answer(await rename(desk, ticket, interaction.options.getString('name', true), user.id));
     case 'note': {
-      const thread = await notesThread(desk, ticket);
-      await thread.send(`**${member.displayName}:** ${interaction.options.getString('text', true)}`);
-      return answer(`Note added in ${thread}.`);
+      const { channelId } = await addNote(desk, ticket, member, interaction.options.getString('text', true));
+      return answer(`Note added in <#${channelId}>.`);
     }
     case 'reply': {
       const reply = desk.settings.replies.find((r) => r.id === interaction.options.getString('name', true));
@@ -183,19 +183,6 @@ export async function run(interaction: Command, context: Context<typeof settings
     case 'transcript':
       return interaction.editReply({ files: await makeTranscript(guild, channel, ticket, zoneOf(desk.store, guild.id), desk.settings.images) });
   }
-}
-
-/** A private thread in the ticket. The member can't see it, and it never ends up in a transcript. */
-async function notesThread(desk: Desk, ticket: Ticket) {
-  const channel = channelOf(desk.guild, ticket)!;
-  const existing = ticket.notes_id ? await channel.threads.fetch(ticket.notes_id).catch(() => null) : null;
-  if (existing) return existing;
-  const thread = await channel.threads.create({ name: 'Administrator Notes', type: ChannelType.PrivateThread, invitable: false });
-  tickets(desk.store).update(ticket, { notes_id: thread.id });
-  const { staff } = typeOf(desk.settings, ticket);
-  // Mentioning a role is how Discord lets its members into a private thread.
-  if (staff.length) await thread.send({ content: staff.map((id) => `<@&${id}>`).join(' '), allowedMentions: { roles: staff } });
-  return thread;
 }
 
 function listEmbed(open: Ticket[], color: number) {

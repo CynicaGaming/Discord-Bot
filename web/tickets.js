@@ -9,7 +9,7 @@ import { isQuiet, stagger } from './motion.js';
 import { page } from './pages.js';
 import { outside, title } from './start.js';
 import { openTabs } from './state.js';
-import { ask, openMenu, openSheet, say, toggle } from './ui.js';
+import { ask, openMenu, openSheet, say, segments, toggle } from './ui.js';
 
 const STATUS = [['open', 'Open'], ['closed', 'Closed'], ['approved', 'Approved'], ['denied', 'Rejected']];
 const PRIORITY = { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent' };
@@ -168,29 +168,34 @@ const filesOf = (files) => files?.length > 0 && h('div', { className: 'talk-file
     image({ loading: 'lazy', onerror: () => small.replaceWith(h('span', { className: 'talk-file' }, icon('image'), f.name)) }));
   return small;
 }));
-const said = (m) => h('li', {}, h('div', { className: 'talk-head' }, h('strong', {}, m.name), m.by !== 'member' && h('span', { className: 'badge' }, 'Bot'), h('time', { dateTime: new Date(m.at).toISOString() }, when.format(m.at))), text(m.text),
+const said = (m) => h('li', { className: m.isNote ? 'note-item' : '' }, h('div', { className: 'talk-head' }, h('strong', {}, m.name), m.isNote && h('span', { className: 'badge' }, 'Note'), m.by !== 'member' && h('span', { className: 'badge' }, 'Bot'), h('time', { dateTime: new Date(m.at).toISOString() }, when.format(m.at))), text(m.text),
   m.embeds?.map((e) => h('div', { className: 'talk-box' }, e.title && h('strong', {}, text(e.title)), text(e.description), e.fields?.map((f) => [h('strong', {}, text(f.name)), text(f.value)]), e.footer && h('small', {}, e.footer))),
   filesOf(m.files));
 
 /** What was typed but not sent, by ticket, so that it is still there after a look elsewhere. The same for files. */
 const drafts = new Map();
 const attached = new Map();
+/** Tickets where a note is being written. It is remembered, so that a page that is drawn again never turns a note into a reply. */
+const noting = new Set();
 function replyBox(home, t, add) {
-  const key = `${home}/${t.number}`;
+  const ticket = `${home}/${t.number}`;
+  const isNote = () => noting.has(ticket);
+  // Each has a text and files of its own, so nothing private ends up in a reply.
+  const slot = () => `${ticket} ${isNote()}`;
   const place = h('div', {});
   const chips = h('div', { className: 'talk-files' });
   const word = h('span', {}, 'Send');
   const send = h('button', { type: 'button', className: 'button', onclick: post }, icon('send'), word);
-  const files = () => attached.get(key) ?? [];
+  const files = () => attached.get(slot()) ?? [];
   function write(value) {
-    drafts.set(key, value);
-    place.replaceChildren(editor({ id: 'reply', field: { label: 'Reply', multiline: true, maxLength: 2000 }, value, set: (now) => (drafts.set(key, now), dress()), describe: { 'aria-label': 'Reply', placeholder: `Reply to ${t.member}` }, attach: () => input.click() }));
+    drafts.set(slot(), value);
+    place.replaceChildren(editor({ id: 'reply', field: { label: isNote() ? 'Note' : 'Reply', multiline: true, maxLength: isNote() ? t.roomForNote : 2000 }, value, set: (now) => (drafts.set(slot(), now), dress()), describe: { 'aria-label': isNote() ? 'Note' : 'Reply', placeholder: isNote() ? 'Write a note for administrators' : `Reply to ${t.member}` }, attach: () => input.click() }));
     dress();
   }
   let isSending = false;
-  const dress = () => (send.disabled = isSending || !(drafts.get(key)?.trim() || files().length));
+  const dress = () => (send.disabled = isSending || !(drafts.get(slot())?.trim() || files().length));
   function hold(list) {
-    attached.set(key, list);
+    attached.set(slot(), list);
     chips.replaceChildren(...list.map((file) => {
       const picture = /^image\/(png|jpeg|gif|webp|avif)$/.test(file.type) && h('img', { src: URL.createObjectURL(file), alt: '', onload: (e) => URL.revokeObjectURL(e.target.src) });
       return h('span', { className: 'talk-file' }, picture || icon('image'), h('span', {}, file.name), h('small', {}, sizeOf(file.size)), h('button', { type: 'button', 'aria-label': `Remove ${file.name}`, onclick: () => hold(files().filter((f) => f !== file)) }, icon('close')));
@@ -216,12 +221,12 @@ function replyBox(home, t, add) {
     isSending = true;
     word.textContent = files().length ? 'Uploading…' : 'Sending…';
     dress();
-    place.inert = chips.inert = true;
+    place.inert = chips.inert = mode.inert = true;
     try {
       const form = new FormData();
-      form.append('text', drafts.get(key) ?? '');
+      form.append('text', drafts.get(slot()) ?? '');
       for (const file of files()) form.append('files', file, file.name);
-      const { messages } = await api(`${key}/reply`, 'POST', form);
+      const { messages } = await api(`${ticket}/${isNote() ? 'note' : 'reply'}`, 'POST', form);
       write('');
       hold([]);
       add(messages);
@@ -229,29 +234,38 @@ function replyBox(home, t, add) {
       say('Not Sent', { detail: error.message, bad: true });
     }
     isSending = false;
-    word.textContent = 'Send';
-    place.inert = chips.inert = false;
+    word.textContent = isNote() ? 'Add Note' : 'Send';
+    place.inert = chips.inert = mode.inert = false;
     dress();
     place.querySelector('textarea').focus({ preventScroll: true });
   }
   const input = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => (attach(input.files), (input.value = '')) });
   const saved = t.replies.length > 0 && h('button', { type: 'button', className: 'button plain', 'aria-haspopup': 'listbox', onclick: () => openMenu({ anchor: saved, title: 'Saved Replies', options: t.replies.map((r, value) => ({ value, label: r.name })), onpick: (i) => {
-    const now = drafts.get(key)?.trimEnd();
+    const now = drafts.get(slot())?.trimEnd();
     write([now, t.replies[i].text].filter(Boolean).join('\n').slice(0, 2000));
   } }) }, 'Saved Replies', icon('down'));
-  write(drafts.get(key) ?? '');
-  hold(files());
+  const hint = h('span', { className: 'soft' }, 'Only administrators can see notes.');
+  const mode = segments({ label: 'Write a', value: isNote() ? 'note' : 'reply', options: [{ value: 'reply', label: 'Reply' }, { value: 'note', label: 'Note' }], onchange: (v) => (noting[v === 'note' ? 'add' : 'delete'](ticket), turn()) });
+  function turn() {
+    box.classList.toggle('as-note', isNote());
+    word.textContent = isNote() ? 'Add Note' : 'Send';
+    hint.hidden = !isNote();
+    if (saved) saved.hidden = isNote();
+    write(drafts.get(slot()) ?? '');
+    hold(files());
+  }
   const box = h('div', { className: 'reply', onkeydown: (e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && (e.preventDefault(), post()),
     onpaste: (e) => e.clipboardData.files.length && !isSending && (e.preventDefault(), attach(e.clipboardData.files)),
     ondragover: (e) => e.dataTransfer.types.includes('Files') && (e.preventDefault(), box.classList.add('over')), ondragleave: () => box.classList.remove('over'),
     ondrop: (e) => {
       box.classList.remove('over');
       if (e.dataTransfer.files.length && !isSending) (e.preventDefault(), attach(e.dataTransfer.files));
-    } }, place, chips, input, h('div', { className: 'link-buttons' }, send, saved));
+    } }, mode, place, chips, input, h('div', { className: 'link-buttons' }, send, saved, hint));
+  turn();
   return box;
 }
 
-const ACTS = { approve: ['Approve', 'check', 'Approve This Request?', 'Approved'], deny: ['Reject', 'close', 'Reject This Request?', 'Rejected'], claim: ['Claim', 'user', '', 'Claimed'], reassign: ['Reassign', 'user', '', 'Reassigned'], priority: ['', '', '', 'Priority Changed'], type: ['', '', '', 'Moved'], rename: ['', '', '', 'Renamed'], close: ['Close', 'power', 'Close This Ticket?', 'Closed'], reopen: ['Reopen', 'refresh', '', 'Reopened'], delete: ['Delete Now', 'trash', '', 'Channel Deleted'] };
+const ACTS = { approve: ['Approve', 'check', 'Approve This Request?', 'Approved'], deny: ['Reject', 'close', 'Reject This Request?', 'Rejected'], claim: ['Claim', 'user', '', 'Claimed'], reassign: ['Reassign', 'user', '', 'Reassigned'], priority: ['', '', '', 'Priority Changed'], type: ['', '', '', 'Moved'], rename: ['', '', '', 'Renamed'], add: ['', '', '', 'Member Added'], remove: ['', '', '', 'Member Removed'], close: ['Close', 'power', 'Close This Ticket?', 'Closed'], reopen: ['Reopen', 'refresh', '', 'Reopened'], delete: ['Delete Now', 'trash', '', 'Channel Deleted'] };
 /** The colors that these have in Discord. An application is ended by a decision, so closing it is the quiet way out. */
 const lookOf = (what, t) => ({ approve: 'button good', deny: 'button danger', delete: 'button danger', claim: 'button', close: t.can.includes('approve') ? 'button plain' : 'button danger' }[what] ?? 'button plain');
 /** Everything that can be done to a ticket. Buttons that end it ask for a reason first. list: the address of all tickets. */
@@ -279,14 +293,20 @@ function actions(home, t, list) {
     input.focus();
   }
   /** Those who handle this type, and nobody. Typing finds the ones the bot hasn't seen yet. */
+  const finder = (list) => async (q) => (await api(`${home}/${t.number}/${list}?${new URLSearchParams({ q })}`)).people.map((p) => ({ value: p.id, label: p.name, detail: p.detail !== p.name ? p.detail : undefined }));
   function askPerson(anchor) {
-    const find = async (q) => (await api(`${home}/${t.number}/people?${new URLSearchParams({ q })}`)).people.map((p) => ({ value: p.id, label: p.name, detail: p.detail !== p.name ? p.detail : undefined }));
+    const find = finder('people');
     find('').then((people) => openMenu({ anchor, title: 'Reassign', options: [{ value: '', label: 'Nobody' }, ...people.filter((p) => p.label !== t.assigned)], find, onpick: (id) => run('reassign', id) }), (error) => say('Failed to Load', { detail: error.message, bad: true }));
   }
   const pick = (title, options, now, what) => {
     const button = h('button', { type: 'button', className: 'detail-edit', 'aria-haspopup': 'listbox', 'aria-label': `${title}: ${options.find((o) => o.value === now)?.label ?? now}, Change`, onclick: () => openMenu({ anchor: button, title, options, selected: [now], onpick: (v) => v !== now && run(what, v) }) }, options.find((o) => o.value === now)?.label ?? now, icon('down'));
     return button;
   };
+  /** Those who were added to the ticket, next to whoever opened it. */
+  function members() {
+    const more = h('button', { type: 'button', className: 'member-add', 'aria-haspopup': 'listbox', 'aria-label': 'Add Member', 'data-tip': 'Add Member', onclick: () => openMenu({ anchor: more, title: 'Add Member', options: [], find: finder('members'), onpick: (id) => run('add', id) }) }, icon('plus'));
+    return h('div', { className: 'member-tags' }, t.members.map((m) => h('span', { className: 'member-tag' }, m.name, t.canAdd && h('button', { type: 'button', 'aria-label': `Remove ${m.name}`, onclick: () => run('remove', m.id) }, icon('close')))), t.canAdd && more);
+  }
   function askName() {
     const input = h('input', { type: 'text', id: 'channel-name', maxLength: 100, value: t.channelName, autocomplete: 'off', onkeydown: (e) => e.key === 'Enter' && go() });
     const go = () => (close(), input.value.trim() && input.value.trim() !== t.channelName && run('rename', input.value));
@@ -298,7 +318,7 @@ function actions(home, t, list) {
     text: `This deletes the ticket's channel in Discord and can't be undone. The ticket can't be reopened afterward. ${t.canDownload ? 'Its saved conversation stays on this page.' : 'Its conversation isn\u2019t saved here and will be lost.'}` });
   box.append(...t.can.map((what) => h('button', { type: 'button', className: lookOf(what, t), onclick: (e) => (what === 'delete' ? askDelete() : what === 'reassign' ? askPerson(e.currentTarget) : ACTS[what][2] ? askReason(what) : run(what)) }, icon(ACTS[what][1]), ACTS[what][0])),
     ...(t.channel ? [h('a', { className: 'button plain', href: t.channel.url, target: '_blank', rel: 'noopener' }, 'Open in Discord')] : []));
-  return { buttons: t.channel && box,
+  return { buttons: t.channel && box, members: (t.canAdd || t.members.length > 0) && members(),
     priority: t.channel ? pick('Priority', Object.entries(PRIORITY).map(([value, label]) => ({ value, label })), t.priority, 'priority') : PRIORITY[t.priority] ?? t.priority,
     type: t.types.length ? pick('Type', t.types.map((o) => ({ value: o.id, label: o.name })), t.types.some((o) => o.id === t.typeId) ? t.typeId : t.type, 'type') : t.type,
     channel: t.channelName && (t.channel ? h('button', { type: 'button', className: 'detail-edit', 'aria-label': `Channel: ${t.channelName}, Rename`, onclick: askName }, `#${t.channelName}`, icon('pencil')) : `#${t.channelName}`) };
@@ -330,22 +350,22 @@ function ticketPage(home, t, inside) {
   const talk = [list, !t.messages?.length && nothing, answerBox];
   const name = `Ticket ${numberOf(t)}`;
   const heading = title(`${numberOf(t)} ${t.type}`);
-  const { buttons, priority, type, channel } = actions(home, t, inside ? `#${inside.server}/${inside.module}` : `#${home}`);
+  const { buttons, priority, type, channel, members } = actions(home, t, inside ? `#${inside.server}/${inside.module}` : `#${home}`);
   const body = h('div', { className: 'tickets-view', 'data-in': '' }, h('div', { className: 'ticket' },
-      h('aside', { className: 'panel' }, h('h2', {}, 'Details'), h('dl', {}, line('Number', numberOf(t)), line('Channel', channel), line('Type', type), line('Status', badge(t)), line('Priority', priority), line('Username', t.member), line('Assigned To', t.assigned), line('Opened', at(t.openedAt)), line('First Reply', at(t.firstReplyAt)),
+      h('aside', { className: 'panel' }, h('h2', {}, 'Details'), h('dl', {}, line('Number', numberOf(t)), line('Channel', channel), line('Type', type), line('Status', badge(t)), line('Priority', priority), line('Username', t.member), line('Members', members), line('Assigned To', t.assigned), line('Opened', at(t.openedAt)), line('First Reply', at(t.firstReplyAt)),
         line('Closed', at(t.closedAt)), line('Closed By', t.closedBy), line('Reason', t.closeReason), line('Rating', t.rating && `${t.rating} / 5`), line('Comment', t.comment))),
       h('div', { className: 'ticket-main' },
         t.answers?.length > 0 && h('section', { className: 'panel' }, h('h2', {}, 'Form Answers'), h('dl', { className: 'answers' }, t.answers.map((a) => h('div', {}, h('dt', {}, a.question), h('dd', {}, a.answer, filesOf(a.files)))))),
         h('section', { className: 'panel' }, h('div', { className: 'talk-title' }, h('h2', {}, 'Conversation'), t.canDownload && h('a', { className: 'button plain small', href: `/api/${home}/${t.number}/transcript`, download: '' }, 'Download Transcript')), talk))));
   /** Asks for news every few seconds, for as long as the page is open and looked at. */
   const leave = () => clearInterval(timer);
-  let [last, isAsking] = [t.last, false];
+  let [last, lastNote, isAsking] = [t.last, t.lastNote, false];
   const timer = t.last && setInterval(async () => {
     if (document.hidden || isAsking) return;
     isAsking = true;
     try {
-      const news = await api(`${home}/${t.number}/new?after=${last}`);
-      last = news.last;
+      const news = await api(`${home}/${t.number}/new?after=${last}&note=${lastNote}`);
+      [last, lastNote] = [news.last, news.lastNote];
       add(news.messages);
       if (news.state !== t.state) (leave(), refresh());
     } catch (error) {

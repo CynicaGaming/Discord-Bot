@@ -172,7 +172,21 @@ async function withChannel(more: any = {}) {
   const calls: any[] = [];
   const hook = { owner: { id: '999' }, token: 'x', send: async (m: any) => (calls.push(m), say({ id: '77', bot: true, username: m.username }, m.content, [], { webhookId: '77', applicationId: '999' })) };
   let asked = 0;
+  /** The thread with the notes, once there is one. */
+  const notes: any[] = [];
+  const thread: any = {
+    id: '88', lastMessageId: null, made: 0,
+    messages: { fetch: async ({ after = '0' }: any) => new Collection(notes.filter((m) => BigInt(m.id) > BigInt(after)).reverse().map((m) => [m.id, m])) },
+    send: async (m: any) => thread.write(bot, m.content, (m.files ?? []).map((f: any, i: number) => attachment(`7${notes.length}${i}`, f.name, 'text/plain'))),
+    write: (author: any, content: string, files: any[] = []) => {
+      const m = { id: String(9000 + notes.length), channelId: '88', content, author, type: 0, webhookId: null, member: null, createdTimestamp: 100 + notes.length, stickers: new Map(), embeds: [], attachments: new Collection(files.map((f) => [f.id, f])) };
+      notes.push(m);
+      thread.lastMessageId = m.id;
+      return m;
+    },
+  };
   const channel: any = {
+    threads: { create: async () => (thread.made++, thread), fetch: async () => (thread.made ? thread : Promise.reject(new Error('Unknown Channel'))) },
     id: '55', name: 'support-0004', client: t.guild.client, lastMessageId: null, isTextBased: () => true, isThread: () => false, isSendable: () => true, sent: [],
     messages: { fetch: async ({ after = '0' }: any) => (asked++, new Collection(messages.filter((m) => BigInt(m.id) > BigInt(after)).reverse().map((m) => [m.id, m]))), edit: async () => {} },
     permissionsFor: () => ({ has: () => more.mayHook !== false }), permissionOverwrites: { set: async () => {} },
@@ -181,7 +195,7 @@ async function withChannel(more: any = {}) {
   t.guild.channels.cache.set('55', channel);
   t.guild.members.cache = new Map([['100', t.members[OWNER]], ['901', { user: people['901'] }]] as any);
   t.store.db.exec("UPDATE ticket SET channel_id = '55', opener_id = '901', opened_at = 1 WHERE number = 4");
-  return { ...t, bot, people, say, calls, channel, messages, asked: () => asked };
+  return { ...t, bot, people, say, calls, channel, thread, messages, asked: () => asked };
 }
 
 test('an open ticket is read live, and answered under the name of whoever does', async () => {
@@ -305,4 +319,48 @@ test('a ticket can be handed on, moved, renamed and given a priority on the webs
   feature('tickets').events!.channelDelete!({ store: t.store, settings: {} } as any, t.channel);
   t.guild.channels.cache.delete('55');
   assert.deepEqual((await t.get(t.admin, '?q=vip')).body.entries.map((e: any) => [e.number, e.channelName]), [[4, 'vip-help']], 'the name outlives the channel');
+});
+
+test('notes stand in the conversation for administrators, and nowhere else', async () => {
+  const t = await withChannel();
+  t.guild.members.cache.set('100', t.members[OWNER]);
+  t.say(t.people['901'], 'Hello');
+  const write = (path: string, text: string, who = t.admin) => t.get(who, `/4/${path}`, 'POST', form(text));
+  assert.equal((await write('note', 'x', t.member)).status, 404);
+  assert.equal((await write('note', 'x'.repeat(2000))).status, 400, 'with the name it would be too long for Discord');
+  const [one] = (await Promise.all([write('note', 'Looks *odd*'), write('note', 'Me too')])).map((r) => r.body.messages[0]);
+  assert.equal(t.thread.made, 1, 'one thread for two first notes');
+  assert.partialDeepStrictEqual(one, { name: 'name100', by: 'member', text: 'Looks *odd*', isNote: true });
+  assert.deepEqual([t.calls.length, t.messages.length], [0, 1], 'nothing of it in the channel');
+  assert.equal((t.store.db.prepare('SELECT first_reply_at AS at FROM ticket WHERE number = 4').get() as any).at, null, 'and it is no answer to the member');
+
+  const page = (await t.get(t.admin, '/4')).body;
+  assert.deepEqual(page.messages.map((m: any) => [m.name, m.text, !!m.isNote]), [['mia', 'Hello', false], ['name100', 'Looks *odd*', true], ['name100', 'Me too', true]], 'the ping of the roles is no note');
+  t.thread.write(t.people['901'], 'Written in Discord');
+  const news = (await t.get(t.admin, `/4/new?after=${page.last}&note=${page.lastNote}`)).body;
+  assert.deepEqual(news.messages.map((m: any) => [m.text, m.isNote]), [['Written in Discord', true]]);
+  assert.deepEqual((await t.get(t.admin, `/4/new?after=${news.last}&note=${news.lastNote}`)).body.messages, []);
+
+  assert.equal((await t.get(t.admin, '/4/do', 'POST', { what: 'close' })).status, 200);
+  t.guild.channels.cache.delete('55');
+  assert.equal((await t.get(t.admin, '/4')).body.messages.filter((m: any) => m.isNote).length, 3, 'they are kept with the conversation');
+  await t.get(t.admin, '/link', 'POST', {});
+  const { path } = (await t.get(t.admin, '/link', 'POST', { isFull: true })).body;
+  const files = [await t.get(t.admin, '/4/transcript'), await t.get(t.admin, '/export?as=csv&table=messages'), await t.get(t.admin, '/export?as=postgres')].map((f) => f.text);
+  files.push(await (await t.realFetch(`${t.base}${path}messages.csv`)).text(), ...[t.channel.sent].flat().map((m: any) => JSON.stringify(m)));
+  for (const text of files) assert.doesNotMatch(text, /odd|Me too|Written in Discord/);
+  assert.match(files[0], /Hello/);
+});
+
+test('members can be added to a ticket and taken out again, also after they left', async () => {
+  const t = await withChannel();
+  const act = async (what: string, value: string) => (await t.get(t.admin, '/4/do', 'POST', { what, value })).status;
+  t.guild.members.search = async () => new Map(Object.entries({ ...t.members, 901: { id: '901', displayName: 'mia', user: { username: 'mia', bot: false } } }));
+  assert.deepEqual((await t.get(t.admin, '/4/members')).body.people, [], 'nobody before a name is typed');
+  assert.deepEqual((await t.get(t.admin, '/4/members?q=n')).body.people.map((p: any) => p.id), ['100', '101', '102'], 'not whoever opened it');
+  assert.deepEqual([await act('add', '102'), await act('add', '102'), await act('add', '555'), await act('add', 'x')], [200, 400, 400, 400]);
+  assert.deepEqual((await t.get(t.admin, '/4')).body.members, [{ id: '102', name: 'name102' }]);
+  delete t.members[MEMBER];
+  assert.deepEqual([await act('remove', '102'), await act('remove', '102')], [200, 400]);
+  assert.deepEqual((await t.get(t.admin, '/4')).body.members, []);
 });

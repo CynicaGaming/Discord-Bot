@@ -21,6 +21,7 @@ import { PRIORITIES, archive, change, channelOf, header, isStaff, names, note, t
 import { contents, filesOf, viewOf } from './content.ts';
 import { tickets, type Ticket } from './data.ts';
 import { keep, whenKept } from './keep.ts';
+import { inOrder, readNotes } from './notes.ts';
 import type { TicketType } from './settings.ts';
 import { fetchAll, makeTranscript, type File } from './transcript.ts';
 
@@ -82,6 +83,7 @@ export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decis
   if (messages && settings.content) {
     const kept = contents(store);
     const view = viewOf(desk, closed, messages, kept.get(closed).answers ?? []);
+    view.messages = inOrder([...view.messages, ...(await readNotes(desk, closed))]);
     kept.saveMessages(closed, view.messages);
     if (view.answers.length) kept.saveAnswers(closed, view.answers);
     // Not waited for here: a video can take minutes. The channel stays until it's done.
@@ -219,7 +221,7 @@ export async function rename(desk: Desk, ticket: Ticket, name: string, by: strin
   return quick ? 'Renamed.' : 'Discord allows two renames every ten minutes. The new name will appear shortly.';
 }
 
-export async function setMember(desk: Desk, ticket: Ticket, member: GuildMember, add: boolean, by: string) {
+export async function setMember(desk: Desk, ticket: Ticket, member: Pick<GuildMember, 'id' | 'displayName'>, add: boolean, by: string) {
   const added = JSON.parse(ticket.added) as string[];
   if (add && (member.id === ticket.opener_id || added.includes(member.id))) throw new FormError('That member is already in this ticket.');
   if (!add && !added.includes(member.id)) throw new FormError("That member wasn't added to this ticket.");

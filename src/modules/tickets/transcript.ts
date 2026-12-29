@@ -1,4 +1,4 @@
-import { MessageType, type Attachment, type Guild, type Message, type TextChannel } from 'discord.js';
+import { MessageType, type Attachment, type Guild, type Message, type PrivateThreadChannel, type TextChannel } from 'discord.js';
 import { minuteIn, nameOfZone } from '../../core/zone.ts';
 import { isReply } from '../../core/messages.ts';
 import { answerText, textOf, type Answered, type Said } from './content.ts';
@@ -14,7 +14,7 @@ export type File = { attachment: Buffer; name: string };
 
 export const isWritten = (m: Message) => m.type === MessageType.Default || m.type === MessageType.Reply;
 /** What people and bots wrote, the oldest first. */
-export async function fetchAll(channel: TextChannel, most = MAX_MESSAGES) {
+export async function fetchAll(channel: TextChannel | PrivateThreadChannel, most = MAX_MESSAGES) {
   const all: Message[] = [];
   let before: string | undefined;
   while (all.length < most) {
@@ -67,7 +67,7 @@ export function savedTranscript(guild: Guild, ticket: Ticket, openedBy: string, 
   return `${[
     about(guild, ticket, openedBy, zone).join('\n'),
     ...answers.map((a) => `${a.question}\n${answerText(a).replace(/^/gm, '    ')}`),
-    ...messages.map((m) => rowOf(m.name, m.by !== 'member', minuteIn(zone, m.at), read(textOf(m)))),
+    ...messages.filter((m) => !m.isNote).map((m) => rowOf(m.name, m.by !== 'member', minuteIn(zone, m.at), read(textOf(m)))),
   ].join('\n\n')}\n`;
 }
 
