@@ -170,7 +170,7 @@ test('a new channel copies the permissions of the creator channel, as far as the
   at('1', 0n, Speak | Stream);
   at('11', Connect | Speak, 0n);
   at('77', Connect, 0n);
-  assert.match((await t.publish())!, /can only copy those its own role has too: Stream\./);
+  assert.match((await t.publish())!, /Saved, but new channels can't copy permissions that the bot doesn't have: Stream\./);
   await t.go('102', home.id);
   const id = t.members[102].voice.channelId;
   const { cache } = t.guild.channels.cache.get(id).permissionOverwrites;
@@ -187,7 +187,7 @@ test('owners decide who can join', async () => {
   const t = await withChannel();
   await t.press('102', 'StringSelectMenu', 'access', t.id, ['hidden']);
   assert.equal(t.can(t.id, '1'), 'see no, join no');
-  assert.match((await t.press('102', 'UserSelectMenu', 'invited', t.id, ['101', '102', '999'])).content, /^<@101> can join now/);
+  assert.match((await t.press('102', 'UserSelectMenu', 'invited', t.id, ['101', '102', '999'])).content, /<@101> can now join\./);
   assert.equal(t.can(t.id, '101'), 'see yes, join yes');
   assert.deepEqual(t.sent.at(-1).allowedMentions, { users: ['101'] });
   await t.press('102', 'StringSelectMenu', 'access', t.id, ['open']);
@@ -223,7 +223,7 @@ test('Discord\'s limit on new names is told instead of waited for', async () => 
   const t = await withChannel();
   await t.press('102', 'Modal', 'named', t.id, 'One');
   await t.press('102', 'Modal', 'named', t.id, 'Two');
-  await assert.rejects(t.press('102', 'Modal', 'named', t.id, 'Three'), /two new names in ten minutes/);
+  await assert.rejects(t.press('102', 'Modal', 'named', t.id, 'Three'), /Discord allows two renames every ten minutes/);
   assert.equal(t.channel.name, 'Two');
 });
 
@@ -231,7 +231,7 @@ test('a channel can be claimed once its owner has left, and given away', async (
   const t = await withChannel();
   t.members[101].permissions = new PermissionsBitField(0n);
   await t.go('101', t.id);
-  await assert.rejects(t.press('101', 'Button', 'claim', t.id), /<@102> is still here/);
+  await assert.rejects(t.press('101', 'Button', 'claim', t.id), /<@102> is still in this channel/);
   await t.press('102', 'StringSelectMenu', 'access', t.id, ['locked']);
   await t.go('102', null);
   await assert.rejects(t.press('100', 'Button', 'claim', t.id), /Join the channel first/);
@@ -239,7 +239,7 @@ test('a channel can be claimed once its owner has left, and given away', async (
   assert.equal(t.data.get(t.id)!.owner_id, '101');
   assert.equal(t.can(t.id, '102'), 'see yes, join yes', 'the one before can come back');
   await assert.rejects(t.press('102', 'Modal', 'limited', t.id, '3'), /Only <@101>/);
-  await assert.rejects(t.press('101', 'StringSelectMenu', 'given', t.id, ['102']), /have left/);
+  await assert.rejects(t.press('101', 'StringSelectMenu', 'given', t.id, ['102']), /That member is no longer in the channel/);
   await t.go('102', t.id);
   await t.press('101', 'StringSelectMenu', 'given', t.id, ['102']);
   assert.equal(t.data.get(t.id)!.owner_id, '102');
@@ -248,7 +248,7 @@ test('a channel can be claimed once its owner has left, and given away', async (
 test('owners can kick, which is not the same as blocking', async () => {
   const t = await withChannel();
   t.members[101].permissions = new PermissionsBitField(0n);
-  await assert.rejects(t.press('102', 'Button', 'kick', t.id), /nobody here you can kick/);
+  await assert.rejects(t.press('102', 'Button', 'kick', t.id), /There is nobody to kick/);
   await t.go('101', t.id);
   await t.go('100', t.id);
   const asked = await t.press('102', 'Button', 'kick', t.id);
@@ -259,7 +259,7 @@ test('owners can kick, which is not the same as blocking', async () => {
   assert.equal(t.members[101].voice.channelId, null);
   assert.equal(t.can(t.id, '101'), 'see -, join -', 'they can come back');
   assert.ok(t.lines().includes('Kicked From Voice Channel: @user101'));
-  await assert.rejects(t.press('102', 'StringSelectMenu', 'kicked', t.id, ['101']), /already left/);
+  await assert.rejects(t.press('102', 'StringSelectMenu', 'kicked', t.id, ['101']), /That member is no longer in the channel/);
 
   const strict = await withChannel({ kick: false });
   strict.members[101].permissions = new PermissionsBitField(0n);
@@ -290,7 +290,7 @@ test('creator channels follow the settings, and the settings follow Discord', as
   assert.deepEqual(t.calls.slice(1), ['edit Start Here', 'create Duo']);
   await save([{ ...CREATOR, name: 'Start Here' }]);
   assert.ok(!t.named('Duo'));
-  assert.match((await t.publish(false))!, /stay in your server/);
+  assert.match((await t.publish(false))!, /Saved\. Creator channels stay in the server, but are inactive while this module is off/);
   // Deleted in Discord, it doesn't come back.
   await t.named('Start Here').delete();
   assert.deepEqual(t.settings().creators, []);
@@ -302,7 +302,7 @@ test('creator channels follow the settings, and the settings follow Discord', as
 test('the bot catches up with what it missed', async () => {
   const t = setup();
   t.guild.members.me.permissions = new PermissionsBitField(PermissionsBitField.All & ~Administrator & ~Connect);
-  assert.match((await t.publish())!, /missing: Connect/);
+  assert.match((await t.publish())!, /Saved, but the bot is missing permissions: Connect\./);
   await t.tick();
   assert.deepEqual(t.calls, []);
   t.guild.members.me.permissions = new PermissionsBitField(PermissionsBitField.All);
@@ -404,7 +404,7 @@ test('the owner of a text channel decides who can write, and can give it away or
 test('roles decide who can make a text channel, and a creator channel can change its kind', async () => {
   const t = await withText();
   t.store.save('1', module, { enabled: true, settings: { ...t.settings(), allowedRoles: ['13'] } });
-  await assert.rejects(t.ask('101'), /can't make a channel/);
+  await assert.rejects(t.ask('101'), /You don't have permission to create a channel/);
   await t.publish();
   assert.equal(t.sent.at(-1).edited, true, 'the message with the button is kept');
   t.store.save('1', module, { enabled: true, settings: { ...t.settings(), allowedRoles: [], creators: [{ ...t.settings().creators[0], kind: 'voice' }] } });

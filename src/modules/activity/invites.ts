@@ -30,7 +30,7 @@ export async function usedInvite(guild: Guild) {
   // An invite for one person is gone once it is used.
   const gone = [...(before ?? [])].filter(([code]) => !now.has(code));
   const [found] = used.length === 1 ? used : !used.length && gone.length === 1 ? gone : [];
-  if (!found) return 'Invite not known';
+  if (!found) return 'Invite unknown';
   const [code, { by }] = found;
   return `Invite ${code}${by ? ` by <@${by}>` : ''}`;
 }

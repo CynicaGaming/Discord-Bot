@@ -89,7 +89,7 @@ test('everyone has one vote, and can change it or take it back', async () => {
   assert.deepEqual(await press(MEMBER, 'down'), ['1', '1']);
   assert.deepEqual(await press(MEMBER, 'down'), ['1', '0']);
   t.members[MEMBER].roles.cache.set('11', {});
-  await assert.rejects(press(MEMBER, 'up'), /can't vote/);
+  await assert.rejects(press(MEMBER, 'up'), /You don't have permission to vote/);
 });
 
 test('staff decide, with a reason, and the member hears about it', async () => {
@@ -105,7 +105,7 @@ test('staff decide, with a reason, and the member hears about it', async () => {
   assert.deepEqual(suggestion.embeds[0].fields, [{ name: 'Approved', value: 'By <@101>\nLove it' }]);
   assert.deepEqual([suggestion.embeds[0].description, t.labels(suggestion), suggestion.components[0].components.map((c: any) => !!c.data.disabled)], ['Good one', ['1', '0', 'Manage'], [true, true, false]]);
   assert.deepEqual(t.sentTo, ['Good news, <@102>: your suggestion "Idea" in Test Server was approved.\n**Reason:** Love it\nhttps://discord.com/m2\n-# Sent from Test Server']);
-  await assert.rejects(t.use(MEMBER, 'Button', 'up:1'), /is over/);
+  await assert.rejects(t.use(MEMBER, 'Button', 'up:1'), /Voting on this suggestion has ended/);
   await assert.rejects(t.use(MEMBER, 'Button', 'delete:1'), /Only administrators can do that now/);
   await t.use(HELPER, 'StringSelectMenu', 'status:1', ['open']);
   assert.deepEqual([t.all()[0].embeds[0].fields, t.sentTo.length], [[], 1]);
@@ -115,7 +115,7 @@ test('staff decide, with a reason, and the member hears about it', async () => {
 test('only staff decide, and only the author can take back their own', async () => {
   const t = await setup();
   await t.suggest(ADMIN, 'Not yours');
-  for (const id of ['manage:1', 'delete:1']) await assert.rejects(t.use(MEMBER, 'Button', id), /Only administrators and whoever/);
+  for (const id of ['manage:1', 'delete:1']) await assert.rejects(t.use(MEMBER, 'Button', id), /Only administrators and the author can do that/);
   await t.suggest(MEMBER, 'Mine');
   assert.equal((await t.use(MEMBER, 'Button', 'manage:2')).components.length, 1, 'nothing to decide with');
   await assert.rejects(t.use(MEMBER, 'ModalSubmit', 'decided:2:approved'), /Only administrators can/);
@@ -124,7 +124,7 @@ test('only staff decide, and only the author can take back their own', async () 
   assert.deepEqual(t.all().map((m) => m.embeds[0].title), ['Not yours', 'Suggestion Box']);
   assert.ok(![...t.guild.channels.cache.values()].some((c: any) => c.name === 'Mine'), 'its thread goes too');
   await assert.rejects(t.use(MEMBER, 'Button', 'up:2'), /no longer exists/);
-  await assert.rejects(t.suggest(MEMBER, 'Again'), /recently/, 'deleting is no way around the wait');
+  await assert.rejects(t.suggest(MEMBER, 'Again'), /You can submit another suggestion <t:/, 'deleting is no way around the wait');
   t.store.db.exec('UPDATE suggestion SET at = 0');
   await t.suggest(MEMBER, 'Later');
   assert.equal(t.data.get('1', 3)!.author_id, MEMBER, 'and the number is not used again');
@@ -161,7 +161,7 @@ test('someone can only have so many open at once', async () => {
 
 test('roles decide who can suggest, and names can be hidden', async () => {
   const t = await setup({ allowedRoles: ['13'], anonymous: true, threads: false });
-  await assert.rejects(t.use(MEMBER, 'Button', 'new'), /can't make suggestions/);
+  await assert.rejects(t.use(MEMBER, 'Button', 'new'), /You don't have permission to submit suggestions/);
   t.members[MEMBER].roles.cache.set('13', {});
   await t.suggest(MEMBER, 'Secret');
   assert.deepEqual([t.all()[0].embeds[0].author, t.threads], [undefined, []]);
@@ -175,7 +175,7 @@ test('Auto Mod has a say, although the bot is the one posting', async () => {
   const rules = [{ ...rule, id: 'a', name: 'Elsewhere', channels: ['22'], words: 'nice' }, { ...rule, id: 'b', name: 'Files only', kind: 'files', words: '', not: true, channels: ['21'] }, { ...rule, id: 'c', name: 'Language' }];
   const settings: any = withDefaults(automod.settings, { rules } as any);
   t.store.save('1', automod, { enabled: true, settings });
-  await assert.rejects(t.suggest(MEMBER, 'A darn idea', 'Really'), /doesn't allow that: Language\.\n\nYou wrote:\n>>> A darn idea\nReally/);
+  await assert.rejects(t.suggest(MEMBER, 'A darn idea', 'Really'), /Blocked by a server rule: Language\.\n\nYou wrote:\n>>> A darn idea\nReally/);
   await t.suggest(MEMBER, 'A nice idea');
   t.store.save('1', automod, { enabled: false, settings });
   await t.suggest(ADMIN, 'A darn idea');

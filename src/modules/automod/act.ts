@@ -19,7 +19,7 @@ export async function warn(rule: Rule, member: GuildMember, channelId: string) {
   const sent = await deliver(member.guild, member.user, channelId, { content: textFor(rule.warning, rule, member), allowedMentions: { users: [member.id] } }).catch((error) => {
     console.error(`automod: warning failed in ${member.guild.id}:`, error);
   });
-  return sent ? 'Warned in the chat' : "Couldn't warn: check the bot's permissions";
+  return sent ? 'Warned in the channel' : "Couldn't warn: check the bot's permissions";
 }
 
 /** Does it, and says in words what was done. */
@@ -44,6 +44,6 @@ export async function punish({ punish, minutes, name }: Rule | JoinRule, member:
     return null;
   } catch (error) {
     console.error(`automod: ${punish} failed in ${member.guild.id}:`, error);
-    return "Couldn't punish: Discord refused";
+    return "Couldn't punish: rejected by Discord";
   }
 }

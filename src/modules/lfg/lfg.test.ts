@@ -52,14 +52,14 @@ test('a party fills up, and then everyone in it is mentioned once', async () => 
   const last = await t.press('102', 'join');
   assert.deepEqual([last.told, last.pings], [['<@100> <@101> <@102>\nYour party **Valorant** is ready!'], ['100', '101', '102']]);
   assert.deepEqual([says(last), buttons(last)], ['Looking for Group: Valorant. 3 of 3: user100, user101, user102', []]);
-  assert.deepEqual((await t.press('102', 'leave')).told, ["That party isn't open anymore."]);
+  assert.deepEqual((await t.press('102', 'leave')).told, ['This party is no longer open.']);
 });
 
 test('two people at once cannot take the same place', async () => {
   const t = setup();
   await t.start('100', 'Duo', 2);
   const both = await Promise.all([t.press('101', 'join'), t.press('102', 'join')]);
-  assert.deepEqual(both.map(({ told }) => told[0]), ['<@100> <@101>\nYour party **Duo** is ready!', "That party isn't open anymore."]);
+  assert.deepEqual(both.map(({ told }) => told[0]), ['<@100> <@101>\nYour party **Duo** is ready!', 'This party is no longer open.']);
 });
 
 test('whoever joined next leads when the leader leaves, and the last one closes it', async () => {
@@ -69,18 +69,18 @@ test('whoever joined next leads when the leader leaves, and the last one closes 
   assert.deepEqual((await t.press('102', 'leave')).told, ["You aren't in this party."]);
   assert.equal(says(await t.press('100', 'leave')), 'Looking for Group: Raid. 1 of 5: user101');
   assert.deepEqual(t.in(), ['101']);
-  assert.deepEqual((await t.press('101', 'leave')).told, ['You were the last one, so the party was closed.']);
+  assert.deepEqual((await t.press('101', 'leave')).told, ['The party was closed because no members are left.']);
   assert.deepEqual([t.in(), t.erased], [undefined, ['700']]);
 });
 
 test('servers pick who may take part and where parties go', async () => {
   const t = setup({ channel: '21', ignoredRoles: ['12'], allowedRoles: ['11'] });
-  assert.match((await t.start('100', 'Raid', 3, { channelId: '22' })).told[0], /can't start or join/);
+  assert.match((await t.start('100', 'Raid', 3, { channelId: '22' })).told[0], /You don't have permission to start or join parties/);
   t.members[100].roles.cache.set('11', {});
   assert.deepEqual((await t.start('100', 'Raid', 3, { channelId: '22' })).told, ['Your party was posted: https://discord.com/p']);
   assert.equal(t.sent.length, 1);
   t.members[101].roles.cache.set('11', {}).set('12', {});
-  assert.match((await t.press('101', 'join')).told[0], /can't start or join/);
+  assert.match((await t.press('101', 'join')).told[0], /You don't have permission to start or join parties/);
 });
 
 test('a party that cannot be posted is not kept, nor is one with a name that Auto Mod would not allow', async (c) => {

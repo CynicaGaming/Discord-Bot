@@ -161,7 +161,7 @@ test('/ticket assign without a name takes the ticket, and closing puts Reopen an
   assert.match(await assign(MEMBER), /Only staff/);
   await assign(HELPER);
   assert.equal(t.latest().claimed_by, HELPER);
-  assert.match(await assign(HELPER), /has this ticket already/);
+  assert.match(await assign(HELPER), /has already claimed this ticket/);
   assert.match(await assign(HELPER, OUTSIDER), /isn't staff/);
   const channel = t.room();
   await t.press(HELPER, 'tickets:closed:1', { reason: '' });
@@ -183,9 +183,9 @@ test('limits are enforced, also against double clicks', async () => {
     assert.equal(s.data.open('1').length, 0);
     return answer.content;
   };
-  assert.match(await refused({ blockedRoles: ['12'] }, {}, (s) => s.members[MEMBER].roles.cache.set('12', {})), /can't open tickets/);
-  assert.match(await refused({ allowedRoles: ['13'] }), /can't open tickets/);
-  assert.match(await refused({ allowedRoles: ['12'], blockedRoles: ['12'] }, {}, (s) => s.members[MEMBER].roles.cache.set('12', {})), /can't open tickets/);
+  assert.match(await refused({ blockedRoles: ['12'] }, {}, (s) => s.members[MEMBER].roles.cache.set('12', {})), /You don't have permission to open tickets/);
+  assert.match(await refused({ allowedRoles: ['13'] }), /You don't have permission to open tickets/);
+  assert.match(await refused({ allowedRoles: ['12'], blockedRoles: ['12'] }, {}, (s) => s.members[MEMBER].roles.cache.set('12', {})), /You don't have permission to open tickets/);
   assert.match(await refused({ spam: true, accountAge: 7 }, {}, (s) => (s.members[MEMBER].user.createdTimestamp = Date.now())), /too new/);
   assert.match(await refused({ spam: true, memberAge: 7 }, {}, (s) => (s.members[MEMBER].joinedTimestamp = Date.now())), /too recently/);
 
@@ -202,7 +202,7 @@ test('limits are enforced, also against double clicks', async () => {
   const cooled = setup({ spam: true, cooldown: 10 });
   await cooled.open();
   await cooled.press(HELPER, 'tickets:closed:1', { reason: '' });
-  assert.match((await cooled.press(MEMBER, 'tickets:open:t'))[0].content, /opened one recently/);
+  assert.match((await cooled.press(MEMBER, 'tickets:open:t'))[0].content, /You can open another ticket/);
 });
 
 test('a failed channel leaves no ticket behind, and a full category is no obstacle', async () => {
@@ -216,7 +216,7 @@ test('a failed channel leaves no ticket behind, and a full category is no obstac
   const broken = setup();
   broken.guild.channels.create = async () => Promise.reject(new Error('Missing Permissions'));
   const [answer] = await broken.press(MEMBER, 'tickets:open:t');
-  assert.match(answer.content, /went wrong/);
+  assert.match(answer.content, /Something went wrong\. Try again\./);
   assert.equal(broken.data.since('1', 0).length, 0);
 });
 
@@ -238,7 +238,7 @@ test('a form can only be finished by whoever started it, and its answers are pos
   const draft = form.custom_id;
   assert.match((await t.press(OUTSIDER, draft, { aa: 'mine now' }))[0].content, /expired/);
   const [more] = await t.press(MEMBER, draft, { aa: 'Crash' });
-  assert.equal(more.content, 'A few more questions.');
+  assert.equal(more.content, 'Continue to the remaining questions.');
   assert.equal(t.data.open('1').length, 0);
   await t.press(MEMBER, draft, { bb: '@everyone since today' });
   const texts = t.room().sent.map((m: any) => m.content);
@@ -313,7 +313,7 @@ test('approval gives harmless roles only, and tells the member', async () => {
   assert.equal(t.latest().decision, 'approved');
   assert.deepEqual(t.members[MEMBER].given, ['11'], 'a role that gained moderator powers is left out');
   assert.match(t.dms[0].content, /was approved/);
-  assert.match(t.room().sent.at(-1).content, /couldn't be given/);
+  assert.match(t.room().sent.at(-1).content, /Some approval roles couldn't be assigned\. Check that they are below the bot's role and have no moderator permissions/);
 });
 
 test('only the member can rate their ticket, from a private message', async () => {
@@ -413,7 +413,7 @@ test('the message about a decision can be off, and then nothing gives it away', 
     return t.dms.map((m) => m.content);
   };
   assert.deepEqual(await reject({ rating: false }), []);
-  assert.deepEqual(await reject({ rating: true }), ['Your ticket **Support #1** in **Test Server** was closed.\nHow did we do?']);
+  assert.deepEqual(await reject({ rating: true }), ['Your ticket **Support #1** in **Test Server** was closed.\nHow was your experience?']);
   const told = setup({ application: true }, { transcripts: false, rating: false });
   await told.open();
   await told.press(HELPER, 'tickets:denyd:1', { reason: 'Too young' });
@@ -471,8 +471,8 @@ test('stats add up', () => {
   const t = (more: any) => ({ type_id: 't', type_name: 'Support', opened_at: 0, status: 'closed', claimed_by: HELPER, ...more });
   const embed = statsEmbed([t({ first_reply_at: 10 * MINUTE, closed_at: HOUR, rating: 5 }), t({ first_reply_at: 60 * MINUTE, closed_at: 3 * HOUR, rating: 4 })], 7, 30, 0);
   const value = (name: string) => embed.data.fields!.find((f) => f.name === name)?.value;
-  assert.equal(value('Usual First Reply'), '35 min');
-  assert.equal(value('Answered in Time'), '50%');
+  assert.equal(value('Median First Reply'), '35 min');
+  assert.equal(value('Answered on Time'), '50%');
   assert.equal(value('Rating'), '4.5 ★ from 2');
   assert.doesNotThrow(() => statsEmbed([], 30, 0, 0).toJSON());
 });

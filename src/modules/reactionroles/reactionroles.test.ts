@@ -104,7 +104,7 @@ test('saving posts once, then edits, moves and cleans up', async () => {
 test('a failed reaction does not post the message twice', async () => {
   const t = setup({ name: 'Games' });
   t.guild.channels.cache.get('21').send = async (c: any) => Object.assign(t.add('21', c), { react: async () => Promise.reject(new Error('Missing Permissions')) });
-  assert.match((await t.save())!, /went wrong with: Games/);
+  assert.match((await t.save())!, /Saved, but these messages failed: Games\. Check that the message exists, and that the bot c/);
   await t.save();
   assert.equal(t.messages.size, 1);
 });
@@ -244,12 +244,12 @@ test('the website explains what is wrong', async () => {
     ((await (await call(admin, 'PUT', 'servers/1/modules/reactionroles', { enabled: true, settings: withDefaults(fields, { posts: [{ channel: '21', ...post }] } as any) })).json()) as any).error;
   const game = { emoji: '🎮', roles: ['11'] };
   assert.match(await error({}), /Message 1: Add at least one role/);
-  assert.match(await error({ options: [{ emoji: '🎮' }] }), /Role 1: Pick a role/);
-  assert.match(await error({ options: [{ roles: ['11'] }] }), /Role 1: Pick a reaction/);
+  assert.match(await error({ options: [{ emoji: '🎮' }] }), /Message 1: Role 1: Select a role\./);
+  assert.match(await error({ options: [{ roles: ['11'] }] }), /Message 1: Role 1: Select a reaction\./);
   assert.match(await error({ options: [{ emoji: 'wow', roles: ['11'] }] }), /Role 1: Reaction must be an emoji this server can use/);
   const long = Array.from({ length: 20 }, () => ({ roles: ['11'], description: 'x'.repeat(100) }));
-  assert.match(await error({ source: 'plain', style: 'buttons', options: long }), /Message 1: With its list of roles, this is \d+ characters long\. Discord allows 2000/);
+  assert.match(await error({ source: 'plain', style: 'buttons', options: long }), /Message 1: This message is \d+ characters long with its list of roles, and Discord allows/);
   assert.match(await error({ options: [game, game] }), /already used/);
   assert.match(await error({ options: [{ emoji: '🎮', roles: ['13'] }] }), /Moderator Powers/);
-  assert.match(await error({ source: 'existing', link: 'https://discord.com/channels/2/3/4', options: [game] }), /isn't a link to a message in this server/);
+  assert.match(await error({ source: 'existing', link: 'https://discord.com/channels/2/3/4', options: [game] }), /Enter a link to a message in this server/);
 });

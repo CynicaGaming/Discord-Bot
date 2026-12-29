@@ -30,8 +30,8 @@ async function asked(desk: Desk, interaction: MessageComponentInteraction | Moda
   const { member } = interaction;
   const creator = desk.settings.creators.find((c) => c.id === creatorId);
   const home = channelOf(desk.guild, interaction.channelId ?? '');
-  if (!creator || home?.type !== ChannelType.GuildText) throw new FormError('That is no longer offered.');
-  if (!isAllowed(desk, member)) throw new FormError("You can't make a channel here.");
+  if (!creator || home?.type !== ChannelType.GuildText) throw new FormError('This is no longer available.');
+  if (!isAllowed(desk, member)) throw new FormError("You don't have permission to create a channel.");
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   // Two quick presses make one channel.
   await interaction.editReply(await inTurn(`tempvoice ${desk.guild.id} ${member.id}`, () => openText(desk, creator, home, member)));

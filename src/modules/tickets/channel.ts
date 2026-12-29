@@ -87,7 +87,7 @@ export function header(type: TicketType, ticket: Ticket) {
     .addFields(
       { name: 'Opened By', value: `<@${ticket.opener_id}>`, inline: true },
       { name: 'Priority', value: PRIORITIES[ticket.priority as keyof typeof PRIORITIES], inline: true },
-      { name: 'Claimed By', value: ticket.claimed_by ? `<@${ticket.claimed_by}>` : 'Nobody Yet', inline: true },
+      { name: 'Claimed By', value: ticket.claimed_by ? `<@${ticket.claimed_by}>` : 'Unclaimed', inline: true },
     );
   const button = (action: string, label: string, style: ButtonStyle) =>
     new ButtonBuilder().setCustomId(`tickets:${action}:${ticket.number}`).setLabel(label).setStyle(style);

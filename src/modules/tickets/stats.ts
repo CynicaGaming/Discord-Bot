@@ -9,7 +9,7 @@ const median = (values: number[]) => {
 
 export function duration(ms: number) {
   const minutes = Math.round(ms / 60_000);
-  if (minutes < 1) return 'Under a minute';
+  if (minutes < 1) return 'Less than a minute';
   if (minutes < 60) return `${minutes} min`;
   if (minutes < 48 * 60) return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
   return `${Math.round(minutes / 1440)} days`;
@@ -30,15 +30,15 @@ export function statsEmbed(tickets: Ticket[], days: number, targetMinutes: numbe
 
   field('Opened', `${tickets.length}`);
   field('Closed', `${closed.length}`);
-  if (replied.length) field('Usual First Reply', duration(median(replied.map((t) => t.first_reply_at! - t.opened_at))));
-  if (closed.length) field('Usual Time to Close', duration(median(closed.map((t) => t.closed_at! - t.opened_at))));
+  if (replied.length) field('Median First Reply', duration(median(replied.map((t) => t.first_reply_at! - t.opened_at))));
+  if (closed.length) field('Median Time to Close', duration(median(closed.map((t) => t.closed_at! - t.opened_at))));
   // Only tickets that were answered or are already late. A new one isn't a miss yet.
   const target = targetMinutes * 60_000;
   const targeted = tickets.flatMap((t) => {
     const took = (t.first_reply_at ?? Date.now()) - t.opened_at;
     return target && (t.first_reply_at || (t.status === 'open' && took > target)) ? [took <= target] : [];
   });
-  if (targeted.length) field('Answered in Time', `${Math.round((100 * targeted.filter(Boolean).length) / targeted.length)}%`);
+  if (targeted.length) field('Answered on Time', `${Math.round((100 * targeted.filter(Boolean).length) / targeted.length)}%`);
   if (rated.length) field('Rating', `${(rated.reduce((sum, t) => sum + t.rating!, 0) / rated.length).toFixed(1)} ★ from ${rated.length}`);
 
   const types = count(tickets.map((t) => t.type_name)).slice(0, 5);

@@ -7,7 +7,7 @@ export function reach(guild: Guild) {
   return permissions.has(PermissionFlagsBits.Administrator) ? PermissionsBitField.All : permissions.bitfield & ~PermissionFlagsBits.ManageRoles;
 }
 
-export const LATE = 'Saved. Discord only allows two new names in ten minutes, so the channel gets its new name a bit later.';
+export const LATE = 'Saved. Discord limits channel renames to two every ten minutes, so the new name will appear shortly.';
 
 /** Changes a channel's name or category. Returns true if Discord makes it wait, which an admin shouldn't have to. */
 export function editChannel(channel: { edit(options: GuildChannelEditOptions): Promise<unknown> }, name: string, category: string | null): Promise<boolean> {

@@ -76,8 +76,8 @@ const KINDS: Partial<Record<A, Kind>> = {
 /** What AutoMod did about it. */
 const DONE: Partial<Record<A, string>> = {
   [A.AutoModerationBlockMessage]: 'Blocked the message',
-  [A.AutoModerationFlagToChannel]: 'Told the staff',
-  [A.AutoModerationUserCommunicationDisabled]: 'Timed them out',
+  [A.AutoModerationFlagToChannel]: 'Sent an alert',
+  [A.AutoModerationUserCommunicationDisabled]: 'Timed out the member',
 };
 
 /** Discord's names for settings that don't explain themselves. The others are only spelled out. */
@@ -86,19 +86,19 @@ const LABELS: Record<string, string> = {
   rate_limit_per_user: 'Slowmode Seconds',
   default_auto_archive_duration: 'Archive Threads After Minutes',
   parent_id: 'Category',
-  hoist: 'Shown Separately',
-  mentionable: 'Anyone Can Mention It',
+  hoist: 'Displayed Separately',
+  mentionable: 'Mentionable by Everyone',
   icon_hash: 'Icon',
   avatar_hash: 'Picture',
   splash_hash: 'Invite Background',
   banner_hash: 'Banner',
   owner_id: 'Owner',
   vanity_url_code: 'Custom Invite Link',
-  mfa_level: 'Moderators Need Two-Factor Login',
+  mfa_level: 'Two-Factor Login for Moderators',
   explicit_content_filter: 'Explicit Image Filter',
   code: 'Invite',
-  max_uses: 'Most Uses',
-  max_age: 'Lasts Seconds',
+  max_uses: 'Maximum Uses',
+  max_age: 'Expires After Seconds',
 };
 /** Says nothing by itself, or is written another way. */
 const SKIPPED = new Set(['id', 'type', 'position', 'permissions', 'permissions_new', 'allow', 'allow_new', 'deny', 'deny_new', 'permission_overwrites', 'colors', '$add', '$remove', 'uses', 'inviter_id', 'asset', 'guild_id', 'application_id', 'flags', 'available', 'format_type', 'temporary', 'user_id', 'sound_id']);
@@ -194,7 +194,7 @@ function describeOne(audit: GuildAuditLogsEntry): Found | null {
   if (!kind) return null;
 
   if (action === A.MemberPrune) {
-    lines.push(`${extra.removed} members who were inactive for ${extra.days} days`);
+    lines.push(`${extra.removed} members inactive for ${extra.days} days`);
   } else if (action === A.MemberMove || action === A.MemberDisconnect) {
     // Discord leaves out who it was. index.ts fills that in when it can tell.
     lines.push(`${extra.count} ${extra.count === 1 ? 'user' : 'users'}`);
@@ -225,7 +225,7 @@ function describeOne(audit: GuildAuditLogsEntry): Found | null {
     channelId = targetId ?? undefined;
     // A role or a member, or what little is known about one that is gone.
     lines.push(`For ${extra.user || extra.type === AuditLogOptionsType.Member ? `<@${extra.id}>` : `@${String(extra.name).replace(/^@/, '')}`}`);
-    if (action === A.ChannelOverwriteDelete) lines.push('Back to what the server allows');
+    if (action === A.ChannelOverwriteDelete) lines.push("Reset to the server's defaults");
     else lines.push(...between('Allowed', changes, 'allow', 'allow_new').lines, ...between('Denied', changes, 'deny', 'deny_new').lines);
   }
   return finish(audit, kind, level, lines, channelId);

@@ -33,12 +33,12 @@ const field = (id: string, label: string, style: TextInputStyle, max: number, re
 /** Throws if a member can't make a suggestion now. */
 function requireMay({ settings, store, guild }: Desk, member: GuildMember) {
   if (isStaff(store, member)) return;
-  if (isIgnored(settings, member) || (settings.allowedRoles.length && !settings.allowedRoles.some((id) => member.roles.cache.has(id)))) throw new FormError("You can't make suggestions in this server.");
+  if (isIgnored(settings, member) || (settings.allowedRoles.length && !settings.allowedRoles.some((id) => member.roles.cache.has(id)))) throw new FormError("You don't have permission to submit suggestions.");
   const data = suggestions(store);
   const open = settings.maxOpen ? data.openBy(guild.id, member.id) : 0;
-  if (settings.maxOpen && open >= settings.maxOpen) throw new FormError(`You already have ${open === 1 ? 'a suggestion' : `${open} suggestions`} open. Wait for a decision, or take one back with its Manage button.`);
+  if (settings.maxOpen && open >= settings.maxOpen) throw new FormError(`You already have ${open === 1 ? 'a suggestion' : `${open} suggestions`} open. Wait for a decision, or delete one with its Manage button.`);
   const next = data.lastBy(guild.id, member.id) + settings.wait * 60_000;
-  if (next > Date.now()) throw new FormError(`You made a suggestion recently. You can make another one <t:${Math.ceil(next / 1000)}:R>.`);
+  if (next > Date.now()) throw new FormError(`You can submit another suggestion <t:${Math.ceil(next / 1000)}:R>.`);
 }
 
 /** Opens the form, for the button and for /suggest. */
@@ -47,8 +47,8 @@ export function start(desk: Desk, interaction: MessageComponentInteraction<'cach
   return interaction.showModal(
     new ModalBuilder()
       .setCustomId('suggestions:sent')
-      .setTitle('Make a Suggestion')
-      .addLabelComponents(field('title', 'Your Idea', TextInputStyle.Short, 100, true, 'In a few words.'), field('details', 'Details', TextInputStyle.Paragraph, 2000, false)),
+      .setTitle('Submit a Suggestion')
+      .addLabelComponents(field('title', 'Suggestion', TextInputStyle.Short, 100, true, 'A short summary.'), field('details', 'Details', TextInputStyle.Paragraph, 2000, false)),
   );
 }
 
@@ -58,9 +58,9 @@ async function submit(desk: Desk, interaction: ModalSubmitInteraction<'cached'>)
   const data = suggestions(store);
   const title = fields.getTextInputValue('title').trim();
   const details = fields.getTextInputValue('details').trim();
-  if (!title) throw new FormError('Write down your idea first.');
+  if (!title) throw new FormError('Enter a suggestion.');
   const channel = textChannel(guild, settings.channel);
-  if (!channel) throw new FormError('The channel for suggestions no longer exists. Please tell an administrator.');
+  if (!channel) throw new FormError('The suggestion channel no longer exists. Contact an administrator.');
   // Again: the form may have been open for a while, or twice.
   requireMay(desk, member);
   const text = [title, details].filter(Boolean).join('\n');
@@ -77,7 +77,7 @@ async function submit(desk: Desk, interaction: ModalSubmitInteraction<'cached'>)
   data.posted(guild.id, number, channel.id, message.id);
   log(store, guild, 'suggestions', { title: 'New Suggestion', action: `Suggestion ${number}`, who: member, channelId: channel.id, url: message.url, text });
   if (settings.threads) await message.startThread({ name: title }).catch((error) => logFailure(store, guild, 'suggestions', error, { channelId: channel.id }));
-  await interaction.editReply(`Thanks for your suggestion: ${message.url}`);
+  await interaction.editReply(`Suggestion submitted: ${message.url}`);
   await lowerBox(desk);
 }
 
@@ -98,7 +98,7 @@ function manage({ store }: Desk, suggestion: Suggestion, member: GuildMember) {
 
 export async function act(desk: Desk, interaction: MessageComponentInteraction | ModalSubmitInteraction, action: string, id: string | undefined, status: Status) {
   const { settings, store, guild } = desk;
-  if (!interaction.inCachedGuild()) throw new FormError('Use this in the server.');
+  if (!interaction.inCachedGuild()) throw new FormError('This only works in the server.');
   if (action === 'new' && interaction.isButton()) return start(desk, interaction);
   if (action === 'sent' && interaction.isModalSubmit()) return submit(desk, interaction);
 
@@ -107,20 +107,20 @@ export async function act(desk: Desk, interaction: MessageComponentInteraction |
   const number = Number(id);
   const find = () => {
     const suggestion = data.get(guild.id, number);
-    if (!suggestion?.message_id) throw new FormError('That suggestion no longer exists.');
+    if (!suggestion?.message_id) throw new FormError('This suggestion no longer exists.');
     return suggestion as Suggestion & { message_id: string; status: Status };
   };
   const suggestion = find();
 
   if (action === 'up' || action === 'down') {
-    if (isIgnored(settings, member)) throw new FormError("You can't vote in this server.");
-    if (suggestion.status !== 'open') throw new FormError('Voting on this one is over.');
+    if (isIgnored(settings, member)) throw new FormError("You don't have permission to vote.");
+    if (suggestion.status !== 'open') throw new FormError('Voting on this suggestion has ended.');
     data.vote(guild.id, number, member.id, action === 'up');
     return (interaction as MessageComponentInteraction).update({ components: [controls(number, data.votes(guild.id, number), 'open')] });
   }
 
   const staff = isStaff(store, member);
-  if (!staff && member.id !== suggestion.author_id) throw new FormError('Only administrators and whoever suggested it can do that.');
+  if (!staff && member.id !== suggestion.author_id) throw new FormError('Only administrators and the author can do that.');
   if (!staff && (suggestion.status !== 'open' || !['manage', 'delete'].includes(action))) throw new FormError('Only administrators can do that now.');
   if (action === 'manage') return (interaction as MessageComponentInteraction).reply({ ...manage(desk, suggestion, member), flags: MessageFlags.Ephemeral });
 
@@ -128,7 +128,7 @@ export async function act(desk: Desk, interaction: MessageComponentInteraction |
     const picked = interaction.values[0] as Status;
     if (picked !== 'open' && picked in STATUS) {
       return interaction.showModal(
-        new ModalBuilder().setCustomId(`suggestions:decided:${number}:${picked}`).setTitle(`Suggestion ${number}: ${STATUS[picked].label}`).addLabelComponents(field('reason', 'Reason', TextInputStyle.Paragraph, 1000, false, 'Optional. Everyone can see it.')),
+        new ModalBuilder().setCustomId(`suggestions:decided:${number}:${picked}`).setTitle(`Suggestion ${number}: ${STATUS[picked].label}`).addLabelComponents(field('reason', 'Reason', TextInputStyle.Paragraph, 1000, false, 'Optional. Visible to everyone.')),
       );
     }
     status = 'open';
@@ -146,11 +146,11 @@ export async function act(desk: Desk, interaction: MessageComponentInteraction |
       data.setStatus(guild.id, number, 'deleted');
       data.forgetVotes(guild.id, number);
       log(store, guild, 'suggestions', { title: 'Suggestion Deleted', action: `Suggestion ${number}, by <@${member.id}>`, who: now.author_id, channelId: now.channel_id ?? undefined });
-      return done(`Suggestion ${number} is deleted.`);
+      return done(`Suggestion ${number} deleted.`);
     }
     if (!Object.hasOwn(STATUS, status)) return;
     const message = await channel?.messages.fetch({ message: now.message_id, force: true }).catch(unlessGone);
-    if (!message?.embeds[0]) throw new FormError('The message of that suggestion was deleted.');
+    if (!message?.embeds[0]) throw new FormError('The message for this suggestion was deleted.');
     const { label, color } = STATUS[status];
     const reason = interaction.isModalSubmit() ? interaction.fields.getTextInputValue('reason').trim() : '';
     const embed = EmbedBuilder.from(message.embeds[0]).setColor(color ?? colorOf(store, guild.id)).setFields(status === 'open' ? [] : [{ name: label, value: [`By <@${member.id}>`, reason].filter(Boolean).join('\n') }]);

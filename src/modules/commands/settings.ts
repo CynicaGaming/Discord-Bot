@@ -184,26 +184,26 @@ export function check({ commands }: CommandSettings, isTaken: (name: string) => 
     };
     checkName(command.name, 'Name');
     if (isTaken(command.name)) throw fail(`/${command.name} is already one of the bot's own commands.`);
-    if (names.has(command.name)) throw fail(`There are two commands called /${command.name}.`);
+    if (names.has(command.name)) throw fail(`The name /${command.name} is used by more than one command.`);
     names.add(command.name);
 
     const inputs = command.asks ? command.inputs : [];
     const seen = new Set<string>();
     for (const { name } of inputs) {
       checkName(name, `Input name "${name}"`);
-      if (seen.has(name)) throw fail(`There are two inputs called ${name}.`);
+      if (seen.has(name)) throw fail(`The input name ${name} is used more than once.`);
       seen.add(name);
     }
-    if (command.embed && !command.embedTitle && !command.embedText && !command.embedImage) throw fail('The embed needs a title, a text or an image.');
+    if (command.embed && !command.embedTitle && !command.embedText && !command.embedImage) throw fail('The embed needs a title, text or image.');
     if (command.buttons) {
       for (const { label, url } of command.links) if (!isLink(url)) throw fail(`The link of "${label}" must start with https://.`);
     }
     const actions = command.acts ? command.actions : [];
     for (const { kind, roles, target } of actions) {
       if (!['give', 'remove', 'toggle'].includes(kind)) continue;
-      if (!roles.length) throw fail('An action has no roles.');
-      if (target === 'member' && !inputs.some((i) => i.kind === 'member')) throw fail('An action is for the member they enter, so add an input for a member.');
+      if (!roles.length) throw fail('Select roles for every action.');
+      if (target === 'member' && !inputs.some((i) => i.kind === 'member')) throw fail('Add a member input to use Entered Member.');
     }
-    if (!command.message && !command.embed && !(command.random && command.replies.length) && !actions.length) throw fail('It needs a reply or an action.');
+    if (!command.message && !command.embed && !(command.random && command.replies.length) && !actions.length) throw fail('Add a reply or an action.');
   });
 }

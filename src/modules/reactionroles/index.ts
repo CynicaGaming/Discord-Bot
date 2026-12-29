@@ -58,7 +58,7 @@ function menu(post: Post, member: GuildMember) {
   const { guild } = member;
   const select = new StringSelectMenuBuilder()
     .setCustomId(`reactionroles:set:${post.id}`)
-    .setPlaceholder(post.multiple ? 'Pick Your Roles' : 'Pick a Role')
+    .setPlaceholder(post.multiple ? 'Select Your Roles' : 'Select a Role')
     .setMinValues(0)
     .setMaxValues(post.multiple ? post.options.length : 1);
   let picked = false;
@@ -79,7 +79,7 @@ export default defineModule({
   look: {
     hue: 345,
     icon: ['M13.267 2.08a10 10 0 1 0 8.653 8.653', 'M15 10V9', 'M16 5h6', 'M16.472 15a6 6 0 0 1-8.943 0', 'M19 2v6', 'M9 10V9'],
-    sample: { embed: { title: 'Pick Your Roles', description: '🕹️ **Gamer** - Get pinged for game nights\n🎨 **Artist** - Share what you make', color: 0xf2b84b }, reactions: ['🕹️', '🎨'] },
+    sample: { embed: { title: 'Select Your Roles', description: '🕹️ **Gamer** - Get pinged for game nights\n🎨 **Artist** - Share what you make', color: 0xf2b84b }, reactions: ['🕹️', '🎨'] },
   },
   intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessageReactions],
   permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'ReadMessageHistory', 'AddReactions', 'UseExternalEmojis', 'ManageMessages', 'ManageRoles'],
@@ -105,7 +105,7 @@ export default defineModule({
 
   async component(interaction, { settings, store, guild }, action, postId, optionId) {
     const post = settings.posts.find((p) => p.id === postId);
-    if (!post || !interaction.inCachedGuild()) throw new FormError('Those roles are no longer available.');
+    if (!post || !interaction.inCachedGuild()) throw new FormError('These roles are no longer available.');
     const { member } = interaction;
     const note = (change: Promise<string> | string) => noted({ settings, store }, member, interaction.channelId!, change);
     const no = refusal(settings, post, member);
@@ -119,7 +119,7 @@ export default defineModule({
       return interaction.editReply({ content, components: [menu(post, await guild.members.fetch({ user: member.id, force: true }))] });
     }
     const option = post.options.find((o) => o.id === optionId);
-    if (action !== 'pick' || !option) throw new FormError('That role is no longer available.');
+    if (action !== 'pick' || !option) throw new FormError('This role is no longer available.');
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     await interaction.editReply({ content: await note(toggle(post, option, member)) });
   },

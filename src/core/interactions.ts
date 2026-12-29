@@ -11,7 +11,7 @@ const quietly = async (interaction: RepliableInteraction, content: string) => {
   else await interaction.reply(message);
 };
 
-const OFF = 'That is turned off in this server.';
+const OFF = 'This feature is turned off in this server.';
 
 /** Sends a command, button, menu or form to the feature it belongs to. */
 export async function handleInteraction(interaction: Interaction, modules: AnyModule[], store: Store) {
@@ -20,7 +20,7 @@ export async function handleInteraction(interaction: Interaction, modules: AnyMo
       const [, id, guildId, rest] = /^([a-z]+)(?:@(\d+))?:(.+)$/.exec(interaction.customId) ?? [];
       const module = modules.find((m) => m.id === id);
       const guild = interaction.guild ?? interaction.client.guilds.cache.get(guildId);
-      if (!module?.component || !guild) return void (await quietly(interaction, 'That is no longer available.'));
+      if (!module?.component || !guild) return void (await quietly(interaction, 'This is no longer available.'));
       const { enabled, settings } = store.get(guild.id, module);
       if (!enabled) return void (await quietly(interaction, OFF));
       await module.component(interaction, { settings, store, guild }, ...rest.split(':'));
@@ -56,12 +56,12 @@ export async function handleInteraction(interaction: Interaction, modules: AnyMo
       await module.custom.run(interaction, { settings, store });
       return;
     }
-    await quietly(interaction, isOff ? OFF : 'That command is no longer available.');
+    await quietly(interaction, isOff ? OFF : 'This command is no longer available.');
   } catch (error) {
     // A FormError is an answer for the person, such as "You can't do that". Anything else is a fault.
     const expected = error instanceof FormError;
     if (!expected) console.error(error);
     if (!interaction.isRepliable()) return;
-    await quietly(interaction, expected ? error.message : 'Something went wrong. Please try again.').catch(console.error);
+    await quietly(interaction, expected ? error.message : 'Something went wrong. Try again.').catch(console.error);
   }
 }

@@ -58,7 +58,7 @@ export function verdict(settings: SuggestionSettings, guild: Guild, status: Stat
 
 export const boxMessage = ({ settings, store, guild }: Desk) => ({
   ...buildMessage({ settings, store }, guild.id, 'box', { server: guild.name, count: guild.memberCount.toLocaleString('en-US') }),
-  components: [row(button('new', ButtonStyle.Primary).setLabel('Make a Suggestion'))],
+  components: [row(button('new', ButtonStyle.Primary).setLabel('Submit a Suggestion'))],
 });
 
 const forget = async ({ guild }: Desk, box: { channel_id: string; message_id: string }) => textChannel(guild, box.channel_id)?.messages.delete(box.message_id).catch(unlessGone);

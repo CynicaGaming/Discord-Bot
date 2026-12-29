@@ -24,7 +24,7 @@ const module: AnyModule = defineModule({
   check(settings) {
     for (const site of SITES) {
       (settings[site.id] as Alert[]).forEach(({ account }, i) => {
-        if (account && !site.read(account)) throw new FormError(`${site.name} Alert ${i + 1}: "${account}" can't be a ${site.name} channel. Enter its name, or a link to it.`);
+        if (account && !site.read(account)) throw new FormError(`${site.name} Alert ${i + 1}: "${account}" isn't a valid ${site.name} channel. Enter its name or link.`);
       });
     }
   },
@@ -36,22 +36,22 @@ const module: AnyModule = defineModule({
       const accounts = [...new Set(alertsFor(settings, site).map(({ account }) => site.read(account)!))];
       if (!accounts.length) continue;
       if (!isReady(site)) {
-        problems.push(`${site.name} alerts are waiting for the bot's owner to add ${site.keys.join(' and ')}, as its README explains.`);
+        problems.push(`${site.name} alerts are unavailable until the bot's owner adds ${site.keys.join(' and ')}. See the setup guide.`);
         continue;
       }
       try {
         const found = await site.find(accounts);
         const missing = accounts.filter((account) => !found.has(account));
-        if (missing.length) problems.push(`${site.name} doesn't know ${missing.join(', ')}. Check the spelling.`);
+        if (missing.length) problems.push(`${site.name} couldn't find ${missing.join(', ')}. Check the spelling.`);
       } catch (error) {
         console.error(`Asking ${site.name} failed:`, error);
-        problems.push(`${site.name} isn't answering, so the names weren't checked.`);
+        problems.push(`${site.name} isn't responding, so the channels weren't verified.`);
       }
     }
     // Discord lets anyone mention a role that is set up for it.
     const needsMore = ({ notify, roles }: Alert) => (notify === 'roles' ? roles.some((id) => !guild.roles.cache.get(id)?.mentionable) : notify !== 'nobody');
     if (SITES.some((site) => alertsFor(settings, site).some(needsMore)) && !guild.members.me?.permissions.has('MentionEveryone')) {
-      problems.push("The bot's role is missing Mention Everyone, so not everyone picked under Notify is notified.");
+      problems.push("The bot needs the Mention Everyone permission to notify everyone selected under Notify.");
     }
     if (problems.length) return `Saved. ${problems.join(' ')}`;
   },

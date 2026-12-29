@@ -187,14 +187,14 @@ test('custom commands can use levels, and a clash of names breaks nothing', asyn
     } as any, modules, t.store);
   await use('rank');
   await use('leaderboard');
-  assert.deepEqual(said, ['mine', 'That is turned off in this server.']);
+  assert.deepEqual(said, ['mine', 'This feature is turned off in this server.']);
 });
 
 test('the website saves levels and previews them', async () => {
   const { logIn, call } = await website();
   const admin = await logIn('101');
   const save = async (more: any) => (await call(admin, 'PUT', 'servers/1/modules/levels', { enabled: true, settings: withDefaults(fields, more) })).json() as any;
-  assert.match((await save({ destination: 'channel' })).error, /Channel must be picked/);
+  assert.match((await save({ destination: 'channel' })).error, /Channel must be selected before turning this on\./);
   assert.match((await save({ rewards: [{ level: 5, roles: ['13'] }] })).error, /Reward 1: .*Moderator Powers/);
   assert.equal((await save({ rewards: [{ level: 5, roles: ['11'] }] })).error, undefined);
   const own = (curvePoints: any) => save({ curve: 'custom', curvePoints });

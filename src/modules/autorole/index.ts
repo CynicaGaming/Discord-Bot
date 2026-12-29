@@ -48,7 +48,7 @@ async function giveRoles(desk: Desk, member: GuildMember) {
 async function giveAll(desk: Desk, by: GuildMember, bots: boolean): Promise<string> {
   const { guild } = by;
   const { settings, store } = desk;
-  if (!(bots ? settings.botRoles : settings.roles).length) throw new FormError('Pick at least one role first.');
+  if (!(bots ? settings.botRoles : settings.roles).length) throw new FormError('Select at least one role first.');
   return giveToExisting({
     guild,
     by,

@@ -22,7 +22,7 @@ export function panelMessage(panel: Panel, color: number): Pick<MessageCreateOpt
   if (panel.style === 'menu' && panel.types.length) {
     const menu = new StringSelectMenuBuilder()
       .setCustomId(`tickets:pick:${panel.id}`)
-      .setPlaceholder('Pick a Topic')
+      .setPlaceholder('Select a Topic')
       .addOptions(
         panel.types.map((type) => ({
           label: type.name,
@@ -73,5 +73,5 @@ export async function publishPanels(settings: TicketSettings, store: Store, enab
   }
   if (failed.length) return `Saved, but these panels couldn't be posted: ${failed.join(', ')}. Check the bot's permissions.`;
   const empty = enabled ? settings.panels.filter((p) => !p.types.length) : [];
-  if (empty.length) return `Saved. These panels aren't posted because they have no ticket types: ${empty.map((p) => p.title).join(', ')}.`;
+  if (empty.length) return `Saved, but these panels have no ticket types and weren't posted: ${empty.map((p) => p.title).join(', ')}.`;
 }

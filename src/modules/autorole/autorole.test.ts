@@ -51,7 +51,7 @@ test('the button gives everyone who is here what newcomers get, once', async () 
   const press = async () => (await call(admin, 'POST', 'servers/1/modules/autorole/run/giveMembers')).json() as any;
   assert.match((await press()).error, /Turn on Auto Roles first/);
   store.save('1', autorole, { enabled: true, settings: { ...defaults('autorole'), roles: [] } });
-  assert.match((await press()).error, /Pick at least one role/);
+  assert.match((await press()).error, /Select at least one role first/);
   store.save('1', autorole, { enabled: true, settings: { ...defaults('autorole'), roles: ['11'] } });
   guild.client = { options: { intents: new IntentsBitField(['GuildMembers']) } };
   const one = guild.members.fetch;
@@ -61,11 +61,11 @@ test('the button gives everyone who is here what newcomers get, once', async () 
   let release = () => {};
   members[102].roles.add = (ids: string[]) => (members[102].given.push(...ids), new Promise<void>((done) => (release = done)));
   assert.match((await press()).done, /Giving roles to 1 member\./);
-  assert.match((await press()).error, /already running: 0 of 1 member done/);
+  assert.match((await press()).error, /Already in progress: 0 of 1 member done\./);
   release();
   await new Promise((done) => setTimeout(done, 5));
   assert.deepEqual([members[102].given, members[101].given], [['11'], []], 'whoever has not accepted the rules has to wait');
-  assert.partialDeepStrictEqual(readLog(store, '1', {}).entries[0], { title: 'Roles Given to Existing Members', action: '1 member got their roles', userId: '101' });
+  assert.partialDeepStrictEqual(readLog(store, '1', {}).entries[0], { title: 'Roles Given to Existing Members', action: '1 member received roles', userId: '101' });
   members[102].roles.cache.set('11', {});
   assert.match((await press()).done, /already has these roles/);
   assert.equal((await call(admin, 'POST', 'servers/1/modules/autorole/run/constructor')).status, 404);

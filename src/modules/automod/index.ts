@@ -119,12 +119,12 @@ export default defineModule({
   settings,
   upgrade,
   check({ rules, joinRules }) {
-    const useless = (what: string, i: number) => new FormError(`${what} ${i + 1}: Pick something for it to do.`);
+    const useless = (what: string, i: number) => new FormError(`${what} ${i + 1}: Select at least one action.`);
     rules.forEach((r, i) => {
       if (!r.remove && r.punish === 'none' && !r.tell) throw useless('Message Rules, Rule', i);
-      if (r.kind === 'bots' && !r.remove) throw new FormError(`Message Rules, Rule ${i + 1}: Bots can't be punished, so turn on Delete Message.`);
+      if (r.kind === 'bots' && !r.remove) throw new FormError(`Message Rules, Rule ${i + 1}: Bots can't be punished. Turn on Delete Message.`);
       if ((r.kind === 'any' || (r.not && kinds.some((k) => k.value === r.kind))) && !r.channels.length) {
-        throw new FormError(`Message Rules, Rule ${i + 1}: Pick at least one channel. In every channel, this would hit nearly everything.`);
+        throw new FormError(`Message Rules, Rule ${i + 1}: Select at least one channel. Otherwise, this affects nearly every message.`);
       }
     });
     joinRules.forEach((r, i) => {
@@ -142,7 +142,7 @@ export default defineModule({
     const message = { content: text, attachments: new Map(), mentions } as unknown as Message;
     // Only rules about what a text says. A reversed one describes how messages in a channel should be, and this isn't one.
     const rule = settings.rules.find((r) => r.enabled && !r.not && isIn(r, channelId) && !isSpeed(r) && !seesBots(r) && matches(r, message));
-    return rule ? `This server doesn't allow that: ${rule.name}.` : null;
+    return rule ? `Blocked by a server rule: ${rule.name}.` : null;
   },
   events: {
     messageCreate: (desk, message) => judge(desk, message),

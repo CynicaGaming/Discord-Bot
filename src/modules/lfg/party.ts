@@ -19,11 +19,11 @@ export type Desk = Context<typeof settings>;
 type Shown = Pick<Party, 'id' | 'name' | 'size' | 'members'>;
 
 const HOUR = 3_600_000;
-const GONE = "That party isn't open anymore.";
+const GONE = "This party is no longer open.";
 
 function requireMay({ settings }: Desk, member: GuildMember) {
   const has = (id: string) => member.roles.cache.has(id);
-  if (settings.ignoredRoles.some(has) || (settings.allowedRoles.length && !settings.allowedRoles.some(has))) throw new FormError("You can't start or join parties in this server.");
+  if (settings.ignoredRoles.some(has) || (settings.allowedRoles.length && !settings.allowedRoles.some(has))) throw new FormError("You don't have permission to start or join parties.");
 }
 
 /** A party as it is posted. Once it's full, there is nothing left to press. */
@@ -52,12 +52,12 @@ export async function start(desk: Desk, interaction: ChatInputCommandInteraction
   const typed = options.getString('name', true);
   // A picture can't show mentions or a server's own emoji.
   const name = named(guild, typed).replace(/<a?(:\w+:)\d+>/g, '$1').trim();
-  if (!name) throw new FormError('Give the party a name.');
+  if (!name) throw new FormError('Enter a party name.');
   const channelId = settings.channel ?? interaction.channelId;
   const refused = store.refusal(member, channelId, typed);
   if (refused) throw new FormError(refused);
   const channel = channelId === interaction.channelId ? null : guild.channels.cache.get(channelId);
-  if (channel !== null && !channel?.isSendable()) throw new FormError('The channel for parties no longer exists. Please tell an administrator.');
+  if (channel !== null && !channel?.isSendable()) throw new FormError('The party channel no longer exists. Contact an administrator.');
 
   await interaction.deferReply(channel ? { flags: MessageFlags.Ephemeral } : {});
   const data = parties(store);
@@ -66,12 +66,12 @@ export async function start(desk: Desk, interaction: ChatInputCommandInteraction
     const message = await build(desk, guild, party);
     const sent = await (channel ? channel.send(message) : interaction.editReply(message));
     data.posted(party.id, channelId, sent.id);
-    log(store, guild, 'lfg', { title: 'Party Started', action: `${name}, for ${party.size}`, who: member, channelId });
+    log(store, guild, 'lfg', { title: 'Party Started', action: `${name}, ${party.size} members`, who: member, channelId });
     if (channel) await interaction.editReply(`Your party was posted: ${sent.url}`);
   } catch (error) {
     data.drop(party.id);
     logFailure(store, guild, 'lfg', error, { channelId });
-    throw new FormError("The bot couldn't post your party. Please tell an administrator.");
+    throw new FormError("Your party couldn't be posted. Contact an administrator.");
   }
 }
 
@@ -97,12 +97,12 @@ export async function press(desk: Desk, interaction: ButtonInteraction<'cached'>
     await known;
     if (!party.members.length) {
       await erase(guild, interaction.channelId, [interaction.message.id]);
-      await interaction.followUp({ content: 'You were the last one, so the party was closed.', flags: MessageFlags.Ephemeral });
+      await interaction.followUp({ content: 'The party was closed because no members are left.', flags: MessageFlags.Ephemeral });
       return;
     }
     if (isReady) {
       await interaction.followUp(readyMessage(desk, guild, party));
-      log(store, guild, 'lfg', { title: 'Party Ready', action: `${party.name}, with ${party.size}`, who: member, channelId: interaction.channelId });
+      log(store, guild, 'lfg', { title: 'Party Ready', action: `${party.name}, ${party.size} members`, who: member, channelId: interaction.channelId });
     }
     const now = isReady ? party : data.get(guild.id, id);
     if (now) await interaction.editReply({ ...(await build(desk, guild, now)), attachments: [] });

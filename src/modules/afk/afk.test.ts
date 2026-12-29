@@ -76,12 +76,12 @@ test('writing a message ends it', async (c) => {
 
 test('servers pick who may use it and what it says', async () => {
   const t = setup({ allowedRoles: ['11'], ignoredRoles: ['12'], message: '{username} left {server}, {time}' });
-  assert.match((await t.leave('101', 0)).content, /can't use/);
+  assert.match((await t.leave('101', 0)).content, /You don't have permission to use \/afk/);
   t.members[101].roles.cache.set('11', {});
   await t.leave('101', 0);
   assert.deepEqual(await t.say('100', 2 * 1440, ['101']), ['user101 left Test Server, 2 Days Ago']);
   t.members[102].roles.cache.set('11', {}).set('12', {});
-  assert.match((await t.leave('102', 0)).content, /can't use/, 'ignored wins');
+  assert.match((await t.leave('102', 0)).content, /You don't have permission to use \/afk/, 'ignored wins');
 });
 
 test("a reason that Auto Mod wouldn't allow isn't kept", async () => {

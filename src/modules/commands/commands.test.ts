@@ -59,7 +59,7 @@ test('variables, emoji and members are filled in', async () => {
   });
   const [answer] = await use(MEMBER, { who: OTHER });
   assert.equal(answer.content, '<@102> waves at <@103> (user103) in Test Server <:pog:7> {nope}');
-  assert.match((await use(MEMBER, { who: '999' }))[0].content, /not in this server/);
+  assert.match((await use(MEMBER, { who: '999' }))[0].content, /That member isn't in this server/);
 
   const none = new Map<string, string>();
   for (let i = 0; i < 50; i++) {
@@ -107,12 +107,12 @@ test('roles are given, taken and toggled, but never ones with power', async () =
 test('limits and cooldowns hold', async () => {
   const t = setup({ message: 'hi', limited: true, allowedRoles: ['11'], blockedRoles: ['12'], channels: ['21'] });
   const said = async (who: string, channel?: string) => (await t.use(who, {}, channel))[0].content;
-  assert.match(await said(MEMBER), /can't use/);
+  assert.match(await said(MEMBER), /You don't have permission to use this command/);
   t.members[MEMBER].roles.cache.set('11', {});
   assert.equal(await said(MEMBER), 'hi');
-  assert.match(await said(MEMBER, '22'), /Use this in <#21>/);
+  assert.match(await said(MEMBER, '22'), /This command only works in <#21>\./);
   t.members[MEMBER].roles.cache.set('12', {});
-  assert.match(await said(MEMBER), /can't use/);
+  assert.match(await said(MEMBER), /You don't have permission to use this command/);
   assert.equal(await said(ADMIN, '22'), 'hi', 'administrators are not limited');
 
   const ignored = setup({ message: 'hi', limited: true, ignoredChannels: ['22'] });
@@ -121,11 +121,11 @@ test('limits and cooldowns hold', async () => {
 
   const each = setup({ id: 'each', message: 'hi', cools: true, cooldown: 60 });
   await each.use(MEMBER);
-  assert.match((await each.use(MEMBER))[0].content, /again/);
+  assert.match((await each.use(MEMBER))[0].content, /You can use this command again/);
   assert.equal((await each.use(OTHER))[0].content, 'hi');
   const all = setup({ id: 'all', message: 'hi', cools: true, cooldown: 60, cooldownFor: 'server' });
   await all.use(MEMBER);
-  assert.match((await all.use(OTHER))[0].content, /again/);
+  assert.match((await all.use(OTHER))[0].content, /You can use this command again/);
 });
 
 test('ignored channels and roles count for every command, but not for administrators', async () => {
@@ -136,7 +136,7 @@ test('ignored channels and roles count for every command, but not for administra
   assert.match(await said(MEMBER, '30'), /in this channel/, 'a thread belongs to its channel');
   assert.equal(await said(ADMIN, '22'), 'hi');
   t.members[MEMBER].roles.cache.set('12', {});
-  assert.match(await said(MEMBER), /can't use this command/);
+  assert.match(await said(MEMBER), /You don't have permission to use this command/);
 });
 
 test('messages are posted and sent, and one failed action does not stop the next', async () => {
@@ -164,14 +164,14 @@ test('the website publishes commands and explains what is wrong with them', asyn
   assert.equal(await save({ message: 'hi' }, { name: 'größe', message: 'hi' }), 'ok');
   assert.deepEqual(guild.commands.published.at(-1), ['hey', 'größe']);
   assert.match(await save({ name: 'Two Words', message: 'x' }), /lowercase/);
-  assert.match(await save({ message: 'x' }, { message: 'x' }), /two commands called \/hey/);
+  assert.match(await save({ message: 'x' }, { message: 'x' }), /Command 2: The name \/hey is used by more than one command\./);
   assert.match(await save({ name: 'ticket', message: 'x' }), /already one of the bot's own/);
-  assert.match(await save({}), /needs a reply or an action/);
+  assert.match(await save({}), /Add a reply or an action/);
   assert.match(await save({ message: 'x', buttons: true, links: [{ label: 'Go', url: 'javascript:alert(1)' }] }), /must start with https/);
   assert.match(await save({ acts: true, actions: [{ kind: 'give', roles: ['13'] }] }), /Moderator Powers/);
   assert.match(await save({ acts: true, actions: [{ kind: 'give', roles: ['12'] }] }), /Above Your Role/);
-  assert.match(await save({ acts: true, actions: [{ kind: 'give', roles: ['11'], target: 'member' }] }), /add an input for a member/);
-  assert.match(await save({ message: 'x', asks: true, inputs: [{ name: 'a', description: 'a' }, { name: 'a', description: 'a' }] }), /two inputs called a/);
+  assert.match(await save({ acts: true, actions: [{ kind: 'give', roles: ['11'], target: 'member' }] }), /Add a member input to use Entered Member/);
+  assert.match(await save({ message: 'x', asks: true, inputs: [{ name: 'a', description: 'a' }, { name: 'a', description: 'a' }] }), /Command 1: The input name a is used more than once\./);
 
   const preview = async (focus?: number) =>
     ((await (await call(admin, 'POST', 'servers/1/modules/commands/preview', { settings: { ...withDefaults(fields), commands: [make({ message: 'one' }), make({ name: 'b', message: 'two' })] }, focus })).json()) as any)[0];
@@ -179,7 +179,7 @@ test('the website publishes commands and explains what is wrong with them', asyn
   assert.equal((await preview(1)).label, '/b');
   guild.commands.set = async () => Promise.reject(new Error('Rate limited'));
   const response = await call(admin, 'PUT', 'servers/1/modules/commands', { enabled: false, settings: withDefaults(fields) });
-  assert.match(((await response.json()) as any).warning, /didn't accept/);
+  assert.match(((await response.json()) as any).warning, /Saved, but Discord rejected the commands\. Save again in a minute/);
 });
 
 test('members can be found by administrators only', async () => {

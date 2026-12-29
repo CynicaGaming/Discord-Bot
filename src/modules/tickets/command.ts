@@ -101,7 +101,7 @@ export async function run(interaction: Command, context: Context<typeof settings
   if (command === 'open') {
     const typeId = interaction.options.getString('type', true);
     const other = interaction.options.getMember('member');
-    if (interaction.options.getUser('member') && !other) throw new FormError("They aren't in this server.");
+    if (interaction.options.getUser('member') && !other) throw new FormError("That member isn't in this server.");
     if (other && other.id !== user.id) requireStaffFor(typeById(desk.settings, typeId), member);
     return start(desk, interaction, typeId, other ?? member, !!other && other.id !== user.id);
   }
@@ -112,7 +112,7 @@ export async function run(interaction: Command, context: Context<typeof settings
   if (command === 'list' || command === 'stats') {
     const mine = new Set(allTypes(desk.settings).filter((type) => isStaff(member, type)).map((type) => type.id));
     const admin = member.permissions.has(PermissionFlagsBits.Administrator);
-    if (!mine.size && !admin) throw new FormError('Only ticket staff can do that.');
+    if (!mine.size && !admin) throw new FormError('Only staff can do that.');
     const visible = (ticket: Ticket) => admin || mine.has(ticket.type_id);
 
     if (command === 'list') return interaction.editReply({ embeds: [listEmbed(db.open(guild.id).filter(visible), colorOf(desk.store, guild.id))] });
@@ -123,31 +123,31 @@ export async function run(interaction: Command, context: Context<typeof settings
 
   const ticket = db.inChannel(interaction.channelId);
   const channel = ticket && channelOf(guild, ticket);
-  if (!ticket || !channel) throw new FormError('Use this inside a ticket.');
+  if (!ticket || !channel) throw new FormError('This command only works in a ticket.');
 
   if (command === 'close') {
     requireCloser(desk, ticket, member);
-    await answer('Closing this ticket.');
+    await answer('Closing ticket.');
     return close(desk, ticket, { by: user.id, reason: interaction.options.getString('reason')?.trim() });
   }
   const type = requireStaff(desk, ticket, member);
   const theMember = () => {
     const found = interaction.options.getMember('member') as GuildMember | null;
-    if (!found) throw new FormError("They aren't in this server.");
+    if (!found) throw new FormError("That member isn't in this server.");
     return found;
   };
 
   switch (command) {
     case 'assign': {
       const to = interaction.options.getUser('member') ? theMember() : member;
-      if (ticket.claimed_by === to.id) throw new FormError(`${to} has this ticket already.`);
+      if (ticket.claimed_by === to.id) throw new FormError(`${to} has already claimed this ticket.`);
       if (!isStaff(to, type)) throw new FormError(`${to} isn't staff for ${type.name} tickets.`);
       await claim(desk, ticket, user.id, to.id);
       return answer(`Assigned to ${to}.`);
     }
     case 'move': {
       const to = typeById(desk.settings, interaction.options.getString('type', true));
-      if (!to) throw new FormError('Pick one of the listed ticket types.');
+      if (!to) throw new FormError('Select a ticket type from the list.');
       await move(desk, ticket, to, user.id);
       return answer(`Moved to ${to.name}.`);
     }
@@ -160,23 +160,23 @@ export async function run(interaction: Command, context: Context<typeof settings
     case 'priority': {
       const level = interaction.options.getString('level', true) as keyof typeof PRIORITIES;
       await change(desk, ticket, { priority: level }, {}, '');
-      return answer(`Priority is now ${PRIORITIES[level]}.`);
+      return answer(`Priority set to ${PRIORITIES[level]}.`);
     }
     case 'rename': {
       // Discord allows two renames per ten minutes, and the library waits when they are used up.
       const done = channel.setName(interaction.options.getString('name', true)).then(() => true);
       const quick = await Promise.race([done, new Promise<false>((resolve) => setTimeout(resolve, 3000, false))]);
       done.catch(console.error);
-      return answer(quick ? 'Renamed.' : 'Discord limits renames to two every ten minutes. This one will happen as soon as it allows it.');
+      return answer(quick ? 'Renamed.' : 'Discord allows two renames every ten minutes. The new name will appear shortly.');
     }
     case 'note': {
       const thread = await notesThread(desk, ticket);
       await thread.send(`**${member.displayName}:** ${interaction.options.getString('text', true)}`);
-      return answer(`Noted in ${thread}.`);
+      return answer(`Note added in ${thread}.`);
     }
     case 'reply': {
       const reply = desk.settings.replies.find((r) => r.id === interaction.options.getString('name', true));
-      if (!reply) throw new FormError('Pick one of the saved replies.');
+      if (!reply) throw new FormError('Select a saved reply from the list.');
       if (ticket.status !== 'open') throw new FormError('This ticket is closed.');
       await channel.send({
         content: `${fill(reply.message, names(guild, ticket), 1950)}\n-# ${member.displayName}`,
@@ -215,6 +215,6 @@ function listEmbed(open: Ticket[], color: number) {
   if (lines.length > shown.length) shown.push(`and ${lines.length - shown.length} more`);
   return new EmbedBuilder()
     .setTitle(open.length === 1 ? '1 Open Ticket' : `${open.length} Open Tickets`)
-    .setDescription(shown.join('\n') || 'Nothing is waiting.')
+    .setDescription(shown.join('\n') || 'No open tickets.')
     .setColor(color);
 }

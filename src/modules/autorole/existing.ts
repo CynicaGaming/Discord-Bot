@@ -27,8 +27,8 @@ export async function giveToExisting(
 ) {
   const what = bots ? 'bot' : 'member';
   const running = jobs.get(guild.id);
-  if (running) throw new FormError(`This is already running: ${running.done.toLocaleString('en-US')} of ${people(running.all, 'member')} done.`);
-  if (!guild.client.options.intents.has(GatewayIntentBits.GuildMembers)) throw new FormError('The bot can only see everyone once Server Members Intent is on in the Developer Portal.');
+  if (running) throw new FormError(`Already in progress: ${running.done.toLocaleString('en-US')} of ${people(running.all, 'member')} done.`);
+  if (!guild.client.options.intents.has(GatewayIntentBits.GuildMembers)) throw new FormError('Server Members Intent must be turned on in the Discord Developer Portal first.');
   const job: Job = { done: 0, all: 0 };
   jobs.set(guild.id, job);
   try {
@@ -53,13 +53,13 @@ export async function giveToExisting(
           });
           job.done++;
         }
-        const action = [`${people(job.done - failed, what)} got their roles`, failed && `${people(failed, what)} didn't`, job.done < job.all && 'Stopped before the end'].filter(Boolean).join('. ');
+        const action = [`${people(job.done - failed, what)} received roles`, failed && `${people(failed, what)} didn't`, job.done < job.all && 'Stopped early'].filter(Boolean).join('. ');
         log(store, guild, 'autorole', { title: 'Roles Given to Existing Members', level: failed ? 'warning' : 'info', action, who: by });
       } finally {
         jobs.delete(guild.id);
       }
     })().catch(console.error);
-    return `Giving roles to ${people(ready.length, what)}. The Logs page says when it's done.`;
+    return `Giving roles to ${people(ready.length, what)}. Completion is reported on the Logs page.`;
   } catch (error) {
     jobs.delete(guild.id);
     throw error;

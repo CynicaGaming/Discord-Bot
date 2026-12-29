@@ -122,8 +122,8 @@ const module = defineModule({
   settings,
   check({ rules }) {
     rules.forEach(({ channels, when, every, unit }, i) => {
-      if (!channels.length) throw new FormError(`Rule ${i + 1}: Pick at least one channel.`);
-      if (when !== 'count' && lengthOf(every, unit) > 365 * LENGTHS.days) throw new FormError(`Rule ${i + 1}: Time can be at most 365 days.`);
+      if (!channels.length) throw new FormError(`Rule ${i + 1}: Select at least one channel.`);
+      if (when !== 'count' && lengthOf(every, unit) > 365 * LENGTHS.days) throw new FormError(`Rule ${i + 1}: Time can't exceed 365 days.`);
     });
   },
   async saved({ settings, store, enabled }, guild) {

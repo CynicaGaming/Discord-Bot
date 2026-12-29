@@ -83,22 +83,22 @@ test('each command does its job, tells the member and is put on record', async (
 
 test('moderators need permission, and can not touch their equals, betters or the protected', async () => {
   const t = setup({ allowedRoles: ['50'], protectedRoles: ['60'] });
-  assert.match(await t.use(MEMBER, 'warn', { member: OTHER }), /can't use this command/);
+  assert.match(await t.use(MEMBER, 'warn', { member: OTHER }), /You don't have permission to use this command/);
   t.members[MEMBER].permissions = new PermissionsBitField('KickMembers');
-  assert.match(await t.use(MEMBER, 'ban', { member: OTHER }), /can't use this command/, 'each command has its own permission');
+  assert.match(await t.use(MEMBER, 'ban', { member: OTHER }), /You don't have permission to use this command/, 'each command has its own permission');
   assert.match(await t.use(MEMBER, 'kick', { member: OTHER }), /same role as you/);
   t.members[MEMBER].roles.cache.set('50', {});
-  assert.match(await t.use(MEMBER, 'ban', { member: ADMIN }), /same role as you, or a higher one/);
-  assert.match(await t.use(ADMIN, 'ban', { member: ADMIN }), /to yourself/);
-  assert.match(await t.use(ADMIN, 'ban', { member: '999' }), /to myself/);
-  assert.match(await t.use(ADMIN, 'ban', { member: '100' }), /server's owner/);
+  assert.match(await t.use(MEMBER, 'ban', { member: ADMIN }), /has the same role as you or a higher one/);
+  assert.match(await t.use(ADMIN, 'ban', { member: ADMIN }), /You can't use this on yourself/);
+  assert.match(await t.use(ADMIN, 'ban', { member: '999' }), /This can't be used on the bot/);
+  assert.match(await t.use(ADMIN, 'ban', { member: '100' }), /This can't be used on the server owner/);
   assert.match(await t.use(ADMIN, 'kick', { member: '555' }), /isn't in this server/);
   t.members[OTHER].roles.cache.set('60', {});
   assert.match(await t.use(ADMIN, 'warn', { member: OTHER }), /protected role/);
   t.members[MEMBER].bannable = false;
   assert.match(await t.use(ADMIN, 'ban', { member: MEMBER }), /can't ban user102/);
-  assert.match(await t.use(ADMIN, 'timeout', { member: MEMBER, length: 'soon' }), /isn't a length of time/);
-  assert.match(await t.use(ADMIN, 'timeout', { member: MEMBER, length: '29d' }), /at most 28 days|at most/);
+  assert.match(await t.use(ADMIN, 'timeout', { member: MEMBER, length: 'soon' }), /isn't a valid duration\. Use a format such as 10m, 2h or 7d/);
+  assert.match(await t.use(ADMIN, 'timeout', { member: MEMBER, length: '29d' }), /The maximum duration is 28 days\./);
   assert.deepEqual([t.did, t.dms, t.all()], [[], [], []], 'nothing was done or said');
   await t.use(ADMIN, 'ban', { member: '555' });
   assert.deepEqual(t.did, [['ban', '555', 0]], 'someone who is not here can be banned');
@@ -106,9 +106,9 @@ test('moderators need permission, and can not touch their equals, betters or the
 
 test('a server can insist on reasons, and a refusal by Discord is not put on record', async () => {
   const t = setup({ requireReason: true, tell: false });
-  assert.match(await t.use(ADMIN, 'warn', { member: MEMBER }), /requires one/);
+  assert.match(await t.use(ADMIN, 'warn', { member: MEMBER }), /This server requires a reason/);
   t.members[MEMBER].kick = async () => Promise.reject(new Error('Missing Permissions'));
-  assert.match(await t.use(ADMIN, 'kick', { member: MEMBER, reason: 'x' }), /Discord refused/);
+  assert.match(await t.use(ADMIN, 'kick', { member: MEMBER, reason: 'x' }), /Discord rejected this action\. Check the bot's permissions/);
   assert.deepEqual([t.dms, t.all()], [[], []]);
 });
 
@@ -146,13 +146,13 @@ test('what others do goes on record, and mistakes can be corrected', async () =>
   assert.deepEqual(entry.components[0].toJSON().components.map((c: any) => c.custom_id), ['moderation:reason:1', 'moderation:remove:1']);
   const [form] = await t.press(ADMIN, 'moderation:reason:1');
   assert.deepEqual([form.custom_id, form.components[0].component.value], ['moderation:reason:1', 'By hand']);
-  assert.match((await t.press(ADMIN, 'moderation:reason:1', { reason: ' ' }))[0].content, /Write a reason/);
-  assert.match((await t.press(ADMIN, 'moderation:reason:1', { reason: 'Raid' }))[0].content, /Changed the reason of case 1/);
+  assert.match((await t.press(ADMIN, 'moderation:reason:1', { reason: ' ' }))[0].content, /Enter a reason/);
+  assert.match((await t.press(ADMIN, 'moderation:reason:1', { reason: 'Raid' }))[0].content, /Case 1 updated\./);
   assert.equal(cases(t.store).get('1', 1)!.reason, 'Raid');
-  assert.match((await t.press(ADMIN, 'moderation:remove:2'))[0].content, /Removed case 2/);
+  assert.match((await t.press(ADMIN, 'moderation:remove:2'))[0].content, /Case 2 removed\. The action itself wasn't reversed\./);
   assert.match((await t.press(ADMIN, 'moderation:remove:2'))[0].content, /no longer exists/);
 
-  assert.match((await t.press(OTHER, 'moderation:remove:1'))[0].content, /can't use this command/);
+  assert.match((await t.press(OTHER, 'moderation:remove:1'))[0].content, /You don't have permission to use this command/);
   t.members[MEMBER].permissions = new PermissionsBitField('ModerateMembers');
   for (const id of ['moderation:remove:1', 'moderation:reason:1']) assert.match((await t.press(MEMBER, id))[0].content, /your own history/);
   assert.equal(t.all().length, 1);

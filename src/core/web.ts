@@ -519,7 +519,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       }
       let warning = await module.saved?.({ settings, store, enabled }, member.guild).catch((error) => {
         console.error(`${module.id} failed after saving:`, error);
-        return "Saved, but something didn't work. Check the bot's permissions and save again.";
+        return "Saved, but an error occurred. Check the bot's permissions and save again.";
       });
       if (module === dashboard && !isDeepStrictEqual(before.settings.staff, settings.staff)) {
         for (const other of modules) {
@@ -536,7 +536,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       if (module.custom || module.commands?.some((c) => c.adapt) || (module.commands && enabled !== before.enabled)) {
         await syncCommands(member.guild, store).catch((error) => {
           console.error(`Publishing commands in ${guildId} failed:`, error);
-          warning = "Saved, but Discord didn't accept the commands. Try saving again in a minute.";
+          warning = "Saved, but Discord rejected the commands. Save again in a minute.";
         });
       }
       return json(res, 200, { ...describeModule(module, member), warning });
@@ -552,7 +552,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const messages = await module.messages({ settings: before.settings, store }, member, ...view(await readJson(req)));
       for (const { label, channel, message } of messages) {
         await deliver(member.guild, member.user, channel, message).catch(() => {
-          throw new FormError(`Discord didn't accept the ${label} message. Check the bot's permissions${channel === null ? ' and your privacy settings' : ''}.`);
+          throw new FormError(`Discord rejected the ${label} message. Check the bot's permissions${channel === null ? ' and your privacy settings' : ''}.`);
         });
       }
       return json(res, 200, {});

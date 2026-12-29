@@ -65,7 +65,7 @@ export function watch(client: Client, store: Store, module: AnyModule, now = Dat
       if (failed === 1 || failed === PATIENCE) console.error(`Looking at ${site.name} failed:`, error);
       if (failed === PATIENCE) {
         for (const guild of new Set([...accounts.values()].flat().map((f) => f.guild))) {
-          log(store, guild, module.id, { title: `${site.name} Alerts Are Late`, level: 'warning', action: `${site.name} isn't answering. They go on by themselves once it does.` });
+          log(store, guild, module.id, { title: `${site.name} Alerts Delayed`, level: 'warning', action: `${site.name} isn't responding. Alerts resume automatically once it does.` });
         }
       }
     }
@@ -120,12 +120,12 @@ async function announce(store: Store, site: Site, post: Post, { guild, settings,
     if (alert[WANTS[post.kind]] === false) continue;
     const channel = guild.channels.cache.get(alert.channel ?? '');
     try {
-      if (!channel?.isSendable()) throw new Error(`The channel for the ${site.name} alert about ${post.name} is gone`);
+      if (!channel?.isSendable()) throw new Error(`The channel for the ${site.name} alert for ${post.name} no longer exists`);
       const message = await channel.send(buildAlert({ settings, store }, site, alert, post, guild));
       sent.push([channel.id, message.id]);
       log(store, guild, 'alerts', { title: 'Alert Posted', action: `${post.name} ${NEWS[post.kind]} on ${site.name}`, channelId: channel.id, url: message.url });
     } catch (error) {
-      logFailure(store, guild, 'alerts', error, { title: "Alert Couldn't Be Posted", channelId: channel?.id });
+      logFailure(store, guild, 'alerts', error, { title: "Alert Failed", channelId: channel?.id });
     }
   }
   if (post.live && sent.length) seen(store).posted(place, post.id, sent);

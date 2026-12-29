@@ -52,7 +52,7 @@ export default defineModule({
         // By itself, a second /afk ends it. Also for someone who may no longer start one.
         if (!reason && away(store).end(guildId, member.id, now)) return void (await interaction.reply({ content: BACK(member.id), allowedMentions: { parse: [] } }));
         const has = (id: string) => member.roles.cache.has(id);
-        if (settings.ignoredRoles.some(has) || (settings.allowedRoles.length && !settings.allowedRoles.some(has))) throw new FormError("You can't use /afk in this server.");
+        if (settings.ignoredRoles.some(has) || (settings.allowedRoles.length && !settings.allowedRoles.some(has))) throw new FormError("You don't have permission to use /afk.");
         const refused = reason && store.refusal(member, channelId, reason);
         if (refused) throw new FormError(refused);
         away(store).set(guildId, member.id, { reason, since: now });

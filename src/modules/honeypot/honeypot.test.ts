@@ -120,7 +120,7 @@ test('some are left alone, and a punishment that is not possible is not announce
   Object.assign(t.members[101], { send: () => Promise.reject(new Error('Cannot send messages to this user')) });
   await t.post('101');
   assert.deepEqual(t.took(), ['kick']);
-  assert.match(t.lines().at(-1)!, /don't accept private messages/);
+  assert.match(t.lines().at(-1)!, /Private message not delivered/);
 });
 
 test('the channel is open to everyone, and follows the settings', async () => {
@@ -137,7 +137,7 @@ test('the channel is open to everyone, and follows the settings', async () => {
   first.gone = true;
   await t.save({ name: 'trap' });
   assert.deepEqual([t.did.at(-1), first.sent.length], [['edit', 'trap'], 2], 'a deleted message is posted again');
-  assert.match((await t.save({ onPost: 'none', onReact: 'none' }))!, /nothing happens/);
+  assert.match((await t.save({ onPost: 'none', onReact: 'none' }))!, /Saved, but no punishment is selected/);
   await t.save({}, false);
   assert.deepEqual([t.did.at(-1), t.pot()], [['delete'], undefined]);
 });
@@ -178,7 +178,7 @@ test('deleting the channel in Discord turns it off, and a missing permission onl
   t.did.length = 0;
   await t.tick();
   t.guild.members.me.permissions = new PermissionsBitField(PermissionsBitField.All & ~Administrator & ~ManageChannels);
-  assert.match((await t.save({}))!, /missing: Manage Channels/);
+  assert.match((await t.save({}))!, /Saved, but the bot is missing permissions: Manage Channels\./);
   await t.tick();
   assert.deepEqual(t.did, []);
   t.guild.members.me.permissions = new PermissionsBitField(PermissionsBitField.All);

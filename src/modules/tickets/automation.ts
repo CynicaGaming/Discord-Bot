@@ -41,7 +41,7 @@ export async function check(desk: Desk, ticket: Ticket, now: number) {
   const users = ticket.claimed_by ? [ticket.claimed_by] : [];
   const pings = [...users.map((id) => `<@${id}>`), ...(users.length ? settings.escalate : roles).map((id) => `<@&${id}>`)].join(' ');
   await channel.send({
-    content: `${pings} This ticket has been waiting for an answer since <t:${Math.floor(ticket.waiting_since / 1000)}:R>.`,
+    content: `${pings} This ticket has been waiting for a reply since <t:${Math.floor(ticket.waiting_since / 1000)}:R>.`,
     allowedMentions: { users, roles },
   });
 }

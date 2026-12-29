@@ -87,6 +87,6 @@ export async function makeTranscript(guild: Guild, channel: TextChannel, ticket:
   const details = [`${ticket.type_name} #${ticket.number}`, `Server: ${guild.name}`, `Opened by: ${ticket.opener_name}`, `Opened: ${minuteIn(zone, ticket.opened_at)}`];
   if (ticket.close_reason) details.push(`Reason for closing: ${ticket.close_reason}`);
   details.push(`Time zone: ${nameOfZone(zone)}`);
-  if (unreadable) details.push("Some messages have no text because the bot isn't allowed to read messages.");
+  if (unreadable) details.push("Some messages have no text because the bot can't read message content.");
   return [{ attachment: Buffer.from(`${[details.join('\n'), ...rows].join('\n\n')}\n`), name: `ticket-${ticket.number}.txt` }, ...pictures];
 }

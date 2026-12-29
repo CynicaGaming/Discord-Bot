@@ -36,7 +36,7 @@ function matters(desk: Desk, message: Message | PartialMessage) {
 const writer = ({ author, member }: Message | PartialMessage) => (author ? { id: author.id, displayName: member?.displayName ?? author.displayName } : null);
 
 function deletion(message: Message | PartialMessage, flag: boolean): Pick<Entry, 'title' | 'level' | 'action'> {
-  if (message.partial) return { title: 'Message Deleted', action: 'Its text is not known. It was sent before the bot last started' };
+  if (message.partial) return { title: 'Message Deleted', action: 'Text unavailable: sent before the bot last started' };
   const { users, roles, everyone } = message.mentions;
   const pinged = users.filter((u) => !u.bot && u.id !== message.author.id);
   if (!flag || !(pinged.size || roles.size || everyone)) return { title: 'Message Deleted' };
@@ -133,7 +133,7 @@ const module = defineModule({
       note(desk, guild, {
         title: isNew ? 'User Joined With a New Account' : 'User Joined',
         level: isNew ? 'warning' : 'info',
-        action: [`Account is ${inWords(age)} old`, invite].filter(Boolean).join('\n'),
+        action: [`Account age: ${inWords(age)}`, invite].filter(Boolean).join('\n'),
         who: member,
       });
     },
@@ -145,7 +145,7 @@ const module = defineModule({
       // Then there's an entry about that already.
       if (recall('gone', guild.id, member.id)) return;
       const roles = member.partial ? [] : member.roles.cache.filter((r) => r.id !== guild.id).map((r) => `<@&${r.id}>`);
-      const action = [joinedTimestamp && `Was here for ${inWords(Date.now() - joinedTimestamp)}`, roles.length && `Had ${roles.join(', ')}`].filter(Boolean).join('\n');
+      const action = [joinedTimestamp && `Member for ${inWords(Date.now() - joinedTimestamp)}`, roles.length && `Roles: ${roles.join(', ')}`].filter(Boolean).join('\n');
       note(desk, guild, { title: 'User Left', action, who: { id: member.id, displayName: member.displayName } });
     },
 

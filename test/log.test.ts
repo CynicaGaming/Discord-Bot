@@ -156,7 +156,7 @@ test('changes on the website are logged, and only administrators can read them',
   const admin = await logIn('101');
   const put = (id: string, body: any) => call(admin, 'PUT', `servers/1/modules/${id}`, body);
   const saved: any = await (await put('dashboard', { settings: { timeZone: 'UTC', roles: [], members: ['102'], staff: [], colors: false, accent: '#f2b84b', background: '#1b1d24', logDays: 30, log: '21', embedColor: '#f2b84b' } })).json();
-  assert.match(saved.warning, /everyone can see #channel21/);
+  assert.match(saved.warning, /Saved, but #channel21 is visible to everyone\. Logs include deleted messages and punishment/);
   await put('roll', { enabled: true, settings: { sides: 20 } });
   await put('roll', { enabled: true, settings: { sides: 20 } });
   await put('roll', { enabled: true, settings: { sides: 6 } });

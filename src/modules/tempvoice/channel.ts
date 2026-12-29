@@ -244,7 +244,7 @@ export function forgetCreator(desk: Desk, { creator_id, channel_id }: { creator_
   const creator = settings.creators.find((c) => c.id === creator_id);
   if (!creator) return;
   store.save(guild.id, { id: 'tempvoice' }, { enabled: true, settings: { ...settings, creators: settings.creators.filter((c) => c !== creator) } as unknown as Settings });
-  note(desk, 'Creator Channel Deleted', null, undefined, `${creator.name} was deleted in Discord, so it is gone from the settings too`);
+  note(desk, 'Creator Channel Deleted', null, undefined, `${creator.name} was deleted in Discord and removed from the settings`);
 }
 
 export const createButton = (id: string) => new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(`tempvoice:create:${id}`).setLabel('Create Channel').setStyle(ButtonStyle.Primary));
@@ -271,8 +271,8 @@ export async function publish(desk: Desk, enabled: boolean): Promise<string | un
   };
   const made = new Map(data.creators(guild.id).map((c) => [c.creator_id, channelOf(guild, c.channel_id)]));
   // Kept, because their place and permissions in Discord would be lost.
-  if (!enabled) return [...made.values()].some(Boolean) ? 'Saved. The creator channels stay in your server, but using them does nothing while this is off.' : undefined;
-  if (!settings.creators.length) return 'Saved, but nothing happens yet. Add a creator channel for members to start from.';
+  if (!enabled) return [...made.values()].some(Boolean) ? 'Saved. Creator channels stay in the server, but are inactive while this module is off.' : undefined;
+  if (!settings.creators.length) return 'Saved. Add a creator channel to get started.';
 
   let isLate = false;
   let lost = 0n;
@@ -301,6 +301,6 @@ export async function publish(desk: Desk, enabled: boolean): Promise<string | un
     if (channel.name === written && (!category || channel.parentId === category)) continue;
     isLate = (await editChannel(channel, name, category)) || isLate;
   }
-  if (lost & PermissionsBitField.All) return `Saved, but new channels won't have all of their creator channel's permissions. The bot can only copy those its own role has too: ${new PermissionsBitField(lost & PermissionsBitField.All).toArray().join(', ').replace(/(?<=[a-z])(?=[A-Z])/g, ' ')}.`;
+  if (lost & PermissionsBitField.All) return `Saved, but new channels can't copy permissions that the bot doesn't have: ${new PermissionsBitField(lost & PermissionsBitField.All).toArray().join(', ').replace(/(?<=[a-z])(?=[A-Z])/g, ' ')}.`;
   if (isLate) return LATE;
 }

@@ -108,7 +108,7 @@ test('an outage delays alerts, a broken channel is reported, and a stranger ping
   assert.equal(await s.at(2, { at: s.start + MINUTE, title: '@everyone <@&12>' }), 1);
   assert.deepEqual([s.channel.sent[0].content, s.channel.sent[0].allowedMentions], ['<@&11> @\u200beveryone <@\u200b&12>', { roles: ['11'] }]);
   const titles = s.store.db.prepare('SELECT title FROM log_entry ORDER BY id').all().map((row) => row.title);
-  assert.deepEqual(titles, ["Alert Couldn't Be Posted", 'Alert Posted']);
+  assert.deepEqual(titles, ['Alert Failed', 'Alert Posted']);
 });
 
 test('YouTube alerts can be for some kinds only, and an alert that was removed starts over', async (t) => {
@@ -132,7 +132,7 @@ test('servers are told when a website stays away, once', async (t) => {
   s.isDown = true;
   t.mock.method(console, 'error', () => {});
   for (let i = 1; i < 12; i++) await s.at(i);
-  assert.deepEqual(s.channel.sent.map((m: any) => m.embeds[0].data.title), ['Twitch Alerts Are Late']);
+  assert.deepEqual(s.channel.sent.map((m: any) => m.embeds[0].data.title), ['Twitch Alerts Delayed']);
 });
 
 test('Twitch is asked for 100 people at a time, and logs in again when it has to', async (t) => {
@@ -202,14 +202,14 @@ test('saving says what is wrong, and the preview shows the open alert', async (t
   t.mock.method(twitch, 'find', async () => new Set(['luna']));
   const settings = (more: object) => ({ ...defaults('alerts'), ...more });
   const save = async (more: object) => (await (await call(admin, 'PUT', 'servers/1/modules/alerts', { enabled: true, settings: settings(more) })).json()) as any;
-  assert.equal((await save({ twitch: [alert({ account: 'not a name' })] })).error, 'Twitch Alert 1: "not a name" can\'t be a Twitch channel. Enter its name, or a link to it.');
+  assert.equal((await save({ twitch: [alert({ account: 'not a name' })] })).error, `Twitch Alert 1: "not a name" isn't a valid Twitch channel. Enter its name or link.`);
   assert.equal((await save({ twitch: [alert({})] })).warning, undefined);
-  assert.match((await save({ twitch: [alert({ account: 'lnua' })] })).warning, /Twitch doesn't know lnua/);
+  assert.match((await save({ twitch: [alert({ account: 'lnua' })] })).warning, /Twitch couldn't find lnua/);
   guild.members.me.permissions = new PermissionsBitField(0n);
-  assert.match((await save({ twitch: [alert({ notify: 'here' })] })).warning, /missing Mention Everyone/);
+  assert.match((await save({ twitch: [alert({ notify: 'here' })] })).warning, /The bot needs the Mention Everyone permission to notify everyone selected under Notify/);
   guild.members.me.permissions = new PermissionsBitField(PermissionsBitField.All);
   delete process.env.KICK_CLIENT_SECRET;
-  assert.match((await save({ kick: [alert({})] })).warning, /Kick alerts are waiting for the bot's owner to add KICK_CLIENT_ID and KICK_CLIENT_SECRET/);
+  assert.match((await save({ kick: [alert({})] })).warning, /Kick alerts are unavailable until the bot's owner adds KICK_CLIENT_ID and KICK_CLIENT_SECRET/);
 
   const twitchAlerts = [alert({}), alert({ account: 'sol', notify: 'here' })];
   const show = async (more: object) => (await (await call(admin, 'POST', 'servers/1/modules/alerts/preview', { settings: settings({ twitch: twitchAlerts }), ...more })).json()) as any;

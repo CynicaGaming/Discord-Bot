@@ -4,16 +4,16 @@ import type { Option, Post, RoleSettings } from './settings.ts';
 
 /** Why a member can't pick here, or null. */
 export function refusal({ allowedRoles, ignoredRoles }: RoleSettings, post: Post, member: GuildMember) {
-  if (!post.enabled) return 'These roles are turned off right now.';
+  if (!post.enabled) return 'These roles are turned off.';
   const has = (id: string) => member.roles.cache.has(id);
-  return ignoredRoles.some(has) || (allowedRoles.length && !allowedRoles.some(has)) ? "You can't pick roles here." : null;
+  return ignoredRoles.some(has) || (allowedRoles.length && !allowedRoles.some(has)) ? "You don't have permission to choose roles." : null;
 }
 
 /** A choice counts as picked when the member has all of its roles. */
 export const isPicked = (option: Option, member: GuildMember) => option.roles.length > 0 && option.roles.every((id) => member.roles.cache.has(id));
 
-export const NOTHING = 'Nothing changed.';
-export const STAYS = 'You already have that, and it stays.';
+export const NOTHING = 'No changes made.';
+export const STAYS = "You already have this role. It can't be removed.";
 
 /** Gives and takes roles until the member has those of the picked choices, and says what changed. */
 export async function change(member: GuildMember, add: Option[], remove: Option[]) {
@@ -30,7 +30,7 @@ export async function change(member: GuildMember, add: Option[], remove: Option[
   if (removing.length) await member.roles.remove(removing, 'Reaction Roles');
   const list = (ids: string[]) => ids.map((id) => `<@&${id}>`).join(' ');
   const said = [adding.length && `Added ${list(adding)}.`, removing.length && `Removed ${list(removing)}.`];
-  if (adding.length + removing.length < given.length + taken.length) said.push("Some roles couldn't be changed. Please tell an administrator.");
+  if (adding.length + removing.length < given.length + taken.length) said.push("Some roles couldn't be changed. Contact an administrator.");
   return said.filter(Boolean).join(' ') || NOTHING;
 }
 

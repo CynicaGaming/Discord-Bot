@@ -43,7 +43,7 @@ export const lacks = ({ settings, guild }: Desk) => {
 };
 
 /** "banned", or what to say when nothing happens. */
-const wordFor = (kind: string) => (kind === 'none' ? 'left alone' : KINDS[kind as Exclude<Punishment, 'none'>].done);
+const wordFor = (kind: string) => (kind === 'none' ? 'ignored' : KINDS[kind as Exclude<Punishment, 'none'>].done);
 
 export const poster = ({ settings, store, guild }: Desk) =>
   buildMessage({ settings, store }, guild.id, 'message', { server: guild.name, posting: wordFor(settings.onPost), reacting: wordFor(settings.onReact) });
@@ -93,7 +93,7 @@ export async function publish(desk: Desk, enabled: boolean): Promise<string | un
   if (!old) data.save(guild.id, { channel_id: channel.id, message_id: message.id, name });
   const emoji = bait(settings, guild);
   await react(message, emoji ? [emoji] : []);
-  if (settings.onPost === 'none' && settings.onReact === 'none') return 'Saved, but nothing happens to anyone yet. Pick a punishment.';
+  if (settings.onPost === 'none' && settings.onReact === 'none') return 'Saved, but no punishment is selected.';
   if (isLate) return LATE;
 }
 

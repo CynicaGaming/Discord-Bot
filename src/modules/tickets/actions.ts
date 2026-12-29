@@ -96,9 +96,9 @@ export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decis
     if (!settings.deleteAfter) return void (await remove(desk, closed));
     await channel.send({ content: `This ticket ${what}\nThe channel will be deleted <t:${Math.floor(due / 1000)}:R>.`, components });
   } else {
-    await channel.send({ content: `This ticket ${what}\nThe transcript couldn't be saved to the transcript channel, so this channel will stay until someone deletes it.`, components });
+    await channel.send({ content: `This ticket ${what}\nThe transcript couldn't be saved, so this channel won't be deleted automatically.`, components });
   }
-  if (rolesMissed) await channel.send("Some approval roles couldn't be given. Check that they are below the bot's role and hold no moderator powers.");
+  if (rolesMissed) await channel.send("Some approval roles couldn't be assigned. Check that they are below the bot's role and have no moderator permissions.");
 }
 
 /** A private message to the member. Many people don't accept those, and that's fine. */
@@ -114,7 +114,7 @@ async function tellOpener(desk: Desk, type: TicketType, ticket: Ticket, decision
   if (reason && !isSilent) parts.push(`**Reason:** ${reason}`);
   const components = [];
   if (settings.rating) {
-    parts.push('How did we do?');
+    parts.push('How was your experience?');
     components.push(
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         [1, 2, 3, 4, 5].map((stars) =>
@@ -156,17 +156,17 @@ export async function remove(desk: Desk, ticket: Ticket) {
 }
 
 export async function claim(desk: Desk, ticket: Ticket, by: string, forId = by) {
-  await change(desk, ticket, { claimed_by: forId }, { status: 'open', claimed_by: ticket.claimed_by }, 'Someone else just changed this ticket.');
+  await change(desk, ticket, { claimed_by: forId }, { status: 'open', claimed_by: ticket.claimed_by }, 'This ticket was just changed by someone else.');
   note(desk, ticket, 'Claimed', by, by === forId ? '' : `For <@${forId}>`);
-  const text = by === forId ? `<@${by}> is taking care of this ticket.` : `<@${by}> assigned this ticket to <@${forId}>.`;
+  const text = by === forId ? `<@${by}> claimed this ticket.` : `<@${by}> assigned this ticket to <@${forId}>.`;
   await channelOf(desk.guild, ticket)?.send({ content: text, allowedMentions: { users: by === forId ? [] : [forId] } });
 }
 
 export async function unclaim(desk: Desk, ticket: Ticket, by: string) {
-  if (!ticket.claimed_by) throw new FormError('Nobody has claimed this ticket.');
-  await change(desk, ticket, { claimed_by: null }, { status: 'open', claimed_by: ticket.claimed_by }, 'Someone else just changed this ticket.');
+  if (!ticket.claimed_by) throw new FormError("This ticket isn't claimed.");
+  await change(desk, ticket, { claimed_by: null }, { status: 'open', claimed_by: ticket.claimed_by }, 'This ticket was just changed by someone else.');
   note(desk, ticket, 'Released', by);
-  await channelOf(desk.guild, ticket)?.send(`<@${by}> released this ticket. Any staff member can take it.`);
+  await channelOf(desk.guild, ticket)?.send(`<@${by}> released this ticket.`);
 }
 
 export async function move(desk: Desk, ticket: Ticket, to: TicketType, by: string) {
@@ -176,7 +176,7 @@ export async function move(desk: Desk, ticket: Ticket, to: TicketType, by: strin
     ticket,
     { type_id: to.id, type_name: to.name, claimed_by: null, reminded_at: null },
     { status: 'open', type_id: ticket.type_id },
-    'Someone else just changed this ticket.',
+    'This ticket was just changed by someone else.',
   );
   note(desk, ticket, 'Moved', by, `To ${to.name}`);
   const channel = channelOf(desk.guild, moved);
@@ -191,10 +191,10 @@ export async function move(desk: Desk, ticket: Ticket, to: TicketType, by: strin
 
 export async function setMember(desk: Desk, ticket: Ticket, member: GuildMember, add: boolean, by: string) {
   const added = JSON.parse(ticket.added) as string[];
-  if (add && (member.id === ticket.opener_id || added.includes(member.id))) throw new FormError('They are already in this ticket.');
-  if (!add && !added.includes(member.id)) throw new FormError("They weren't added to this ticket.");
+  if (add && (member.id === ticket.opener_id || added.includes(member.id))) throw new FormError('That member is already in this ticket.');
+  if (!add && !added.includes(member.id)) throw new FormError("That member wasn't added to this ticket.");
   const next = add ? [...added, member.id] : added.filter((id) => id !== member.id);
-  await change(desk, ticket, { added: JSON.stringify(next) }, { status: 'open', added: ticket.added }, 'Someone else just changed this ticket.');
+  await change(desk, ticket, { added: JSON.stringify(next) }, { status: 'open', added: ticket.added }, 'This ticket was just changed by someone else.');
   note(desk, ticket, add ? 'Member Added' : 'Member Removed', by, member.displayName);
   await channelOf(desk.guild, ticket)?.send({
     content: `<@${by}> ${add ? 'added' : 'removed'} <@${member.id}>.`,
@@ -221,7 +221,7 @@ export async function rate(desk: Desk, interaction: MessageComponentInteraction,
       .setTitle('Thank You')
       .addLabelComponents(
         new LabelBuilder()
-          .setLabel('Anything You Want to Add?')
+          .setLabel('Additional Feedback')
           .setTextInputComponent(new TextInputBuilder().setCustomId('comment').setStyle(TextInputStyle.Paragraph).setMaxLength(1000).setRequired(false)),
       ),
   );
@@ -231,6 +231,6 @@ export async function comment(desk: Desk, interaction: ModalSubmitInteraction, t
   if (interaction.user.id !== ticket.opener_id) throw new FormError("You can't rate this ticket.");
   const text = interaction.fields.getTextInputValue('comment').trim();
   tickets(desk.store).update(ticket, { rating_comment: text || null });
-  if (interaction.isFromMessage()) await interaction.update({ content: `${interaction.message.content}\nYou rated it ${ticket.rating} ★. Thank you!`, components: [] });
+  if (interaction.isFromMessage()) await interaction.update({ content: `${interaction.message.content}\nYour rating: ${ticket.rating} ★. Thank you.`, components: [] });
   await archive(desk, ticket, typeOf(desk.settings, ticket), `was rated ${'★'.repeat(ticket.rating ?? 0)} by <@${ticket.opener_id}>.${text ? `\n> ${text.replaceAll('\n', '\n> ')}` : ''}`);
 }

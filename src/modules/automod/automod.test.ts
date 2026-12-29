@@ -98,7 +98,7 @@ test('a warning is posted where the rule was broken', async () => {
   assert.equal(channel.sent.length, 0, 'only at the second time');
   await t.say('bad');
   assert.deepEqual(channel.sent, [{ content: '<@102>, please follow the rules: Rule 1.', allowedMentions: { users: ['102'] } }]);
-  assert.equal(t.logged().at(-1), 'Deleted the message, Warned in the chat');
+  assert.equal(t.logged().at(-1), 'Deleted the message, Warned in the channel');
   channel.send = async () => Promise.reject(new Error('Missing Access'));
   await t.say('bad');
   await t.say('bad');
@@ -249,12 +249,12 @@ test('the website wants rules that do something, and asks for what they need', a
   const { logIn, call, guild } = await website();
   const admin = await logIn('101');
   const save = async (settings: any) => (await call(admin, 'PUT', 'servers/1/modules/automod', { enabled: true, settings: withDefaults(fields, settings) })).json() as any;
-  assert.match((await save({ rules: [{ name: 'x', kind: 'invites', remove: false }] })).error, /Rule 1: Pick something/);
-  assert.match((await save({ joinRules: [{ name: 'x' }] })).error, /New Member Rules, Rule 1: Pick something/);
-  assert.match((await save({ rules: [{ name: 'x', kind: 'any' }] })).error, /Pick at least one channel/);
-  assert.match((await save({ rules: [{ name: 'x', kind: 'files', not: true }] })).error, /Pick at least one channel/);
+  assert.match((await save({ rules: [{ name: 'x', kind: 'invites', remove: false }] })).error, /Message Rules, Rule 1: Select at least one action\./);
+  assert.match((await save({ joinRules: [{ name: 'x' }] })).error, /New Member Rules, Rule 1: Select at least one action\./);
+  assert.match((await save({ rules: [{ name: 'x', kind: 'any' }] })).error, /Select at least one channel\. Otherwise, this affects nearly every message/);
+  assert.match((await save({ rules: [{ name: 'x', kind: 'files', not: true }] })).error, /Select at least one channel\. Otherwise, this affects nearly every message/);
   assert.match((await save({ rules: [{ name: 'x', kind: 'bots', remove: false, punish: 'kick' }] })).error, /Bots can't be punished/);
-  assert.match((await save({ rules: [{ name: 'x', kind: 'invites', channels: ['404'] }] })).error, /Rule 1: The channels it was for were deleted/);
+  assert.match((await save({ rules: [{ name: 'x', kind: 'invites', channels: ['404'] }] })).error, /Rule 1: The selected channels no longer exist\. Select another, or remove this entry\./);
   assert.equal((await save({ rules: [{ name: 'x', kind: 'any', channels: ['21'] }] })).error, undefined);
   guild.members.me.permissions = guild.members.me.permissions.remove('BanMembers', 'Administrator');
   assert.equal((await save({ rules: [{ name: 'x', kind: 'invites' }] })).warning, undefined);

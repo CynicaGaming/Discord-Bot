@@ -38,17 +38,17 @@ function list({ store }: Desk, guild: Guild, task: Task, wanted = 0) {
   const data = quotes(store);
   // Others may have been deleted while the list was open.
   const last = Math.ceil(data.count(guild.id) / PAGE) - 1;
-  if (last < 0) throw new FormError('There are no quotes yet.');
+  if (last < 0) throw new FormError('No quotes yet.');
   const page = Math.min(wanted, last);
   const zone = zoneOf(store, guild.id);
   const line = (text: string) => text.replace(/\s+/g, ' ').slice(0, 100).toWellFormed();
   const menu = new StringSelectMenuBuilder()
     .setCustomId(`quotes:pick:${task}`)
-    .setPlaceholder('Pick a quote')
+    .setPlaceholder('Select a Quote')
     .addOptions(data.find(guild.id, '', page * PAGE, PAGE).quotes.map((q) => ({ value: String(q.number), label: line(`${q.number}. ${q.text}`), description: line(`${q.author_name}, ${dayIn(zone, q.at)}`) })));
   const turn = (label: string, to: number) => new ButtonBuilder().setCustomId(`quotes:page:${task}:${to}`).setLabel(label).setStyle(ButtonStyle.Secondary).setDisabled(to < 0 || to > last);
   return {
-    content: `Which quote do you want to ${task}?`,
+    content: `Select a quote to ${task}.`,
     embeds: [],
     components: [
       new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu),
@@ -97,7 +97,7 @@ export async function press(desk: Desk, interaction: MessageComponentInteraction
     const { number, text, author_name } = find(desk, guild, Number(about));
     quotes(desk.store).drop(guild.id, number);
     log(desk.store, guild, 'quotes', { title: 'Quote Deleted', action: `Quote ${number}, said by ${author_name}`, who: member, text });
-    return interaction.update({ content: `Quote ${number} was deleted.`, embeds: [], components: [] });
+    return interaction.update({ content: `Quote ${number} deleted.`, embeds: [], components: [] });
   }
 }
 
@@ -111,7 +111,7 @@ export const edited = (desk: Desk, interaction: ModalSubmitInteraction<'cached'>
     const author = authorOf(guild, picked, null) ?? old;
     quotes(desk.store).edit(guild.id, number, text, author, timeOf(zoneOf(desk.store, guild.id), date, old.at));
     log(desk.store, guild, 'quotes', { title: 'Quote Edited', action: `Quote ${number}, said by ${author.author_name}`, who: member, text: `Before:\n${old.text}\n\nAfter:\n${text}` });
-    const done = await under(`Quote ${number} was edited.`, desk, guild, number);
+    const done = await under(`Quote ${number} updated.`, desk, guild, number);
     // It takes the place of the list it was picked from.
     if (interaction.isFromMessage()) await interaction.update({ ...done, components: [] });
     else await interaction.reply({ ...done, flags: MessageFlags.Ephemeral });

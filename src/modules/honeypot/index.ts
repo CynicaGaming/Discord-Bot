@@ -49,14 +49,14 @@ async function caught({ settings, store, guild }: Desk, member: GuildMember, how
     if (kind === 'kick') await member.kick(`Honeypot: ${reason}`);
     if (kind === 'ban') await member.ban({ reason: `Honeypot: ${reason}`, deleteMessageSeconds: seconds });
   } catch (error) {
-    return logFailure(store, guild, 'honeypot', error, { ...entry, action: `Couldn't ${kind}: Discord refused` });
+    return logFailure(store, guild, 'honeypot', error, { ...entry, action: `Couldn't ${kind}: rejected by Discord` });
   }
   const number = cases(store).add(guild.id, kind, member, 'Honeypot', reason);
   const deleted = kind === 'kick' && seconds ? await purge(guild, member.id, now - seconds * 1000) : 0;
   const action = [
     `${KINDS[kind].title}, case ${number}`,
     deleted && `Deleted ${deleted} recent ${deleted === 1 ? 'message' : 'messages'}`,
-    settings.dm && !isTold && "They don't accept private messages",
+    settings.dm && !isTold && "Private message not delivered",
   ].filter(Boolean).join('\n');
   log(store, guild, 'honeypot', { ...entry, level: 'warning', action });
 }

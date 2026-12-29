@@ -53,7 +53,7 @@ export function refusal({ settings, store, guild }: Desk, member: GuildMember): 
   const data = tickets(store);
   const has = (id: string) => member.roles.cache.has(id);
   if (settings.blockedRoles.some(has) || (settings.allowedRoles.length && !settings.allowedRoles.some(has))) {
-    return "You can't open tickets in this server.";
+    return "You don't have permission to open tickets.";
   }
   const mine = data.ofMember(guild.id, member.id);
   const open = mine.filter((t) => t.status === 'open' && t.channel_id);
@@ -62,11 +62,11 @@ export function refusal({ settings, store, guild }: Desk, member: GuildMember): 
   if (!settings.spam) return null;
   const now = Date.now();
   const accountLeft = member.user.createdTimestamp + settings.accountAge * DAY - now;
-  if (settings.accountAge && accountLeft > 0) return `Your account is too new for this. You can open a ticket ${wait(accountLeft)}.`;
+  if (settings.accountAge && accountLeft > 0) return `Your account is too new. You can open a ticket ${wait(accountLeft)}.`;
   const memberLeft = (member.joinedTimestamp ?? now) + settings.memberAge * DAY - now;
-  if (settings.memberAge && memberLeft > 0) return `You joined too recently for this. You can open a ticket ${wait(memberLeft)}.`;
+  if (settings.memberAge && memberLeft > 0) return `You joined too recently. You can open a ticket ${wait(memberLeft)}.`;
   const cooldownLeft = (mine[0]?.opened_at ?? 0) + settings.cooldown * 60_000 - now;
-  if (settings.cooldown && cooldownLeft > 0) return `You opened one recently. You can open another ${wait(cooldownLeft)}.`;
+  if (settings.cooldown && cooldownLeft > 0) return `You can open another ticket ${wait(cooldownLeft)}.`;
   return null;
 }
 
@@ -126,7 +126,7 @@ type Starter = ButtonInteraction | StringSelectMenuInteraction | ChatInputComman
 /** Someone picked a kind of ticket: checks they may, then asks the questions or opens it. */
 export async function start(desk: Desk, interaction: Starter, typeId: string, member: GuildMember, byStaff = false) {
   const type = typeById(desk.settings, typeId);
-  if (!type) throw new FormError('That kind of ticket is no longer available.');
+  if (!type) throw new FormError('This ticket type is no longer available.');
   const problem = byStaff ? null : refusal(desk, member);
   if (problem) throw new FormError(problem);
 
@@ -156,7 +156,7 @@ function findDraft(desk: Desk, draftId: string, userId: string) {
   const draft = drafts.get(draftId);
   const type = draft && typeById(desk.settings, draft.typeId);
   if (!draft || !type || draft.byId !== userId || draft.guildId !== desk.guild.id || draft.expires < Date.now()) {
-    throw new FormError('That form has expired. Please start again.');
+    throw new FormError('This form has expired. Start again.');
   }
   return { draft, type };
 }
@@ -165,7 +165,7 @@ function findDraft(desk: Desk, draftId: string, userId: string) {
 export async function continueForm(desk: Desk, interaction: ButtonInteraction, draftId: string) {
   const { draft, type } = findDraft(desk, draftId, interaction.user.id);
   const step = nextQuestions(type.questions, draft.answers);
-  if (!step.length) throw new FormError('That form is already complete.');
+  if (!step.length) throw new FormError('This form was already submitted.');
   await interaction.showModal(form(type, draftId, step));
 }
 
@@ -175,7 +175,7 @@ export async function submitForm(desk: Desk, interaction: ModalSubmitInteraction
   // Only questions that were on the form, whatever was sent.
   for (const question of nextQuestions(type.questions, draft.answers)) {
     const answer: Answer = { label: question.label, text: '', files: [] };
-    if (!fields.fields.has(question.id)) throw new FormError('The questions changed while you were answering. Please start again.');
+    if (!fields.fields.has(question.id)) throw new FormError('The questions have changed. Start again.');
     if (question.kind === 'files') {
       answer.files = [...(fields.getUploadedFiles(question.id)?.values() ?? [])].map((f) => ({ attachment: f.url, name: f.name }));
     } else if (question.kind === 'choice' && choices(question).length) {
@@ -188,7 +188,7 @@ export async function submitForm(desk: Desk, interaction: ModalSubmitInteraction
   const fromMessage = interaction.isFromMessage() && interaction.message.flags.has(MessageFlags.Ephemeral);
   if (nextQuestions(type.questions, draft.answers).length) {
     const next = new ButtonBuilder().setCustomId(`tickets:next:${draftId}`).setLabel('Continue').setStyle(ButtonStyle.Primary);
-    const message = { content: 'A few more questions.', components: [new ActionRowBuilder<ButtonBuilder>().addComponents(next)] };
+    const message = { content: 'Continue to the remaining questions.', components: [new ActionRowBuilder<ButtonBuilder>().addComponents(next)] };
     if (fromMessage) await interaction.update(message);
     else await interaction.reply({ ...message, flags: MessageFlags.Ephemeral });
     return;
@@ -222,7 +222,7 @@ export function answerMessages(answers: Answer[]) {
 async function create(desk: Desk, type: TicketType, member: GuildMember, answers: Answer[]) {
   const { store, guild } = desk;
   const key = `${guild.id}:${member.id}`;
-  if (opening.has(key)) throw new FormError('Your ticket is already being opened.');
+  if (opening.has(key)) throw new FormError('Your ticket is already being created.');
   opening.add(key);
   const data = tickets(store);
   const ticket = data.create(guild.id, type, { id: member.id, name: member.user.displayName });
@@ -254,7 +254,7 @@ async function create(desk: Desk, type: TicketType, member: GuildMember, answers
     const files = answers.flatMap((a) => a.files);
     for (let i = 0; i < files.length; i += 10) {
       // Someone's oversized upload shouldn't cost them the ticket.
-      await channel.send({ files: files.slice(i, i + 10) }).catch(() => channel.send('Some uploaded files could not be added. Please send them here again.'));
+      await channel.send({ files: files.slice(i, i + 10) }).catch(() => channel.send("Some files couldn't be added. Upload them here."));
     }
     await channel.send(fill(type.opening, names(guild, ticket)));
     return channel;
@@ -269,5 +269,5 @@ async function create(desk: Desk, type: TicketType, member: GuildMember, answers
 
 /** Staff may open a ticket for someone else. */
 export function requireStaffFor(type: TicketType | undefined, by: GuildMember) {
-  if (!type || !isStaff(by, type)) throw new FormError('Only staff for that ticket type can open one for someone else.');
+  if (!type || !isStaff(by, type)) throw new FormError('Only staff for this ticket type can open one for another member.');
 }

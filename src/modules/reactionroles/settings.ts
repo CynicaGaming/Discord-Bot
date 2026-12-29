@@ -129,21 +129,21 @@ export function check({ posts }: RoleSettings, _isTaken: unknown, guild: Guild) 
     const fail = (problem: string) => new FormError(`Message ${index + 1}: ${problem}`);
     if (post.source === 'existing') {
       const link = parseLink(post.link);
-      if (link?.guildId !== guild.id) throw fail("That isn't a link to a message in this server.");
-      if (links.has(link.messageId)) throw fail('Another entry already uses that message.');
+      if (link?.guildId !== guild.id) throw fail('Enter a link to a message in this server.');
+      if (links.has(link.messageId)) throw fail('Another entry already uses this message.');
       links.add(link.messageId);
     }
     if (!post.options.length) throw fail('Add at least one role.');
     const [length, most] = [textOf(guild, post).length, post.source === 'plain' ? 2000 : 4096];
-    if (post.source !== 'existing' && length > most) throw fail(`With its list of roles, this is ${length} characters long. Discord allows ${most}, so shorten the message or the descriptions.`);
+    if (post.source !== 'existing' && length > most) throw fail(`This message is ${length} characters long with its list of roles, and Discord allows ${most}. Shorten the message or the descriptions.`);
     const isReactions = styleOf(post) === 'reactions';
-    if (isReactions && post.options.length > 20) throw fail('Discord allows 20 different reactions. Use buttons or a menu for more.');
+    if (isReactions && post.options.length > 20) throw fail('Discord allows 20 reactions per message. Use buttons or a menu for more.');
     const used = new Set<string>();
     post.options.forEach(({ emoji, roles }, i) => {
-      if (!roles.length) throw fail(`Role ${i + 1}: Pick a role.`);
+      if (!roles.length) throw fail(`Role ${i + 1}: Select a role.`);
       if (!isReactions) return;
-      if (!emoji) throw fail(`Role ${i + 1}: Pick a reaction.`);
-      if (used.has(emojiKey(emoji))) throw fail(`Role ${i + 1}: That reaction is already used for another role.`);
+      if (!emoji) throw fail(`Role ${i + 1}: Select a reaction.`);
+      if (used.has(emojiKey(emoji))) throw fail(`Role ${i + 1}: This reaction is already used for another role.`);
       used.add(emojiKey(emoji));
     });
   });

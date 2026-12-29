@@ -37,7 +37,7 @@ test('deleted and edited messages are logged with their text, and say who if Dis
   assert.partialDeepStrictEqual(t.last(), { title: 'Ghost Ping', level: 2 });
   assert.match(t.last().action, /^Mentioned @user101, then deleted after 1 minute/);
   await t.fire('messageDelete', { id: 'x', partial: true, author: null, member: null, guild: t.guild, client, channelId: '21', channel: t.guild.channels.cache.get('21') });
-  assert.match(t.last().action, /not known/);
+  assert.match(t.last().action, /Text unavailable: sent before the bot last started/);
 
   await t.fire('messageUpdate', t.message('one'), t.message('two'));
   assert.partialDeepStrictEqual(t.last(), { title: 'Message Edited', text: 'Before:\none\n\nAfter:\ntwo' });
@@ -78,12 +78,12 @@ test('joins flag new accounts, and leaving after a kick is not logged twice', as
   const t = setup();
   const joining = (days: number) => ({ guild: t.guild, id: '102', displayName: 'user102', user: { id: '102', bot: false, createdTimestamp: Date.now() - days * 86_400_000 } });
   await t.fire('guildMemberAdd', joining(400));
-  assert.partialDeepStrictEqual(t.last(), { title: 'User Joined', level: 1, action: 'Account is 1 year old' });
+  assert.partialDeepStrictEqual(t.last(), { title: 'User Joined', level: 1, action: 'Account age: 1 year' });
   await t.fire('guildMemberAdd', joining(3));
   assert.partialDeepStrictEqual(t.last(), { title: 'User Joined With a New Account', level: 2 });
   const leaving = { ...joining(1), partial: false, joinedTimestamp: Date.now() - 86_400_000 * 45, roles: { cache: new Collection([['1', { id: '1' }], ['11', { id: '11' }]]) } };
   await t.fire('guildMemberRemove', leaving);
-  assert.partialDeepStrictEqual(t.last(), { title: 'User Left', action: 'Was here for 1 month\nHad @role11' });
+  assert.partialDeepStrictEqual(t.last(), { title: 'User Left', action: 'Member for 1 month\nRoles: @role11' });
   await t.audit(A.MemberKick, { reason: 'Spam' });
   assert.partialDeepStrictEqual(t.last(), { title: 'User Kicked', level: 2, userId: '102', action: 'By @user101\nReason: Spam' });
   const count = t.all().length;
@@ -105,7 +105,7 @@ test('the invite someone used is found by counting', async () => {
   assert.equal(said(), 'Invite code1 by @user101');
   uses = [2, 7];
   await join();
-  assert.equal(said(), 'Invite not known', 'two at once can not be told apart');
+  assert.equal(said(), 'Invite unknown', 'two at once can not be told apart');
   uses = [2];
   await join();
   assert.equal(said(), 'Invite code1 by @user101', 'gone after its last use');
@@ -184,5 +184,5 @@ test('the website says which permission is missing', async () => {
   const save = async () => (await (await call(admin, 'PUT', 'servers/1/modules/activity', { enabled: true, settings: defaults('activity') })).json()) as any;
   assert.equal((await save()).warning, undefined);
   guild.members.me.permissions = guild.members.me.permissions.remove('ViewAuditLog', 'Administrator');
-  assert.match((await save()).warning, /missing: View Audit Log/);
+  assert.match((await save()).warning, /Saved, but the bot is missing permissions: View Audit Log\./);
 });

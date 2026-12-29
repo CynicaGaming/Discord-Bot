@@ -123,15 +123,15 @@ test('bad settings are refused with a reason', async () => {
   };
   const greet = { ...defaults('welcome'), channel: '21' };
   assert.equal(await save('welcome', greet), 'ok');
-  assert.match(await save('welcome', { ...greet, channel: null }), /Channel must be picked/);
+  assert.match(await save('welcome', { ...greet, channel: null }), /Announcement Channel must be selected before turning this on\./);
   assert.equal(await save('welcome', { ...greet, channel: null }, false), 'ok', 'an unfinished setup can be saved while off');
   assert.match(await save('welcome', { ...greet, channel: '22' }), /can't post in #channel22.*View Channel/);
   assert.match(await save('welcome', { ...greet, joinText: ' ' }), /^Join: Message can't be empty/);
   assert.match(await save('welcome', { ...greet, joinText: 'x'.repeat(1501) }), /at most 1500/);
   assert.match(await save('welcome', { ...greet, joinColor: 'red; x' }), /color/);
-  assert.match(await save('welcome', { ...greet, cardImage: 'made-up' }), /upload it again/);
+  assert.match(await save('welcome', { ...greet, cardImage: 'made-up' }), /is no longer available\. Upload it again/);
   for (const sides of [1, 1001, 2.5, '6', null]) assert.match(await save('roll', { sides }), /whole number/);
-  assert.match(await save('roll', null), /missing/);
+  assert.match(await save('roll', null), /Settings are missing\./);
 });
 
 test('what a hidden switch would show is hidden too, and not required', async () => {

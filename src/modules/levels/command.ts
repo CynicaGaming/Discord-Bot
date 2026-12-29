@@ -35,7 +35,7 @@ export async function rankCard({ settings, store }: Desk, member: GuildMember, x
 
 export async function showRank(interaction: ChatInputCommandInteraction<'cached'>, desk: Desk) {
   const member = interaction.options.getMember('member') ?? (interaction.options.getUser('member') ? null : interaction.member);
-  if (!member) throw new FormError('That person is not in this server.');
+  if (!member) throw new FormError("That member isn't in this server.");
   if (member.user.bot) throw new FormError("Bots don't earn XP.");
   // Fetching the picture can take longer than the 3 seconds Discord waits.
   await interaction.deferReply();
@@ -65,7 +65,7 @@ export async function leaderboard({ settings, store }: Desk, guild: Guild, wante
   const embed = new EmbedBuilder()
     .setTitle('Leaderboard')
     .setColor(colorOf(store, guild.id))
-    .setDescription(lines.join('\n') || 'Nobody has earned XP yet.');
+    .setDescription(lines.join('\n') || 'No XP has been earned yet.');
   if (pages === 1) return { embeds: [embed], components: [] };
   embed.setFooter({ text: `Page ${page + 1} of ${pages}` });
   const button = (label: string, to: number) =>

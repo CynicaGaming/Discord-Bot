@@ -107,14 +107,14 @@ export function readSettings(
         return null;
       case 'image':
         if (value !== null && (typeof value !== 'string' || !store.image(guild.id, value))) {
-          throw invalid('is no longer available, upload it again');
+          throw invalid('is no longer available. Upload it again');
         }
         return value;
       case 'channel': {
         const channel = typeof value === 'string' ? guild.channels.cache.get(value) : undefined;
         const fits = field.category ? channel?.type === ChannelType.GuildCategory : channel?.isTextBased();
         if (!channel || !fits) {
-          if (enabled && visible && !field.optional) throw invalid('must be picked before this can be on');
+          if (enabled && visible && !field.optional) throw invalid('must be selected before turning this on');
           return null;
         }
         const needed: PermissionsString[] = field.category ? ['ViewChannel', 'ManageChannels'] : POSTING;
@@ -133,7 +133,7 @@ export function readSettings(
         const isKnown = (id: unknown) => (field.type === 'channels' ? guild.channels.cache.has(id as string) : /^\d{1,20}$/.test(id as string));
         const kept = [...new Set(value)].filter((id) => typeof id === 'string' && isKnown(id));
         if (field.type === 'channels' && field.narrows && value.length && !kept.length) {
-          throw new FormError(`${where}The channels it was for were deleted. Pick another one, or remove it.`);
+          throw new FormError(`${where}The selected channels no longer exist. Select another, or remove this entry.`);
         }
         return kept;
       }
@@ -145,7 +145,7 @@ export function readSettings(
           // A role picked earlier may stay even if this admin couldn't pick it.
           if (!field.give || already.has(id)) return true;
           const problem = roleProblem(role) ?? (outranks(member, role) ? null : 'Above Your Role');
-          if (problem) throw new FormError(`${where}${role.name} can't be given out: ${problem}.`);
+          if (problem) throw new FormError(`${where}${role.name} can't be assigned: ${problem}.`);
           return true;
         });
       }

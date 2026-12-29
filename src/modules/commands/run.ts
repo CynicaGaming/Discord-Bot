@@ -98,15 +98,15 @@ const ready = new Map<string, number>();
 function requireAllowed({ ignoredChannels, ignoredRoles }: CommandSettings, command: Command, member: GuildMember, channelId: string) {
   const isFree = member.permissions.has(PermissionFlagsBits.Administrator);
   const has = (id: string) => member.roles.cache.has(id);
-  if (!isFree && ignoredRoles.some(has)) throw new FormError("You can't use this command.");
+  if (!isFree && ignoredRoles.some(has)) throw new FormError("You don't have permission to use this command.");
   if (!isFree && ignoredChannels.includes(channelId)) throw new FormError("You can't use this command in this channel.");
   if (command.limited && !isFree) {
     if (command.blockedRoles.some(has) || (command.allowedRoles.length && !command.allowedRoles.some(has))) {
-      throw new FormError("You can't use this command.");
+      throw new FormError("You don't have permission to use this command.");
     }
     if (command.ignoredChannels.includes(channelId)) throw new FormError("You can't use this command in this channel.");
     if (command.channels.length && !command.channels.includes(channelId)) {
-      throw new FormError(`Use this in ${command.channels.map((id) => `<#${id}>`).join(' or ')}.`);
+      throw new FormError(`This command only works in ${command.channels.map((id) => `<#${id}>`).join(' or ')}.`);
     }
   }
   if (!command.cools) return;
@@ -114,7 +114,7 @@ function requireAllowed({ ignoredChannels, ignoredRoles }: CommandSettings, comm
   for (const [key, at] of ready) if (at <= now) ready.delete(key);
   const key = `${command.id}:${command.cooldownFor === 'member' ? member.id : ''}`;
   const until = ready.get(key);
-  if (until) throw new FormError(`You can use this again <t:${Math.ceil(until / 1000)}:R>.`);
+  if (until) throw new FormError(`You can use this command again <t:${Math.ceil(until / 1000)}:R>.`);
   ready.set(key, now + command.cooldown * 1000);
 }
 
@@ -127,7 +127,7 @@ export async function runCommand(interaction: ChatInputCommandInteraction<'cache
   for (const input of inputsOf(command)) {
     if (input.kind === 'member') {
       const found = interaction.options.getMember(input.name);
-      if (!found && interaction.options.getUser(input.name)) throw new FormError('That person is not in this server.');
+      if (!found && interaction.options.getUser(input.name)) throw new FormError("That member isn't in this server.");
       entered ??= found;
       addMember(variables, input.name, found, store.facts(found ?? member));
     } else if (input.kind === 'role') {
@@ -157,7 +157,7 @@ export async function runCommand(interaction: ChatInputCommandInteraction<'cache
         if (!to?.isSendable()) throw new Error('No such channel');
         await to.send({ content, allowedMentions: pings(message, guild) });
       } else if (kind === 'dm') {
-        await member.send(`${content.slice(0, 1800)}\n-# Sent from ${guild.name}`).catch(() => problems.push("You don't accept private messages from this server."));
+        await member.send(`${content.slice(0, 1800)}\n-# Sent from ${guild.name}`).catch(() => problems.push("Your private messages from this server are turned off."));
       } else {
         const who = target === 'member' ? entered : member;
         if (who) await changeRoles(who, roles, kind, `/${command.name} by ${member.user.username}`);
@@ -183,5 +183,5 @@ async function changeRoles(member: GuildMember, ids: string[], kind: string, rea
   const remove = kind === 'give' ? [] : usable.filter(has);
   if (add.length) await member.roles.add(add, reason);
   if (remove.length) await member.roles.remove(remove, reason);
-  if (usable.length < ids.length) throw new Error('Some roles are out of reach');
+  if (usable.length < ids.length) throw new Error("Some roles can't be assigned by the bot");
 }

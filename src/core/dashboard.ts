@@ -41,12 +41,12 @@ export const dashboard = defineModule({
   },
   noTest: true,
   async messages({ settings }) {
-    const embed = new EmbedBuilder().setTitle('Title').setDescription('An embed without a color of its own.').setColor(Number.parseInt(settings.embedColor.slice(1), 16));
+    const embed = new EmbedBuilder().setTitle('Title').setDescription('An embed without its own color.').setColor(Number.parseInt(settings.embedColor.slice(1), 16));
     return [{ label: 'Default Embed Color', channel: '', message: { embeds: [embed] } }];
   },
   async saved({ settings }, guild) {
     const channel = guild.channels.cache.get(settings.log ?? '');
-    if (channel?.permissionsFor(guild.roles.everyone)?.has('ViewChannel')) return `Saved, but everyone can see #${channel.name}. The log has deleted messages and punishments in it, so a channel for administrators is safer.`;
+    if (channel?.permissionsFor(guild.roles.everyone)?.has('ViewChannel')) return `Saved, but #${channel.name} is visible to everyone. Logs include deleted messages and punishments, so use a private channel.`;
   },
 });
 

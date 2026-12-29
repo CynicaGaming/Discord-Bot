@@ -52,7 +52,7 @@ const module = defineModule({
     if (enabled) void syncAccess({ settings, store, guild }).catch(console.error);
     const problem = await publishPanels(settings, store, enabled, guild);
     if (problem || !enabled || !settings.transcripts || settings.transcriptChannel || settings.sendTranscript) return problem;
-    return 'Saved. Transcripts are on, but there is no channel to keep them in.';
+    return 'Saved, but no transcript channel is selected.';
   },
 
   async messages({ settings: own, store }, member) {
@@ -89,16 +89,16 @@ const module = defineModule({
     }
 
     const ticket = data.get(guild.id, Number(id));
-    if (!ticket) throw new FormError('That ticket no longer exists.');
+    if (!ticket) throw new FormError('This ticket no longer exists.');
     // From a private message, so there is no server member to check. Both check who opened the ticket.
     if (interaction.isMessageComponent() && action === 'rate') return rate(desk, interaction, ticket, Number(extra));
     if (interaction.isModalSubmit() && action === 'comment') return comment(desk, interaction, ticket);
 
     const member = interaction.inCachedGuild() ? interaction.member : null;
-    if (!member) throw new FormError('Use this in the server.');
+    if (!member) throw new FormError('This only works in the server.');
     if (interaction.isModalSubmit()) {
       const decision = { approved: 'approved', denyd: 'denied' }[action] as 'approved' | 'denied' | undefined;
-      if (!decision && action !== 'closed') throw new FormError('That is no longer available.');
+      if (!decision && action !== 'closed') throw new FormError('This is no longer available.');
       if (decision) requireStaff(desk, ticket, member);
       else requireCloser(desk, ticket, member);
       await interaction.deferUpdate();

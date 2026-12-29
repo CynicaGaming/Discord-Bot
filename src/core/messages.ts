@@ -183,5 +183,5 @@ export const placeOf = (channel: Channel) => (channel.isThread() && channel.pare
 /** A warning for the admin when the bot lacks what a feature needs. */
 export function lacking(guild: Guild, needed: PermissionsString[]) {
   const missing = needed.filter((p) => !guild.members.me?.permissions.has(p));
-  if (missing.length) return `Saved, but this won't fully work yet. The bot's role is missing: ${spaced(missing)}.`;
+  if (missing.length) return `Saved, but the bot is missing permissions: ${spaced(missing)}.`;
 }

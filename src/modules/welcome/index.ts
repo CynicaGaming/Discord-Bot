@@ -75,7 +75,7 @@ export default defineModule({
 
   async saved({ settings, enabled }, guild) {
     if (!enabled) return;
-    if (!Object.keys(EVENTS).some((event) => settings[event as Event])) return 'Saved, but nothing is posted yet. Turn on at least one message.';
+    if (!Object.keys(EVENTS).some((event) => settings[event as Event])) return 'Saved, but no messages are turned on.';
     // The audit log tells a kick from someone leaving, and a ban from both.
     if (settings.leave || settings.kick || settings.ban) return lacking(guild, ['ViewAuditLog']);
   },

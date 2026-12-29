@@ -15,11 +15,11 @@ export function build(store: Store, guild: Guild, post: Post) {
   const embed = new EmbedBuilder().setColor(colorOf(store, guild.id, post.embedColor));
   if (post.title) embed.setTitle(post.title);
   // Discord refuses an embed with nothing in it.
-  if (text || !post.title) embed.setDescription(text || 'Pick your roles.');
+  if (text || !post.title) embed.setDescription(text || 'Select your roles.');
 
   const rows: ActionRowBuilder<ButtonBuilder>[] = [];
   const button = (id: string, label: string, style: ButtonStyle) => new ButtonBuilder().setCustomId(`reactionroles:${id}`).setLabel(label).setStyle(style);
-  if (styleOf(post) === 'menu') rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(button(`open:${post.id}`, 'Pick Roles', ButtonStyle.Primary)));
+  if (styleOf(post) === 'menu') rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(button(`open:${post.id}`, 'Select Roles', ButtonStyle.Primary)));
   if (styleOf(post) === 'buttons') {
     const buttons = post.options.map((o) => {
       const one = button(`pick:${post.id}:${o.id}`, nameOf(guild, o), Number(o.color));
@@ -28,7 +28,7 @@ export function build(store: Store, guild: Guild, post: Post) {
     });
     for (let i = 0; i < buttons.length; i += 5) rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons.slice(i, i + 5)));
   }
-  return { content: isEmbed ? '' : text || 'Pick your roles.', embeds: isEmbed ? [embed] : [], components: rows };
+  return { content: isEmbed ? '' : text || 'Select your roles.', embeds: isEmbed ? [embed] : [], components: rows };
 }
 
 const reactionsOf = (guild: Guild, post: Post) => (styleOf(post) === 'reactions' ? post.options.map((o) => emojiOf(guild, o.emoji)).filter((e) => e !== null) : []);
@@ -78,5 +78,5 @@ export async function publish(guild: Guild, posts: Post[], store: Store) {
       failed.push(post.name || `Message ${index + 1}`);
     }
   }
-  if (failed.length) return `Saved, but something went wrong with: ${failed.join(', ')}. Check that the message exists and that the bot can post and add reactions there.`;
+  if (failed.length) return `Saved, but these messages failed: ${failed.join(', ')}. Check that the message exists, and that the bot can post and add reactions there.`;
 }
