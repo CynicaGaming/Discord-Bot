@@ -270,10 +270,12 @@ test('the buttons of a ticket work on the website too, once, and for whoever han
   assert.deepEqual([await act('unclaim'), await act('unclaim'), await act('approve'), await act('explode'), await act('reopen')], [200, 400, 400, 400, 400]);
   assert.deepEqual([await act('close', t.admin, ' Done '), await act('close')], [200, 400]);
   assert.partialDeepStrictEqual({ ...now() }, { status: 'closed', closed_by: '100', close_reason: 'Done', decision: null });
-  assert.deepEqual((await t.get(t.admin, '/4')).body.can, ['reopen']);
+  assert.deepEqual((await t.get(t.admin, '/4')).body.can, ['reopen', 'delete']);
   assert.equal(await act('reopen'), 200);
   assert.partialDeepStrictEqual({ ...now() }, { status: 'open', close_reason: null });
-  t.guild.channels.cache.delete('55');
+  assert.equal(await act('delete'), 409, 'not while it is open');
+  assert.deepEqual([await act('close'), await act('delete')], [200, 200]);
+  assert.ok(!t.guild.channels.cache.has('55'));
   assert.deepEqual([(await t.get(t.admin, '/4')).body.can, await act('close')], [[], 409]);
   assert.equal((await t.get(t.admin, '/4/do')).status, 404, 'only by asking for a change');
 });

@@ -252,7 +252,7 @@ function replyBox(home, t, add) {
   return box;
 }
 
-const ACTS = { approve: ['Approve', 'check', 'Approve This Request?', 'Approved'], deny: ['Reject', 'close', 'Reject This Request?', 'Rejected'], claim: ['Claim', 'user', '', 'Claimed'], unclaim: ['Unclaim', 'user', '', 'Unclaimed'], close: ['Close', 'power', 'Close This Ticket?', 'Closed'], reopen: ['Reopen', 'refresh', '', 'Reopened'] };
+const ACTS = { approve: ['Approve', 'check', 'Approve This Request?', 'Approved'], deny: ['Reject', 'close', 'Reject This Request?', 'Rejected'], claim: ['Claim', 'user', '', 'Claimed'], unclaim: ['Unclaim', 'user', '', 'Unclaimed'], close: ['Close', 'power', 'Close This Ticket?', 'Closed'], reopen: ['Reopen', 'refresh', '', 'Reopened'], delete: ['Delete Now', 'trash', '', 'Channel Deleted'] };
 /** The buttons that the ticket has in Discord. Those that end it ask for a reason first. */
 function actions(home, t) {
   const box = h('div', { className: 'head-tools ticket-actions' });
@@ -276,7 +276,9 @@ function actions(home, t) {
       foot: [h('button', { type: 'button', className: 'button plain', onclick: () => close() }, 'Cancel'), h('button', { type: 'button', className: what === 'approve' ? 'button' : 'button danger', onclick: go }, icon(sign), label)] });
     input.focus();
   }
-  box.append(...t.can.map((what) => h('button', { type: 'button', className: 'button plain', onclick: () => (ACTS[what][2] ? askReason(what) : run(what)) }, icon(ACTS[what][1]), ACTS[what][0])),
+  const askDelete = () => ask({ title: 'Delete the Channel?', yes: 'Delete Now', sign: 'trash', onyes: () => run('delete'),
+    text: `This deletes the ticket's channel in Discord and can't be undone. The ticket can't be reopened afterward. ${t.canDownload ? 'Its saved conversation stays on this page.' : 'Its conversation isn\u2019t saved here and will be lost.'}` });
+  box.append(...t.can.map((what) => h('button', { type: 'button', className: 'button plain', onclick: () => (what === 'delete' ? askDelete() : ACTS[what][2] ? askReason(what) : run(what)) }, icon(ACTS[what][1]), ACTS[what][0])),
     ...(t.channel ? [h('a', { className: 'button', href: t.channel.url, target: '_blank', rel: 'noopener' }, 'Open in Discord')] : []));
   return box;
 }

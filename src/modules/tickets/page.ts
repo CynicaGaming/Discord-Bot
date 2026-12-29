@@ -9,8 +9,8 @@ import { fail } from '../../core/output.ts';
 import type { PageRequest } from '../../core/module.ts';
 import { DAY } from '../../core/time.ts';
 import { dayIn, zoneOf } from '../../core/zone.ts';
-import { claim, close, isTold, reopen, unclaim } from './actions.ts';
-import { channelOf, isStaff, names as variables, typeOf, type Desk } from './channel.ts';
+import { claim, close, isTold, remove, reopen, unclaim } from './actions.ts';
+import { channelOf, isStaff, names as variables, note, typeOf, type Desk } from './channel.ts';
 import { fill } from '../../core/fill.ts';
 import { answerText, contents, filesOf, textOf, type Answered, type FileInfo, type Said } from './content.ts';
 import type { Ticket } from './data.ts';
@@ -129,7 +129,7 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
       last: isOpen ? live?.last : undefined,
       claimedBy: ticket.claimed_by,
       // Nothing can be done without the channel. told: whether the member sees the reason of a decision.
-      can: channel ? (isOpen ? [...(type.application ? ['approve', 'deny'] : []), ticket.claimed_by ? 'unclaim' : 'claim', 'close'] : ['reopen']) : [],
+      can: channel ? (isOpen ? [...(type.application ? ['approve', 'deny'] : []), ticket.claimed_by ? 'unclaim' : 'claim', 'close'] : ['reopen', 'delete']) : [],
       told: { approve: isTold(type, 'approved'), deny: isTold(type, 'denied') },
       limits: limitsOf(guild),
       replies: isOpen && live ? desk.settings.replies.filter((r) => r.name && r.message).map((r) => ({ name: r.name, text: fill(r.message, variables(guild, ticket), 1950) })) : undefined,
@@ -158,16 +158,21 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
 async function act(desk: Desk, ticket: Ticket, member: GuildMember, what: unknown, reason: string) {
   if (!channelOf(desk.guild, ticket)) throw new HttpError(409, "This ticket's channel no longer exists.");
   if (what === 'claim' && ticket.claimed_by) throw new HttpError(409, 'Someone else has already claimed this ticket.');
+  if (what === 'delete') {
+    if (ticket.status === 'open') throw new HttpError(409, 'Close this ticket first.');
+    note(desk, ticket, 'Channel Deleted', member.id);
+  }
   const decision = ({ approve: 'approved', deny: 'denied' } as const)[what as 'approve'];
   if (decision && !typeOf(desk.settings, ticket).application) throw new HttpError(400, "This ticket type isn't an application.");
   const job = what === 'claim' ? claim(desk, ticket, member.id)
     : what === 'unclaim' ? unclaim(desk, ticket, member.id)
     : what === 'reopen' ? reopen(desk, ticket, member.id)
+    : what === 'delete' ? remove(desk, ticket)
     : what === 'close' || decision ? close(desk, ticket, { by: member.id, reason, decision })
     : Promise.reject(new HttpError(400, 'Not available.'));
-  // A transcript with many pictures takes a while. It goes on without the page, which would give up at some point.
+  // A transcript with many pictures takes a while, and a channel waits for its files. It goes on without the page, which would give up at some point.
   let isWaiting = true;
-  job.catch((error) => isWaiting || fail('tickets', `Couldn't finish closing ticket #${ticket.number} in ${desk.guild.name}`, error));
+  job.catch((error) => isWaiting || fail('tickets', `Couldn't finish a change to ticket #${ticket.number} in ${desk.guild.name}`, error));
   await Promise.race([job, sleep(PATIENCE, undefined, { ref: false })]);
   isWaiting = false;
 }
