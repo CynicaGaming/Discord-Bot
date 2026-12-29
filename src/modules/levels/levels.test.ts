@@ -225,6 +225,9 @@ test('everyone has one rank card in their profile, whatever servers they are in'
   const { value: cardImage } = (await (await upload(Buffer.concat([png, Buffer.from('<script>')]))).json()) as any;
   assert.doesNotMatch(Buffer.from(store.image(personOf('102'), cardImage)!).toString('latin1'), /script/, 'only the picture is kept');
 
+  const look = async (who: typeof member) => (await call(who, 'GET', `servers/me/modules/levels/images/${cardImage}`)).status;
+  assert.deepEqual([await look(member), await look(await logIn('101'))], [200, 404], 'only its owner can open it');
+
   const save = (settings: object) => call(member, 'PUT', 'servers/me/modules/levels', { settings: { cardImage: null, cardStyle: 'orbit', cardColor: '#222222', cardAccent: '#333333', ...settings } });
   assert.equal((await save({ cardColor: 'red' })).status, 400);
   assert.equal((await save({ cardStyle: 'made-up' })).status, 400);

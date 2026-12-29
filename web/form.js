@@ -166,24 +166,45 @@ const channels = (withVoice) => [
   ...(withVoice ? server.voiceChannels.map((c) => ({ value: c.id, label: c.name, icon: 'volume', group: 'Voice' })) : []),
 ];
 
-/** Uploads a picture, cut to size. The bot keeps it, so after a while only the preview shows it. */
+/** Where each picture field on the page takes what is pasted. */
+const pasters = new WeakMap();
+document.addEventListener('paste', (e) => {
+  const file = [...e.clipboardData.files].find((f) => f.type.startsWith('image/'));
+  const boxes = [...document.querySelectorAll('.upload')];
+  // Text on its way into a text field stays text.
+  if (!file || !boxes.length || (e.target.closest?.('input, textarea, [contenteditable]') && e.clipboardData.getData('text/plain'))) return;
+  e.preventDefault();
+  const box = boxes.find((b) => b.matches(':hover')) ?? boxes.find((b) => b.matches(':focus-within')) ?? (boxes.length === 1 ? boxes[0] : null);
+  if (box) pasters.get(box)(file);
+  else say('Where Should It Go?', { detail: 'Point at the image you want to change, then paste again.', bad: true });
+});
+/** Takes a picture that is picked, dropped or pasted, and cuts it to size. */
 function imagePicker(key, field, value, set, module) {
-  let shown = null;
   const input = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => upload(input.files[0]) });
   const box = h('div', { className: 'upload', ondragover: (e) => (e.preventDefault(), box.classList.add('over')), ondragleave: () => box.classList.remove('over'), ondrop: (e) => (e.preventDefault(), box.classList.remove('over'), upload(e.dataTransfer.files[0])) });
-  const size = `Cropped to ${field.width} × ${field.height}`;
   function draw(note) {
     box.replaceChildren(input, h('button', { type: 'button', className: 'drop', disabled: !!note, onclick: () => ((input.value = ''), input.click()) },
-      shown ? h('img', { src: shown, alt: '' }) : icon(value ? 'check' : 'image'), h('span', {}, h('strong', {}, note ?? (value ? 'Replace Image' : 'Upload Image')), h('small', {}, value ? 'There is one. The preview shows how it looks.' : `${size}. Drop one here, or press to pick.`))),
-      value && !note && h('button', { type: 'button', className: 'icon-button', 'aria-label': `Remove ${field.label}`, 'data-tip': 'Remove', onclick: () => ((value = shown = null), set(value), draw()) }, icon('trash')) || '');
+      value ? h('img', { src: `/api/servers/${server.id}/modules/${module.id}/images/${value}`, alt: '' }) : icon('image'),
+      h('span', {}, h('strong', {}, note ?? (value ? 'Replace Image' : 'Upload Image')), h('small', {}, 'Drag and drop, paste, or click to upload'), h('small', {}, `Recommended size: ${field.width} × ${field.height}`))),
+      navigator.clipboard?.read && !note ? h('button', { type: 'button', className: 'icon-button', 'aria-label': `Paste ${field.label}`, 'data-tip': 'Paste', onclick: paste }, icon('copy')) : '',
+      value && !note ? h('button', { type: 'button', className: 'icon-button', 'aria-label': `Remove ${field.label}`, 'data-tip': 'Remove', onclick: () => ((value = null), set(value), draw()) }, icon('trash')) : '');
+  }
+  async function paste() {
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith('image/'));
+        if (type) return upload(await item.getType(type));
+      }
+      say('No Image to Paste', { detail: 'Copy an image first.', bad: true });
+    } catch {
+      say("Couldn't Paste", { detail: "Your browser didn't share what you copied. Allow it, or paste with the keyboard.", bad: true });
+    }
   }
   async function upload(file) {
     if (!file) return;
     draw('Uploading…');
     try {
-      const png = await crop(file, field.width, field.height);
-      ({ value } = await askBot(`modules/${module.id}/images/${key}`, 'POST', png));
-      shown = URL.createObjectURL(png);
+      ({ value } = await askBot(`modules/${module.id}/images/${key}`, 'POST', await crop(file, field.width, field.height)));
       set(value);
       draw();
       enter(box.querySelector('img'), { scale: 0.9, kind: 'pop' });
@@ -192,6 +213,7 @@ function imagePicker(key, field, value, set, module) {
       say("Couldn't Upload That", { detail: error.status !== undefined ? error.message : "That file isn't an image this browser can open.", bad: true });
     }
   }
+  pasters.set(box, upload);
   draw();
   return box;
 }

@@ -448,12 +448,12 @@ input:focus-visible, .editor:focus-within { background: color-mix(in oklab, var(
 .add { display: inline-flex; align-items: center; gap: 8px; min-height: var(--control); padding: 0 18px 0 14px; border-radius: var(--r-control); background: var(--field); color: var(--mark); font-weight: 640; transition: background-color 0.2s; }
 .add:hover { background: var(--hover); }
 .add .icon { width: 1rem; height: 1rem; rotate: none !important; }
-.drop { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 84px; padding: 12px 24px; border-radius: var(--r-card); background: var(--field); text-align: left; transition: background-color 0.2s; }
+.drop { display: flex; flex: 1 1 290px; align-items: center; gap: 16px; min-height: 84px; padding: 12px 24px; border-radius: var(--r-card); background: var(--field); text-align: left; transition: background-color 0.2s; }
 .drop:hover { background: var(--hover); }
 .drop > .icon { width: 2rem; height: 2rem; color: var(--mark); }
 .drop strong, .drop small { display: block; }
-.drop > img { width: 150px; border-radius: var(--r-small); }
-.upload { display: flex; align-items: center; gap: 8px; border-radius: var(--r-card); } .upload.over .drop { background: color-mix(in oklab, var(--field), var(--accent) 22%); }
+.drop > img { max-width: min(150px, 40%); max-height: 84px; border-radius: var(--r-small); }
+.upload { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; border-radius: var(--r-card); } .upload.over .drop { background: color-mix(in oklab, var(--field), var(--accent) 22%); }
 
 .entries, .column-rows { position: relative; display: grid; }
 .row.list > .label + .entries, .row.list > .help + .entries { margin-top: 10px; }

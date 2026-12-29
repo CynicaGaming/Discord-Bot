@@ -391,6 +391,13 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     return { value: store.saveImage(owner, picture) };
   }
 
+  function sendImage(owner: string, hash: string, res: ServerResponse) {
+    const png = store.image(owner, hash);
+    if (!png) throw new HttpError(404, 'Not found.');
+    // Its address is made from what is in it, so it never changes.
+    res.writeHead(200, { ...headers, 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=31536000, immutable' }).end(png);
+  }
+
   /** What everyone's profile has: a page for each module that lets people set something for themselves. */
   const profile: Personal<any>[] = modules.flatMap((module) => module.personal ?? []);
 
@@ -463,6 +470,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     if (route === 'GET list') return json(res, 200, await readList(guildId, what, url.searchParams, session));
     if (root !== 'servers' || !guildId) throw new HttpError(404, 'Not found.');
 
+    if (guildId === 'me' && req.method === 'GET' && action === 'images') return sendImage(personOf(session.user.id), key, res);
     if (guildId === 'me') return json(res, 200, await handlePersonal([moduleId, action, key], req, session));
 
     const member = await requireAccess(guildId, session.user.id);
@@ -553,12 +561,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       if (!before.enabled) throw new FormError(`Turn on ${module.name} first.`);
       return json(res, 200, { done: await module.actions![key]({ settings: before.settings, store }, member) });
     }
-    if (req.method === 'GET' && action === 'images') {
-      const png = store.image(guildId, key);
-      if (!png) throw new HttpError(404, 'Not found.');
-      // Its address is made from what is in it, so it never changes.
-      return res.writeHead(200, { ...headers, 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=31536000, immutable' }).end(png);
-    }
+    if (req.method === 'GET' && action === 'images') return sendImage(guildId, key, res);
     const field = key ? (module.settings[key] as Field | undefined) : undefined;
     if (req.method === 'POST' && action === 'images' && field?.type === 'image') return json(res, 200, await saveUpload(req, guildId, field));
     throw new HttpError(404, 'Not found.');
