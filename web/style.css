@@ -154,6 +154,7 @@ code { font: 600 0.92em/1.4 ui-monospace, 'Cascadia Code', Consolas, monospace; 
 .button:active:not(:disabled), .icon-button:active, .filter:active, .pick:active, .tool:active { scale: 0.94; transition-duration: 0.15s, 0.08s; }
 .button.plain { background: var(--raised); color: var(--text); }
 .button.plain:hover:not(:disabled) { background: var(--hover); }
+.button.good { background: #248046; color: #fff; } .button.good:hover:not(:disabled) { background: #2a9150; }
 .button.danger { background: #c93b30; color: #fff; }
 .button.danger:hover:not(:disabled) { background: #d84a3e; }
 .button.small { min-height: 36px; padding: 0 16px; font-size: 0.9375rem; }

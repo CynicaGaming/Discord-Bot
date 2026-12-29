@@ -252,6 +252,8 @@ function replyBox(home, t, add) {
 }
 
 const ACTS = { approve: ['Approve', 'check', 'Approve This Request?', 'Approved'], deny: ['Reject', 'close', 'Reject This Request?', 'Rejected'], claim: ['Claim', 'user', '', 'Claimed'], reassign: ['Reassign', 'user', '', 'Reassigned'], priority: ['', '', '', 'Priority Changed'], type: ['', '', '', 'Moved'], rename: ['', '', '', 'Renamed'], close: ['Close', 'power', 'Close This Ticket?', 'Closed'], reopen: ['Reopen', 'refresh', '', 'Reopened'], delete: ['Delete Now', 'trash', '', 'Channel Deleted'] };
+/** The colors that these have in Discord. An application is ended by a decision, so closing it is the quiet way out. */
+const lookOf = (what, t) => ({ approve: 'button good', deny: 'button danger', delete: 'button danger', claim: 'button', close: t.can.includes('approve') ? 'button plain' : 'button danger' }[what] ?? 'button plain');
 /** Everything that can be done to a ticket. Buttons that end it ask for a reason first. list: the address of all tickets. */
 function actions(home, t, list) {
   const box = h('div', { className: 'head-tools ticket-actions' });
@@ -273,7 +275,7 @@ function actions(home, t, list) {
     const input = h('input', { type: 'text', id: 'reason', maxLength: 500, autocomplete: 'off', onkeydown: (e) => e.key === 'Enter' && go() });
     const go = () => (close(), run(what, input.value));
     const close = openSheet({ title: name, middle: true, className: 'ask', content: h('div', { className: 'reason' }, h('label', { className: 'label', htmlFor: 'reason' }, 'Reason'), h('p', { className: 'help' }, t.told[what] === false ? 'Optional. Only administrators can see it.' : 'Optional. The member can see it.'), input),
-      foot: [h('button', { type: 'button', className: 'button plain', onclick: () => close() }, 'Cancel'), h('button', { type: 'button', className: what === 'approve' ? 'button' : 'button danger', onclick: go }, icon(sign), label)] });
+      foot: [h('button', { type: 'button', className: 'button plain', onclick: () => close() }, 'Cancel'), h('button', { type: 'button', className: what === 'approve' ? 'button good' : 'button danger', onclick: go }, icon(sign), label)] });
     input.focus();
   }
   /** Those who handle this type, and nobody. Typing finds the ones the bot hasn't seen yet. */
@@ -294,8 +296,8 @@ function actions(home, t, list) {
   }
   const askDelete = () => ask({ title: 'Delete the Channel?', yes: 'Delete Now', sign: 'trash', onyes: () => run('delete'),
     text: `This deletes the ticket's channel in Discord and can't be undone. The ticket can't be reopened afterward. ${t.canDownload ? 'Its saved conversation stays on this page.' : 'Its conversation isn\u2019t saved here and will be lost.'}` });
-  box.append(...t.can.map((what) => h('button', { type: 'button', className: `button ${what === 'close' || what === 'delete' ? 'danger' : 'plain'}`, onclick: (e) => (what === 'delete' ? askDelete() : what === 'reassign' ? askPerson(e.currentTarget) : ACTS[what][2] ? askReason(what) : run(what)) }, icon(ACTS[what][1]), ACTS[what][0])),
-    ...(t.channel ? [h('a', { className: 'button', href: t.channel.url, target: '_blank', rel: 'noopener' }, 'Open in Discord')] : []));
+  box.append(...t.can.map((what) => h('button', { type: 'button', className: lookOf(what, t), onclick: (e) => (what === 'delete' ? askDelete() : what === 'reassign' ? askPerson(e.currentTarget) : ACTS[what][2] ? askReason(what) : run(what)) }, icon(ACTS[what][1]), ACTS[what][0])),
+    ...(t.channel ? [h('a', { className: 'button plain', href: t.channel.url, target: '_blank', rel: 'noopener' }, 'Open in Discord')] : []));
   return { buttons: t.channel && box,
     priority: t.channel ? pick('Priority', Object.entries(PRIORITY).map(([value, label]) => ({ value, label })), t.priority, 'priority') : PRIORITY[t.priority] ?? t.priority,
     type: t.types.length ? pick('Type', t.types.map((o) => ({ value: o.id, label: o.name })), t.types.some((o) => o.id === t.typeId) ? t.typeId : t.type, 'type') : t.type,
