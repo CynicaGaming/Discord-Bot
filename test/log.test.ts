@@ -177,9 +177,9 @@ test('changes on the website are logged, and only administrators can read them',
   assert.equal((await call(helper, 'GET', 'servers/1')).status, 200);
   for (const path of ['', '/days?at=0,1', '/people?q=u']) assert.equal((await call(helper, 'GET', `servers/1/log${path}`)).status, 404);
   const [mine] = ((await (await call(admin, 'GET', 'me')).json()) as any).guilds;
-  assert.partialDeepStrictEqual(mine, { id: '1', members: 1204, online: null, role: 'Administrator', on: ['roll'], problem: null, last: { title: 'Settings Changed', moduleId: 'roll', userName: 'user101' } });
+  assert.partialDeepStrictEqual(mine, { id: '1', members: 1204, online: null, role: 'Administrator', on: ['roll'], problem: null });
   const [theirs] = ((await (await call(helper, 'GET', 'me')).json()) as any).guilds;
-  assert.deepEqual([theirs.role, theirs.last], ['Dashboard Access', null]);
+  assert.equal(theirs.role, 'Dashboard Access');
 });
 
 test('General comes first, and only the dashboard has a log channel', () => {

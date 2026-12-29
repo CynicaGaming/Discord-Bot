@@ -24,7 +24,7 @@ import { dashboard, hasAccess, isAdmin, isShared, theme } from './dashboard.ts';
 import { deliver } from './deliver.ts';
 import { FormError, readSettings, spaced } from './form.ts';
 import { redraw } from './image.ts';
-import { countLog, findInLog, lastChange, log, logFailure, readLog } from './log.ts';
+import { countLog, findInLog, log, logFailure, readLog } from './log.ts';
 import type { AnyModule, Field, Fields, Personal } from './module.ts';
 import { modules } from './modules.ts';
 import { defaultColor } from './embed.ts';
@@ -275,8 +275,6 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       role: guild.ownerId === member.id ? 'Owner' : isAdmin(member) ? 'Administrator' : 'Dashboard Access',
       on: on.map((m) => m.id),
       problem: limping ? `${limping.name} is missing permissions` : null,
-      // Only administrators may read the logs.
-      last: isAdmin(member) ? lastChange(store, guild.id) : null,
     };
   }
 

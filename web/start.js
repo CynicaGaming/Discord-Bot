@@ -8,7 +8,6 @@ import { format, message } from './message.js';
 import { enter, exit, isQuiet, stagger } from './motion.js';
 import { bitten, skin } from './shape.js';
 import { leave, retry } from './app.js';
-import { since } from './time.js';
 import { chip, colorOf, contextMenu, openMenu, openSheet, say, segments } from './ui.js';
 
 const title = (text) => h('h1', { tabIndex: -1 }, text);
@@ -170,7 +169,6 @@ export function serversPage(isKnown) {
     return mark;
   };
   const people = (s) => h('p', { className: 'people' }, s.members != null && h('span', { 'data-tip': `${s.members.toLocaleString()} members` }, icon('user'), `${number.format(s.members)} ${s.members === 1 ? 'member' : 'members'}`), s.online != null && h('span', {}, h('i', { className: 'online' }), `${number.format(s.online)} online`), h('span', {}, icon(s.role === 'Owner' ? 'crown' : 'role'), s.role));
-  const changeOf = ({ last: c }) => c && `${c.userId === me.user.id ? 'You' : c.userName ?? 'Someone'} changed ${{ dashboard: 'the settings', bot: 'the look of the bot' }[c.moduleId] ?? features.find((m) => m.id === c.moduleId)?.name ?? c.moduleId} ${since(c.at)}`;
   function card(s, isFirst) {
     // Someone's own server without the bot, or one where the bot is.
     const on = s.hasBot && (s.on ?? []).filter((id) => features.some((m) => m.id === id));
@@ -178,8 +176,7 @@ export function serversPage(isKnown) {
     const element = h('li', { className: `server${isFirst ? ' first' : ''}${on ? '' : ' without'}`, oncontextmenu: (e) => contextMenu(e, s.name, on ? [{ label: 'Open Dashboard', icon: 'next', run: () => (location.hash = s.id) }, s.role !== 'Dashboard Access' && { label: 'Open Logs', icon: 'logs', run: () => (location.hash = `${s.id}/logs`) }, { label: 'Copy Server ID', icon: 'copy', run: () => navigator.clipboard.writeText(s.id).then(() => say('Server ID Copied')) }] : [{ label: 'Add the Bot', icon: 'plus', run: () => (location.href = s.invite) }]) },
       picture(s), h('div', { className: 'server-words' }, h('h3', {}, on ? h('a', { href: open }, s.name) : s.name), people(s),
         s.problem && h('p', { className: 'server-problem' }, icon('warning'), s.problem),
-        on && h('div', { className: 'server-on' }, h('span', { className: 'glyphs' }, on.slice(0, isFirst ? 15 : 9).map((id) => h('span', { 'data-tip': features.find((m) => m.id === id).name }, chip(features.find((m) => m.id === id), 'mini', true)))), h('small', {}, `${on.length} of ${features.length} modules on`)),
-        s.last && h('small', { className: 'last-change' }, changeOf(s))),
+        on && on.length > 0 && h('div', { className: 'glyphs' }, on.map((id) => h('span', { 'data-tip': features.find((m) => m.id === id).name }, chip(features.find((m) => m.id === id), 'mini', true))))),
       on ? h('a', { className: 'button', href: open, tabIndex: -1, 'aria-hidden': 'true' }, 'Open') : h('a', { className: 'button plain', href: s.invite }, icon('plus'), 'Add Bot'));
     // Every server keeps its color.
     element.style.setProperty('--turn', String(Number(BigInt(s.id) % 359n)));

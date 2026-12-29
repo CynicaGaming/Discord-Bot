@@ -837,7 +837,7 @@ body:has(.saver:not([inert])) #toast { bottom: calc(92px + env(safe-area-inset-b
   .spark-days span { justify-items: center; white-space: nowrap; }
   .narrow .level span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .narrow .c-level { justify-self: end; }
-  .server .glyphs { flex-basis: 100%; gap: 4px; } .server .glyphs .chip, .server.first .glyphs .chip { width: 18px; height: 18px; }
+  .server .glyphs { gap: 4px; } .server .glyphs .chip, .server.first .glyphs .chip { width: 18px; height: 18px; }
   .people { gap: 3px 12px; font-size: 0.875rem; }
   .server-problem { align-items: flex-start; font-size: 0.875rem; } .server-problem .icon { margin-top: 1px; }
   .server.first h3 { font-size: 1.5rem; }
@@ -940,8 +940,7 @@ body:has(.saver:not([inert])) #toast { bottom: calc(92px + env(safe-area-inset-b
 .people { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--soft); font-size: 0.9375rem; }
 .people span { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; } .people .icon { width: 1rem; height: 1rem; }
 .online { width: 9px; height: 9px; border-radius: 50%; background: #35c073; }
-.glyphs { position: relative; z-index: 1; display: inline-flex; flex-wrap: wrap; gap: 5px; } .glyphs .chip { width: 22px; height: 22px; }
-.server-on { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 2px; }
+.glyphs { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; } .glyphs .chip { width: 22px; height: 22px; }
 .server-problem { display: flex; align-items: center; gap: 8px; color: var(--warn); font-size: 0.9375rem; font-weight: 600; }
 .server-problem .icon { width: 1.0625rem; height: 1.0625rem; }
 .server.first { padding: 30px 32px 30px 28px; border-radius: var(--r-card); gap: 28px; background: color-mix(in oklab, var(--panel), oklch(0.7 0.12 var(--turn)) 16%); }

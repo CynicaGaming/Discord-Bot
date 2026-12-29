@@ -130,7 +130,6 @@ function activity(perDay) {
 const plus = (group) => h('a', { className: 'icon-button plus', href: link(group ? `library/${encodeURIComponent(group)}` : 'library'), 'aria-label': group ? `Install Modules in ${group}` : 'Install Modules', 'data-tip': 'Install Modules' }, icon('plus'));
 
 export function overviewPage() {
-  const count = h('p', { className: 'soft' });
   const limping = features.filter((m) => m.enabled && m.missing);
   const isMine = isAdmin();
   const feed = h('ol', { className: 'feed' }, Array.from({ length: 7 }, () => h('li', { className: 'ghost' }, h('span', { className: 'bone round' }), h('span', { className: 'bone' }))));
@@ -153,8 +152,6 @@ export function overviewPage() {
   const groups = h('div', { className: 'overview-main', 'data-in': '' });
   const tile = (m) => h('li', { className: 'tile', 'data-id': m.id, oncontextmenu: (e) => contextMenu(e, m.name, moduleActions(m, draw)) }, h('a', { href: link(m.id) }, chip(m), h('span', {}, h('strong', {}, m.name), h('small', { 'data-clip': '' }, words(m.description)))), toggle({ checked: true, label: m.name, onchange: (on) => flick(m, on, draw) }));
   function draw(isFirst) {
-    const on = features.filter((m) => m.enabled);
-    count.textContent = `${on.length} of ${features.length} modules on`;
     const before = new Map([...groups.querySelectorAll('.tile')].map((t) => [t.dataset.id, rectOf(t)]));
     groups.replaceChildren(...groupsOf(features).map(([name, all]) => [name, all.filter((m) => m.enabled)]).map(([name, items]) => h('section', {},
       h('div', { className: 'group-head' }, h('h2', { className: 'group-name' }, name), plus(name)),
@@ -168,7 +165,7 @@ export function overviewPage() {
   const name = title(server.name);
   name.style.setProperty('--longest', Math.max(...server.name.split(/\s+/).map((w) => w.length)));
   return page('Overview', 'overview',
-    h('header', { className: 'head', 'data-in': '' }, avatar(server.name, 'big square', iconOf(server)), h('div', {}, name, count), h('button', { type: 'button', className: 'button plain only-phone', 'aria-haspopup': 'listbox', 'aria-label': 'Server and Account', onclick: (e) => account(e.currentTarget) }, icon('swap'))),
+    h('header', { className: 'head', 'data-in': '' }, avatar(server.name, 'big square', iconOf(server)), h('div', {}, name), h('button', { type: 'button', className: 'button plain only-phone', 'aria-haspopup': 'listbox', 'aria-label': 'Server and Account', onclick: (e) => account(e.currentTarget) }, icon('swap'))),
     limping.map((m) => h('section', { className: 'alert', 'data-in': '' }, chip(m), h('div', {}, h('strong', {}, `${m.name} needs permissions`), h('p', {}, `Missing: ${m.missing}.`)), grant('Grant Permissions'))),
     h('div', { className: `overview-grid${isMine ? '' : ' alone'}` },
       h('div', { className: 'overview-main' }, isMine && pulse, groups),
@@ -194,7 +191,6 @@ export function libraryPage(only) {
   const all = groupsOf(features);
   let group = all.some(([name]) => name === only) ? only : '';
   const list = h('div', { className: 'shelves' });
-  const status = h('p', { className: 'soft', role: 'status' });
   const change = (m, on) => flick(m, on, () => draw());
   function about(m) {
     const buttons = m.enabled
@@ -210,8 +206,6 @@ export function libraryPage(only) {
       : [m.missing && h('span', { className: 'soft', 'data-tip': m.missing }, 'Needs a permission'), h('button', { type: 'button', className: 'button small', 'aria-label': `Install ${m.name}`, onclick: () => change(m, true) }, icon('plus'), 'Install')]));
   let was = '';
   function draw() {
-    const on = features.filter((m) => m.enabled).length;
-    status.textContent = `${on} installed, ${features.length - on} available. Uninstalled modules keep their settings.`;
     const held = document.activeElement?.closest?.('.shelf-card')?.dataset.id;
     const fits = (m) => `${m.name} ${m.description}`.toLowerCase().includes(search) && (kind === 'all' || (kind === 'added') === m.enabled);
     const shelves = all.filter(([name]) => !group || name === group).map(([name, items]) => [name, items.filter(fits)]).filter(([, items]) => items.length);
@@ -229,7 +223,7 @@ export function libraryPage(only) {
   draw();
   return page('Module Library', 'library-page',
     h('nav', { className: 'crumbs only-phone', 'aria-label': 'Breadcrumb' }, h('a', { className: 'back', href: link('modules') }, icon('back'), h('span', {}, 'Modules'))),
-    h('header', { className: 'head', 'data-in': '' }, h('div', {}, title('Module Library'), status)),
+    h('header', { className: 'head', 'data-in': '' }, h('div', {}, title('Module Library'), h('p', { className: 'soft' }, 'Uninstalled modules keep their settings.'))),
     h('div', { className: 'tools', 'data-in': '' }, h('span', { className: 'search-box' }, icon('search'), input), kinds, groups),
     h('div', { 'data-in': '' }, list));
 }

@@ -188,12 +188,3 @@ export const findInLog = (store: Store, guildId: string, search: string) =>
     )
     .all(guildId, oldest(store, guildId), pattern(search))
     .map(({ id, name }) => ({ id: id as string, name: name as string }));
-
-/** What someone last changed on the website, or null. */
-export const lastChange = (store: Store, guildId: string) =>
-  (store.db
-    .prepare(
-      `SELECT at, title, module_id AS moduleId, user_id AS userId, user_name AS userName FROM log_entry
-       WHERE guild_id = ? AND at > ? AND title IN ('Settings Changed', 'Turned On', 'Turned Off') ORDER BY id DESC LIMIT 1`,
-    )
-    .get(guildId, oldest(store, guildId)) as { at: number; title: string; moduleId: string; userId: string | null; userName: string | null } | undefined) ?? null;
