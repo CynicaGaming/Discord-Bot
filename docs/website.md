@@ -1,0 +1,101 @@
+# Website
+
+A tour of the bot's website. The servers and people in the pictures are made up.
+
+![The front page, with the bot and an icon for every module](images/start.webp)
+
+- [For Administrators](#for-administrators)
+- [For Every Member](#for-every-member)
+- [Phones And Tablets](#phones-and-tablets)
+- [The Same On Every Page](#the-same-on-every-page)
+
+## For Administrators
+
+### Your Servers
+
+The server you opened last comes first, with its members, the modules that are on, anything that needs attention, and the last
+change. After it come your other servers with the bot, then those without it.
+
+![The list of servers](images/servers.webp)
+
+### Overview
+
+Two weeks of activity, what happened last, and a switch for every module.
+
+![The overview of a server](images/overview.webp)
+
+### Module Library
+
+The + next to **Modules** opens it. Adding a module puts it in the menu, and removing it keeps its settings. If a module needs
+something first, such as a channel, it opens there instead of failing.
+
+![The module library](images/library.webp)
+
+### Messages With A Live Preview
+
+The editor has formatting, Discord's emoji, and a list of every variable with what it stands for. The preview can show someone with
+a long name or someone new, on a computer or a phone, in Discord's dark or light look. Drag the bar next to it to make it wider.
+
+![Editing the message for new members](images/editor.webp)
+
+### XP Curve
+
+Pick **Linear** or **Exponential**, or **Custom** to draw your own by dragging points. It says what a level takes in XP, messages
+and time.
+
+![The editor for the XP curve](images/xp-curve.webp)
+
+### Logs
+
+Everything the bot did, and every change on the website. Filter by level, module, member and time, and sort by any column. Drag
+columns to resize them, or hide them.
+
+![The logs](images/logs.webp)
+
+### Settings
+
+| Setting | What It Does |
+|---|---|
+| **Time Zone** | For dates that people type, and in ticket transcripts. Discord shows all others in each reader's own time zone |
+| **Roles** and **Members** | Who can use this website besides administrators. They can change every module, but not this page |
+| **Staff Roles** | Who helps run the server in Discord. This doesn't let them use the website |
+| **Keep Logs For** | 30 days, unless you pick something else |
+| **Log Channel** | Where the bot also posts its logs. That includes deleted messages, so pick one that only staff can see |
+| **Custom Colors** | How the website looks for everyone who manages the server |
+
+## For Every Member
+
+Anyone can log in. Nobody needs to manage a server for these.
+
+### Rank Card
+
+Members design their own card, with a choice of style, colors and a background image. It is the same in every server. The button
+under `/rank` leads here, and a server can still turn background images off under **Levels**.
+
+![Picking a style for a rank card](images/rank-card.webp)
+
+### All Quotes
+
+Every quote of a server, with a search. It is there for each server you are in that has **Quotes** on.
+
+![The quotes of a server](images/quotes.webp)
+
+### Account Settings
+
+**Size**, from 80% to 125%, and **Animations**. They are kept in your browser, so each device has its own.
+
+## Phones And Tablets
+
+Phones have their menu at the bottom, and dialogs that slide up and can be swiped away.
+
+![The overview, the modules and Levels on a phone](images/phone.webp)
+
+## The Same On Every Page
+
+- **Light and dark** follow the device, or the choice in the menu.
+- **Search** with <kbd>Ctrl</kbd> <kbd>K</kbd> finds every page and setting.
+- **Undo** is offered after turning a module on or off.
+- **Lists** can be sorted by dragging. A right-click opens their menu.
+- **Animations** are also off when the device asks for less motion.
+
+![Activity Logs in light mode](images/light.webp)

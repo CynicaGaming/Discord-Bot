@@ -1,0 +1,266 @@
+# Modules
+
+What each module does, its commands and what you can change. All of it is set up on the website, and every module is off until a
+server adds it.
+
+**Community:** [Levels](#levels), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Ticketing](#ticketing), [Temporary Voice Channels](#temporary-voice-channels), [Social Alerts](#social-alerts), [Custom Commands](#custom-commands), [Dice Roller](#dice-roller)
+
+**Keep It Safe:** [Moderation](#moderation), [Auto Mod](#auto-mod), [Honeypot](#honeypot), [Auto Purge](#auto-purge), [Activity Logs](#activity-logs)
+
+**Welcome And Roles:** [Announcements](#announcements), [Auto Roles](#auto-roles), [Reaction Roles](#reaction-roles)
+
+## The Same Everywhere
+
+- **Allowed Roles** and **Ignored Roles** are in the **General** tab, which comes first. With no allowed role, everyone is allowed.
+  An ignored role wins over an allowed one.
+- **Staff Roles** are picked once, in the server's **Settings**. They answer tickets, decide on suggestions, edit and delete quotes,
+  and manage every temporary voice channel.
+- **The Log Channel** is picked there too. Every module writes to it, and to the **Logs** page.
+- **Removing a module** keeps its settings for when it comes back.
+
+![The module library](images/library.webp)
+
+---
+
+# Community
+
+## Levels
+
+<img src="images/modules/levels.svg" alt="" width="44">
+
+Members level up by writing, and by talking in voice if you like. Role rewards, rank cards they design themselves, and an XP curve you can draw.
+
+Members earn XP for messages, 20 at a time and once a minute unless you change it, and a role when they reach a level you pick.
+
+| Command | What It Does |
+|---|---|
+| `/rank` | Show your level, or someone else's |
+| `/leaderboard` | Show who has the most XP |
+
+- **XP Curve:** Linear, Exponential or Custom, which you draw by dragging points. There is no highest level.
+- **Voice XP:** counts with someone else in the channel. Deafened members and the server's AFK channel don't count.
+- **Level-Up Message:** where they leveled up, in one channel, in private, or not at all.
+- **Role Rewards:** up to 50, all kept or only the highest.
+- **Rank Card:** members design their own on the website, in five styles. It is the same in every server.
+
+## Quotes
+
+<img src="images/modules/quotes.svg" alt="" width="44">
+
+Keeps what people said, with a list on the website for every member.
+
+Every quote gets a number that is never used again.
+
+| Command | What It Does |
+|---|---|
+| `/quote` | Show a random quote, or one by its number |
+| `/quotes add` | Add one. Sent empty, it opens a form for the quote, its source and the date |
+| `/quotes edit` | Pick a quote from a list and change it. For staff |
+| `/quotes delete` | Pick a quote from a list, look at it, and delete it. For staff |
+| **Apps > Quote** on a message | Opens the same form, filled in from that message |
+
+- **Source:** a member, or any other name.
+- **Quote Channel:** where new quotes are posted. Without one, they appear where they are added.
+- **All Quotes:** every member of the server can read and search the quotes on the website.
+
+> [!NOTE]
+> That list has every quote, also those that came from a private channel.
+
+## Suggestion Box
+
+<img src="images/modules/suggestions.svg" alt="" width="44">
+
+Members share ideas and vote on them, and your staff decide.
+
+Members use `/suggest` or the button in the channel. Everyone who sees a suggestion can vote, unless they have an ignored role, and staff approve or reject it.
+
+- **Discussion Threads** under each suggestion.
+- **Anonymous Suggestions:** the member's name isn't posted. Staff can still see who it was.
+- **Suggestion Cooldown** and **Suggestions Per Person** against floods.
+- **Private messages** on approval and rejection, with the reason and a link.
+
+## Ticketing
+
+<img src="images/modules/tickets.svg" alt="" width="44">
+
+Private channels between a member and your staff, with forms, transcripts, reminders and ratings.
+
+Members open a ticket from a panel you design, with buttons or a menu for each type. It becomes a private channel for them and your staff.
+
+| Command | What It Does |
+|---|---|
+| `/ticket open`, `close`, `reopen`, `delete` | From opening a ticket to deleting its channel |
+| `/ticket claim`, `unclaim`, `assign` | Who takes care of it |
+| `/ticket move`, `priority`, `rename` | Give it another type, urgency or name |
+| `/ticket add`, `remove` | Let someone else in, or take them out again |
+| `/ticket note`, `reply` | Write a note only staff can see, or send a saved reply |
+| `/ticket transcript`, `list`, `stats` | The conversation as a file, open tickets, and how support is doing |
+
+- **Questions** before a ticket opens: text, a list or files, and some only after a certain answer.
+- **Approve Or Reject** for applications, with roles on approval.
+- **Different Staff, category and messages** for each type.
+- **Staff Reminders** for new tickets and for those nobody answered.
+- **Spam Protection:** a wait between tickets, and a minimum account age or time in the server.
+- **Transcripts** in a channel and for the member, and a rating of up to five stars.
+
+## Temporary Voice Channels
+
+<img src="images/modules/tempvoice.svg" alt="" width="44">
+
+Members get a voice channel of their own. It is deleted when everyone has left.
+
+Joining a creator channel makes a new voice channel for whoever joined. Its owner manages it with `/voice`.
+
+- **Owner Permissions:** renaming, the member limit, kicking people, and deciding who can join. Each has its own switch.
+- **Creator Channels:** up to 20, each with its own names, limit and privacy.
+
+## Social Alerts
+
+<img src="images/modules/alerts.svg" alt="" width="44">
+
+Posts when someone goes live on Twitch, Kick or YouTube, or uploads a video.
+
+Watches channels and posts in the Discord channel you pick for each. The bot's host adds [the keys](setup.md#keys-for-social-alerts).
+
+- **Twitch and Kick:** when someone goes live.
+- **YouTube:** videos, Shorts and live streams, each with a switch.
+- **Notify:** nobody, roles, online members or everyone.
+- **Message:** one for each website, or a different one for a single alert.
+- **Delete Alert When Stream Ends**, ten minutes later, in case the stream comes back.
+
+## Custom Commands
+
+<img src="images/modules/commands.svg" alt="" width="44">
+
+Slash commands you make yourself, with inputs, buttons, random replies and actions.
+
+Up to 90 slash commands of your own.
+
+- **Reply** in public or only to whoever used it, with an embed, link buttons, or one of several random replies.
+- **Inputs:** text, a number, a member, a role, a channel, or a choice from a list.
+- **Actions:** give or remove roles, post in a channel, or send a private message.
+- **Permissions and Cooldown** for each command.
+
+## Dice Roller
+
+<img src="images/modules/roll.svg" alt="" width="44">
+
+Rolls a die with up to 1,000 sides.
+
+`/roll` rolls a die with 2 to 1,000 sides. **Default Sides** is for when nobody says how many.
+
+---
+
+# Keep It Safe
+
+## Moderation
+
+<img src="images/modules/moderation.svg" alt="" width="44">
+
+Warn, time out, kick and ban, with a history for every member.
+
+| Command | What It Does |
+|---|---|
+| `/warn` | Warn a member and put it on their record |
+| `/timeout`, `/untimeout` | Stop a member from writing and talking for a while, or end that early |
+| `/kick` | Remove a member, who can come back with an invite |
+| `/ban`, `/unban` | Ban someone, also if they aren't here, or let them come back |
+| `/history` | Show what was done about a member so far |
+| `/case reason`, `remove` | Correct an entry in someone's history |
+
+- **Allowed Roles** can use every command. So can anyone with Discord's own permission for it, such as Ban Members for `/ban`.
+- **Protected Roles** can't be punished. Nobody can act on a member with the same or a higher role.
+- **Require Reason**, **Ephemeral Replies**, and a **Private Message** to the member.
+
+## Auto Mod
+
+<img src="images/modules/automod.svg" alt="" width="44">
+
+Rules for messages and new members, and what happens to those who break them.
+
+Each rule has its own channels, punishment and message.
+
+- **Message Rules:** words, links, invites, attachments, capital letters, emoji, mentions, lines, length, speed, repetition, and
+  messages by bots. Most can be reversed, such as for a channel that is only for pictures.
+- **New Member Rules:** new Discord accounts, no profile picture, or words in a name.
+- **Punishments:** a warning, a time out, a kick or a ban, at once or after several times.
+
+## Honeypot
+
+<img src="images/modules/honeypot.svg" alt="" width="44">
+
+A channel that catches spam bots: whoever posts or reacts there is punished.
+
+The bot makes a channel that no person has a reason to write in. Spam bots post everywhere at once, and give themselves away.
+
+- **When Someone Posts** and **When Someone Reacts:** nothing, a warning, a kick or a ban.
+- **Delete Their Recent Messages** in every channel, up to the last 7 days.
+- **Ignored Roles** are left alone. Add your staff there.
+
+## Auto Purge
+
+<img src="images/modules/autopurge.svg" alt="" width="44">
+
+Empties channels on a schedule, when they fill up, or when they go quiet.
+
+Up to 50 rules, each with its own channels.
+
+- **When:** on an interval, after a number of new messages, or when the channel goes quiet.
+- **Keep** the newest messages and pinned ones.
+- **Filters:** only delete what fits, such as links or messages by bots.
+
+> [!CAUTION]
+> Purged messages can't be brought back.
+
+## Activity Logs
+
+<img src="images/modules/activity.svg" alt="" width="44">
+
+Writes down what happens in your server, with a switch for each event.
+
+Each event has a switch, named like its entry in the logs:
+
+- **Messages:** deleted, edited, pinned, and ghost pings.
+- **Members:** joins, leaves, boosts and nicknames, with the invite they used, and a flag for new accounts.
+- **Moderation:** roles, bans, kicks, time outs, and what Discord's own AutoMod flagged.
+- **Server:** settings, channels, roles, bots, webhooks, emoji, invites, threads and events.
+- **Voice:** joins and leaves, and who was moved, muted, deafened or disconnected by a moderator.
+
+**Ignored Channels**, **Ignored Roles** and **Ignore Bots** keep it quiet where it doesn't matter.
+
+---
+
+# Welcome And Roles
+
+## Announcements
+
+<img src="images/modules/welcome.svg" alt="" width="44">
+
+Posts a message when someone joins, leaves, or is kicked or banned.
+
+A message of its own for joins, leaves, kicks and bans, all in one channel.
+
+- **Plain messages or embeds**, with pictures and variables such as the member's name.
+- **Image Card** for new members, with your own background and colors.
+- **Private Message** for new members.
+
+## Auto Roles
+
+<img src="images/modules/autorole.svg" alt="" width="44">
+
+Gives roles to everyone who joins, and to those who are already here.
+
+Separate roles for people and for bots, given as they join. A button gives the same roles to everyone who joined earlier.
+
+## Reaction Roles
+
+<img src="images/modules/reactionroles.svg" alt="" width="44">
+
+Members pick their own roles with reactions, buttons or a menu.
+
+Up to 50 messages, posted by the bot or already there, each with up to 25 choices.
+
+- **Members Pick With:** reactions, buttons or a private menu.
+- **Allow Multiple Roles**, or let a new choice take away the last one.
+- **Members Can Remove Them:** turn it off for something like accepting your rules.
+- **Reset Reactions:** only the bot's reaction stays, so nobody sees who picked what.

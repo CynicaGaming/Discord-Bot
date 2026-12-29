@@ -1,132 +1,83 @@
-# Discord bot
+![Every feature, every server, no paywall. One bot for moderation, levels, tickets, roles and more, set up on a website without typing commands.](docs/images/banner.webp)
 
-One bot, many servers. Administrators, and anyone they let in, customize it for their server on its website, logging in with Discord.
+# Discord-Bot
 
-[What the website looks like, and what is new](docs/web-panel.md)
+One bot for many servers, including what other bots charge for. You host it yourself, and each server sets it up on a
+website, logging in with Discord.
 
-## Create the bot (once)
+<p>
+  <a href="docs/setup.md"><img src="docs/images/button-setup.webp" alt="Set It Up" height="46"></a>&nbsp;
+  <a href="docs/modules.md"><img src="docs/images/button-modules.webp" alt="Modules" height="46"></a>&nbsp;
+  <a href="docs/website.md"><img src="docs/images/button-website.webp" alt="Website" height="46"></a>&nbsp;
+  <a href="docs/development.md"><img src="docs/images/button-development.webp" alt="Development" height="46"></a>
+</p>
 
-At https://discord.com/developers/applications choose **New Application**, then:
+- **16 modules, each with its own switch.** Turn on what a server needs. The rest stays out of the way.
+- **Set up on a website.** Every message is previewed while you type it, on phones and computers.
+- **Nothing is tied to one server.** Every choice is saved per server, and one bot serves them all.
+- **Updates itself.** Every start installs the newest version, tests it, and keeps the last good one if anything fails.
 
-1. **Bot** page: turn on **Server Members Intent** (joins and leaves) and **Message Content Intent** (transcripts, Auto Mod, Activity Logs and message filters).
-   The bot runs without them, and its log says what won't work. Choose **Reset Token** and copy it: this is `DISCORD_TOKEN`.
-2. **OAuth2** page: choose **Reset Secret** and copy it: this is `DISCORD_CLIENT_SECRET`.
-3. **OAuth2** page: under **Redirects**, add the website's address followed by `/callback`,
-   such as `https://bot.example.com/callback`.
+![The overview of a server, with two weeks of activity, the latest events and a switch for every module](docs/images/overview.webp)
 
-Treat the token and the secret like passwords.
+## Modules
 
-## Run it
+### Community
 
-The image is `ghcr.io/cynicagaming/discord-bot:latest`. It needs:
-
-| What | Value |
+| Module | What It Does |
 |---|---|
-| `DISCORD_TOKEN` | The bot's token |
-| `DISCORD_CLIENT_SECRET` | The client secret, for logging in to the website |
-| `PUBLIC_URL` | The website's address, such as `https://bot.example.com` |
-| `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`, `YOUTUBE_API_KEY` | Optional, for [Social Alerts](#keys-for-social-alerts) |
-| `/data` | A folder or volume, writable by user id 1000. It holds every server's settings |
-| Port 8080 | The website. Only the tunnel or web server in front needs to reach it, so don't open it to the internet |
+| <img src="docs/images/modules/levels.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Levels](docs/modules.md#levels)** | Members level up by writing, and by talking in voice if you like. Role rewards, rank cards they design themselves, and an XP curve you can draw.<br>`/rank` `/leaderboard` |
+| <img src="docs/images/modules/quotes.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Quotes](docs/modules.md#quotes)** | Keeps what people said, with a list on the website for every member.<br>`/quote` `/quotes`, **Apps > Quote** |
+| <img src="docs/images/modules/suggestions.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Suggestion&nbsp;Box](docs/modules.md#suggestion-box)** | Members share ideas and vote on them, and your staff decide.<br>`/suggest` |
+| <img src="docs/images/modules/tickets.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Ticketing](docs/modules.md#ticketing)** | Private channels between a member and your staff, with forms, transcripts, reminders and ratings.<br>`/ticket` |
+| <img src="docs/images/modules/tempvoice.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Temporary&nbsp;Voice Channels](docs/modules.md#temporary-voice-channels)** | Members get a voice channel of their own. It is deleted when everyone has left.<br>`/voice` |
+| <img src="docs/images/modules/alerts.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Social&nbsp;Alerts](docs/modules.md#social-alerts)** | Posts when someone goes live on Twitch, Kick or YouTube, or uploads a video. |
+| <img src="docs/images/modules/commands.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Custom&nbsp;Commands](docs/modules.md#custom-commands)** | Slash commands you make yourself, with inputs, buttons, random replies and actions. |
+| <img src="docs/images/modules/roll.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Dice&nbsp;Roller](docs/modules.md#dice-roller)** | Rolls a die with up to 1,000 sides.<br>`/roll` |
 
-Without `DISCORD_CLIENT_SECRET` and `PUBLIC_URL` the bot runs, but nobody can change settings.
+### Keep It Safe
 
-To try it on a home network without a tunnel, set `PUBLIC_URL` to the host's address and published port, such as
-`http://10.0.0.10:8090`, and add the same address with `/callback` as a redirect. It only works at home, and isn't encrypted.
-
-For everyone else, the website must be reached over HTTPS. There are two ways:
-
-- **A web server you already have**, such as Caddy, which takes care of HTTPS by itself. Point the address at your home, and add this to the `Caddyfile`:
-
-  ```
-  bot.example.com {
-      reverse_proxy 10.0.0.10:8090
-  }
-  ```
-
-- **A Cloudflare Tunnel**, which opens no port and doesn't give away your home's address. Give it a public hostname that points to
-  `http://bot:8080` when using `compose.yaml`, or to the host's address and published port otherwise. In Cloudflare, turn on
-  **Always Use HTTPS**, and set **Browser Cache TTL** to **Respect Existing Headers** so that updates show at once.
-  For Compose, copy `.env.example` to `.env`, fill it in, and run `sudo docker compose up -d`.
-
-## Backups
-
-Once a day, and at the first start of a day before an update can change anything, the database is copied to `/data/backups`.
-The last seven copies are kept. To go back to one, stop the container, delete `bot.db`, `bot.db-wal` and `bot.db-shm` in `/data`,
-copy the backup there as `bot.db`, and start the container. They are on the same disk as the bot, so include `/data` in the NAS's own backups too.
-
-## Update it
-
-Push to `main`, then restart the container. Every start installs the latest `main` and runs its tests.
-If any of that fails, the last good version runs instead and the log says `UPDATE FAILED`.
-
-Anything on `main` runs on the NAS, so only give push access to people you trust with it.
-
-Each push also publishes a new image. Pull it only when `Dockerfile` or `start.sh` changes, or to get a newer Node.
-
-## Keys for Social Alerts
-
-The bot asks Twitch, Kick and YouTube who is live and what is new. Each wants to know who is asking, so each needs a free key of
-your own. One set serves every server the bot is in, and a website without a key is left alone. Add them to the container's
-variables and restart it.
-
-- **Twitch:** at https://dev.twitch.tv/console/apps choose **Register Your Application**. Your account needs two-factor
-  authentication. The redirect URL isn't used, so `http://localhost` will do. Then **Manage** shows the client ID, and **New Secret** the secret.
-- **Kick:** at https://kick.com/settings/developer create an app, also with two-factor authentication and an unused redirect URL.
-  It then shows the client ID and secret.
-- **YouTube:** at https://console.cloud.google.com create a project, enable **YouTube Data API v3** in its API library, then create an
-  **API key** under **Credentials**. Restrict the key to that API.
-
-Twitch and Kick are asked every minute. YouTube allows 10,000 questions a day, so it is asked every 2 minutes for up to 11 channels,
-and less often with more: every 18 minutes for 100. There are no alerts for Reddit, which ended its feeds in November 2026 and closes
-its public API in March 2027.
-
-## Work on it
-
-Needs Node 24. `npm install`, then `npm run dev` to run it and `npm run check` for types and tests.
-Use a second bot token for development, so it doesn't answer alongside the live one.
-
-## Ground rules
-
-- Slash commands, and entries in the menu of a message where a command can't know which one is meant.
-- Match or beat what other bots charge for.
-- Permissions and exclusions (ignored roles and channels) go in a tab called General, which comes first.
-- Staff roles are set once, in the dashboard's settings. Modules ask `src/core/staff.ts` and have no staff setting of their own.
-- What a module does goes through `src/core/log.ts`: it lands on the Logs page, and in the server's one log channel, which is picked in the dashboard's settings. Modules have no log channel of their own. What people wrote is stored encrypted. Each server decides how long its logs are kept.
-- Dates go to Discord as timestamps, so everyone sees their own time. Where that can't be, `src/core/zone.ts` has the server's time zone.
-- Nothing is tied to one server. Every choice is a setting, saved per server.
-- Every module stands alone in its own folder. It may use `src/core`, never another module. A test checks this.
-
-## Add, change or remove a module
-
-Each folder in `src/modules/` is one module, holding its code, its tests and any tables of its own:
-
-| Folder | What's in it |
+| Module | What It Does |
 |---|---|
-| `src/modules/<id>/` | One module. `index.ts` describes it: settings, events, commands, permissions |
-| `src/core/` | What every module shares: storage, the website's server, checks on settings and roles |
-| `web/` | The website. It draws each module's form from its `settings` |
+| <img src="docs/images/modules/moderation.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Moderation](docs/modules.md#moderation)** | Warn, time out, kick and ban, with a history for every member.<br>`/warn` `/timeout` `/untimeout` `/kick` `/ban` `/unban` `/history` `/case` |
+| <img src="docs/images/modules/automod.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Auto&nbsp;Mod](docs/modules.md#auto-mod)** | Rules for messages and new members, and what happens to those who break them. |
+| <img src="docs/images/modules/honeypot.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Honeypot](docs/modules.md#honeypot)** | A channel that catches spam bots: whoever posts or reacts there is punished. |
+| <img src="docs/images/modules/autopurge.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Auto&nbsp;Purge](docs/modules.md#auto-purge)** | Empties channels on a schedule, when they fill up, or when they go quiet. |
+| <img src="docs/images/modules/activity.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Activity&nbsp;Logs](docs/modules.md#activity-logs)** | Writes down what happens in your server, with a switch for each event. |
 
-To add one, copy a folder, rename it, and set `id` to the folder's name. To remove one, delete its folder. There is no
-list to update: the website, commands, invite link and permissions follow by themselves. `src/core/module.ts` lists
-everything a module can do. If a module can't load, the bot runs without it and says so in the log.
+### Welcome And Roles
 
-On the website, modules that are on are in the menu, and the + next to them opens the library with all the others. A module's
-`look` gives it a color, a symbol, and something for the front page to show. Its filled icon is in `MODULE_ICONS` in
-`web/icons.js`, and `GROUPS` in `web/data.js` says which group of the library it is in. Without those it shows the symbol from
-its `look`, under "More".
+| Module | What It Does |
+|---|---|
+| <img src="docs/images/modules/welcome.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Announcements](docs/modules.md#announcements)** | Posts a message when someone joins, leaves, or is kicked or banned. |
+| <img src="docs/images/modules/autorole.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Auto&nbsp;Roles](docs/modules.md#auto-roles)** | Gives roles to everyone who joins, and to those who are already here. |
+| <img src="docs/images/modules/reactionroles.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Reaction&nbsp;Roles](docs/modules.md#reaction-roles)** | Members pick their own roles with reactions, buttons or a menu. |
 
-A module can also have a `personal` page, for something people set for themselves, such as their rank card. It is part of their
-profile, which anyone who logs in opens by choosing their own name. It has nothing to do with any server.
+## Quick Start
 
-A module can also have a `list`, for something every member of a server may read there, such as its quotes. Members find it under
-**Your Servers**. Being in the server is enough, and it is checked every time.
+You need a bot from the [Discord Developer Portal](https://discord.com/developers/applications), a machine that runs Docker, and
+an address for the website.
 
-## Change the name
+1. Create the bot, and copy its token and client secret.
+2. Run the image `ghcr.io/cynicagaming/discord-bot:latest` with `DISCORD_TOKEN`, `DISCORD_CLIENT_SECRET` and `PUBLIC_URL`, and
+   a folder for `/data`.
+3. Open the website, log in with Discord, and choose **Add Bot** next to your server.
 
-Edit `src/brand.ts`. The standard colors are `--accent` and `--ground` in `web/style.css`, and again as the defaults in
-`src/core/dashboard.ts`. The bot's name and picture inside Discord are set
-in the Developer Portal.
+**[The setup guide](docs/setup.md)** goes through every step, with Docker Compose, a NAS, HTTPS, backups and updates.
 
-The website uses Mona Sans, three.js for the scene on the front page, symbols from Lucide and Discord's emoji. Its filled icons are its own. The image cards use Bricolage Grotesque. Each license is in the
-file next to it that ends in `-LICENSE.txt`.
+## Guides
+
+| Guide | What's In It |
+|---|---|
+| [Setup](docs/setup.md) | Create the bot, run it, put the website online, back it up, update it, and keys for Social Alerts |
+| [Modules](docs/modules.md) | What each module does, its commands and what you can change |
+| [Website](docs/website.md) | A tour of the website, for administrators and members |
+| [Development](docs/development.md) | Run it on your computer, ground rules, and how to add a module |
+
+## Good To Know
+
+- **Who gets in:** administrators of a server, and the roles and members they add in **Settings**. Everyone else only sees their
+  own profile, and lists that are for every member.
+- **Your data stays with you.** Everything is in one database in `/data`. What members wrote is encrypted in the logs, and
+  deleted after 30 days unless a server picks something else.
+- **No trackers.** The website loads its fonts, icons and scripts from your own bot. Only server and profile pictures come from
+  Discord.
