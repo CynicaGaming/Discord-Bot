@@ -29,6 +29,7 @@ it is, and the website is plain JavaScript.
 - Slash commands, and entries in the menu of a message where a command can't know which one is meant.
 - Match or beat what other bots charge for.
 - Permissions and exclusions (ignored roles and channels) go in a tab called General, which comes first.
+- Allowed Roles and Ignored Roles are checked with `isAllowed` in `src/core/roles.ts`, and every role is passed through `givable` right before the bot gives it out.
 - Administrator Roles are set once, in the dashboard's settings. Modules ask `src/core/staff.ts` and have no such setting of their own.
 - What a module does goes through `src/core/log.ts`: it lands on the Logs page, and in the server's one log channel, which is picked in the dashboard's settings. Modules have no log channel of their own. What people wrote is stored encrypted. Each server decides how long its logs are kept.
 - Dates go to Discord as timestamps, so everyone sees their own time. Where that can't be, `src/core/zone.ts` has the server's time zone.

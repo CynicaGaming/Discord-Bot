@@ -4,6 +4,7 @@ import { FormError } from '../../core/form.ts';
 import { logFailure } from '../../core/log.ts';
 import { lacking } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
+import { isAllowed } from '../../core/roles.ts';
 import { inTurn } from '../../core/turns.ts';
 import { channelOf, close, createButton, forgetCreator, open, openText, panel, publish, refresh, type Desk } from './channel.ts';
 import { command, control } from './controls.ts';
@@ -19,11 +20,6 @@ const notBefore = new Map<string, number>();
 const PAUSE = 5000;
 const AFTER_FAILURE = 5 * 60_000;
 
-const isAllowed = ({ settings }: Desk, member: { roles: { cache: { has(id: string): boolean } } }) => {
-  const has = (ids: string[]) => ids.some((role) => member.roles.cache.has(role));
-  return !has(settings.ignoredRoles) && (!settings.allowedRoles.length || has(settings.allowedRoles));
-};
-
 /** Someone pressed the button in a creator channel for text. */
 async function asked(desk: Desk, interaction: MessageComponentInteraction | ModalSubmitInteraction, creatorId: string) {
   if (!interaction.inCachedGuild()) return;
@@ -31,7 +27,7 @@ async function asked(desk: Desk, interaction: MessageComponentInteraction | Moda
   const creator = desk.settings.creators.find((c) => c.id === creatorId);
   const home = channelOf(desk.guild, interaction.channelId ?? '');
   if (!creator || home?.type !== ChannelType.GuildText) throw new FormError('This is no longer available.');
-  if (!isAllowed(desk, member)) throw new FormError("You don't have permission to create a channel.");
+  if (!isAllowed(desk.settings, member)) throw new FormError("You don't have permission to create a channel.");
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   // Two quick presses make one channel.
   await interaction.editReply(await inTurn(`tempvoice ${desk.guild.id} ${member.id}`, () => openText(desk, creator, home, member)));
@@ -50,7 +46,7 @@ async function arrived(desk: Desk, creatorId: string, { id, channelId, member: k
     const member = known ?? (await guild.members.fetch(id));
     if (member.user.bot) return;
     // Otherwise they would wait here for a channel that never comes.
-    if (!isAllowed(desk, member)) return void (await member.voice.disconnect());
+    if (!isAllowed(desk.settings, member)) return void (await member.voice.disconnect());
     await open(desk, creator, home, member);
     notBefore.set(key, Date.now() + PAUSE);
   } catch (error: any) {

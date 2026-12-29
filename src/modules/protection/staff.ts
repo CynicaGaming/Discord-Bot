@@ -1,8 +1,9 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { AuditLogEvent as A, type Guild, type GuildAuditLogsEntry, type GuildMember } from 'discord.js';
 import { cases } from '../../core/cases.ts';
-import { logFailure } from '../../core/log.ts';
-import { hasPowers } from '../../core/roles.ts';
+import { log, logFailure } from '../../core/log.ts';
+import { spaced } from '../../core/form.ts';
+import { hasPowers, powersIn } from '../../core/roles.ts';
 import { inTurn } from '../../core/turns.ts';
 import { alert, LOG_ONLY, NAME, undoButton, type Desk } from './alert.ts';
 import { records } from './data.ts';
@@ -14,6 +15,7 @@ const LIMITS = {
   deletions: { title: 'Mass Deletion Detected', what: 'channels and roles deleted' },
   creations: { title: 'Mass Creation Detected', what: 'channels and roles created' },
   removals: { title: 'Mass Kick or Ban Detected', what: 'members kicked or banned' },
+  grants: { title: 'Mass Power Grant Detected', what: 'moderator powers granted' },
 } as const;
 type Limit = keyof typeof LIMITS;
 
@@ -42,13 +44,27 @@ async function behind({ store }: Desk, guild: Guild, targetId: string | null, no
   return last && last.at > now - 5000 ? last.by_id : null;
 }
 
+/** What moderator powers someone just handed out, in words, or null. */
+function granted({ action, changes, targetId }: GuildAuditLogsEntry, guild: Guild) {
+  const all = changes as { key: string; old?: unknown; new?: unknown }[];
+  if (action === A.MemberRoleUpdate) {
+    const added = all.filter((c) => c.key === '$add').flatMap((c) => c.new as { id: string }[]);
+    const strong = added.filter(({ id }) => hasPowers(guild.roles.cache.get(id)?.permissions.bitfield ?? 0n));
+    return strong.length ? `Gave ${strong.map(({ id }) => `<@&${id}>`).join(' ')} to <@${targetId}>` : null;
+  }
+  const change = action === A.RoleUpdate && all.find((c) => c.key === 'permissions');
+  const powers = change ? powersIn(BigInt(String(change.new ?? 0)) & ~BigInt(String(change.old ?? 0))) : [];
+  return powers.length ? `Added ${spaced(powers)} to ${targetId === guild.id ? '@everyone' : `<@&${targetId}>`}` : null;
+}
+
 export async function watch(desk: Desk, audit: GuildAuditLogsEntry, guild: Guild, now = Date.now()) {
   const { settings, store } = desk;
   const { action, targetId } = audit;
   if (!settings.guard || !audit.executorId) return;
   const isOurs = audit.executorId === guild.client.user.id;
   if (action === A.BotAdd) return isOurs || !settings.bots || !targetId ? undefined : checkBot(desk, guild, audit.executorId, targetId);
-  const limit = WATCHED.get(action);
+  const grant = granted(audit, guild);
+  const limit = WATCHED.get(action) ?? (grant ? 'grants' : undefined);
   if (!limit) return;
   const who = !isOurs ? audit.executorId : limit === 'removals' ? await behind(desk, guild, targetId, now) : null;
   if (!who || who === guild.ownerId || settings.trustedMembers.includes(who)) return;
@@ -59,8 +75,16 @@ export async function watch(desk: Desk, audit: GuildAuditLogsEntry, guild: Guild
   // Pruning removes many at once.
   const amount = action === A.MemberPrune ? Math.min(1000, Number((audit.extra as { removed?: number } | null)?.removed ?? 1)) : 1;
   const times = [...(recent.get(key) ?? []).filter((at) => now - at <= span), ...Array<number>(amount).fill(now)];
-  if (times.length < settings[limit]) return void (amount && recent.set(key, times));
-  recent.delete(key);
+  const isOver = times.length >= settings[limit];
+  if (isOver) recent.delete(key);
+  else if (amount) recent.set(key, times);
+  if (grant) {
+    // One is enough for an attacker to go on from another account, so each is reported.
+    const by = await memberOf(guild, who);
+    if (by && isTrusted(desk, by)) return;
+    log(store, guild, 'protection', { title: 'Moderator Powers Granted', level: 'warning', action: grant, who: by ?? who });
+  }
+  if (!isOver) return;
   await inTurn(`protection ${guild.id} ${who}`, () => stop(desk, guild, who, LIMITS[limit].title, `${times.length} ${LIMITS[limit].what} within ${settings.staffSeconds} seconds`, now));
 }
 

@@ -28,6 +28,7 @@ export function logsPage() {
   let upTo = 0;
   let run = 0;
   let asked = new Set();
+  let stop = new AbortController();
   let open = null;
   let list;
   let cols = [];
@@ -180,8 +181,13 @@ export function logsPage() {
     const { search, levels, modules, users, days, sort, ascending } = query;
     // Later pages are read as of the first one, so that new entries don't push others to a place that was already read.
     const wanted = { q: search, level: levels, module: modules, member: users, days, sort, order: ascending ? 'asc' : 'desc', skip, take: TAKE, upto: skip ? upTo : 0 };
-    const found = await ask(`log?${new URLSearchParams(Object.entries(wanted).filter(([, v]) => String(v) && v !== 0))}`).catch((error) => error);
+    const found = await ask(`log?${new URLSearchParams(Object.entries(wanted).filter(([, v]) => String(v) && v !== 0))}`, 'GET', undefined, stop.signal).catch((error) => error);
     if (id !== run) return;
+    // The gray rows stay, and fill in once there is room for another request.
+    if (found.status === 429) {
+      status.textContent = `${found.message.split('.')[0]}. Continuing in ${found.wait} seconds.`;
+      return void setTimeout(() => id === run && (asked.delete(skip), load(skip)), found.wait * 1000);
+    }
     if (found instanceof Error) {
       asked.delete(skip);
       if (skip) return void say('Some Entries Failed to Load', { detail: found.message, bad: true });
@@ -209,6 +215,10 @@ export function logsPage() {
   }
   function start() {
     run++;
+    // The bot doesn't finish a search that nobody waits for.
+    stop.abort();
+    stop = new AbortController();
+    status.textContent = query.search ? 'Searching…' : 'Loading…';
     asked = new Set();
     entries = [];
     scroller.hidden = false;

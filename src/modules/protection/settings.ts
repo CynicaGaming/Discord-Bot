@@ -34,6 +34,7 @@ export const settings = {
   deletions: { type: 'number', half: true, label: 'Channels and Roles Deleted', default: 3, min: 1, max: 100, showIf: 'guard' },
   creations: { type: 'number', half: true, label: 'Channels and Roles Created', default: 10, min: 1, max: 100, showIf: 'guard' },
   removals: { type: 'number', half: true, label: 'Members Kicked or Banned', default: 5, min: 1, max: 100, showIf: 'guard' },
+  grants: { type: 'number', half: true, label: 'Moderator Powers Granted', default: 3, min: 1, max: 100, showIf: 'guard' },
   staffSeconds: { type: 'number', half: true, label: 'Within', unit: 'seconds', default: 60, min: 5, max: 3600, showIf: 'guard' },
   bots: { type: 'toggle', label: 'Remove Unapproved Bots', help: 'Kicks bots that are not added by the server owner or someone trusted.', default: false, showIf: 'guard' },
 

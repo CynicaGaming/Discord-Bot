@@ -18,7 +18,7 @@ import { colorOf } from '../../core/embed.ts';
 import { harmless, isLink } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { placeOf } from '../../core/messages.ts';
-import { roleProblem } from '../../core/roles.ts';
+import { givable, isAllowed } from '../../core/roles.ts';
 import type { Store } from '../../core/store.ts';
 import type { Command, CommandSettings, Input } from './settings.ts';
 import { addMember, baseVariables, render, roleNamed, type Variables } from './variables.ts';
@@ -101,7 +101,7 @@ function requireAllowed({ ignoredChannels, ignoredRoles }: CommandSettings, comm
   if (!isFree && ignoredRoles.some(has)) throw new FormError("You don't have permission to use this command.");
   if (!isFree && ignoredChannels.includes(channelId)) throw new FormError("You can't use this command in this channel.");
   if (command.limited && !isFree) {
-    if (command.blockedRoles.some(has) || (command.allowedRoles.length && !command.allowedRoles.some(has))) {
+    if (!isAllowed({ allowedRoles: command.allowedRoles, ignoredRoles: command.blockedRoles }, member)) {
       throw new FormError("You don't have permission to use this command.");
     }
     if (command.ignoredChannels.includes(channelId)) throw new FormError("You can't use this command in this channel.");
@@ -173,11 +173,7 @@ export async function runCommand(interaction: ChatInputCommandInteraction<'cache
 }
 
 async function changeRoles(member: GuildMember, ids: string[], kind: string, reason: string) {
-  // Checked again: a role may have gained powers or been moved since it was picked.
-  const usable = ids.filter((id) => {
-    const role = member.guild.roles.cache.get(id);
-    return role && !roleProblem(role);
-  });
+  const usable = givable(member.guild, ids);
   const has = (id: string) => member.roles.cache.has(id);
   const add = kind === 'remove' ? [] : usable.filter((id) => !has(id));
   const remove = kind === 'give' ? [] : usable.filter(has);

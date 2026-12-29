@@ -4,12 +4,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { countLog, findInLog, log, logFailure, prune, readLog } from '../src/core/log.ts';
+import { countLog, findInLog, log, logFailure, prune, readLog, searchLog } from '../src/core/log.ts';
 import { modules } from '../src/core/modules.ts';
 import { openStore as open } from '../src/core/store.ts';
 import { fakeServer, logTo, openStore, website } from './fake.ts';
 
-test('an entry is kept by name and posted, and what someone wrote is locked away', () => {
+test('an entry is kept by name and posted, and what someone wrote is locked away', async () => {
   const { guild } = fakeServer();
   const store = openStore();
   logTo(store, '22');
@@ -17,8 +17,8 @@ test('an entry is kept by name and posted, and what someone wrote is locked away
   const { entries } = readLog(store, '1', {});
   assert.partialDeepStrictEqual(entries[0], { moduleId: 'automod', title: 'No Links', action: 'Added @role11 in #channel21, not @Deleted Role', userId: '5', userName: 'An*n', channel: 'channel21' });
   assert.equal(entries[0].text, 'secret words');
-  assert.equal(readLog(store, '1', { search: 'ret wo' }).entries.length, 1);
-  assert.equal(readLog(store, '1', { search: 'nope' }).entries.length, 0);
+  assert.equal((await searchLog(store, '1', { search: 'ret wo' })).entries.length, 1);
+  assert.equal((await searchLog(store, '1', { search: 'nope' })).entries.length, 0);
   assert.doesNotMatch(Buffer.from(store.db.prepare('SELECT text FROM log_entry').get()!.text as Uint8Array).toString('latin1'), /secret/);
   const embed = guild.channels.cache.get('22').sent[0].embeds[0].data;
   assert.deepEqual([embed.author.name, embed.title], ['Auto Mod', 'No Links']);
@@ -29,7 +29,7 @@ test('an entry is kept by name and posted, and what someone wrote is locked away
   assert.deepEqual([readLog(store, '1', {}).entries.length, guild.channels.cache.get('22').sent.length], [2, 1], 'what happens all the time is only on the page');
 });
 
-test('entries are found, turned page by page, and forgotten in time', () => {
+test('entries are found, turned page by page, and forgotten in time', async () => {
   const { guild } = fakeServer();
   const store = openStore();
   for (let i = 1; i <= 60; i++) log(store, guild, i % 2 ? 'levels' : 'tickets', { title: `Thing ${i}`, action: i === 7 ? '100% done' : '' });
@@ -38,9 +38,9 @@ test('entries are found, turned page by page, and forgotten in time', () => {
   const rest = readLog(store, '1', { skip: 50, upTo: first.upTo });
   assert.deepEqual([rest.entries.length, rest.total], [10, null]);
   assert.equal(readLog(store, '1', { modules: ['levels'] }).total, 30);
-  assert.deepEqual(readLog(store, '1', { search: '0%' }).entries.map((e) => e.title), ['Thing 7'], 'signs mean themselves');
+  assert.deepEqual((await searchLog(store, '1', { search: '0%' })).entries.map((e) => e.title), ['Thing 7'], 'signs mean themselves');
   store.db.exec('UPDATE log_entry SET at = 0 WHERE id <= 10');
-  assert.equal(readLog(store, '1', { search: 'Thing 7' }).entries.length, 0);
+  assert.equal((await searchLog(store, '1', { search: 'Thing 7' })).entries.length, 0);
   prune(store);
   assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM log_entry').get()!.n, 50);
 });
@@ -208,4 +208,25 @@ test('a flood of entries goes out in batches, in order, and never holds up the b
   assert.deepEqual(sent.flat(), Array.from({ length: 25 }, (_, i) => `${i}`));
   assert.ok(sent.length <= 6 && sent.every((titles) => titles.length <= 10));
   assert.equal(readLog(store, '1', {}).entries.length, 25);
+});
+
+test('a search looks at a large log in pieces, once for all of its pages', async () => {
+  const store = openStore();
+  const add = store.db.prepare("INSERT INTO log_entry (guild_id, at, module_id, title, action, level, text) VALUES ('1', ?, 'activity', ?, '', 1, ?)");
+  for (let i = 0; i < 1600; i++) add.run(Date.now(), `Entry ${i}`, store.seal(i % 2 ? 'odd one' : 'even'));
+  let turns = 0;
+  const count = setInterval(() => turns++, 0);
+  let begun = 0;
+  const begin = () => void begun++;
+  const first = await searchLog(store, '1', { search: 'ODD', take: 60 }, { begin });
+  clearInterval(count);
+  assert.ok(turns > 0, 'others get a turn meanwhile');
+  assert.deepEqual([first.total, first.entries.length, first.entries[0].title], [800, 60, 'Entry 1599']);
+  add.run(Date.now(), 'Entry new', store.seal('odd one'));
+  const second = await searchLog(store, '1', { search: 'ODD', take: 60, skip: 60, upTo: first.upTo }, { begin });
+  assert.deepEqual([second.total, second.entries[0].title, begun], [null, 'Entry 1479', 1]);
+  const gone = new AbortController();
+  const search = searchLog(store, '1', { search: 'even' }, { signal: gone.signal });
+  gone.abort();
+  await assert.rejects(search, { name: 'AbortError' });
 });

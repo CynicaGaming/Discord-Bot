@@ -126,6 +126,10 @@ To go back to one:
 **Restart the container.** Every start installs the newest version from `main` and runs its tests. If any of that fails, the last
 good version runs instead and the log says `UPDATE FAILED`.
 
+If the new version passes its tests but crashes before it gets to Discord, the next start goes back to the version before it, and the
+log says `UPDATE TAKEN BACK`. That update is tried again after a day, or replaced by the next one. The container has to restart by
+itself for this.
+
 A new image is published only when `Dockerfile` or `start.sh` changes, and once a month for security fixes. Update it when your NAS
 offers it.
 
@@ -138,6 +142,7 @@ offers it.
 |---|---|
 | `Check DISCORD_TOKEN, then restart me.` | The token is wrong or was reset. Copy a new one from the **Bot** page |
 | `Can't write to /data.` | Give user id 1000 write access to that folder |
+| `UPDATE TAKEN BACK` | Nothing: the version before it runs. The error of the new one is above, in the log of the start before |
 | `Website is off` | `PUBLIC_URL` or `DISCORD_CLIENT_SECRET` is missing |
 | Discord says **Invalid OAuth2 redirect_uri** | The redirect on the **OAuth2** page has to be `PUBLIC_URL` followed by `/callback`, letter for letter |
 | `Server Members Intent is off` or `Message Content Intent is off` | Turn it on on the **Bot** page, then restart |

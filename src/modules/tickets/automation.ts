@@ -1,11 +1,11 @@
 import type { Client } from 'discord.js';
+import { MINUTE } from '../../core/time.ts';
 import type { Store } from '../../core/store.ts';
 import { remove } from './actions.ts';
 import { channelOf, typeOf, type Desk } from './channel.ts';
 import { tickets, type Ticket } from './data.ts';
 import type { TicketSettings } from './settings.ts';
 
-const MINUTE = 60_000;
 
 /** Looks after every ticket: deletes closed ones and reminds staff. `load` gives a server's settings, or null while tickets are off. */
 export async function lookAfter(client: Client<true>, store: Store, load: (guildId: string) => TicketSettings | null) {

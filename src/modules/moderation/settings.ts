@@ -1,4 +1,4 @@
-import type { Fields, Values } from '../../core/module.ts';
+import type { Fields } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
 
 export const settings = {
@@ -47,5 +47,3 @@ export const settings = {
     showIf: 'tell',
   },
 } as const satisfies Fields;
-
-export type ModerationSettings = Values<typeof settings>;

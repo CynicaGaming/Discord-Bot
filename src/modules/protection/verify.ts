@@ -8,7 +8,7 @@ import { buildMessage } from '../../core/embed.ts';
 import { FormError } from '../../core/form.ts';
 import { fitText } from '../../core/image.ts';
 import { log } from '../../core/log.ts';
-import { roleProblem } from '../../core/roles.ts';
+import { givable } from '../../core/roles.ts';
 import { inTurn } from '../../core/turns.ts';
 import type { Desk } from './alert.ts';
 import { lockdowns, panels } from './data.ts';
@@ -141,11 +141,7 @@ function requireOpen({ settings, store }: Desk, guildId: string) {
 
 async function give({ settings, store }: Desk, interaction: MessageComponentInteraction<'cached'> | ModalSubmitInteraction<'cached'>) {
   const { guild, member } = interaction;
-  // Checked again: a role may have gained powers or been moved since it was picked.
-  const roles = settings.verifiedRoles.filter((id) => {
-    const role = guild.roles.cache.get(id);
-    return role && !roleProblem(role);
-  });
+  const roles = givable(guild, settings.verifiedRoles);
   if (!roles.length) throw new FormError("Verification isn't available right now. Contact an administrator.");
   await member.roles.add(roles, 'Verified');
   log(store, guild, 'protection', { title: 'Member Verified', quiet: true, who: member });

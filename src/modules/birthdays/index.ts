@@ -3,7 +3,9 @@ import { colorOf } from '../../core/embed.ts';
 import { FormError } from '../../core/form.ts';
 import { lacking } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
-import { clock, greeting, look, mayAdd, nameOf, type Desk } from './celebrate.ts';
+import { isAllowed } from '../../core/roles.ts';
+import { MINUTE } from '../../core/time.ts';
+import { clock, greeting, look, nameOf, type Desk } from './celebrate.ts';
 import { birthdays, tables } from './data.ts';
 import { settings } from './settings.ts';
 
@@ -15,7 +17,7 @@ const SHOWN = 50;
 
 const tasks = {
   async set({ settings, store }: Desk, { guildId, member, options }: Command, answer: (content: string) => Promise<unknown>) {
-    if (!mayAdd(settings, member)) throw new FormError("You don't have permission to add a birthday.");
+    if (!isAllowed(settings, member)) throw new FormError("You don't have permission to add a birthday.");
     const birthday = { userId: member.id, month: options.getInteger('month', true), day: options.getInteger('day', true) };
     const last = new Date(Date.UTC(2024, birthday.month, 0)).getUTCDate();
     if (birthday.day > last) throw new FormError(`Select a day from 1 to ${last} for ${MONTHS[birthday.month - 1]}.`);
@@ -48,7 +50,6 @@ const tasks = {
   },
 };
 
-const MINUTE = 60_000;
 /** When birthdays were last looked for, or Infinity while that is still going on. */
 let last = 0;
 

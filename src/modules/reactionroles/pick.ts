@@ -1,12 +1,11 @@
 import type { GuildMember } from 'discord.js';
-import { roleProblem } from '../../core/roles.ts';
+import { givable, isAllowed } from '../../core/roles.ts';
 import type { Option, Post, RoleSettings } from './settings.ts';
 
 /** Why a member can't pick here, or null. */
-export function refusal({ allowedRoles, ignoredRoles }: RoleSettings, post: Post, member: GuildMember) {
+export function refusal(settings: RoleSettings, post: Post, member: GuildMember) {
   if (!post.enabled) return 'These roles are turned off.';
-  const has = (id: string) => member.roles.cache.has(id);
-  return ignoredRoles.some(has) || (allowedRoles.length && !allowedRoles.some(has)) ? "You don't have permission to choose roles." : null;
+  return isAllowed(settings, member) ? null : "You don't have permission to choose roles.";
 }
 
 /** A choice counts as picked when the member has all of its roles. */
@@ -17,15 +16,10 @@ export const STAYS = "You already have this role. It can't be removed.";
 
 /** Gives and takes roles until the member has those of the picked choices, and says what changed. */
 export async function change(member: GuildMember, add: Option[], remove: Option[]) {
-  // Checked again: a role may have gained powers or been moved since it was picked.
-  const usable = (id: string) => {
-    const role = member.guild.roles.cache.get(id);
-    return !!role && !roleProblem(role);
-  };
   const wanted = new Set(add.flatMap((o) => o.roles));
   const given = [...wanted].filter((id) => !member.roles.cache.has(id));
   const taken = [...new Set(remove.flatMap((o) => o.roles))].filter((id) => !wanted.has(id) && member.roles.cache.has(id));
-  const [adding, removing] = [given.filter(usable), taken.filter(usable)];
+  const [adding, removing] = [givable(member.guild, given), givable(member.guild, taken)];
   if (adding.length) await member.roles.add(adding, 'Reaction Roles');
   if (removing.length) await member.roles.remove(removing, 'Reaction Roles');
   const list = (ids: string[]) => ids.map((id) => `<@&${id}>`).join(' ');

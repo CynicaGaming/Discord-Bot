@@ -22,6 +22,7 @@ import { buildMessage } from '../../core/embed.ts';
 import { FormError } from '../../core/form.ts';
 import { log, logFailure, named } from '../../core/log.ts';
 import type { Context } from '../../core/module.ts';
+import { isAllowed } from '../../core/roles.ts';
 import { asIfIn, dayIn, zoneOf } from '../../core/zone.ts';
 import { quotes, type Author, type Quote } from './data.ts';
 import type { settings } from './settings.ts';
@@ -120,8 +121,7 @@ export function timeOf(zone: string, typed: string | null, known?: number) {
 }
 
 function requireMay({ settings }: Desk, member: GuildMember) {
-  const has = (id: string) => member.roles.cache.has(id);
-  if (settings.ignoredRoles.some(has) || (settings.allowedRoles.length && !settings.allowedRoles.some(has))) throw new FormError("You don't have permission to add quotes.");
+  if (!isAllowed(settings, member)) throw new FormError("You don't have permission to add quotes.");
 }
 
 async function add(desk: Desk, interaction: Command | ModalSubmitInteraction<'cached'>, typed: string, author: Author | null, at: number) {

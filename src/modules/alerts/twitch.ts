@@ -1,4 +1,5 @@
-import { appOn, inBatches, many, MINUTE, pathOf, type Site } from './sites.ts';
+import { MINUTE } from '../../core/time.ts';
+import { appOn, inBatches, many, pathOf, type Site } from './sites.ts';
 
 const API = 'https://api.twitch.tv/helix';
 const ask = appOn('https://id.twitch.tv/oauth2/token', 'TWITCH_CLIENT_ID', 'TWITCH_CLIENT_SECRET');

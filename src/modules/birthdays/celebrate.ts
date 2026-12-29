@@ -3,7 +3,7 @@ import { deliver } from '../../core/deliver.ts';
 import { buildMessage } from '../../core/embed.ts';
 import { log, logFailure } from '../../core/log.ts';
 import type { Context } from '../../core/module.ts';
-import { roleProblem } from '../../core/roles.ts';
+import { givable, isAllowed } from '../../core/roles.ts';
 import type { Store } from '../../core/store.ts';
 import { DAY } from '../../core/time.ts';
 import { minuteIn, zoneOf } from '../../core/zone.ts';
@@ -14,11 +14,6 @@ export type Desk = Context<typeof settings>;
 
 /** Any leap year will do, so that February 29 exists. */
 export const nameOf = ({ month, day }: Pick<Birthday, 'month' | 'day'>) => new Date(Date.UTC(2024, month - 1, day)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric' });
-
-export function mayAdd({ allowedRoles, ignoredRoles }: Desk['settings'], member: GuildMember) {
-  const has = (id: string) => member.roles.cache.has(id);
-  return !ignoredRoles.some(has) && (!allowedRoles.length || allowedRoles.some(has));
-}
 
 /** The date and hour on the server's clocks. */
 export function clock(store: Store, guildId: string, now: number) {
@@ -48,16 +43,13 @@ async function celebrate(desk: Desk, guild: Guild, birthday: Birthday, now: numb
   const data = birthdays(store);
   const member = await memberOf(guild, birthday.userId);
   if (!member) return void data.remove(guild.id, birthday.userId);
-  if (!mayAdd(settings, member)) return;
+  if (!isAllowed(settings, member)) return;
   // First, so that a fault further on can't repeat the message every minute.
   data.celebrated(guild.id, member.id, now);
   const fail = (error: unknown) => logFailure(store, guild, 'birthdays', error, { who: member });
 
-  // Only roles they don't have yet, or they would lose one of their own afterwards. Checked again: a role may have gained powers since it was picked.
-  const roles = settings.roles.filter((id) => {
-    const role = guild.roles.cache.get(id);
-    return role && !roleProblem(role) && !member.roles.cache.has(id);
-  });
+  // Only roles they don't have yet, or they would lose one of their own afterwards.
+  const roles = givable(guild, settings.roles).filter((id) => !member.roles.cache.has(id));
   let given = '';
   if (roles.length) {
     // Before giving them, so that they are taken again even if the bot stops right after.

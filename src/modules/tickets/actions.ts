@@ -13,14 +13,14 @@ import {
 } from 'discord.js';
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
-import { roleProblem } from '../../core/roles.ts';
+import { givable } from '../../core/roles.ts';
+import { HOUR } from '../../core/time.ts';
 import { zoneOf } from '../../core/zone.ts';
 import { archive, change, channelOf, header, isStaff, names, note, typeOf, type Desk } from './channel.ts';
 import { tickets, type Ticket } from './data.ts';
 import type { TicketType } from './settings.ts';
 import { makeTranscript, type File } from './transcript.ts';
 
-const HOUR = 60 * 60_000;
 
 export function requireStaff(desk: Desk, ticket: Ticket, member: GuildMember): TicketType {
   const type = typeOf(desk.settings, ticket);
@@ -76,11 +76,7 @@ export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decis
   const roles: string[] = [];
   if (decision === 'approved' && type.approvedRoles.length) {
     const member = await guild.members.fetch(closed.opener_id).catch(() => null);
-    // Checked again: a role may have gained powers since it was picked.
-    const ids = type.approvedRoles.filter((id) => {
-      const role = guild.roles.cache.get(id);
-      return role && !roleProblem(role);
-    });
+    const ids = givable(guild, type.approvedRoles);
     if (member && ids.length) await member.roles.add(ids, `Ticket #${closed.number} approved`).then(() => roles.push(...ids), console.error);
   }
   const rolesMissed = decision === 'approved' && roles.length < type.approvedRoles.length;

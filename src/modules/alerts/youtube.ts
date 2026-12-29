@@ -1,4 +1,5 @@
-import { ask as askAs, DAY, inBatches, MINUTE, pathOf, Refused, type Post, type Site } from './sites.ts';
+import { DAY, MINUTE } from '../../core/time.ts';
+import { ask as askAs, inBatches, pathOf, Refused, type Post, type Site } from './sites.ts';
 
 const ask = (path: string, about: Record<string, string>) =>
   // As a header, because addresses end up in error messages.

@@ -33,9 +33,6 @@ export interface Site {
   pace(accounts: number): number;
 }
 
-export const MINUTE = 60_000;
-export const DAY = 86_400_000;
-
 /** A website didn't accept what it was asked. */
 export class Refused extends Error {
   status = 0;

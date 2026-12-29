@@ -154,6 +154,8 @@ Alerts go to the **Log Channel**, with buttons that only members with Discord's 
   The lockdown ends once nobody has joined for a while, or with **End Lockdown**. **Undo** lifts the timeouts and bans.
 - **Staff Protection:** whoever deletes, creates, kicks or bans too much in a short time loses their roles, and **Undo** gives them back. Bots are
   kicked. Kicks and bans through this bot's commands count for whoever used them.
+- **Moderator Powers Granted:** each time someone gives a member a role with moderator permissions, or adds such permissions to a role, it is
+  logged. Too many in a short time count like deletions do.
 - **Remove Unapproved Bots:** kicks bots that weren't added by the server owner or someone trusted.
 - **Trusted Members** and **Trusted Roles** are exempt from Staff Protection. Add other bots that manage channels or bans.
 - **Verification:** new members press a button to get a role, and may have to type a code from a picture first.

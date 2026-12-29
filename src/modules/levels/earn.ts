@@ -3,8 +3,9 @@ import { log, logFailure } from '../../core/log.ts';
 import { deliver } from '../../core/deliver.ts';
 import { fill } from '../../core/fill.ts';
 import type { Context } from '../../core/module.ts';
-import { roleProblem } from '../../core/roles.ts';
+import { givable } from '../../core/roles.ts';
 import type { Store } from '../../core/store.ts';
+import { MINUTE } from '../../core/time.ts';
 import { levelAt } from './curve.ts';
 import { levels } from './data.ts';
 import type { LevelSettings, settings } from './settings.ts';
@@ -28,13 +29,8 @@ export async function giveRewards({ rewards, replace }: LevelSettings, member: G
   const earned = rewards.filter((r) => r.level <= level);
   const highest = Math.max(...earned.map((r) => r.level));
   const kept = new Set(earned.filter((r) => !replace || r.level === highest).flatMap((r) => r.roles));
-  // Checked again: a role may have gained powers or been moved since it was picked.
-  const usable = (id: string) => {
-    const role = member.guild.roles.cache.get(id);
-    return !!role && !roleProblem(role);
-  };
-  const add = [...kept].filter((id) => usable(id) && !member.roles.cache.has(id));
-  const remove = replace ? [...new Set(earned.flatMap((r) => r.roles))].filter((id) => !kept.has(id) && usable(id) && member.roles.cache.has(id)) : [];
+  const add = givable(member.guild, kept).filter((id) => !member.roles.cache.has(id));
+  const remove = replace ? givable(member.guild, new Set(earned.flatMap((r) => r.roles))).filter((id) => !kept.has(id) && member.roles.cache.has(id)) : [];
   if (add.length) await member.roles.add(add, `Level ${level}`);
   if (remove.length) await member.roles.remove(remove, `Level ${level}`);
   const list = (ids: string[]) => ids.map((id) => `<@&${id}>`).join(' ');
@@ -60,7 +56,6 @@ export async function earn(desk: Desk, member: GuildMember, channelId: string, a
   });
 }
 
-const MINUTE = 60_000;
 /** When each member's messages count again. Forgotten at a restart, which only means one early award. */
 const ready = new Map<string, number>();
 

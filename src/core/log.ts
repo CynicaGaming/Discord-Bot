@@ -1,7 +1,10 @@
 // What the bot did: kept for the Logs page, and posted in the server's log channel if it has one.
+import { setImmediate } from 'node:timers/promises';
 import { ActionRowBuilder, embedLength, EmbedBuilder, escapeMarkdown, type ButtonBuilder, type Guild, type SendableChannels } from 'discord.js';
 import type { AnyModule, Fields, Values } from './module.ts';
 import type { Store } from './store.ts';
+import { DAY } from './time.ts';
+import { inTurn } from './turns.ts';
 
 /** How a server's logs are kept. Part of the dashboard's settings. */
 export const logSettings = {
@@ -26,8 +29,6 @@ export const logSettings = {
 /** The dashboard's settings, as far as they are about logs. */
 const keeper = { id: 'dashboard', settings: logSettings } as unknown as AnyModule;
 const settingsOf = (store: Store, guildId: string) => store.get(guildId, keeper).settings as unknown as Values<typeof logSettings>;
-
-const DAY = 86_400_000;
 
 /** How serious an entry is, from routine to a feature that isn't working at all. */
 const LEVELS = { info: 1, warning: 2, error: 3, fatal: 4 };
@@ -146,45 +147,97 @@ const SORTS: Record<string, (direction: string) => string> = {
   time: (d) => `id ${d}`,
   level: (d) => `level ${d}`,
   // By the name people see, which isn't always like the id.
-  module: (d) => `COALESCE(json_extract(?9, '$.' || module_id), module_id) COLLATE NOCASE ${d}`,
+  module: (d) => `COALESCE(json_extract(?8, '$.' || module_id), module_id) COLLATE NOCASE ${d}`,
   member: (d) => `user_name IS NULL, user_name COLLATE NOCASE ${d}`,
   channel: (d) => `channel_name IS NULL, channel_name COLLATE NOCASE ${d}`,
 };
 
 const oldest = (store: Store, guildId: string, days = Infinity) => Date.now() - Math.min(days, settingsOf(store, guildId).logDays) * DAY;
+const newest = (store: Store, guildId: string) => (store.db.prepare('SELECT MAX(id) AS id FROM log_entry WHERE guild_id = ?').get(guildId)!.id as number | null) ?? 0;
 const pattern = (search: string) => `%${search.replace(/[\\%_]/g, '\\$&')}%`;
 
 /**
  * Some of the entries that fit. Lists that are empty leave nothing out, and `users` are ids. The first answer also says
  * how many there are in `total`. For more, pass where to go on as `skip`, and the `upTo` of the first answer: entries that
- * came in since would push others to a place that was already read.
+ * came in since would push others to a place that was already read. ids: only these, as JSON.
  */
 export function readLog(
   store: Store,
   guildId: string,
-  { modules = [] as string[], levels = [] as number[], users = [] as string[], days = Infinity, search = '', sort = 'time', ascending = false, skip = 0, take = 50, upTo = 0, names = {} as Record<string, string> },
+  { modules = [] as string[], levels = [] as number[], users = [] as string[], days = Infinity, ids = null as string | null, sort = 'time', ascending = false, skip = 0, take = 50, upTo = 0, names = {} as Record<string, string> },
 ) {
   const { db } = store;
-  const last = upTo || (db.prepare('SELECT MAX(id) AS id FROM log_entry WHERE guild_id = ?').get(guildId)!.id as number | null) || 0;
+  const last = upTo || newest(store, guildId);
   const order = (SORTS[sort] ?? SORTS.time)(ascending ? 'ASC' : 'DESC');
   const found = `
     FROM log_entry
     WHERE guild_id = ?1 AND at > ?2 AND id <= ?4
       AND (?3 = '[]' OR module_id IN (SELECT value FROM json_each(?3)))
-      AND (?7 = '[]' OR level IN (SELECT value FROM json_each(?7)))
-      AND (?8 = '[]' OR user_id IN (SELECT value FROM json_each(?8)))
-      AND (?5 = '%%' OR title LIKE ?5 ESCAPE '\\' OR action LIKE ?5 ESCAPE '\\' OR user_name LIKE ?5 ESCAPE '\\' OR user_id = ?6 OR channel_name LIKE ?5 ESCAPE '\\'
-        OR (text IS NOT NULL AND unseal(text) LIKE ?5 ESCAPE '\\'))
+      AND (?6 = '[]' OR level IN (SELECT value FROM json_each(?6)))
+      AND (?7 = '[]' OR user_id IN (SELECT value FROM json_each(?7)))
+      AND (?5 IS NULL OR id IN (SELECT value FROM json_each(?5)))
       -- Every parameter has to be used, whatever the order.
-      AND ?9 IS NOT NULL`;
-  const what = [guildId, oldest(store, guildId, days), JSON.stringify(modules), last, pattern(search), search, JSON.stringify(levels), JSON.stringify(users), JSON.stringify(names)] as const;
+      AND ?8 IS NOT NULL`;
+  const what = [guildId, oldest(store, guildId, days), JSON.stringify(modules), last, ids, JSON.stringify(levels), JSON.stringify(users), JSON.stringify(names)] as const;
   const entries = db
     .prepare(
       `SELECT id, at, level, module_id AS moduleId, title, action, user_id AS userId, user_name AS userName, channel_name AS channel, unseal(text) AS text
-       ${found} ORDER BY ${order}, id DESC LIMIT ?10 OFFSET ?11`,
+       ${found} ORDER BY ${order}, id DESC LIMIT ?9 OFFSET ?10`,
     )
     .all(...what, Math.min(MOST, Math.max(1, Math.trunc(take))), Math.max(0, Math.trunc(skip)));
   return { entries, total: upTo ? null : (db.prepare(`SELECT COUNT(*) AS n ${found}`).get(...what)!.n as number), upTo: last };
+}
+
+/** What the last searches found, so that scrolling on doesn't search again. */
+const searches = new WeakMap<Store, Map<string, { at: number; ids: string }>>();
+const KEPT = { ms: 5 * 60_000, searches: 10 };
+/** How many entries are looked at before everything else gets a turn: about ten milliseconds. */
+const PIECE = 500;
+
+/**
+ * The same, for entries with this in them. The text is encrypted, so each has to be opened, which takes seconds in a large log.
+ * begin: called before that, and may throw. signal: stops it.
+ */
+export async function searchLog(store: Store, guildId: string, { search = '', ...query }: Parameters<typeof readLog>[2] & { search?: string }, { signal, begin }: { signal?: AbortSignal; begin?: () => void } = {}) {
+  if (!search) return readLog(store, guildId, query);
+  const { modules = [], levels = [], users = [], days = Infinity } = query;
+  const upTo = query.upTo || newest(store, guildId);
+  const key = JSON.stringify([guildId, search, modules, levels, users, String(days), upTo]);
+  const found = searches.get(store) ?? new Map<string, { at: number; ids: string }>();
+  searches.set(store, found);
+  const now = Date.now();
+  for (const [old, { at }] of found) if (now - at > KEPT.ms) found.delete(old);
+  let known = found.get(key);
+  if (!known) {
+    begin?.();
+    // One search at a time for all servers together, so that many can't slow the bot down.
+    known = { at: now, ids: await inTurn('log search', () => scan(store, guildId, { search, modules, levels, users, days, upTo }, signal)) };
+    found.set(key, known);
+    if (found.size > KEPT.searches) found.delete(found.keys().next().value!);
+  }
+  const page = readLog(store, guildId, { ...query, upTo, ids: known.ids });
+  return query.upTo ? page : { ...page, total: JSON.parse(known.ids).length as number };
+}
+
+async function scan(store: Store, guildId: string, { search, modules, levels, users, days, upTo }: { search: string; modules: string[]; levels: number[]; users: string[]; days: number; upTo: number }, signal?: AbortSignal) {
+  const some = store.db.prepare(`
+    SELECT id, title LIKE ?4 ESCAPE '\\' OR action LIKE ?4 ESCAPE '\\' OR user_name LIKE ?4 ESCAPE '\\' OR user_id = ?5 OR channel_name LIKE ?4 ESCAPE '\\'
+      OR (text IS NOT NULL AND unseal(text) LIKE ?4 ESCAPE '\\') AS fits
+    FROM log_entry
+    WHERE guild_id = ?1 AND at > ?2 AND id <= ?3
+      AND (?6 = '[]' OR module_id IN (SELECT value FROM json_each(?6)))
+      AND (?7 = '[]' OR level IN (SELECT value FROM json_each(?7)))
+      AND (?8 = '[]' OR user_id IN (SELECT value FROM json_each(?8)))
+    ORDER BY id DESC LIMIT ${PIECE}`);
+  const ids: number[] = [];
+  for (let last = upTo; ; ) {
+    signal?.throwIfAborted();
+    const piece = some.all(guildId, oldest(store, guildId, days), last, pattern(search), search, JSON.stringify(modules), JSON.stringify(levels), JSON.stringify(users)) as { id: number; fits: number | null }[];
+    for (const { id, fits } of piece) if (fits) ids.push(id);
+    if (piece.length < PIECE) return JSON.stringify(ids);
+    last = piece.at(-1)!.id - 1;
+    await setImmediate();
+  }
 }
 
 /** How much happened between each of these times and the next. Whoever asks decides when a day starts. */

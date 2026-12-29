@@ -51,12 +51,34 @@ test('only current administrators reach a server', async () => {
 test('strangers cannot make the bot ask Discord about logins without end', async (t) => {
   const { base, realFetch } = await website();
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
-  const attempt = async () => (await realFetch(`${base}/callback?code=101&state=x`, { redirect: 'manual', headers: { cookie: 'login=x.' } })).headers.get('location');
+  const attempt = async (from = '1.2.3.4') => (await realFetch(`${base}/callback?code=101&state=x`, { redirect: 'manual', headers: { cookie: 'login=x.', 'x-forwarded-for': `6.6.6.6, ${from}` } })).headers.get('location');
   const answers: (string | null)[] = [];
   for (let i = 0; i < 62; i++) answers.push(await attempt());
-  assert.deepEqual([answers.lastIndexOf('/'), answers.indexOf('/?login=failed')], [59, 60]);
+  assert.deepEqual([answers.lastIndexOf('/'), answers.indexOf('/?login=failed')], [9, 10]);
+  assert.equal(await attempt('1.2.3.5'), '/', 'someone else still gets in');
+  assert.equal(await attempt('2001:db8:1:2:3:4:5:6'), '/');
+  for (let i = 0; i < 9; i++) await attempt(`2001:db8:1:2:9:9:9:${i}`);
+  assert.equal(await attempt('2001:db8:1:2:7::1'), '/?login=failed', 'one home, many addresses');
+  let last: string | null = '';
+  for (let i = 0; i < 600; i++) last = await attempt(`3.3.${i >> 8}.${i & 255}`);
+  assert.equal(last, '/?login=failed', 'and all together have a limit too');
   t.mock.timers.tick(60_000);
   assert.equal(await attempt(), '/', 'a minute later it goes on');
+});
+
+test('searching the logs has a limit of its own, which says when to go on', async (t) => {
+  const { logIn, call } = await website();
+  // The next minute must not begin halfway.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const admin = await logIn('101');
+  const search = (q: string) => call(admin, 'GET', `servers/1/log?q=${q}`);
+  for (let i = 0; i < 20; i++) assert.equal((await search(`word${i}`)).status, 200);
+  assert.equal((await search('word15')).status, 200, 'one that is known costs nothing');
+  const refused = await search('another');
+  assert.equal(refused.status, 429);
+  const { wait } = (await refused.json()) as any;
+  assert.ok(wait >= 1 && wait <= 60);
+  assert.equal((await call(admin, 'GET', 'servers/1/log')).status, 200, 'the log itself goes on');
 });
 
 test('people who were let in can change features, but not who gets in', async () => {

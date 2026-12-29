@@ -1,4 +1,5 @@
-import { appOn, inBatches, many, MINUTE, pathOf, type Site } from './sites.ts';
+import { MINUTE } from '../../core/time.ts';
+import { appOn, inBatches, many, pathOf, type Site } from './sites.ts';
 
 const API = 'https://api.kick.com/public/v1';
 const ask = appOn('https://id.kick.com/oauth/token', 'KICK_CLIENT_ID', 'KICK_CLIENT_SECRET');

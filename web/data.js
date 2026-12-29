@@ -10,9 +10,9 @@ export let server = null;
 export let features = [];
 export let settingsPage;
 
-export async function api(path, method = 'GET', body) {
+export async function api(path, method = 'GET', body, signal) {
   const isFile = body instanceof Blob;
-  const response = await fetch(`/api/${path}`, { method, headers: body ? { 'Content-Type': isFile ? body.type : 'application/json' } : {}, body: isFile ? body : body && JSON.stringify(body) }).catch(() => {
+  const response = await fetch(`/api/${path}`, { method, headers: body ? { 'Content-Type': isFile ? body.type : 'application/json' } : {}, body: isFile ? body : body && JSON.stringify(body), signal }).catch(() => {
     throw Object.assign(new Error("The bot isn't responding. Try again in a minute."), { status: 0, path });
   });
   if (response.status === 204) return null;
@@ -20,7 +20,7 @@ export async function api(path, method = 'GET', body) {
   if (response.ok) return data;
   // Told once, and not to someone who just logged out or never was logged in.
   if (response.status === 401 && me) (me = null), dispatchEvent(new Event('loggedout'));
-  throw Object.assign(new Error(data.error), { status: response.status, path });
+  throw Object.assign(new Error(data.error), { status: response.status, path, wait: data.wait });
 }
 /** The same for the open server. */
 export const ask = (path, ...rest) => api(`servers/${server.id}/${path}`, ...rest);

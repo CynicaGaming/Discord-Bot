@@ -2,11 +2,12 @@ import type { Client, Guild } from 'discord.js';
 import { log, logFailure } from '../../core/log.ts';
 import type { AnyModule } from '../../core/module.ts';
 import type { Store } from '../../core/store.ts';
+import { DAY, MINUTE } from '../../core/time.ts';
 import { seen, type Place } from './data.ts';
 import { kick } from './kick.ts';
 import { buildAlert } from './message.ts';
 import type { Alert, AlertSettings } from './settings.ts';
-import { DAY, MINUTE, type Post, type Site } from './sites.ts';
+import type { Post, Site } from './sites.ts';
 import { twitch } from './twitch.ts';
 import { youtube } from './youtube.ts';
 

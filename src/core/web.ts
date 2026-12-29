@@ -1,16 +1,11 @@
-import { createHash, randomBytes } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { extname } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
-import { gzipSync } from 'node:zlib';
 import {
   AttachmentBuilder,
   ChannelType,
   GatewayIntentBits,
   OAuth2Scopes,
-  PermissionFlagsBits,
   PermissionsBitField,
   type Client,
   type Guild,
@@ -22,9 +17,12 @@ import { isAllowedUrl } from './address.ts';
 import { isTaken, syncCommands } from './commands.ts';
 import { dashboard, hasAccess, isAdmin, isShared, theme } from './dashboard.ts';
 import { deliver } from './deliver.ts';
+import { sendFile } from './files.ts';
 import { FormError, readSettings, spaced } from './form.ts';
+import { headers, HttpError, json, requireWithin } from './http.ts';
 import { redraw } from './image.ts';
-import { countLog, findInLog, log, logFailure, readLog } from './log.ts';
+import { countLog, findInLog, log, logFailure, searchLog } from './log.ts';
+import { createLogin, type Session } from './login.ts';
 import type { AnyModule, Field, Fields, Personal } from './module.ts';
 import { modules } from './modules.ts';
 import { defaultColor } from './embed.ts';
@@ -32,65 +30,9 @@ import { customize, dressBot, usualLook } from './profile.ts';
 import { outranks, roleProblem } from './roles.ts';
 import { personOf, type Store } from './store.ts';
 
-const SESSION_MS = 7 * 24 * 60 * 60_000;
 const MAX_BODY = 4 * 1024 * 1024;
-/** Requests a session may make per minute, so nobody can keep the host busy drawing cards. */
-const MAX_PER_MINUTE = 120;
-/** Logins per minute, by everyone together. Discord shuts out an address that keeps sending it bad requests, and the bot shares that address. */
-const MAX_LOGINS = 60;
-
-/** Counts a request. False once there were too many in this minute. */
-function isWithin(most: number, counter: { minute: number; requests: number }) {
-  const minute = Math.floor(Date.now() / 60_000);
-  if (counter.minute !== minute) Object.assign(counter, { minute, requests: 0 });
-  return ++counter.requests <= most;
-}
-
-interface Session {
-  user: { id: string; name: string; avatar: string | null };
-  /** The user's servers, as Discord said at login. Only for the list: access is checked live. */
-  guilds: { id: string; name: string; icon: string | null; owner: boolean; admin: boolean; members: number | null }[];
-  expires: number;
-  minute: number;
-  requests: number;
-}
-
-class HttpError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-
-const types: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.woff2': 'font/woff2',
-  '.json': 'application/json',
-  '.svg': 'image/svg+xml',
-};
-const webFolder = new URL('../../web/', import.meta.url);
-/** Everything in web/ that a browser can use, read once at startup. */
-const files: Record<string, { type: string; body: Buffer; packed: Buffer | null; tag: string }> = {};
-for (const name of readdirSync(webFolder)) {
-  const type = types[extname(name)];
-  if (!type) continue;
-  const body = readFileSync(new URL(name, webFolder));
-  // Fonts are packed already.
-  const packed = type === 'font/woff2' ? null : gzipSync(body);
-  files[name === 'index.html' ? '/' : `/${name}`] = { type, body, packed, tag: `"${createHash('sha256').update(body).digest('base64url').slice(0, 16)}"` };
-}
-
-const headers = {
-  'Content-Security-Policy':
-    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; " +
-    "img-src 'self' https: data: blob:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'same-origin',
-  'Cross-Origin-Opener-Policy': 'same-origin',
-};
+/** Searches of a log per minute, for each person. Each one may have to look at every entry. */
+const MAX_SEARCHES = 20;
 
 export interface WebOptions {
   /** Where people reach the website, without a trailing slash. */
@@ -104,21 +46,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     throw new Error(`PUBLIC_URL must look like https://bot.example.com, or http://10.0.0.10:8080 on a home network, not ${publicUrl}`);
   }
   if (!secure) console.warn('PUBLIC_URL is not HTTPS, so logins are readable on your network. Use it for testing only.');
-  const api = `${client.options.rest!.api}/v10`;
-  const redirectUri = `${publicUrl}/callback`;
-  // The __Host- prefix makes browsers refuse the cookie unless it is secure and from this exact host.
-  const cookieName = (name: string) => (secure ? `__Host-${name}` : name);
-  const cookie = (name: string, value: string, maxAge: number) =>
-    `${cookieName(name)}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
-  const readCookie = (req: IncomingMessage, name: string) =>
-    req.headers.cookie
-      ?.split('; ')
-      .find((c) => c.startsWith(`${cookieName(name)}=`))
-      ?.slice(cookieName(name).length + 1);
-
-  // shortcut: sessions live in memory, so a restart means one more click on Log In. Store them if that annoys people.
-  const sessions = new Map<string, Session>();
-  const logins = { minute: 0, requests: 0 };
+  const access = createLogin(client, { publicUrl, clientSecret });
 
   function invite(guild?: string) {
     const permissions = new PermissionsBitField(['ViewChannel', 'SendMessages']);
@@ -128,16 +56,6 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       permissions: permissions.freeze(),
       ...(guild && { guild, disableGuildSelect: true }),
     });
-  }
-
-  function redirect(res: ServerResponse, location: string, cookies: string[]) {
-    res.writeHead(302, { ...headers, Location: location, 'Set-Cookie': cookies, 'Cache-Control': 'no-store' }).end();
-  }
-
-  function json(res: ServerResponse, status: number, body: unknown) {
-    res
-      .writeHead(status, { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-      .end(JSON.stringify(body));
   }
 
   async function readBody(req: IncomingMessage) {
@@ -159,82 +77,6 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       if (error instanceof HttpError) throw error;
     }
     throw new HttpError(400, "The request couldn't be read.");
-  }
-
-  function login(url: URL, res: ServerResponse) {
-    const state = randomBytes(24).toString('base64url');
-    const to = /^(\d+|me|list\/\d+\/[a-z]+)$/.exec(url.searchParams.get('to') ?? '')?.[0] ?? '';
-    const query = new URLSearchParams({
-      client_id: client.application.id,
-      response_type: 'code',
-      redirect_uri: redirectUri,
-      scope: 'identify guilds',
-      state,
-      prompt: 'none',
-    });
-    redirect(res, `https://discord.com/oauth2/authorize?${query}`, [cookie('login', `${state}.${to}`, 600)]);
-  }
-
-  async function callback(url: URL, req: IncomingMessage, res: ServerResponse) {
-    const [state, to] = (readCookie(req, 'login') ?? '').split('.');
-    const clear = cookie('login', '', 0);
-    const code = url.searchParams.get('code');
-    // No match means the login wasn't started in this browser. No code means the user pressed Cancel.
-    if (!state || state !== url.searchParams.get('state') || !code) return redirect(res, '/', [clear]);
-    if (!isWithin(MAX_LOGINS, logins)) return redirect(res, '/?login=failed', [clear]);
-
-    const signal = AbortSignal.timeout(15_000);
-    const tokenResponse = await fetch(`${api}/oauth2/token`, {
-      method: 'POST',
-      signal,
-      body: new URLSearchParams({
-        client_id: client.application.id,
-        client_secret: clientSecret,
-        grant_type: 'authorization_code',
-        code,
-        redirect_uri: redirectUri,
-      }),
-    });
-    if (!tokenResponse.ok) {
-      console.error(`Login failed: Discord answered ${tokenResponse.status}. Check DISCORD_CLIENT_SECRET and the redirect URL.`);
-      return redirect(res, '/?login=failed', [clear]);
-    }
-    // The access token is used for these two requests and then forgotten.
-    const authorization = `Bearer ${((await tokenResponse.json()) as { access_token: string }).access_token}`;
-    const [user, guilds] = await Promise.all(
-      ['/users/@me', '/users/@me/guilds?with_counts=true'].map(async (path) => {
-        const response = await fetch(api + path, { signal, headers: { authorization } });
-        if (!response.ok) throw new Error(`Discord answered ${response.status} for ${path}`);
-        return (await response.json()) as any;
-      }),
-    );
-
-    const now = Date.now();
-    for (const [id, session] of sessions) if (session.expires < now) sessions.delete(id);
-    const id = randomBytes(32).toString('base64url');
-    sessions.set(id, {
-      user: { id: user.id, name: user.global_name ?? user.username, avatar: user.avatar },
-      guilds: guilds.map((g: any) => ({
-        id: g.id,
-        name: g.name,
-        icon: g.icon,
-        owner: !!g.owner,
-        members: g.approximate_member_count ?? null,
-        admin: g.owner || !!(BigInt(g.permissions) & PermissionFlagsBits.Administrator),
-      })),
-      expires: now + SESSION_MS,
-      minute: 0,
-      requests: 0,
-    });
-    redirect(res, to ? `/#${to}` : '/', [clear, cookie('session', id, SESSION_MS / 1000)]);
-  }
-
-  function authenticate(req: IncomingMessage) {
-    const id = readCookie(req, 'session');
-    const session = id && sessions.get(id);
-    if (!session || session.expires < Date.now()) throw new HttpError(401, 'Log in to continue.');
-    if (!isWithin(MAX_PER_MINUTE, session)) throw new HttpError(429, 'Too many requests. Wait a minute and try again.');
-    return { id, session };
   }
 
   /** The gate in front of every server: may this user in, right now? */
@@ -448,11 +290,8 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       return json(res, 200, { name: brand.name, tagline: brand.tagline, invite: invite(), modules: modules.map(({ id, name, description, look }) => ({ id, name, description, look })) });
     }
 
-    const { id: sessionId, session } = authenticate(req);
-    if (route === 'POST logout') {
-      sessions.delete(sessionId);
-      return res.writeHead(204, { ...headers, 'Set-Cookie': cookie('session', '', 0) }).end();
-    }
+    const session = access.authenticate(req);
+    if (route === 'POST logout') return access.logOut(req, res);
     if (route === 'GET me') {
       const guilds = await Promise.all(
         session.guilds.map(async ({ id, name, icon, owner, admin, members }) => {
@@ -480,7 +319,10 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const list = (name: string) => q.get(name)?.split(',').filter(Boolean).slice(0, 100) ?? [];
       if (moduleId === 'days') return json(res, 200, countLog(store, guildId, list('at').map(Number).filter(Number.isFinite)));
       if (moduleId === 'people') return json(res, 200, search ? findInLog(store, guildId, search) : []);
-      const page = readLog(store, guildId, {
+      const gone = new AbortController();
+      // Whoever typed on doesn't wait for this one anymore.
+      res.on('close', () => gone.abort());
+      const page = await searchLog(store, guildId, {
         modules: list('module'),
         levels: list('level').map(Number),
         users: list('member'),
@@ -492,7 +334,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
         take: Number(q.get('take')) || 50,
         upTo: Number(q.get('upto')) || 0,
         names: Object.fromEntries([...modules, dashboard, customize].map((m) => [m.id, m.name])),
-      });
+      }, { signal: gone.signal, begin: () => requireWithin(MAX_SEARCHES, session.searches, 'searches') });
       return json(res, 200, page);
     }
     if (req.method === 'GET' && !moduleId) return json(res, 200, describeGuild(member));
@@ -570,25 +412,21 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const url = new URL(req.url ?? '/', publicUrl);
       if (url.pathname.startsWith('/api/')) return await handleApi(url, req, res);
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Not allowed.');
-      if (url.pathname === '/login') return login(url, res);
+      if (url.pathname === '/login') return access.login(url, res);
       if (url.pathname === '/callback') {
-        return await callback(url, req, res).catch((error) => {
+        return await access.callback(url, req, res).catch((error) => {
           console.error('Login failed:', error);
-          redirect(res, '/?login=failed', []);
+          access.fail(res);
         });
       }
-      const found = Object.hasOwn(files, url.pathname) && files[url.pathname];
-      if (!found) throw new HttpError(404, 'Not found.');
-      // no-cache: browsers and Cloudflare check for a new version after every update.
-      const about = { ...headers, 'Cache-Control': found.type === 'font/woff2' ? 'max-age=604800' : 'no-cache', ETag: found.tag, Vary: 'Accept-Encoding', ...(secure && { 'Strict-Transport-Security': 'max-age=31536000' }) };
-      if (req.headers['if-none-match']?.replace(/^W\//, '') === found.tag) return res.writeHead(304, about).end();
-      const packed = /\bgzip\b/.test(req.headers['accept-encoding']?.toString() ?? '') && found.packed;
-      res.writeHead(200, { ...about, 'Content-Type': found.type, ...(packed && { 'Content-Encoding': 'gzip' }) }).end(packed || found.body);
+      sendFile(url.pathname, req, res, secure);
     } catch (error) {
+      // They closed the page, or searched for something else.
+      if (error instanceof Error && error.name === 'AbortError') return res.destroy();
       const status = error instanceof HttpError ? error.status : error instanceof FormError ? 400 : 500;
       if (status === 500) console.error('Website error:', error);
-      if (res.headersSent) return res.destroy();
-      json(res, status, { error: status === 500 ? 'Something went wrong. Try again.' : (error as Error).message });
+      if (res.headersSent || res.destroyed) return res.destroy();
+      json(res, status, { error: status === 500 ? 'Something went wrong. Try again.' : (error as Error).message, ...(error instanceof HttpError && error.wait && { wait: error.wait }) });
     }
   });
 }

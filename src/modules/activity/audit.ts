@@ -1,5 +1,6 @@
 // What Discord's audit log says about who did what, turned into entries for ours.
 import { AuditLogEvent as A, AuditLogOptionsType, PermissionsBitField, type Guild, type GuildAuditLogsEntry } from 'discord.js';
+import { MINUTE } from '../../core/time.ts';
 import { spaced } from '../../core/form.ts';
 import type { Entry } from '../../core/log.ts';
 import { hasPowers } from '../../core/roles.ts';
@@ -140,7 +141,6 @@ function between(label: string, changes: Change[], ...keys: string[]) {
   return { lines: [added && `${label}: ${list(added)}`, removed && `No Longer ${label}: ${list(removed)}`].filter((l) => !!l) as string[], added };
 }
 
-const MINUTE = 60_000;
 
 type Found = Kind & { entry: Entry & { who: string | null } };
 

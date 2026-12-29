@@ -19,11 +19,12 @@ import {
 } from 'discord.js';
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
+import { isAllowed } from '../../core/roles.ts';
+import { DAY } from '../../core/time.ts';
 import { header, isStaff, names, note, overwrites, type Desk } from './channel.ts';
 import { tickets } from './data.ts';
 import { typeById, type Question, type TicketType } from './settings.ts';
 
-const DAY = 24 * 60 * 60_000;
 const PER_STEP = 5;
 
 interface Answer {
@@ -51,8 +52,7 @@ const wait = (ms: number) => `<t:${Math.ceil((Date.now() + ms) / 1000)}:R>`;
 /** Why this member can't open a ticket now, as a message for them. */
 export function refusal({ settings, store, guild }: Desk, member: GuildMember): string | null {
   const data = tickets(store);
-  const has = (id: string) => member.roles.cache.has(id);
-  if (settings.blockedRoles.some(has) || (settings.allowedRoles.length && !settings.allowedRoles.some(has))) {
+  if (!isAllowed({ allowedRoles: settings.allowedRoles, ignoredRoles: settings.blockedRoles }, member)) {
     return "You don't have permission to open tickets.";
   }
   const mine = data.ofMember(guild.id, member.id);

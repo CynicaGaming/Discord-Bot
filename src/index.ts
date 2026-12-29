@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Client, Events, Guild, Partials } from 'discord.js';
@@ -28,6 +28,8 @@ setInterval(() => {
   prune(store);
   void backUp(store.db, path).catch(console.error);
 }, 60 * 60_000).unref();
+/** Tells start.sh that this version starts, so that it stays. */
+const works = () => process.env.WORKS_FILE && writeFileSync(process.env.WORKS_FILE, '');
 async function fail(error: unknown): Promise<never> {
   console.error(error);
   if (/invalid token|unauthorized|no token/i.test(String(error))) {
@@ -75,6 +77,7 @@ client.once(Events.ClientReady, async (ready) => {
     for (const guild of ready.guilds.cache.values()) log(store, guild, id, { title: "Module Couldn't Start", level: 'fatal', action: 'It is off until the bot is fixed' });
   }
 
+  works();
   for (;;) {
     for (const module of modules) await module.tick?.(ready, store).catch(console.error);
     await sleep(10_000);
@@ -113,6 +116,8 @@ for (const module of modules) {
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, async () => {
+    // Stopped on purpose, maybe before it was done starting.
+    works();
     await client.destroy();
     store.close();
     process.exit(0);

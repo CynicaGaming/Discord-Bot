@@ -2,11 +2,10 @@ import { ButtonBuilder, ButtonStyle, type Client, type Guild, type GuildMember, 
 import { cases } from '../../core/cases.ts';
 import { log, logFailure } from '../../core/log.ts';
 import type { Store } from '../../core/store.ts';
-import { inWords } from '../../core/time.ts';
+import { inWords, MINUTE } from '../../core/time.ts';
 import { alert, LOG_ONLY, NAME, requireAdministrator, undoButton, type Desk } from './alert.ts';
 import { lockdowns, records, type Done, type Lockdown } from './data.ts';
 
-const MINUTE = 60_000;
 const REASON = 'Joined during a raid';
 const WORDS = { none: '', timeout: 'timed out', kick: 'kicked', ban: 'banned' };
 

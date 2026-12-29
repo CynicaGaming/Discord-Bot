@@ -9,7 +9,9 @@ import { fetchAvatar } from '../../core/image.ts';
 import { log, logFailure, named } from '../../core/log.ts';
 import { erase } from '../../core/messages.ts';
 import type { Context } from '../../core/module.ts';
+import { isAllowed } from '../../core/roles.ts';
 import type { Store } from '../../core/store.ts';
+import { HOUR } from '../../core/time.ts';
 import { inTurn } from '../../core/turns.ts';
 import { drawParty } from './card.ts';
 import { parties, type Party } from './data.ts';
@@ -18,12 +20,10 @@ import type { settings } from './settings.ts';
 export type Desk = Context<typeof settings>;
 type Shown = Pick<Party, 'id' | 'name' | 'size' | 'members'>;
 
-const HOUR = 3_600_000;
 const GONE = "This party is no longer open.";
 
 function requireMay({ settings }: Desk, member: GuildMember) {
-  const has = (id: string) => member.roles.cache.has(id);
-  if (settings.ignoredRoles.some(has) || (settings.allowedRoles.length && !settings.allowedRoles.some(has))) throw new FormError("You don't have permission to start or join parties.");
+  if (!isAllowed(settings, member)) throw new FormError("You don't have permission to start or join parties.");
 }
 
 /** A party as it is posted. Once it's full, there is nothing left to press. */

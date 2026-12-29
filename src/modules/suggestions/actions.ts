@@ -17,6 +17,7 @@ import {
 import { colorOf } from '../../core/embed.ts';
 import { FormError } from '../../core/form.ts';
 import { log, logFailure } from '../../core/log.ts';
+import { isAllowed } from '../../core/roles.ts';
 import { isStaff } from '../../core/staff.ts';
 import { inTurn } from '../../core/turns.ts';
 import { suggestions, type Status, type Suggestion } from './data.ts';
@@ -33,7 +34,7 @@ const field = (id: string, label: string, style: TextInputStyle, max: number, re
 /** Throws if a member can't make a suggestion now. */
 function requireMay({ settings, store, guild }: Desk, member: GuildMember) {
   if (isStaff(store, member)) return;
-  if (isIgnored(settings, member) || (settings.allowedRoles.length && !settings.allowedRoles.some((id) => member.roles.cache.has(id)))) throw new FormError("You don't have permission to submit suggestions.");
+  if (!isAllowed(settings, member)) throw new FormError("You don't have permission to submit suggestions.");
   const data = suggestions(store);
   const open = settings.maxOpen ? data.openBy(guild.id, member.id) : 0;
   if (settings.maxOpen && open >= settings.maxOpen) throw new FormError(`You already have ${open === 1 ? 'a suggestion' : `${open} suggestions`} open. Wait for a decision, or delete one with its Manage button.`);

@@ -8,7 +8,7 @@ import { readLog } from '../../core/log.ts';
 import { modules } from '../../core/modules.ts';
 import { parseLength } from '../../core/time.ts';
 import { defaults, fakeServer, feature, openStore, run } from '../../../test/fake.ts';
-import { bans } from './bans.ts';
+import { bans, liftBans } from './bans.ts';
 
 const [ADMIN, MEMBER, OTHER] = ['101', '102', '103'];
 const HOUR = 3_600_000;
@@ -169,4 +169,22 @@ test('commands are hidden from those who can not use them, unless roles are allo
   t.store.save('1', feature('moderation'), { enabled: true, settings: { ...t.settings, allowedRoles: ['50'] } });
   await syncCommands(t.guild, t.store);
   assert.equal(sent[1].ban, null);
+});
+
+test('a temporary ban is lifted once Discord answers again', async () => {
+  const { guild } = fakeServer();
+  const store = openStore();
+  const answers: any[] = [Object.assign(new Error('Service Unavailable'), { status: 503 }), null, Object.assign(new Error('Missing Permissions'), { code: 50013 })];
+  guild.bans = { remove: async () => { const error = answers.shift(); if (error) throw error; } };
+  const client: any = { guilds: { cache: new Map([['1', guild]]) } };
+  const lifted: string[] = [];
+  const lift = () => liftBans(client, store, async (_, id) => void lifted.push(id), 10);
+  bans(store).set('1', '5', 1);
+  await lift();
+  assert.deepEqual([lifted, bans(store).due(10).length], [[], 1], 'tried again later');
+  await lift();
+  assert.deepEqual([lifted, bans(store).due(10).length], [['5'], 0]);
+  bans(store).set('1', '6', 1);
+  await lift();
+  assert.deepEqual([lifted, bans(store).due(10).length], [['5'], 0], 'without the permission there is no point');
 });

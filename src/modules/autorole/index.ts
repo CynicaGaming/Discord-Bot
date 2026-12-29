@@ -2,7 +2,7 @@ import { GatewayIntentBits, type GuildMember } from 'discord.js';
 import { FormError } from '../../core/form.ts';
 import { log } from '../../core/log.ts';
 import { defineModule, type Context, type Fields } from '../../core/module.ts';
-import { roleProblem } from '../../core/roles.ts';
+import { givable } from '../../core/roles.ts';
 import { giveToExisting } from './existing.ts';
 import { pending, tables } from './pending.ts';
 
@@ -30,11 +30,7 @@ type Desk = Context<typeof settings>;
 /** The roles a member should have and doesn't. */
 function missing({ settings }: Desk, member: GuildMember) {
   const ids = member.user.bot ? settings.botRoles : settings.roles;
-  // Checked again here: a role may have gained powers or been moved since it was picked.
-  return ids.filter((id) => {
-    const role = member.guild.roles.cache.get(id);
-    return role && !roleProblem(role) && !member.roles.cache.has(id);
-  });
+  return givable(member.guild, ids).filter((id) => !member.roles.cache.has(id));
 }
 
 async function giveRoles(desk: Desk, member: GuildMember) {

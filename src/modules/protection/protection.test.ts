@@ -248,3 +248,23 @@ test('saving posts the message once, and says what is missing', async () => {
   assert.deepEqual([texts.length, texts[1][0], texts[2]], [3, '77', 'delete 77']);
   assert.equal(readLog(store, '1', { modules: ['protection'] }).entries.length > 0, true);
 });
+
+test('handing out moderator powers is reported each time, and stopped when it goes on', async () => {
+  const t = setup({ grants: 2, trustedMembers: ['101'] });
+  t.equip(t.members[102], ['11']);
+  const give = (by: string, role: string) => t.act(A.MemberRoleUpdate, by, 0, { changes: [{ key: '$add', new: [{ id: role, name: 'x' }] }] });
+  // 13 can manage roles, 12 can't do anything special.
+  await give('102', '12');
+  await give('101', '13');
+  await give('100', '13');
+  assert.equal(t.alerts.length, 0);
+  await give('102', '13');
+  assert.deepEqual([t.titles(), t.actions()[0], t.members[102].roles.cache.size], [['Moderator Powers Granted'], 'Gave <@&13> to <@5>', 1]);
+  const permissions = (old: bigint, now: bigint) => ({ targetId: '12', changes: [{ key: 'permissions', old: String(old), new: String(now) }] });
+  await t.act(A.RoleUpdate, '102', 1, permissions(P.BanMembers, P.BanMembers | P.SendMessages));
+  assert.equal(t.alerts.length, 1, 'nothing a moderator needs');
+  await t.act(A.RoleUpdate, '102', 2, permissions(0n, P.Administrator | P.SendMessages));
+  assert.equal(t.actions()[1], 'Added Administrator to <@&12>');
+  assert.equal(t.titles()[2], 'Mass Power Grant Detected');
+  assert.equal(t.members[102].roles.cache.size, 0);
+});
