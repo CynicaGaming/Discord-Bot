@@ -304,7 +304,7 @@ main { position: relative; height: 100%; min-width: 0; overflow: hidden; }
 .panel, .group { border-radius: var(--r-card); background: var(--panel); }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 10px 14px 6px 24px; }
 .group-name { margin: 0 0 12px 6px; }
-.group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; } .group-head .group-name { margin-bottom: 0; }
+.group-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; } .group-head .group-name { margin-bottom: 0; }
 
 /* ---------- Overview ---------- */
 
