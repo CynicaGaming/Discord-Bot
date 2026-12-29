@@ -7,7 +7,7 @@ server adds it.
 
 **Moderation and Safety:** [Moderation](#moderation), [Auto Mod](#auto-mod), [Honeypot](#honeypot), [Auto Purge](#auto-purge), [Activity Logs](#activity-logs)
 
-**Engagement:** [Levels](#levels), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Looking for Group](#looking-for-group)
+**Engagement:** [Levels](#levels), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Looking for Group](#looking-for-group), [Birthdays](#birthdays)
 
 **Utilities:** [Custom Commands](#custom-commands), [Social Alerts](#social-alerts), [AFK Status](#afk-status), [Dice Roller](#dice-roller)
 
@@ -258,6 +258,26 @@ who is in and how many places are left.
 - **Party Channel:** where parties are posted. Without one, they appear where `/lfg` is used.
 - **Close After:** a party that hasn't filled up by then is deleted, after 24 hours unless you change it.
 - **Allowed Roles** and **Ignored Roles:** who can start and join parties.
+
+## Birthdays
+
+<img src="images/modules/birthdays.svg" alt="" width="44">
+
+Celebrates members' birthdays with a message and a role for the day.
+
+| Command | What It Does |
+|---|---|
+| `/birthday set` | Set your birthday. Only the month and day, never the year |
+| `/birthday remove` | Remove it |
+| `/birthday view` | Show your birthday, or another member's |
+| `/birthday list` | List the next birthdays |
+
+- **Post Time:** in the server's **Time Zone**, which is picked in its **Settings**. If the bot is off at that hour, it posts later that day.
+- **Birthday Roles:** given with the message and taken again after 24 hours. Roles a member already has are left alone.
+- **Message:** plain or an embed, with pictures and variables.
+- **Once a year:** changing the date doesn't bring a second celebration.
+- **February 29** is celebrated on February 28 in other years.
+- **Allowed Roles** and **Ignored Roles:** who can add a birthday.
 
 ---
 
