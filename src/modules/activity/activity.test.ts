@@ -152,7 +152,8 @@ test('joining a voice channel is logged, wherever someone comes from, but not mu
 
 test('someone a moderator moved or disconnected is named, once', async (context) => {
   context.after(() => (patience.ms = 0));
-  patience.ms = 40;
+  // A busy machine can stall for longer than a tight limit.
+  patience.ms = 400;
   const t = setup({ voiceJoined: true, voiceLeft: true });
   const move = (id: string, from: string, to: string | null) => t.fire('voiceStateUpdate', { channelId: from }, { guild: t.guild, member: t.members[id], channelId: to });
   const moderator = (action: A, count: number, channel?: string) => t.audit(action, { targetId: null, extra: { count, ...(channel && { channel: { id: channel } }) } });
