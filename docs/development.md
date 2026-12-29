@@ -57,6 +57,7 @@ it is, and the website is plain JavaScript.
 |---|---|
 | `app.js` | Which page is shown, the menu, saving |
 | `pages.js`, `start.js`, `logs.js` | The pages: a server's, those before one is open, and the logs |
+| `chart.js` | The chart on the overview, and a module's `report` |
 | `form.js`, `editor.js`, `curve.js`, `card.js`, `color.js` | The controls for settings |
 | `ui.js`, `tip.js`, `sort.js`, `virtual.js` | Menus, dialogs, hints, sorting by dragging, long lists |
 | `motion.js`, `hero.js` | Animations, the scene on the front page |
@@ -77,6 +78,7 @@ and says so in the log.
 | `messageMenu` | Entries under **Apps** in the menu of a message |
 | `personal` | Something people set for themselves, such as their rank card. It has nothing to do with any server |
 | `list` | Something every member of a server may read on the website, such as its quotes. Whether they are in the server is checked every time |
+| `report` | Numbers and charts in a tab of the module's page. The website draws them without knowing what they are about |
 | `upgrade` | Changes settings that an older version saved |
 
 On the website, its filled icon is in `MODULE_ICONS` in `web/icons.js`, and `GROUPS` in `web/data.js` says which group of the

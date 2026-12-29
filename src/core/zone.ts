@@ -19,7 +19,7 @@ export const zoneSettings = {
     type: 'choice',
     label: 'Time Zone',
     section: 'General',
-    help: 'Used for typed dates, ticket transcripts and birthdays.',
+    help: 'Used for typed dates, ticket transcripts, birthdays and statistics.',
     default: 'UTC',
     options: [{ value: 'UTC', label: 'UTC' }, ...zones],
   },

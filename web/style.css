@@ -327,6 +327,7 @@ main { position: relative; height: 100%; min-width: 0; overflow: hidden; }
 .spark-days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 8px calc(50% / (var(--days, 14) + 1)) 16px; position: relative; text-align: center; font-variant-numeric: tabular-nums; }
 .spark-days span { display: grid; gap: 1px; color: var(--soft); line-height: 1.25; transition: color 0.15s; }
 .spark-days small { font-size: 0.75rem; } .spark-days b { font-size: 0.875rem; font-weight: 640; }
+.spark-days .unsaid { visibility: hidden; } .many .spark-point:not(.lit) { opacity: 0; }
 .spark-days .lit, .spark-days .lit small { color: var(--text); } .spark-days .lit b { font-weight: 800; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px; }
 .tile { position: relative; display: flex; align-items: center; padding-right: 18px; border-radius: var(--r-card); background: var(--panel); transition: background-color 0.2s, translate 0.3s var(--spring); }
@@ -393,6 +394,16 @@ main { position: relative; height: 100%; min-width: 0; overflow: hidden; }
 .body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; padding: 0 24px 16px; }
 .group > .body:first-child { padding-top: 12px; }
 .row { grid-column: 1 / -1; min-width: 0; padding: 12px 0; }
+.report-page, .report { display: grid; gap: 16px; } .report-page > .segments { justify-self: start; }
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.figure { display: grid; align-content: start; gap: 2px; padding: 14px 18px; border-radius: var(--r-card); background: var(--panel); color: var(--soft); text-align: left; box-shadow: inset 0 0 0 2px transparent; transition: box-shadow 0.15s; }
+.figure strong { color: var(--text); font-size: 1.375rem; font-weight: 700; font-variant-numeric: tabular-nums; } .figure small { font-size: 0.875rem; }
+.figure:hover { box-shadow: inset 0 0 0 2px var(--line); } .figure[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
+.tops { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; } .tops .nothing { padding: 4px 24px 20px; }
+.tops ol { display: grid; gap: 4px; padding: 0 14px 16px; }
+.tops li { position: relative; isolation: isolate; display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; font-variant-numeric: tabular-nums; }
+.tops li::before { content: ''; position: absolute; inset: 0; z-index: -1; width: calc(var(--share) * 100%); border-radius: 8px; background: color-mix(in oklab, transparent, var(--accent) 16%); }
+.tops li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .commands { padding: 0 24px 12px; }
 .commands li { padding: 16px 0; } .commands li + li { border-top: 1px solid var(--line); }
 .commands p { margin-top: 8px; }

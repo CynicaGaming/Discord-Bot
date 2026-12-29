@@ -10,7 +10,7 @@ One bot for many servers, including what other bots charge for. Each server sets
   <a href="docs/development.md"><img src="docs/images/button-development.webp" alt="Development" height="46"></a>
 </p>
 
-- **21 modules, each with its own switch.** Turn on what a server needs. The rest stays out of the way.
+- **22 modules, each with its own switch.** Turn on what a server needs. The rest stays out of the way.
 - **Set up on a website.** Every message is previewed while you type it, on phones and computers.
 - **Nothing is tied to one server.** Every choice is saved per server, down to the bot's own name, avatar, banner and bio.
 - **Updates itself.** Every start installs the newest version, tests it, and keeps the last good one if anything fails.
@@ -28,6 +28,7 @@ One bot for many servers, including what other bots charge for. Each server sets
 | <img src="docs/images/modules/reactionroles.svg" alt="" width="32"> | **[Reaction&nbsp;Roles](docs/modules.md#reaction-roles)** | Members pick their own roles with reactions, buttons or a menu. |
 | <img src="docs/images/modules/tickets.svg" alt="" width="32"> | **[Ticketing](docs/modules.md#ticketing)** | Private channels between a member and your administrators, with forms, transcripts, reminders and ratings.<br>`/ticket` |
 | <img src="docs/images/modules/tempvoice.svg" alt="" width="32"> | **[Temporary&nbsp;Channels](docs/modules.md#temporary-channels)** | Members get a voice or text channel of their own. It is deleted when nobody uses it anymore.<br>`/channel` |
+| <img src="docs/images/modules/stats.svg" alt="" width="32"> | **[Server&nbsp;Stats](docs/modules.md#server-stats)** | Messages, voice activity and member growth in charts, and channels with live numbers in their names.<br>`/stats` |
 
 ### Moderation and Safety
 

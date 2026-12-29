@@ -57,7 +57,7 @@ export function summary({ description, commands }) {
 }
 
 const GROUPS = [
-  ['Server Management', ['welcome', 'autorole', 'reactionroles', 'tickets', 'tempvoice']],
+  ['Server Management', ['welcome', 'autorole', 'reactionroles', 'tickets', 'tempvoice', 'stats']],
   ['Moderation and Safety', ['moderation', 'automod', 'protection', 'honeypot', 'autopurge', 'activity']],
   ['Engagement', ['levels', 'quotes', 'suggestions', 'lfg', 'birthdays', 'starboard']],
   ['Utilities', ['commands', 'alerts', 'afk', 'roll']],

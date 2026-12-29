@@ -2,6 +2,7 @@
 import { account, dock, drawNav, moduleActions, ownPages, refresh } from './app.js';
 import { ask, features, groupsOf, iconOf, isAdmin, isProfile, link, moduleOf, nameOf, server, settingsPage, summary } from './data.js';
 import { clamp, h, mine, own, pickSize, rectOf, sizePicked, words } from './dom.js';
+import { dayChart, reportView } from './chart.js';
 import { drawForm, entryTitle } from './form.js';
 import { icon } from './icons.js';
 import { previewPanel } from './message.js';
@@ -66,65 +67,12 @@ export async function flick(module, on, after) {
 }
 const event = (e) => h('li', {}, h('a', { href: link('logs') }, chip(moduleOf(e.moduleId), 'mini', true), h('div', {}, h('strong', {}, e.title), h('small', { 'data-clip': '' }, words([e.userName, e.channel && `#${e.channel}`].filter(Boolean).join(' in ') || e.action))), h('time', { dateTime: new Date(e.at).toISOString() }, since(e.at))));
 
-const NS = 'http://www.w3.org/2000/svg';
-const svg = (tag, attributes, ...children) => {
-  const element = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attributes)) element.setAttribute(k, v);
-  element.append(...children);
-  return element;
-};
-const dayName = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
-const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
-const dayRange = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 /** The last two weeks, or as far back as the log goes: when each day begins here, and when the next one does. */
 function lastDays() {
   const today = new Date();
   const n = Math.max(3, Math.min(14, settingsPage.settings.logDays));
   return Array.from({ length: n + 1 }, (_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - n + 1 + i).getTime());
 }
-/** What happened in the last days: a soft line with a point and a date for each day. Point at a day to read it. perDay: [{ at, count }]. */
-function activity(perDay) {
-  const [W, H, n] = [640, 150, perDay.length];
-  const most = Math.max(4, ...perDay.map((d) => d.count)) * 1.15;
-  // Every day has a column of its own with its point in the middle, and half a column stays free at both ends (.spark-days has the same).
-  const points = perDay.map((d, i) => [((i + 1) / (n + 1)) * W, H - 6 - (d.count / most) * (H - 20)]);
-  // Smooth, and never past the highest and lowest day.
-  const d = `M0 ${points[0][1]}${points.map(([x, y], i) => (i ? `C${(x + points[i - 1][0]) / 2} ${points[i - 1][1]} ${(x + points[i - 1][0]) / 2} ${y} ${x} ${y}` : `L${x} ${y}`)).join('')}L${W} ${points.at(-1)[1]}`;
-  const total = perDay.reduce((sum, p) => sum + p.count, 0);
-  const usual = `events, ${dayRange.formatRange(perDay[0].at, perDay.at(-1).at)}`;
-  const number = h('strong', {}, total.toLocaleString());
-  const label = h('span', { className: 'soft' }, usual);
-  const dots = points.map(([x, y]) => {
-    const dot = h('i', { className: 'spark-point' });
-    Object.assign(dot.style, { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` });
-    return dot;
-  });
-  const days = perDay.map((p) => h('span', {}, h('small', {}, weekday.format(p.at)), h('b', {}, new Date(p.at).getDate())));
-  let lit = -1;
-  const at = (i) => {
-    if (i === lit) return;
-    for (const list of [dots, days]) (list[lit]?.classList.remove('lit'), list[i]?.classList.add('lit'));
-    lit = i;
-    number.textContent = (i < 0 ? total : perDay[i].count).toLocaleString();
-    label.textContent = i < 0 ? usual : `${perDay[i].count === 1 ? 'event' : 'events'}` + ` on ${dayName.format(perDay[i].at)}`;
-  };
-  const line = svg('path', { d, class: 'spark-line', pathLength: 1 });
-  const under = (e) => { const box = chart.getBoundingClientRect(); at(clamp(Math.floor(((e.clientX - box.left) / box.width) * (n + 1) - 0.5), 0, n - 1)); };
-  const chart = h('div', { className: 'spark', tabIndex: 0, role: 'group', 'aria-label': 'Events per day. Use the left and right arrow keys.', onpointerdown: under, onpointermove: under, onpointerleave: () => at(-1), onblur: () => at(-1), onkeydown: (e) => {
-    const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (by) (e.preventDefault(), at(lit < 0 ? (by > 0 ? 0 : n - 1) : clamp(lit + by, 0, n - 1)));
-  } },
-    // The area goes on under the dates, down to the edge of the card.
-    h('div', { className: 'spark-plot' }, svg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { d: `${d}V${H * 2}H0Z`, class: 'spark-area' }), line), dots),
-    h('div', { className: 'spark-days' }, days));
-  if (!isQuiet()) {
-    line.animate([{ strokeDasharray: '0 1' }, { strokeDasharray: '1 0' }], { duration: 480, easing: 'cubic-bezier(.3, 0, .1, 1)' });
-    dots.forEach((dot, i) => dot.animate([{ scale: 0 }, { scale: 1 }], { duration: 260, delay: 40 + i * 12, fill: 'backwards', easing: 'cubic-bezier(.3, 1.7, .5, 1)' }));
-  }
-  chart.style.setProperty('--days', n);
-  return h('section', { className: 'pulse', 'data-in': '' }, h('div', { className: 'pulse-words' }, h('h2', {}, 'Activity'), h('p', { 'aria-live': 'polite' }, number, ' ', label)), chart);
-}
-
 /** Opens the library, on a group if there is one. */
 const plus = (group) => h('a', { className: 'icon-button plus', href: link(group ? `library/${encodeURIComponent(group)}` : 'library'), 'aria-label': group ? `Install Modules in ${group}` : 'Install Modules', 'data-tip': 'Install Modules' }, icon('plus'));
 
@@ -141,7 +89,7 @@ export function overviewPage() {
     }).catch((error) => feed.replaceChildren(h('li', {}, failed(error))));
     const times = lastDays();
     ask(`log/days?at=${times.join()}`).then((counts) => {
-      const chart = activity(counts.map((n, i) => ({ at: times[i], count: n })));
+      const chart = dayChart('Activity', ['event', 'events'], counts.map((n, i) => ({ at: times[i], count: n })));
       pulse.replaceWith(chart);
       enter(chart, { y: 0 });
     }).catch((error) => pulse.replaceChildren(failed(error)));
@@ -335,7 +283,8 @@ export function modulePage(module, path, base) {
 
   let sections = drawForm(fields, values, { path: isEntry ? crumbs.at(-1).href : base, changed, module, isDirty: () => isDirty(module) }, parent);
   // Something to look up, not to set, so it comes last. Settings without a tab get one to come back to.
-  if (!isEntry && module.commands?.length) sections = [...sections.map((s) => ({ ...s, tab: s.tab ?? 'General' })), { tab: 'Commands', element: commandList(module.commands, module.shieldedFor) }];
+  const more = isEntry ? [] : [module.report && { tab: module.report, element: reportView(module) }, module.commands?.length && { tab: 'Commands', element: commandList(module.commands, module.shieldedFor) }].filter(Boolean);
+  if (more.length) sections = [...sections.map((s) => ({ ...s, tab: s.tab ?? 'General' })), ...more];
   const names = isEntry ? [] : [...new Set(sections.map((s) => s.tab).filter(Boolean))];
   if (!names.includes(tab)) tab = names[0];
   const form = h('div', { className: 'form', 'data-in': '' });

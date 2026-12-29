@@ -145,6 +145,25 @@ export interface Look {
   };
 }
 
+/** A page of charts. The website draws it without knowing what it is about. Days are written like 2026-12-29. */
+export interface Report {
+  /** The first day there are numbers for. */
+  since: string | null;
+  charts: {
+    label: string;
+    /** The number for the whole period. */
+    value: string;
+    note?: string;
+    /** What a point counts: one, and more than one. */
+    unit: [string, string];
+    points: { from: string; to: string; value: number }[];
+    /** It is how many there are, not how many were added, so the points don't add up and the line needn't start at 0. */
+    isLevel?: true;
+    /** share: how long its bar is, from 0 to 1. */
+    tops?: { title: string; rows: { name: string; value: string; share: number }[] }[];
+  }[];
+}
+
 export interface Module<S extends Fields> {
   /** The name of the module's folder. Saved in the database: never change it once the module is live. */
   id: string;
@@ -222,6 +241,8 @@ export interface Module<S extends Fields> {
     name: string;
     read(store: Store, guild: Guild, search: string, skip: number): { total: number; entries: { title: string; text: string; name: string; note: string; at: number }[] };
   };
+  /** Numbers and charts that those with dashboard access can read, in a tab of the module's page. */
+  report?: { name: string; read(store: Store, guild: Guild, days: number): Promise<Report> };
   /** What people set for themselves, in their profile. Reached with store.get(personOf(userId), page). */
   personal?: Personal<any>;
   /** Runs every few seconds, for work that has to survive a restart. */

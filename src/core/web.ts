@@ -136,6 +136,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       shieldedFor: module.shieldedFor,
       alwaysOn: isAlwaysOn(module),
       list: module.list?.name,
+      report: module.report?.name,
       canPreview: !!module.messages || module === customize,
       canTest: !!module.messages && !module.noTest,
       missing: missing.length ? spaced(missing) : null,
@@ -404,6 +405,9 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     if (req.method === 'POST' && action === 'run' && Object.hasOwn(module.actions ?? {}, key)) {
       if (!before.enabled) throw new FormError(`Turn on ${module.name} first.`);
       return json(res, 200, { done: await module.actions![key]({ settings: before.settings, store }, member) });
+    }
+    if (req.method === 'GET' && action === 'report' && module.report) {
+      return json(res, 200, await module.report.read(store, member.guild, Math.min(365, Math.max(1, Math.trunc(Number(url.searchParams.get('days'))) || 30))));
     }
     if (req.method === 'GET' && action === 'images') return sendImage(guildId, key, res);
     const field = key ? (module.settings[key] as Field | undefined) : undefined;
