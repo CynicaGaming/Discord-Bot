@@ -58,9 +58,12 @@ test('uploads must be a PNG of the exact size, and unused ones are deleted', asy
   const first = ((await (await upload(png)).json()) as any).value;
   assert.ok(store.image('1', first));
   assert.equal(store.image('2', first), undefined, "one server can't use another's image");
-  const other = createCanvas(CARD.width, CARD.height);
-  other.getContext('2d').fillRect(0, 0, 9, 9);
-  await upload(other.toBuffer('image/png'));
+  for (const size of [9, 19, 29, 39]) {
+    assert.ok(store.image('1', first), 'the last few stay, since a page can have more than one that is not saved yet');
+    const other = createCanvas(CARD.width, CARD.height);
+    other.getContext('2d').fillRect(0, 0, size, size);
+    await upload(other.toBuffer('image/png'));
+  }
   assert.equal(store.image('1', first), undefined);
   assert.equal((await upload(Buffer.alloc(5 * 1024 * 1024)).catch(() => ({ status: 413 }))).status, 413);
 });

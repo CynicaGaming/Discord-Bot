@@ -115,8 +115,11 @@ export function openStore(path: string, modules: AnyModule[], secret = '') {
   const insertImage = db.prepare('INSERT OR IGNORE INTO image VALUES (?, ?, ?)');
   // An image is in use when any of the server's settings mentions its hash.
   const pruneImages = db.prepare(`
-    DELETE FROM image WHERE guild_id = ?1 AND hash <> ?2 AND NOT EXISTS (
+    DELETE FROM image WHERE guild_id = ?1 AND hash NOT IN (SELECT value FROM json_each(?2)) AND NOT EXISTS (
       SELECT 1 FROM module_state WHERE guild_id = ?1 AND instr(settings, image.hash))`);
+
+  /** The latest uploads, which may not be saved yet: a page can have more than one picture. */
+  const uploads = new Map<string, string[]>();
 
   /** Every module looks at its settings for every message, so they are kept as they come out of the database. */
   const known = new Map<string, Map<Kept, ModuleState>>();
@@ -146,11 +149,15 @@ export function openStore(path: string, modules: AnyModule[], secret = '') {
     saveImage(guildId: string, png: Uint8Array) {
       const hash = createHash('sha256').update(png).digest('hex');
       insertImage.run(guildId, hash, png);
-      pruneImages.run(guildId, hash);
+      uploads.set(guildId, [...(uploads.get(guildId) ?? []).filter((h) => h !== hash), hash].slice(-4));
+      pruneImages.run(guildId, JSON.stringify(uploads.get(guildId)));
       return hash;
     },
     /** Drops images that no saved setting uses. */
-    dropImages: (guildId: string) => void pruneImages.run(guildId, ''),
+    dropImages(guildId: string) {
+      uploads.delete(guildId);
+      pruneImages.run(guildId, '[]');
+    },
 
     /** What the features that are on know about a member. */
     facts(member: GuildMember): Record<string, string> {

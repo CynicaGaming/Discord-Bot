@@ -10,6 +10,7 @@ import { handleInteraction } from './core/interactions.ts';
 import { log, logFailure, prune } from './core/log.ts';
 import { broken, modules } from './core/modules.ts';
 import { openStore } from './core/store.ts';
+import { isTooLong, redressBot } from './core/profile.ts';
 import { createWeb } from './core/web.ts';
 
 const { DISCORD_TOKEN, DISCORD_CLIENT_SECRET } = process.env;
@@ -44,12 +45,15 @@ const client = new Client({
   partials: [Partials.GuildMember, Partials.Message, Partials.Reaction, Partials.User],
   // Nothing pings anyone unless a module asks for it.
   allowedMentions: { parse: [] },
+  rest: { rejectOnRateLimit: isTooLong },
 });
 
 client.on(Events.Error, console.error);
 
 client.once(Events.ClientReady, async (ready) => {
   console.log(`Logged in as ${ready.user.tag}, in ${ready.guilds.cache.size} server(s).`);
+  // Its own banner and bio, for the website. Discord doesn't send them by itself.
+  await Promise.all([ready.user.fetch(), ready.application.fetch()]).catch(console.error);
   if (publicUrl && DISCORD_CLIENT_SECRET) {
     const port = Number(process.env.PORT) || 8080;
     try {
@@ -78,7 +82,10 @@ client.once(Events.ClientReady, async (ready) => {
 });
 
 // Settings outlive a kick, so a server that invites the bot back gets its commands back too.
-client.on(Events.GuildCreate, (guild) => void syncCommands(guild, store).catch(console.error));
+client.on(Events.GuildCreate, (guild) => {
+  void syncCommands(guild, store).catch(console.error);
+  void redressBot(store, guild).catch((error) => console.error(`Bringing back how the bot looks in ${guild.id} failed:`, error));
+});
 
 // Discord may leave out that an outage is over, or that there never was one. Delayed work would wait forever.
 client.on(Events.GuildAvailable, (guild) => void (guild.available = true));

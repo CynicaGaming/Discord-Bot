@@ -66,7 +66,7 @@ export function fakeServer() {
     102: member('102', SendMessages, roles[1]),
   };
   guild.members = {
-    me: { permissions: new PermissionsBitField(PermissionsBitField.All) },
+    me: { displayName: 'Bot', permissions: new PermissionsBitField(PermissionsBitField.All) },
     fetch: async (who: any) => members[who.user ?? who] ?? Promise.reject(new Error('Unknown Member')),
   };
   const channel = (id: string, allowed: bigint) => ({
@@ -102,11 +102,13 @@ export async function website() {
   }) as typeof fetch;
   const client: any = {
     options: { rest: { api: 'http://discord.fake' }, intents: new IntentsBitField(['GuildMembers']) },
-    application: { id: '999' },
+    application: { id: '999', description: 'One bot for everything.' },
+    user: { displayName: 'Bot', username: 'bot', displayAvatarURL: () => 'http://127.0.0.1:1/none.png', bannerURL: () => null },
     guilds: { cache: new Collection([['1', guild]]) },
     generateInvite: () => 'https://discord.com/invite',
     users: { fetch: async (id: string) => members[id]?.user },
   };
+  guild.client = client;
   const server = createWeb(client, store, { publicUrl: 'http://localhost', clientSecret: 'secret' }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   after(() => {

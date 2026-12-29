@@ -61,6 +61,7 @@ columns to resize them, or hide them.
 | **Staff Roles** | Who helps run the server in Discord. This doesn't let them use the website |
 | **Keep Logs For** | 30 days, unless you pick something else |
 | **Log Channel** | Where the bot also posts its logs. That includes deleted messages, so pick one that only staff can see |
+| **Customize Bot** | The bot's name, avatar, banner and bio in this server, with a preview. Its status is the same everywhere, because Discord has only one for each bot |
 | **Custom Colors** | How the website looks for everyone who manages the server |
 
 ## For Every Member

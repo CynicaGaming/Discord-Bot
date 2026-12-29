@@ -27,6 +27,7 @@ import { redraw } from './image.ts';
 import { countLog, findInLog, lastChange, log, logFailure, readLog } from './log.ts';
 import type { AnyModule, Field, Fields, Personal } from './module.ts';
 import { modules } from './modules.ts';
+import { dressBot, usualLook } from './profile.ts';
 import { outranks, roleProblem } from './roles.ts';
 import { personOf, type Store } from './store.ts';
 
@@ -340,6 +341,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
           problem: roleProblem(role) ?? (outranks(member, role) ? null : 'Above Your Role'),
         })),
       theme: theme(store, guild.id),
+      bot: usualLook(store, guild),
       modules: pagesFor(member).map((module) => describeModule(module, member)),
     };
   }
@@ -500,6 +502,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const body = await readJson(req);
       const enabled = body.enabled === true || module === dashboard;
       const settings = readSettings(module, body.settings, { member, before, store, enabled, isTaken });
+      if (module === dashboard) await dressBot(store, member.guild, before.settings, settings);
       store.save(guildId, module, { enabled, settings });
       console.log(`${session.user.name} (${session.user.id}) saved ${module.id} in ${guildId}, ${enabled ? 'on' : 'off'}`);
       const changes = Object.entries(module.settings as Fields)
@@ -548,6 +551,12 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     if (req.method === 'POST' && action === 'run' && Object.hasOwn(module.actions ?? {}, key)) {
       if (!before.enabled) throw new FormError(`Turn on ${module.name} first.`);
       return json(res, 200, { done: await module.actions![key]({ settings: before.settings, store }, member) });
+    }
+    if (req.method === 'GET' && action === 'images') {
+      const png = store.image(guildId, key);
+      if (!png) throw new HttpError(404, 'Not found.');
+      // Its address is made from what is in it, so it never changes.
+      return res.writeHead(200, { ...headers, 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=31536000, immutable' }).end(png);
     }
     const field = key ? (module.settings[key] as Field | undefined) : undefined;
     if (req.method === 'POST' && action === 'images' && field?.type === 'image') return json(res, 200, await saveUpload(req, guildId, field));

@@ -12,7 +12,7 @@ One bot for many servers, including what other bots charge for. Each server sets
 
 - **16 modules, each with its own switch.** Turn on what a server needs. The rest stays out of the way.
 - **Set up on a website.** Every message is previewed while you type it, on phones and computers.
-- **Nothing is tied to one server.** Every choice is saved per server, and one bot serves them all.
+- **Nothing is tied to one server.** Every choice is saved per server, down to the bot's own name, avatar, banner and bio.
 - **Updates itself.** Every start installs the newest version, tests it, and keeps the last good one if anything fails.
 
 ![The overview of a server, with two weeks of activity, the latest events and a switch for every module](docs/images/overview.webp)
