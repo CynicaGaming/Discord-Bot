@@ -1,6 +1,7 @@
 # Setup
 
-Everything from creating the bot to keeping it up to date.
+Notes for whoever runs the bot, from creating it to keeping it up to date. Running a copy of your own needs permission, as the
+[license](../LICENSE) explains.
 
 - [Create The Bot](#create-the-bot)
 - [Run It](#run-it)
@@ -128,9 +129,7 @@ good version runs instead and the log says `UPDATE FAILED`.
 Pull a new image only when `Dockerfile` or `start.sh` changes, or to get a newer Node.
 
 > [!IMPORTANT]
-> Anything on `main` runs on your machine with the bot's token, so only give push access to people you trust with both. To
-> follow your own copy of this repository instead, set the variable `UPDATE_URL` to
-> `https://github.com/<you>/<repository>/archive/refs/heads/main.tar.gz`.
+> Anything on `main` runs on your machine with the bot's token, so only give push access to people you trust with both.
 
 ## When Something Is Wrong
 

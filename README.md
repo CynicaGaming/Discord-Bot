@@ -2,11 +2,9 @@
 
 # Discord-Bot
 
-One bot for many servers, including what other bots charge for. You host it yourself, and each server sets it up on a
-website, logging in with Discord.
+One bot for many servers, including what other bots charge for. Each server sets it up on a website, logging in with Discord.
 
 <p>
-  <a href="docs/setup.md"><img src="docs/images/button-setup.webp" alt="Set It Up" height="46"></a>&nbsp;
   <a href="docs/modules.md"><img src="docs/images/button-modules.webp" alt="Modules" height="46"></a>&nbsp;
   <a href="docs/website.md"><img src="docs/images/button-website.webp" alt="Website" height="46"></a>&nbsp;
   <a href="docs/development.md"><img src="docs/images/button-development.webp" alt="Development" height="46"></a>
@@ -52,32 +50,31 @@ website, logging in with Discord.
 | <img src="docs/images/modules/autorole.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Auto&nbsp;Roles](docs/modules.md#auto-roles)** | Gives roles to everyone who joins, and to those who are already here. |
 | <img src="docs/images/modules/reactionroles.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Reaction&nbsp;Roles](docs/modules.md#reaction-roles)** | Members pick their own roles with reactions, buttons or a menu. |
 
-## Quick Start
+## Add It To Your Server
 
-You need a bot from the [Discord Developer Portal](https://discord.com/developers/applications), a machine that runs Docker, and
-an address for the website.
-
-1. Create the bot, and copy its token and client secret.
-2. Run the image `ghcr.io/cynicagaming/discord-bot:latest` with `DISCORD_TOKEN`, `DISCORD_CLIENT_SECRET` and `PUBLIC_URL`, and
-   a folder for `/data`.
-3. Open the website, log in with Discord, and choose **Add Bot** next to your server.
-
-**[The setup guide](docs/setup.md)** goes through every step, with Docker Compose, a NAS, HTTPS, backups and updates.
+1. Open the bot's website and log in with Discord.
+2. Choose **Add Bot** next to your server.
+3. Press the + next to **Modules** and add what you need.
 
 ## Guides
 
 | Guide | What's In It |
 |---|---|
-| [Setup](docs/setup.md) | Create the bot, run it, put the website online, back it up, update it, and keys for Social Alerts |
 | [Modules](docs/modules.md) | What each module does, its commands and what you can change |
 | [Website](docs/website.md) | A tour of the website, for administrators and members |
 | [Development](docs/development.md) | Run it on your computer, ground rules, and how to add a module |
+| [Setup](docs/setup.md) | For whoever runs the bot: the website, backups, updates, and keys for Social Alerts |
 
 ## Good To Know
 
 - **Who gets in:** administrators of a server, and the roles and members they add in **Settings**. Everyone else only sees their
   own profile, and lists that are for every member.
-- **Your data stays with you.** Everything is in one database in `/data`. What members wrote is encrypted in the logs, and
+- **Data stays on the bot's own machine**, in one database. What members wrote is encrypted in the logs, and
   deleted after 30 days unless a server picks something else.
-- **No trackers.** The website loads its fonts, icons and scripts from your own bot. Only server and profile pictures come from
+- **No trackers.** The website loads its fonts, icons and scripts from the bot itself. Only server and profile pictures come from
   Discord.
+
+## License
+
+Copyright © 2026 CynicaGaming and contributors. All rights reserved. The code is here to be read. Running, copying or changing it
+needs written permission, as [LICENSE](LICENSE) explains. Adding the bot to your server doesn't.

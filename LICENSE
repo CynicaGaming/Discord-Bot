@@ -1,0 +1,19 @@
+Copyright (c) 2026 CynicaGaming and contributors. All rights reserved.
+
+This repository is public so that it can be read, not so that it can be reused.
+Without written permission from CynicaGaming, nobody may use, run, host, copy,
+change, distribute, sublicense or sell this software, its documentation, its
+design or its published images, in whole or in part.
+
+Viewing and forking this repository on GitHub, as GitHub's Terms of Service
+allow, is not affected. A fork gives no further rights.
+
+Using a copy of the bot that CynicaGaming runs, in Discord or on its website,
+needs no permission.
+
+Parts made by others keep their own licenses, which are in the files that end
+in "-LICENSE.txt", and in the packages listed in package.json.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.

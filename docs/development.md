@@ -89,5 +89,7 @@ banner and pictures in `docs/images` show the name too.
 
 ## Licenses
 
+The bot itself is under [All Rights Reserved](../LICENSE). Parts made by others keep their own licenses.
+
 The website uses Mona Sans, three.js for the scene on the front page, symbols from Lucide, and Discord's emoji. Its filled icons
 are its own. The image cards use Bricolage Grotesque. Each license is in the file next to it that ends in `-LICENSE.txt`.
