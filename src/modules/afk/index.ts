@@ -28,7 +28,7 @@ const notice = ({ settings }: Desk, member: GuildMember, { reason, since }: Away
 export default defineModule({
   id: 'afk',
   name: 'AFK Status',
-  description: 'Tells people that someone they mention is away. Adds /afk.',
+  description: 'Notifies members when someone they mention is away. Adds /afk.',
   look: {
     icon: ['M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401'],
     sample: { content: '<@0> is AFK: Walking the dog (5 Minutes Ago)' },
@@ -43,8 +43,8 @@ export default defineModule({
     {
       data: new SlashCommandBuilder()
         .setName('afk')
-        .setDescription('Tell people who mention you that you are away')
-        .addStringOption((o) => o.setName('reason').setDescription('Why, if you want to say').setMaxLength(200))
+        .setDescription('Set or clear your AFK status')
+        .addStringOption((o) => o.setName('reason').setDescription('Shown when you are mentioned').setMaxLength(200))
         .toJSON(),
       async run(interaction, { settings, store }) {
         const { member, guildId, channelId, createdTimestamp: now } = interaction;

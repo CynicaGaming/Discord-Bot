@@ -104,7 +104,7 @@ export function landingPage() {
     ['moderation', 'Warn Someone', () => (put(message({ author: 'Robin', content: '/warn zed Spamming in #general' })), put(TRIED.moderation(), 480))],
   ];
   const tryOut = h('section', { className: 'try' },
-    onSight(h('div', { className: 'try-words' }, h('h2', {}, 'Try it before you add it'), h('p', { className: 'soft' }, 'Nothing here is real, so press everything.'),
+    onSight(h('div', { className: 'try-words' }, h('h2', {}, 'Try it before you add it'), h('p', { className: 'soft' }, 'An interactive demo. Nothing is sent to Discord.'),
       h('div', { className: 'try-keys' }, TRY.filter(([id]) => features.some((f) => f.id === id)).map(([id, label, run]) => {
         const m = features.find((f) => f.id === id);
         const key = h('button', { type: 'button', onclick: () => (run(), enter(key.firstChild, { scale: 0.6, kind: 'pop', fade: false })) }, chip(m, '', true), label);
@@ -146,11 +146,11 @@ export function loginPage(to) {
     addEventListener('pageshow', (e) => e.persisted && under.replaceChildren(go), { once: true });
   } }, 'Continue With Discord');
   const under = h('div', {}, go);
-  const box = h('div', { className: 'login-box', 'data-in': '' }, h('span', { className: 'bite-face' }, mark), title('Log in with Discord'), h('p', { className: 'soft' }, 'Discord asks you to agree, then sends you back here.'),
+  const box = h('div', { className: 'login-box', 'data-in': '' }, h('span', { className: 'bite-face' }, mark), title('Log in with Discord'), h('p', { className: 'soft' }, 'Authorize on Discord to continue.'),
     h('ul', { className: 'reads' },
-      h('li', {}, icon('user'), h('div', {}, h('strong', {}, 'Your name and picture'), h('small', {}, 'To show who changed what.'))),
-      h('li', {}, icon('modules'), h('div', {}, h('strong', {}, 'Your servers'), h('small', {}, 'To list the ones you can manage.'))),
-      h('li', { className: 'not' }, icon('hide'), h('div', {}, h('strong', {}, 'Never your messages or password'), h('small', {}, "Discord doesn't share those.")))), under);
+      h('li', {}, icon('user'), h('div', {}, h('strong', {}, 'Your name and picture'), h('small', {}, 'Identifies who made each change.'))),
+      h('li', {}, icon('modules'), h('div', {}, h('strong', {}, 'Your servers'), h('small', {}, 'Lists the servers you can manage.'))),
+      h('li', { className: 'not' }, icon('hide'), h('div', {}, h('strong', {}, 'Never your messages or password'), h('small', {}, 'Discord never shares these.')))), under);
   requestAnimationFrame(() => skin(box, (w, tall) => bitten(w, tall, { r: 38, corner: 'left', radius: 10 })));
   return page('Log In', 'login', h('header', { className: 'landing-top' }, wordmark('#')), box);
 }
@@ -187,13 +187,13 @@ export function serversPage(isKnown) {
   }
   const list = h('div', { className: 'server-list' });
   function draw(isStill) {
-    if (!me.guilds.length) return list.replaceChildren(h('div', { className: 'empty' }, face('lost'), h('strong', {}, 'No servers yet'), h('p', { className: 'soft' }, "You don't have access to any server's dashboard. Ask an administrator of your server to add you, or to add the bot.")));
+    if (!me.guilds.length) return list.replaceChildren(h('div', { className: 'empty' }, face('lost'), h('strong', {}, 'No servers yet'), h('p', { className: 'soft' }, "You don't have dashboard access to any server. Ask a server administrator to grant access or add the bot.")));
     const found = me.guilds.filter((s) => s.name.toLowerCase().includes(search) && (kind === 'all' || (kind === 'with') === s.hasBot)).sort(ORDER[order][1]);
     const [here, without] = [found.filter((s) => s.hasBot), found.filter((s) => !s.hasBot)];
     // The one you were in last comes first and says more.
     const recent = !search && here.find((s) => s.id === last);
     const sorted = [...(recent ? [recent] : []), ...here.filter((s) => s !== recent), ...without];
-    list.replaceChildren(...(found.length ? [h('section', {}, h('h2', { className: 'group-name' }, 'Select a Server'), h('ul', {}, sorted.map((s) => card(s, s === recent))))] : [h('div', { className: 'empty' }, face('lost'), h('strong', {}, 'No server matches'), h('button', { type: 'button', className: 'button plain small', onclick: () => ((search = input.value = ''), (kind = 'all'), kinds.set('all'), draw()) }, 'Show All'))]));
+    list.replaceChildren(...(found.length ? [h('section', {}, h('h2', { className: 'group-name' }, 'Select a Server'), h('ul', {}, sorted.map((s) => card(s, s === recent))))] : [h('div', { className: 'empty' }, face('lost'), h('strong', {}, 'No servers found'), h('button', { type: 'button', className: 'button plain small', onclick: () => ((search = input.value = ''), (kind = 'all'), kinds.set('all'), draw()) }, 'Show All'))]));
     if (!isStill) stagger(list.querySelectorAll('.server'), { y: 26 });
   }
   const input = h('input', { type: 'search', placeholder: 'Search servers', 'aria-label': 'Search Servers', oninput: () => ((search = input.value.trim().toLowerCase()), draw()) });
@@ -206,7 +206,7 @@ export function serversPage(isKnown) {
   if (isKnown) loadMe().then(() => list.isConnected && !list.contains(document.activeElement) && draw(true), () => {});
   return page('Your Servers', 'servers',
     h('header', { className: 'landing-top' }, wordmark('#'), h('button', { type: 'button', className: 'button plain', onclick: leave }, icon('leave'), 'Log Out')),
-    h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, title('Your Servers'), h('p', { className: 'soft' }, 'Every server where you can manage the bot, or add it.')),
+    h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, title('Your Servers'), h('p', { className: 'soft' }, 'Servers where you can manage or add the bot.')),
       h('a', { className: 'own-page', href: '#me/account' }, icon('settings'), h('span', {}, h('strong', {}, 'Account Settings'), h('small', {}, [...me.pages.map((p) => p.name), 'Size', 'Animations'].join(', '))), icon('next'))),
     // Most members manage no server, and are here for these.
     ...(me.guilds.length ? [h('div', { className: 'tools', 'data-in': '' }, h('span', { className: 'search-box' }, icon('search'), input), kinds, sort), list, lists] : [lists || list]).filter(Boolean));
@@ -228,7 +228,7 @@ export function listPage(path, first) {
     status.textContent = `${total.toLocaleString()} in ${server.name}`;
     const fresh = entries.map(post);
     if (skip) box.append(...fresh);
-    else box.replaceChildren(...(total ? fresh : [h('div', { className: 'empty' }, icon('search'), h('strong', {}, search ? 'Nothing matches' : 'Nothing here yet'))]));
+    else box.replaceChildren(...(total ? fresh : [h('div', { className: 'empty' }, icon('search'), h('strong', {}, search ? 'No results' : 'No entries yet'))]));
     if (skip) stagger(fresh, { y: 16, kind: 'soft' });
     more.hidden = shown >= total;
   }
@@ -238,7 +238,7 @@ export function listPage(path, first) {
       const found = await api(`${path}?${new URLSearchParams({ q: search, skip })}`);
       if (id === run) draw(found, skip);
     } catch (error) {
-      if (id === run) say("That Didn't Load", { detail: error.message, bad: true });
+      if (id === run) say('Failed to Load', { detail: error.message, bad: true });
     }
   }
   const input = h('input', { type: 'search', placeholder: 'Search text and names', 'aria-label': `Search ${name}`, oninput: () => ((search = input.value.trim()), clearTimeout(timer), (timer = setTimeout(load, 300, 0))) });
@@ -252,10 +252,10 @@ export function listPage(path, first) {
 
 /** kind: [face, title, text, buttons]. */
 const PROBLEMS = {
-  denied: ['lost', "Can't open that server", "Either the bot isn't there, or nobody gave you access to its dashboard. A server administrator can do both.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers'), h('button', { type: 'button', className: 'button plain', onclick: () => navigator.clipboard.writeText(location.href).then(() => say('Link Copied', { detail: 'Send it to an administrator of the server.' })) }, icon('link'), 'Copy Link for an Admin')]],
-  unlisted: ['lost', "Can't open that list", "It is turned off, or you aren't in that server.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers')]],
-  missing: ['lost', "This page isn't here", 'It may have been removed, or the link has a typo.', (_, error, home) => [h('a', { className: 'button', href: home }, home === '#servers' ? 'Your Servers' : 'Overview'), h('button', { type: 'button', className: 'button plain', onclick: () => history.back() }, icon('back'), 'Go Back')]],
-  error: ['stuck', "The bot isn't answering", 'Your settings are safe. It may be restarting, which takes about a minute.', (box, error) => {
+  denied: ['lost', 'Access denied', "The bot isn't in this server, or you don't have dashboard access. A server administrator can change both.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers'), h('button', { type: 'button', className: 'button plain', onclick: () => navigator.clipboard.writeText(location.href).then(() => say('Link Copied', { detail: 'Send it to a server administrator.' })) }, icon('link'), 'Copy Link for an Admin')]],
+  unlisted: ['lost', 'List unavailable', "The list is turned off, or you aren't a member of that server.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers')]],
+  missing: ['lost', 'Page not found', 'It may have been removed, or the link is incorrect.', (_, error, home) => [h('a', { className: 'button', href: home }, home === '#servers' ? 'Your Servers' : 'Overview'), h('button', { type: 'button', className: 'button plain', onclick: () => history.back() }, icon('back'), 'Go Back')]],
+  error: ['stuck', "The bot isn't responding", 'It may be restarting, which takes about a minute. Your settings are safe.', (box, error) => {
     const again = h('button', { type: 'button', className: 'button', onclick: () => {
       again.disabled = true;
       again.lastChild.textContent = 'Trying…';
@@ -273,7 +273,7 @@ export function problemPage(kind, { error, home = '#servers' } = {}) {
   const box = h('div', { className: 'login-box' });
   // Too many requests, or a page that is gone: the bot does answer then.
   const isSaid = kind === 'error' && error?.status === 429;
-  const says = isSaid ? 'One moment' : name;
+  const says = isSaid ? 'Loading' : name;
   box.append(h('span', { className: 'bite-face' }, face(mood)), title(says), h('p', { className: 'soft' }, isSaid ? error.message : text), ...(kind === 'error' ? [h('code', { className: 'error-code' }, codeOf(error))] : []), h('div', { className: 'actions' }, buttons(box, error, home)));
   requestAnimationFrame(() => skin(box, (w, tall) => bitten(w, tall, { r: 38, corner: 'left', radius: 10 })));
   return page(says, 'login problem', h('header', { className: 'landing-top' }, wordmark('#')), box);

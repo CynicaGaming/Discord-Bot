@@ -19,7 +19,7 @@ export const zoneSettings = {
     type: 'choice',
     label: 'Time Zone',
     section: 'General',
-    help: "For dates that people type, and in ticket transcripts. Discord shows all others in each reader's own time zone.",
+    help: 'Used for typed dates and ticket transcripts.',
     default: 'UTC',
     options: [{ value: 'UTC', label: 'UTC' }, ...zones],
   },

@@ -61,7 +61,7 @@ export default defineModule({
   // Its name used to be Welcome Messages.
   id: 'welcome',
   name: 'Announcements',
-  description: 'Posts a message when someone joins, leaves, or is kicked or banned.',
+  description: 'Posts a message when a member joins, leaves, or is kicked or banned.',
   look: {
     hue: 225,
     icon: ['M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z', 'M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14', 'M8 6v8'],

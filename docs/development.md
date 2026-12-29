@@ -36,6 +36,8 @@ it is, and the website is plain JavaScript.
 - Every module stands alone in its own folder. It may use `src/core`, never another module. A test checks this.
 - The same thing has the same name everywhere. Names are in Title Case, with small words such as
   "a", "or" and "to" in lowercase unless they come first or last: **Approve or Reject**, but **Turn On**. Also, help texts are only for names that can't speak for themselves.
+- Every text is professional, descriptive and concise, and never explains the obvious. A command starts with a verb: **View ticket statistics**. An option is a short phrase, with what happens when it is empty: **Quote number (random if empty)**.
+- A command that does the same as a button isn't needed.
 - A switch that replaces the usual with something else is called **Custom**, such as **Custom Message** or **Custom Colors**.
 
 ## Where Things Are

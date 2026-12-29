@@ -9,12 +9,12 @@ export const EVENTS = { join: 'Join', leave: 'Leave', kick: 'Kick', ban: 'Ban' }
 export type Event = keyof typeof EVENTS;
 
 const Server = common('server', 'count');
-const joined = { User: { user: { label: 'Mention', help: 'Tags the new member, which notifies them.' }, ...common('username') }, Server };
+const joined = { User: { user: { label: 'Mention', help: 'Notifies the new member.' }, ...common('username') }, Server };
 // Someone who is gone can't be mentioned: many would see a number instead of the name. Titles and pictures can't hold a mention either.
 const plain = { User: common('username'), Server };
 const punished = {
   User: common('username'),
-  Action: { reason: { label: 'Reason', help: 'Why it was done, if the moderator gave a reason.' }, moderator: { label: 'Moderator', help: 'Who did it.' } },
+  Action: { reason: { label: 'Reason', help: '"No reason given" if there is none.' }, moderator: { label: 'Moderator', help: '' } },
   Server,
 };
 
@@ -22,21 +22,21 @@ const pictures = { User: common('avatar') };
 const thumbnail = '{avatar}';
 
 export const settings = {
-  channel: { type: 'channel', label: 'Announcement Channel', help: 'Where all of these messages are posted.', tab: 'General', section: 'General' },
-  join: { type: 'toggle', label: 'Join Message', help: 'When someone comes into the server.', section: 'Messages', default: true },
-  leave: { type: 'toggle', label: 'Leave Message', help: 'When someone leaves on their own.', default: false },
-  kick: { type: 'toggle', label: 'Kick Message', help: 'When a moderator kicks someone.', default: false },
-  ban: { type: 'toggle', label: 'Ban Message', help: 'When a moderator bans someone.', default: false },
+  channel: { type: 'channel', label: 'Announcement Channel', tab: 'General', section: 'General' },
+  join: { type: 'toggle', label: 'Join Message', section: 'Messages', default: true },
+  leave: { type: 'toggle', label: 'Leave Message', help: 'Excludes kicks and bans.', default: false },
+  kick: { type: 'toggle', label: 'Kick Message', default: false },
+  ban: { type: 'toggle', label: 'Ban Message', default: false },
 
   ...messageFields('join', EVENTS.join, { text: 'Welcome to {server}, {user}!', color: '#8fdcb0', thumbnail, placeholders: joined, plain, pictures }),
-  card: { type: 'toggle', header: true, label: 'Add an Image Card', help: 'A picture with their name and profile picture, under the message.', section: 'Image Card', default: false },
-  cardTitle: { type: 'text', label: 'Title', help: 'The large line on the card.', default: 'Welcome, {username}!', maxLength: 100, placeholders: plain, showIf: 'card' },
-  cardSubtitle: { type: 'text', label: 'Subtitle', help: 'The small line under it.', default: 'Member {count} of {server}', maxLength: 100, placeholders: plain, optional: true, showIf: 'card' },
-  cardImage: { type: 'image', label: 'Background Image', help: 'Shown behind the text.', ...CARD, showIf: 'card' },
-  cardColor: { type: 'color', label: 'Background Color', help: 'Shown where there is no image.', default: '#1f3a47', showIf: 'card' },
-  cardTextColor: { type: 'color', label: 'Text Color', help: 'Pick one that stands out from the background.', default: '#ffffff', showIf: 'card' },
-  dm: { type: 'toggle', header: true, label: 'Send a Private Message', help: 'Greets new members in private as well.', section: 'Private Message', default: false },
-  dmMessage: { type: 'text', label: 'Message', help: "Many members don't accept private messages, and won't get it.", default: 'Thanks for joining {server}!', maxLength: 1500, multiline: true, placeholders: joined, showIf: 'dm' },
+  card: { type: 'toggle', header: true, label: 'Add an Image Card', help: "Shows the member's name and profile picture.", section: 'Image Card', default: false },
+  cardTitle: { type: 'text', label: 'Title', default: 'Welcome, {username}!', maxLength: 100, placeholders: plain, showIf: 'card' },
+  cardSubtitle: { type: 'text', label: 'Subtitle', default: 'Member {count} of {server}', maxLength: 100, placeholders: plain, optional: true, showIf: 'card' },
+  cardImage: { type: 'image', label: 'Background Image', ...CARD, showIf: 'card' },
+  cardColor: { type: 'color', label: 'Background Color', help: 'Used when there is no image.', default: '#1f3a47', showIf: 'card' },
+  cardTextColor: { type: 'color', label: 'Text Color', default: '#ffffff', showIf: 'card' },
+  dm: { type: 'toggle', header: true, label: 'Send a Private Message', section: 'Private Message', default: false },
+  dmMessage: { type: 'text', label: 'Message', help: 'Not delivered to members who block private messages.', default: 'Thanks for joining {server}!', maxLength: 1500, multiline: true, placeholders: joined, showIf: 'dm' },
 
   ...messageFields('leave', EVENTS.leave, { text: '{username} has left the server.', color: '#99aab5', thumbnail, placeholders: plain, pictures }),
   ...messageFields('kick', EVENTS.kick, { text: '{username} was kicked from the server.', color: '#f07a6a', thumbnail, placeholders: punished, pictures }),

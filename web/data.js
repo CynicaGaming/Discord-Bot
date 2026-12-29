@@ -13,10 +13,10 @@ export let settingsPage;
 export async function api(path, method = 'GET', body) {
   const isFile = body instanceof Blob;
   const response = await fetch(`/api/${path}`, { method, headers: body ? { 'Content-Type': isFile ? body.type : 'application/json' } : {}, body: isFile ? body : body && JSON.stringify(body) }).catch(() => {
-    throw Object.assign(new Error("The bot isn't answering. Try again in a minute."), { status: 0, path });
+    throw Object.assign(new Error("The bot isn't responding. Try again in a minute."), { status: 0, path });
   });
   if (response.status === 204) return null;
-  const data = await response.json().catch(() => ({ error: `The website answered ${response.status}. Try again.` }));
+  const data = await response.json().catch(() => ({ error: `The request failed (${response.status}). Try again.` }));
   if (response.ok) return data;
   // Told once, and not to someone who just logged out or never was logged in.
   if (response.status === 401 && me) (me = null), dispatchEvent(new Event('loggedout'));

@@ -227,7 +227,7 @@ export function openMenu({ anchor, at: point, title, options, selected = [], mul
 
   const scroller = h('div', { className: 'menu-list', id, role: 'listbox', tabIndex: -1, 'aria-label': title, 'aria-multiselectable': multiple || null });
   const input = h('input', { type: 'text', className: 'menu-search', placeholder, 'aria-label': `${placeholder} ${title}`, autocomplete: 'off', spellcheck: false, role: 'combobox', 'aria-expanded': 'true', 'aria-controls': id, oninput: () => (find ? later() : filter()) });
-  const empty = h('p', { className: 'menu-empty', hidden: true }, 'No matches. Try fewer letters.');
+  const empty = h('p', { className: 'menu-empty', hidden: true }, 'No results.');
   const searchRow = h('div', { className: 'menu-top' }, icon('search'), input, tool?.(() => options().then((found) => ((all = found), filter()))));
   const foot = multiple && h('footer', { className: 'menu-foot' }, h('span', {}), h('button', { type: 'button', className: 'button small', onclick: () => close() }, 'Done'));
   const box = h('div', { className: 'menu-box' }, low && h('span', { className: 'handle' }), low && h('h2', { className: 'menu-title' }, title), searchRow, scroller, empty, foot);
@@ -245,7 +245,7 @@ export function openMenu({ anchor, at: point, title, options, selected = [], mul
       const kept = all.filter((o) => picked.includes(o.value));
       all = [...(text ? [] : kept), ...(found ?? []).filter((o) => text || !kept.some((k) => k.value === o.value))];
       onfound?.(found ?? []);
-      empty.textContent = found ? (text ? 'No matches. Try the start of the name.' : `Type to search. ${title}.`) : "That didn't load. Try again.";
+      empty.textContent = found ? (text ? 'No results. Search by the start of a name.' : `Type to search. ${title}.`) : 'Failed to load. Try again.';
       filter();
     }, text ? 250 : 0);
   }
@@ -258,7 +258,7 @@ export function openMenu({ anchor, at: point, title, options, selected = [], mul
     anchor?.setAttribute?.('aria-expanded', 'false');
     return exit(box, low ? { y: 300, duration: 110 } : { y: -6, scale: 0.97, duration: 80 }).then(() => dialog.close());
   }
-  const count = () => foot && (foot.firstChild.textContent = picked.length ? `${picked.length} picked` : 'Nothing picked');
+  const count = () => foot && (foot.firstChild.textContent = picked.length ? `${picked.length} picked` : 'None selected');
 
   function choose(option) {
     if (!option || option.problem) return;

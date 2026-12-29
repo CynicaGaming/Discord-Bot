@@ -7,19 +7,19 @@ import { giveToExisting } from './existing.ts';
 import { pending, tables } from './pending.ts';
 
 const settings = {
-  roles: { type: 'roles', give: true, label: 'Roles', help: 'Given to every person as they join.', tab: 'Members', section: 'Members' },
+  roles: { type: 'roles', give: true, label: 'Roles', tab: 'Members', section: 'Members' },
   giveMembers: {
     type: 'button',
-    label: 'Members Who Are Already Here',
-    help: 'Auto Roles only reaches people as they join. This gives the same roles to everyone who joined earlier.',
+    label: 'Existing Members',
+    help: 'Gives these roles to everyone who joined earlier.',
     button: 'Give to Existing Members',
-    confirm: 'Give these roles to every member who is missing them? In a big server this takes a while, and there is no button to undo it.',
+    confirm: "Give these roles to every member who is missing them? This takes a while in large servers and can't be undone automatically.",
   },
-  botRoles: { type: 'roles', give: true, label: 'Roles', help: 'Given to every bot as it is added.', tab: 'Bots', section: 'Bots' },
+  botRoles: { type: 'roles', give: true, label: 'Roles', tab: 'Bots', section: 'Bots' },
   giveBots: {
     type: 'button',
-    label: 'Bots That Are Already Here',
-    help: 'Gives the same roles to bots that were added earlier.',
+    label: 'Existing Bots',
+    help: 'Gives these roles to bots added earlier.',
     button: 'Give to Existing Bots',
     confirm: 'Give these roles to every bot that is missing them?',
   },
@@ -64,7 +64,7 @@ async function giveAll(desk: Desk, by: GuildMember, bots: boolean): Promise<stri
 const module = defineModule({
   id: 'autorole',
   name: 'Auto Roles',
-  description: 'Gives roles to everyone who joins.',
+  description: 'Gives roles to new members and bots.',
   look: {
     hue: 155,
     icon: ['M2 21a8 8 0 0 1 13.292-6', 'M5 8a5 5 0 1 0 10 0a5 5 0 1 0 -10 0', 'M19 16v6', 'M22 19h-6'],

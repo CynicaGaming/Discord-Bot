@@ -70,13 +70,14 @@ Members open a ticket from a panel you design, with buttons or a menu for each t
 
 | Command | What It Does |
 |---|---|
-| `/ticket open`, `close`, `reopen`, `delete` | From opening a ticket to deleting its channel |
-| `/ticket claim`, `unclaim`, `assign` | Who takes care of it |
+| `/ticket open`, `close` | Open or close a ticket |
+| `/ticket assign` | Assign the ticket to a staff member, or to yourself if left empty |
 | `/ticket move`, `priority`, `rename` | Give it another type, urgency or name |
 | `/ticket add`, `remove` | Let someone else in, or take them out again |
 | `/ticket note`, `reply` | Write a note only staff can see, or send a saved reply |
 | `/ticket transcript`, `list`, `stats` | The conversation as a file, open tickets, and how support is doing |
 
+- **Buttons** in the ticket claim, close, reopen and delete it.
 - **Questions** before a ticket opens: text, a list or files, and some only after a certain answer.
 - **Approve or Reject** for applications, with roles on approval.
 - **Custom Roles** and **Custom Message** for a type that other staff handle, or that needs its own message, category and channel
@@ -117,12 +118,11 @@ Warn, time out, kick and ban, with a history for every member.
 
 | Command | What It Does |
 |---|---|
-| `/warn` | Warn a member and put it on their record |
-| `/timeout`, `/untimeout` | Stop a member from writing and talking for a while, or end that early |
-| `/kick` | Remove a member, who can come back with an invite |
-| `/ban`, `/unban` | Ban someone, also if they aren't here, or let them come back |
-| `/history` | Show what was done about a member so far |
-| `/case reason`, `remove` | Correct an entry in someone's history |
+| `/warn` | Warn a member |
+| `/timeout`, `/untimeout` | Time out a member, or remove their timeout |
+| `/kick` | Kick a member |
+| `/ban`, `/unban` | Ban a user permanently or temporarily, or unban them. User IDs work too |
+| `/history` | View a member's moderation history. Pick an entry to edit its reason or remove it |
 
 - **Allowed Roles** can use every command. So can anyone with Discord's own permission for it, such as Ban Members for `/ban`.
 - **Protected Roles** can't be punished. Nobody can act on a member with the same or a higher role.
@@ -139,7 +139,7 @@ Each rule has its own channels, punishment and message.
 - **Message Rules:** words, links, invites, attachments, capital letters, emoji, mentions, lines, length, speed, repetition, and
   messages by bots. Most can be reversed, such as for a channel that is only for pictures.
 - **New Member Rules:** new Discord accounts, no profile picture, or words in a name.
-- **Punishments:** a warning, a time out, a kick or a ban, at once or after several times.
+- **Punishments:** a warning, a timeout, a kick or a ban, at once or after several times.
 
 ## Honeypot
 
@@ -161,7 +161,7 @@ Empties channels on a schedule, when they fill up, or when they go quiet.
 
 Up to 50 rules, each with its own channels.
 
-- **When:** on an interval, after a number of new messages, or when the channel goes quiet.
+- **When:** on an interval, after a number of new messages, or after inactivity.
 - **Keep** the newest messages and pinned ones.
 - **Filters:** only delete what fits, such as links or messages by bots.
 
@@ -178,7 +178,7 @@ Each event has a switch, named like its entry in the logs:
 
 - **Messages:** deleted, edited, pinned, and ghost pings.
 - **Members:** joins, leaves, boosts and nicknames, with the invite they used, and a flag for new accounts.
-- **Moderation:** roles, bans, kicks, time outs, and what Discord's own AutoMod flagged.
+- **Moderation:** roles, bans, kicks, timeouts, and what Discord's own AutoMod flagged.
 - **Server:** settings, channels, roles, bots, webhooks, emoji, invites, threads and events.
 - **Voice:** joins and leaves, and who was moved, muted, deafened or disconnected by a moderator.
 

@@ -33,7 +33,7 @@ One bot for many servers, including what other bots charge for. Each server sets
 
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Module | What It Does |
 |---|---|---|
-| <img src="docs/images/modules/moderation.svg" alt="" width="32"> | **[Moderation](docs/modules.md#moderation)** | Warn, time out, kick and ban, with a history for every member.<br>`/warn` `/timeout` `/untimeout` `/kick` `/ban` `/unban` `/history` `/case` |
+| <img src="docs/images/modules/moderation.svg" alt="" width="32"> | **[Moderation](docs/modules.md#moderation)** | Warn, time out, kick and ban, with a history for every member.<br>`/warn` `/timeout` `/untimeout` `/kick` `/ban` `/unban` `/history` |
 | <img src="docs/images/modules/automod.svg" alt="" width="32"> | **[Auto&nbsp;Mod](docs/modules.md#auto-mod)** | Rules for messages and new members, and what happens to those who break them. |
 | <img src="docs/images/modules/honeypot.svg" alt="" width="32"> | **[Honeypot](docs/modules.md#honeypot)** | A channel that catches spam bots: whoever posts or reacts there is punished. |
 | <img src="docs/images/modules/autopurge.svg" alt="" width="32"> | **[Auto&nbsp;Purge](docs/modules.md#auto-purge)** | Empties channels on a schedule, when they fill up, or when they go quiet. |

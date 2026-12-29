@@ -179,7 +179,7 @@ function describeOne(audit: GuildAuditLogsEntry): Found | null {
     const [until, nick, mute, deaf] = ['communication_disabled_until', 'nick', 'mute', 'deaf'].map(find);
     if (until) {
       const left = Date.parse(String(until.new ?? '')) - Date.now();
-      kind = left > 0 ? moderation('timeouts', 'User Timed Out', 'warning') : moderation('timeouts', 'User Time Out Ended Early');
+      kind = left > 0 ? moderation('timeouts', 'User Timed Out', 'warning') : moderation('timeouts', 'User Timeout Removed');
       // Discord counts from a moment ago, which would turn an hour into 59 minutes.
       if (left > 0) lines.push(`For ${inWords(left + MINUTE)}`);
     } else if (nick) {

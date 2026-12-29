@@ -8,7 +8,7 @@ export const logSettings = {
   logDays: {
     type: 'number',
     label: 'Keep Logs For',
-    help: 'Older entries are deleted, with everything in them. Discord may ask a public bot to explain keeping messages for more than 30 days.',
+    help: 'Older entries are permanently deleted. Discord may ask public bots to justify keeping messages for more than 30 days.',
     section: 'Logs',
     unit: 'days',
     default: 30,
@@ -19,7 +19,7 @@ export const logSettings = {
     type: 'channel',
     optional: true,
     label: 'Log Channel',
-    help: 'What every module does is posted here, and every change on this website. That includes deleted messages, so pick a channel that only administrators can see. Level-ups and used custom commands are left out, because there are so many. The Logs page has everything.',
+    help: 'Receives module activity and website changes, including deleted messages, so use a private channel. Level-ups and custom command use only appear on the Logs page.',
   },
 } as const satisfies Fields;
 

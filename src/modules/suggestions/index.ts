@@ -12,7 +12,7 @@ const FOR_THREADS = ['CreatePublicThreads', 'ManageThreads'] as const;
 export default defineModule({
   id: 'suggestions',
   name: 'Suggestion Box',
-  description: 'Members share ideas and vote on them, and your administrators decide.',
+  description: 'Lets members submit and vote on suggestions for administrators to review. Adds /suggest.',
   look: {
     hue: 325,
     icon: ['M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5', 'M9 18h6', 'M10 22h4'],
@@ -27,7 +27,7 @@ export default defineModule({
   noTest: true,
   commands: [
     {
-      data: new SlashCommandBuilder().setName('suggest').setDescription('Share an idea for this server').toJSON(),
+      data: new SlashCommandBuilder().setName('suggest').setDescription('Submit a suggestion').toJSON(),
       run: async (interaction, context) => start({ ...context, guild: interaction.guild }, interaction),
     },
   ],

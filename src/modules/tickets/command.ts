@@ -13,7 +13,7 @@ import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import type { Context } from '../../core/module.ts';
 import { zoneOf } from '../../core/zone.ts';
-import { claim, close, move, remove, reopen, requireCloser, requireStaff, setMember, staffReplied, unclaim } from './actions.ts';
+import { claim, close, move, requireCloser, requireStaff, setMember, staffReplied } from './actions.ts';
 import { change, channelOf, isStaff, names, PRIORITIES, typeOf, type Desk } from './channel.ts';
 import { tickets, type Ticket } from './data.ts';
 import { requireStaffFor, start } from './open.ts';
@@ -25,60 +25,56 @@ const text = (max: number) => (o: any) => o.setMaxLength(max);
 
 export const data = new SlashCommandBuilder()
   .setName('ticket')
-  .setDescription('Open and manage tickets')
+  .setDescription('Manage tickets')
   .addSubcommand((s) =>
     s.setName('open').setDescription('Open a ticket')
-      .addStringOption((o) => o.setName('type').setDescription('What it is about').setRequired(true).setAutocomplete(true))
-      .addUserOption((o) => o.setName('member').setDescription('Staff: open it for this member')),
+      .addStringOption((o) => o.setName('type').setDescription('Ticket type').setRequired(true).setAutocomplete(true))
+      .addUserOption((o) => o.setName('member').setDescription('Member to open it for (staff only)')),
   )
   .addSubcommand((s) =>
     s.setName('close').setDescription('Close this ticket')
-      .addStringOption((o) => text(500)(o.setName('reason').setDescription('The member can see it'))),
-  )
-  .addSubcommand((s) => s.setName('reopen').setDescription('Reopen this ticket'))
-  .addSubcommand((s) => s.setName('delete').setDescription('Delete the channel of this closed ticket now'))
-  .addSubcommand((s) => s.setName('claim').setDescription('Take care of this ticket yourself'))
-  .addSubcommand((s) => s.setName('unclaim').setDescription('Release this ticket to the other staff'))
-  .addSubcommand((s) =>
-    s.setName('assign').setDescription('Give this ticket to a staff member')
-      .addUserOption((o) => o.setName('member').setDescription('Who should take it').setRequired(true)),
+      .addStringOption((o) => text(500)(o.setName('reason').setDescription('Shared with the member'))),
   )
   .addSubcommand((s) =>
-    s.setName('move').setDescription('Move this ticket to another type and its staff')
-      .addStringOption((o) => o.setName('type').setDescription('The new type').setRequired(true).setAutocomplete(true)),
+    s.setName('assign').setDescription('Assign this ticket to a staff member')
+      .addUserOption((o) => o.setName('member').setDescription('Staff member to assign (you if empty)')),
   )
   .addSubcommand((s) =>
-    s.setName('add').setDescription('Add someone to this ticket')
-      .addUserOption((o) => o.setName('member').setDescription('Who to add').setRequired(true)),
+    s.setName('move').setDescription("Change this ticket's type")
+      .addStringOption((o) => o.setName('type').setDescription('New ticket type').setRequired(true).setAutocomplete(true)),
   )
   .addSubcommand((s) =>
-    s.setName('remove').setDescription('Remove someone who was added')
-      .addUserOption((o) => o.setName('member').setDescription('Who to remove').setRequired(true)),
+    s.setName('add').setDescription('Add a member to this ticket')
+      .addUserOption((o) => o.setName('member').setDescription('Member to add').setRequired(true)),
   )
   .addSubcommand((s) =>
-    s.setName('priority').setDescription('Set how urgent this ticket is')
+    s.setName('remove').setDescription('Remove a member from this ticket')
+      .addUserOption((o) => o.setName('member').setDescription('Member to remove').setRequired(true)),
+  )
+  .addSubcommand((s) =>
+    s.setName('priority').setDescription("Set this ticket's priority")
       .addStringOption((o) =>
-        o.setName('level').setDescription('How urgent').setRequired(true)
+        o.setName('level').setDescription('Priority level').setRequired(true)
           .addChoices(Object.entries(PRIORITIES).map(([value, name]) => ({ value, name }))),
       ),
   )
   .addSubcommand((s) =>
     s.setName('rename').setDescription("Rename this ticket's channel")
-      .addStringOption((o) => text(100)(o.setName('name').setDescription('The new name').setRequired(true))),
+      .addStringOption((o) => text(100)(o.setName('name').setDescription('New channel name').setRequired(true))),
   )
   .addSubcommand((s) =>
-    s.setName('note').setDescription('Write a note only staff can see')
-      .addStringOption((o) => text(1500)(o.setName('text').setDescription('The note').setRequired(true))),
+    s.setName('note').setDescription('Add a staff-only note')
+      .addStringOption((o) => text(1500)(o.setName('text').setDescription('Note text').setRequired(true))),
   )
   .addSubcommand((s) =>
     s.setName('reply').setDescription('Send a saved reply')
-      .addStringOption((o) => o.setName('name').setDescription('Which one').setRequired(true).setAutocomplete(true)),
+      .addStringOption((o) => o.setName('name').setDescription('Saved reply to send').setRequired(true).setAutocomplete(true)),
   )
-  .addSubcommand((s) => s.setName('transcript').setDescription('Get this conversation as a file'))
-  .addSubcommand((s) => s.setName('list').setDescription('See the open tickets you can answer'))
+  .addSubcommand((s) => s.setName('transcript').setDescription("Download this ticket's transcript"))
+  .addSubcommand((s) => s.setName('list').setDescription('View open tickets'))
   .addSubcommand((s) =>
-    s.setName('stats').setDescription('See how support is doing')
-      .addIntegerOption((o) => o.setName('days').setDescription('How far back, 30 if left out').setMinValue(1).setMaxValue(365)),
+    s.setName('stats').setDescription('View ticket statistics')
+      .addIntegerOption((o) => o.setName('days').setDescription('Number of days to include (30 if empty)').setMinValue(1).setMaxValue(365)),
   )
   .toJSON();
 
@@ -142,22 +138,9 @@ export async function run(interaction: Command, context: Context<typeof settings
   };
 
   switch (command) {
-    case 'reopen':
-      await reopen(desk, ticket, user.id);
-      return answer('Reopened.');
-    case 'delete':
-      if (ticket.status === 'open') throw new FormError('Close this ticket first.');
-      await answer('Deleting this channel.');
-      return remove(desk, ticket);
-    case 'claim':
-      if (ticket.claimed_by) throw new FormError(`<@${ticket.claimed_by}> has already claimed this ticket.`);
-      await claim(desk, ticket, user.id);
-      return answer('This ticket is yours.');
-    case 'unclaim':
-      await unclaim(desk, ticket, user.id);
-      return answer('Released.');
     case 'assign': {
-      const to = theMember();
+      const to = interaction.options.getUser('member') ? theMember() : member;
+      if (ticket.claimed_by === to.id) throw new FormError(`${to} has this ticket already.`);
       if (!isStaff(to, type)) throw new FormError(`${to} isn't staff for ${type.name} tickets.`);
       await claim(desk, ticket, user.id, to.id);
       return answer(`Assigned to ${to}.`);

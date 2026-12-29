@@ -46,8 +46,19 @@ function setup(more: any = {}) {
     await handleInteraction(i, modules, store);
     return said.at(-1);
   }
+  /** Uses the menu of a history, a button, or the form. Returns what the bot sends, one after the other. */
+  async function press(who: string, customId: string, { values, reason }: { values?: string[]; reason?: string } = {}) {
+    const said: any[] = [];
+    const say = async (m: any) => void said.push(m);
+    await handleInteraction({
+      customId, values, guild, guildId: '1', member: members[who], user: members[who].user, channelId: '21',
+      isMessageComponent: () => reason === undefined, isButton: () => !values && reason === undefined, isStringSelectMenu: () => !!values, isModalSubmit: () => reason !== undefined,
+      isFromMessage: () => true, inCachedGuild: () => true, isRepliable: () => true, reply: say, update: say, followUp: say, showModal: async (m: any) => say(m.toJSON()), fields: { getTextInputValue: () => reason },
+    } as any, modules, store);
+    return said;
+  }
   const all = () => cases(store).of('1', MEMBER, 100);
-  return { guild, members, store, settings, use, did, dms, all };
+  return { guild, members, store, settings, use, press, did, dms, all };
 }
 
 test('a length of time can be written in many ways', () => {
@@ -67,7 +78,7 @@ test('each command does its job, tells the member and is put on record', async (
   assert.deepEqual(t.all().map((c) => [c.number, c.kind, c.by_id, c.reason, c.length]), [[4, 'ban', ADMIN, 'Again', 168 * HOUR], [3, 'kick', ADMIN, '', null], [2, 'timeout', ADMIN, '', 2 * HOUR], [1, 'warn', ADMIN, 'Spam', null]]);
   assert.partialDeepStrictEqual(readLog(t.store, '1', {}).entries[0], { title: 'User Banned', level: 2, action: 'Case 4\nFor 7 days\nBy @user101\nReason: Again', userId: MEMBER });
   const { description } = await t.use(ADMIN, 'history', { member: MEMBER });
-  assert.match(description, /^1 ban, 1 kick, 1 time out, 1 warning\n\n\*\*4\. Banned\*\* for 7 days, <t:\d+:R> by <@101>\nAgain/);
+  assert.match(description, /^1 ban, 1 kick, 1 timeout, 1 warning\n\n\*\*4\. Banned\*\* for 7 days, <t:\d+:R> by <@101>\nAgain/);
 });
 
 test('moderators need permission, and can not touch their equals, betters or the protected', async () => {
@@ -128,10 +139,23 @@ test('what others do goes on record, and mistakes can be corrected', async () =>
   await audit({ action: A.MemberUpdate, changes: [{ key: 'communication_disabled_until', new: new Date(Date.now() + HOUR - 500).toISOString() }] });
   await audit({ action: A.MemberUpdate, changes: [{ key: 'nick', new: 'x' }] });
   assert.deepEqual(t.all().map((c) => [c.kind, c.reason, c.length]), [['timeout', 'By hand', HOUR], ['kick', 'By hand', null]]);
-  assert.match(await t.use(ADMIN, 'case', { sub: 'reason', number: 1, reason: 'Raid' }), /Changed the reason of case 1/);
+
+  const [again, entry] = await t.press(ADMIN, `moderation:pick:${MEMBER}:0`, { values: ['1'] });
+  assert.deepEqual(again.components[0].toJSON().components[0].options.map((o: any) => [o.label, o.description]), [['2. Timed Out', 'By hand'], ['1. Kicked', 'By hand']]);
+  assert.match(entry.embeds[0].data.description, /^\*\*1\. Kicked/);
+  assert.deepEqual(entry.components[0].toJSON().components.map((c: any) => c.custom_id), ['moderation:reason:1', 'moderation:remove:1']);
+  const [form] = await t.press(ADMIN, 'moderation:reason:1');
+  assert.deepEqual([form.custom_id, form.components[0].component.value], ['moderation:reason:1', 'By hand']);
+  assert.match((await t.press(ADMIN, 'moderation:reason:1', { reason: ' ' }))[0].content, /Write a reason/);
+  assert.match((await t.press(ADMIN, 'moderation:reason:1', { reason: 'Raid' }))[0].content, /Changed the reason of case 1/);
   assert.equal(cases(t.store).get('1', 1)!.reason, 'Raid');
-  assert.match(await t.use(ADMIN, 'case', { sub: 'remove', number: 2 }), /Removed case 2/);
-  assert.match(await t.use(ADMIN, 'case', { sub: 'remove', number: 2 }), /no case 2/);
+  assert.match((await t.press(ADMIN, 'moderation:remove:2'))[0].content, /Removed case 2/);
+  assert.match((await t.press(ADMIN, 'moderation:remove:2'))[0].content, /no longer exists/);
+
+  assert.match((await t.press(OTHER, 'moderation:remove:1'))[0].content, /can't use this command/);
+  t.members[MEMBER].permissions = new PermissionsBitField('ModerateMembers');
+  for (const id of ['moderation:remove:1', 'moderation:reason:1']) assert.match((await t.press(MEMBER, id))[0].content, /your own history/);
+  assert.equal(t.all().length, 1);
   await t.use(ADMIN, 'warn', { member: MEMBER });
   assert.deepEqual(t.all().map((c) => c.number), [3, 1], 'a number is never used twice');
 });

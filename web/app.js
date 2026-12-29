@@ -102,7 +102,7 @@ export const dock = h('div', { className: 'dock' });
 const shell = h('div', { className: 'shell' }, nav, main, bar, dock);
 function setFold(isFolded, isFirst) {
   shell.classList.toggle('folded', isFolded);
-  const name = isFolded ? 'Open the Menu' : 'Fold the Menu';
+  const name = isFolded ? 'Expand Menu' : 'Collapse Menu';
   fold.setAttribute('aria-label', name);
   fold.dataset.tip = name;
   fold.setAttribute('aria-expanded', !isFolded);
@@ -123,7 +123,7 @@ function dressFrame() {
     ...(isProfile() ? [item('', icon('swap'), 'Your Servers', { href: '#servers', 'data-path': 'servers' }), item('account', icon('settings'), 'Account Settings')] : []),
     h('button', { type: 'button', className: 'nav-item find', 'aria-haspopup': 'dialog', 'data-tip': 'Search', 'data-key': 'Ctrl K', onclick: search }, icon('search'), h('span', { className: 'nav-name' }, 'Search'), h('kbd', {}, 'Ctrl K')),
     !isProfile() && h('div', { className: 'nav-heading' }, h('h2', {}, 'Modules'), h('a', { href: link('library'), className: 'icon-button plus', 'data-path': 'library', 'aria-label': 'Add Modules', 'data-tip': 'Add Modules' }, icon('plus'))),
-    h('p', { className: 'nav-none nav-name', hidden: true }, 'None yet. Press + to add one.')].filter(Boolean));
+    h('p', { className: 'nav-none nav-name', hidden: true }, 'No modules added yet.')].filter(Boolean));
   // The profile has its own pages there, and the way back to the servers. Customize Bot is reached through the settings, for lack of room.
   const places = isProfile() ? [[link('account'), 'Account', 'settings', 'account'], ['#servers', 'Servers', 'swap', 'servers']] : sections().filter(([path]) => path !== 'bot').map(([path, name, sign]) => [link(path), name, sign, path]);
   spots = places.map(([href, name, sign, path]) => h('a', { href, 'data-section': path }, icon(sign), h('span', {}, name)));
@@ -177,14 +177,14 @@ export function leave() {
     try {
       await api('logout', 'POST');
     } catch (error) {
-      if (error.status !== 401) return say("That Didn't Work", { detail: error.message, bad: true });
+      if (error.status !== 401) return say('Something Went Wrong', { detail: error.message, bad: true });
     }
     forgetAll();
     forgetMe();
     location.hash === '' ? route() : (location.hash = '');
   };
   if (!open.length) return go();
-  ask({ title: 'Log Out?', text: `Changes to ${[...new Set(open.map(nameOf))].join(', ')} aren't saved. They are lost when you log out.`, yes: 'Log Out', sign: 'leave', onyes: go });
+  ask({ title: 'Log Out?', text: `Unsaved changes to ${[...new Set(open.map(nameOf))].join(', ')} will be lost.`, yes: 'Log Out', sign: 'leave', onyes: go });
 }
 
 let find = null;
@@ -206,7 +206,7 @@ function search() {
     });
   };
   const run = {
-    '!look': () => (isOwn() ? say('This Server Has Its Own Colors', { detail: 'Change them in Settings.' }) : switchLook()),
+    '!look': () => (isOwn() ? say('Custom Colors Are On', { detail: 'This server uses its own theme. Change it in Settings.' }) : switchLook()),
     '!out': leave, '!servers': () => (location.hash = 'servers'),
   };
   const all = [
@@ -408,7 +408,7 @@ function show(to, make, isStill) {
 // What is open closes right away, also when the next page takes a while to load.
 addEventListener('hashchange', () => (closeAll(), closeNotes(), route()));
 // The login ran out, or ended in another tab. What was typed stays, and is there again after logging in.
-addEventListener('loggedout', () => shell.isConnected && (say('Please Log In Again', { detail: unsaved().length ? 'To keep your unsaved changes, log in in another tab, then come back here.' : 'Your login ran out.', bad: true }), route()));
+addEventListener('loggedout', () => shell.isConnected && (say('Session Expired', { detail: unsaved().length ? 'To keep your unsaved changes, log in from another tab, then return here.' : 'Your session has expired.', bad: true }), route()));
 addEventListener('focus', () => !me && unsaved().length > 0 && route());
 addEventListener('beforeunload', (e) => unsaved().length > 0 && e.preventDefault());
 onDevice(() => route());
@@ -418,14 +418,14 @@ async function start() {
   try {
     await loadBrand();
   } catch {
-    app.replaceChildren(h('div', { className: 'page login' }, h('div', { className: 'login-box plain-box' }, h('span', { className: 'bite-face' }, face('asleep')), h('h1', {}, 'The bot is starting'), h('p', { className: 'soft' }, 'This page opens by itself as soon as it answers.'))));
+    app.replaceChildren(h('div', { className: 'page login' }, h('div', { className: 'login-box plain-box' }, h('span', { className: 'bite-face' }, face('asleep')), h('h1', {}, 'The bot is starting'), h('p', { className: 'soft' }, 'This page loads automatically once it is ready.'))));
     applyTheme(null);
     return setTimeout(start, 3000);
   }
   await route();
   if (new URLSearchParams(location.search).get('login') === 'failed') {
     history.replaceState(null, '', `/${location.hash}`);
-    say("That Login Didn't Work", { detail: 'Try again in a moment.', bad: true });
+    say('Login Failed', { detail: 'Try again in a moment.', bad: true });
   }
 }
 start();

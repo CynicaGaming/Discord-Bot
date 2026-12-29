@@ -186,7 +186,7 @@ export function curveEditor(settings, changed) {
   const box = h('div', { className: 'curve-box' },
     h('div', { className: 'curve-tools' }, kinds, h('label', { className: 'curve-first' }, h('span', {}, 'Level 1'), first, h('span', { className: 'soft' }, 'XP'))), svg,
     h('div', { className: 'curve-tools' }, after, h('div', { className: 'curve-first curve-reaches' }, h('span', {}, 'Show Up To'), reach)), facts,
-    h('p', { className: 'help' }, 'Drag a point to bend the curve. Click the line to add one, double-click a point to remove it.'));
+    h('p', { className: 'help' }, 'Drag a point to adjust the curve. Click the line to add a point, or double-click a point to remove it.'));
   box.refresh = mark;
   return box;
 }

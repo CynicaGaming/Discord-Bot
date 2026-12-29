@@ -1,4 +1,7 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown, MessageFlags, type ChatInputCommandInteraction, type Guild, type GuildMember, type User } from 'discord.js';
+import {
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown, LabelBuilder, MessageFlags, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
+  type ChatInputCommandInteraction, type Guild, type GuildMember, type MessageComponentInteraction, type ModalSubmitInteraction, type User,
+} from 'discord.js';
 import { cases, KINDS, type Case, type CaseKind } from '../../core/cases.ts';
 import { colorOf } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
@@ -138,32 +141,59 @@ export function history({ store }: Desk, guild: Guild, user: User, wanted = 0) {
     .setAuthor({ name: guild.members.cache.get(user.id)?.displayName ?? user.displayName, iconURL: user.displayAvatarURL() })
     .setColor(all ? colorOf(store, guild.id) : 0x8fdcb0)
     .setDescription(all ? `${summary(counts)}\n\n${found.map(line).join('\n\n')}`.slice(0, 4096) : 'Nothing on record.');
-  if (pages === 1) return { embeds: [embed], components: [] };
+  if (!found.length) return { embeds: [embed], components: [] };
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId(`moderation:pick:${user.id}:${page}`)
+    .setPlaceholder('Correct an entry')
+    .addOptions(found.map((c) => ({ value: String(c.number), label: `${c.number}. ${KINDS[c.kind].title}`, description: (c.reason || NO_REASON).replace(/\s+/g, ' ').slice(0, 100).toWellFormed() })));
+  const picker = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
+  if (pages === 1) return { embeds: [embed], components: [picker] };
   embed.setFooter({ text: `Page ${page + 1} of ${pages}` });
   const button = (label: string, to: number) =>
     new ButtonBuilder().setCustomId(`moderation:history:${user.id}:${to}`).setLabel(label).setStyle(ButtonStyle.Secondary).setDisabled(to < 0 || to >= pages);
-  return { embeds: [embed], components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button('Newer', page - 1), button('Older', page + 1))] };
+  return { embeds: [embed], components: [picker, new ActionRowBuilder<ButtonBuilder>().addComponents(button('Newer', page - 1), button('Older', page + 1))] };
 }
 
-/** /case reason and /case remove. */
-export async function correct(interaction: Command, desk: Desk) {
-  const { guild, member: by, options } = interaction;
-  requireMay(desk, 'case', by);
+/** An entry that a moderator may correct. */
+function correctable(desk: Desk, by: GuildMember, number: number) {
+  requireMay(desk, 'history', by);
+  const found = cases(desk.store).get(by.guild.id, number);
+  if (!found) throw new FormError(`Case ${number} no longer exists.`);
+  if (found.user_id === by.id) throw new FormError("You can't change your own history.");
+  return found;
+}
+
+/** The menu under a member's history, and the buttons and the form that follow. */
+export async function correct(interaction: MessageComponentInteraction<'cached'> | ModalSubmitInteraction<'cached'>, desk: Desk, action: string, id: string, page: string) {
+  const { guild, member: by } = interaction;
   const data = cases(desk.store);
-  const number = options.getInteger('number', true);
-  const found = data.get(guild.id, number);
-  if (!found) throw new FormError(`There is no case ${number}.`);
-  if (found.user_id === by.id) throw new FormError("You can't change your own record.");
-  const isRemoval = options.getSubcommand() === 'remove';
-  const reason = isRemoval ? '' : options.getString('reason', true).trim();
-  if (isRemoval) data.remove(guild.id, number);
-  else data.setReason(guild.id, number, reason);
-  const what = `Case ${number}: ${KINDS[found.kind].title}`;
-  log(
-    desk.store,
-    guild,
-    'moderation',
-    { title: isRemoval ? 'Case Removed' : 'Reason Changed', action: [what, `Reason: ${found.reason || NO_REASON}${isRemoval ? '' : ` → ${reason}`}`, `By <@${by.id}>`].join('\n'), who: { id: found.user_id, displayName: found.user_name } },
-  );
-  return interaction.reply({ content: isRemoval ? `Removed case ${number}. That doesn't undo what was done.` : `Changed the reason of case ${number}.`, flags: MessageFlags.Ephemeral });
+  if (interaction.isStringSelectMenu()) {
+    const found = correctable(desk, by, Number(interaction.values[0]));
+    // Drawn anew, because Discord won't let anyone pick what is already picked.
+    await interaction.update(history(desk, guild, await guild.client.users.fetch(id), Number(page)));
+    const button = (what: string, label: string, style: ButtonStyle) => new ButtonBuilder().setCustomId(`moderation:${what}:${found.number}`).setLabel(label).setStyle(style);
+    return interaction.followUp({
+      embeds: [new EmbedBuilder().setColor(colorOf(desk.store, guild.id)).setDescription(line(found))],
+      components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button('reason', 'Edit Reason', ButtonStyle.Primary), button('remove', 'Remove Entry', ButtonStyle.Danger))],
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+  const found = correctable(desk, by, Number(id));
+  if (action === 'reason' && !interaction.isModalSubmit()) {
+    const input = new TextInputBuilder().setCustomId('reason').setStyle(TextInputStyle.Paragraph).setMaxLength(400);
+    if (found.reason) input.setValue(found.reason.slice(0, 400));
+    return interaction.showModal(new ModalBuilder().setCustomId(`moderation:reason:${found.number}`).setTitle(`Edit Case ${found.number}`).addLabelComponents(new LabelBuilder().setLabel('Reason').setTextInputComponent(input)));
+  }
+  const isRemoval = action === 'remove';
+  const reason = interaction.isModalSubmit() ? interaction.fields.getTextInputValue('reason').trim() : '';
+  if (!isRemoval && !reason) throw new FormError('Write a reason.');
+  if (isRemoval) data.remove(guild.id, found.number);
+  else data.setReason(guild.id, found.number, reason);
+  log(desk.store, guild, 'moderation', {
+    title: isRemoval ? 'Case Removed' : 'Reason Changed',
+    action: [`Case ${found.number}: ${KINDS[found.kind].title}`, `Reason: ${found.reason || NO_REASON}${isRemoval ? '' : ` → ${reason}`}`, `By <@${by.id}>`].join('\n'),
+    who: { id: found.user_id, displayName: found.user_name },
+  });
+  const done = { content: isRemoval ? `Removed case ${found.number}. That doesn't undo what was done.` : `Changed the reason of case ${found.number}.`, embeds: [], components: [] };
+  if (!interaction.isModalSubmit() || interaction.isFromMessage()) await interaction.update(done);
 }

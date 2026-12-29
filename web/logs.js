@@ -76,9 +76,9 @@ export function logsPage() {
       const [name, , first] = COLUMNS[id];
       const isSorted = id === query.sort;
       return h('div', { role: 'columnheader', className: `c-${id}`, 'aria-sort': id === 'event' ? null : isSorted ? (query.ascending ? 'ascending' : 'descending') : 'none', oncontextmenu: (e) => contextMenu(e, name, [
-        id !== 'event' && { label: 'Sort Up', icon: 'up', run: () => sortBy(id, true) }, id !== 'event' && { label: 'Sort Down', icon: 'down', run: () => sortBy(id, false) },
+        id !== 'event' && { label: 'Sort Ascending', icon: 'up', run: () => sortBy(id, true) }, id !== 'event' && { label: 'Sort Descending', icon: 'down', run: () => sortBy(id, false) },
         id !== 'event' && { label: `Hide ${name}`, icon: 'hide', group: 'Column', run: () => (set.off.push(id), keepSet(), lay()) },
-        { label: 'Usual Widths', icon: 'columns', group: 'Column', run: () => ((set.widths = {}), keepSet(), lay()) }]) },
+        { label: 'Reset Column Widths', icon: 'columns', group: 'Column', run: () => ((set.widths = {}), keepSet(), lay()) }]) },
       id === 'event' ? h('span', {}, name) : h('button', { type: 'button', onclick: () => sortBy(id, isSorted ? !query.ascending : first) }, name, icon('down')),
       id !== 'event' && resizer(id, name, i < at ? 1 : -1));
     }));
@@ -99,10 +99,10 @@ export function logsPage() {
   }
   function openColumns(anchor) {
     const rows = h('div', { className: 'column-rows' });
-    const draw = () => rows.replaceChildren(...set.order.map((id) => h('div', { className: 'entry' }, h('button', { type: 'button', className: 'grip', 'aria-label': `Move ${COLUMNS[id][0]}. Use the up and down arrow keys.` }, icon('grip')), h('span', { className: 'entry-link' }, COLUMNS[id][0]), id === 'event' ? h('small', {}, 'Always there') : toggle({ checked: !set.off.includes(id), label: `Show ${COLUMNS[id][0]}`, onchange: (on) => ((set.off = on ? set.off.filter((o) => o !== id) : [...set.off, id]), keepSet(), lay()) }))));
+    const draw = () => rows.replaceChildren(...set.order.map((id) => h('div', { className: 'entry' }, h('button', { type: 'button', className: 'grip', 'aria-label': `Move ${COLUMNS[id][0]}. Use the up and down arrow keys.` }, icon('grip')), h('span', { className: 'entry-link' }, COLUMNS[id][0]), id === 'event' ? h('small', {}, 'Always shown') : toggle({ checked: !set.off.includes(id), label: `Show ${COLUMNS[id][0]}`, onchange: (on) => ((set.off = on ? set.off.filter((o) => o !== id) : [...set.off, id]), keepSet(), lay()) }))));
     draw();
     sortable(rows, { move: (from, to) => (set.order.splice(to, 0, ...set.order.splice(from, 1)), keepSet(), draw(), lay()) });
-    openPop({ anchor, title: 'Columns', width: 290, content: h('div', { className: 'columns' }, h('p', { className: 'help' }, 'Only you see the table this way.'), rows, h('label', { className: 'row inline tappable' }, h('span', { className: 'label' }, 'Compact Rows'), toggle({ checked: set.dense, label: 'Compact Rows', onchange: (on) => ((set.dense = on), keepSet(), lay(), list.reset({ size: size() }), stagger(list.rows(), { y: on ? 14 : -14, kind: 'soft' })) })), h('button', { type: 'button', className: 'button plain small wide', onclick: () => (Object.assign(set, usual()), keepSet(), draw(), lay(), list.reset({ size: size() })) }, 'Back to Usual')) });
+    openPop({ anchor, title: 'Columns', width: 290, content: h('div', { className: 'columns' }, h('p', { className: 'help' }, 'Only affects your view.'), rows, h('label', { className: 'row inline tappable' }, h('span', { className: 'label' }, 'Compact Rows'), toggle({ checked: set.dense, label: 'Compact Rows', onchange: (on) => ((set.dense = on), keepSet(), lay(), list.reset({ size: size() }), stagger(list.rows(), { y: on ? 14 : -14, kind: 'soft' })) })), h('button', { type: 'button', className: 'button plain small wide', onclick: () => (Object.assign(set, usual()), keepSet(), draw(), lay(), list.reset({ size: size() })) }, 'Reset to Default')) });
   }
 
   // ---------- Rows ----------
@@ -184,10 +184,10 @@ export function logsPage() {
     if (id !== run) return;
     if (found instanceof Error) {
       asked.delete(skip);
-      if (skip) return void say("Some Entries Didn't Load", { detail: found.message, bad: true });
+      if (skip) return void say('Some Entries Failed to Load', { detail: found.message, bad: true });
       status.textContent = '';
       scroller.hidden = true;
-      return showEmpty('warning', "The logs didn't load", found.message, 'Try Again', start);
+      return showEmpty('warning', 'Failed to load the logs', found.message, 'Try Again', start);
     }
     for (const e of found.entries) if (e.userId) people.set(e.userId, e.userName);
     if (skip === 0) {
@@ -197,8 +197,8 @@ export function logsPage() {
       status.textContent = `${found.total.toLocaleString()} ${found.total === 1 ? 'entry' : 'entries'}${query.days ? ` in the ${DAYS.find(([d]) => d === query.days)[1].toLowerCase()}` : ''}. Kept for ${logDays} ${logDays === 1 ? 'day' : 'days'}.`;
       const isFiltered = query.search || query.levels.length || query.modules.length || query.users.length || query.days;
       if (found.total) empty.hidden = true;
-      else if (isFiltered) showEmpty('search', 'Nothing matches', 'Take away a filter, or look further back.', 'Clear Filters', clear);
-      else showEmpty('logs', 'Nothing here yet', 'What the bot and your administrators do shows up here.', 'Refresh', start);
+      else if (isFiltered) showEmpty('search', 'No results', 'Remove a filter or extend the time range.', 'Clear Filters', clear);
+      else showEmpty('logs', 'No log entries yet', 'Bot activity and website changes appear here.', 'Refresh', start);
       scroller.hidden = !found.total;
     }
     found.entries.forEach((e, i) => (entries[skip + i] = e));
@@ -283,7 +283,7 @@ export function logsPage() {
     Object.assign(hints.style, { left: `${Math.max(8, Math.min(at.left, view.width - width - 8))}px`, top: `${at.bottom + 8}px`, width: `${width}px`, maxHeight: `${Math.max(100, view.height - at.bottom - 20)}px` });
     if (isNew) enter(hints, { y: -8, kind: 'soft' });
   }
-  const input = h('input', { type: 'search', placeholder: innerWidth < 1100 ? 'Member, module or level' : 'Search, or type a member, module or level', 'aria-label': 'Search Logs', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'log-hints', autocomplete: 'off', oninput: () => (offer(), clearTimeout(timer), (timer = setTimeout(() => ((query.search = input.value.trim()), start(), askPeople(query.search)), 250))), onblur: () => setTimeout(hideHints, 120), onkeydown: (e) => {
+  const input = h('input', { type: 'search', placeholder: innerWidth < 1100 ? 'Member, module or level' : 'Search or filter logs', 'aria-label': 'Search Logs', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'log-hints', autocomplete: 'off', oninput: () => (offer(), clearTimeout(timer), (timer = setTimeout(() => ((query.search = input.value.trim()), start(), askPeople(query.search)), 250))), onblur: () => setTimeout(hideHints, 120), onkeydown: (e) => {
     const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (by && offered.length) (e.preventDefault(), light((lit + by + offered.length) % offered.length));
     if (e.key === 'Enter' && offered[lit]) (e.preventDefault(), clearTimeout(timer), take(offered[lit]));

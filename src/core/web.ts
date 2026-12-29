@@ -145,7 +145,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     let size = 0;
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > MAX_BODY) throw new HttpError(413, 'That is too large.');
+      if (size > MAX_BODY) throw new HttpError(413, 'The upload is too large.');
       chunks.push(chunk);
     }
     return Buffer.concat(chunks);
@@ -158,7 +158,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     } catch (error) {
       if (error instanceof HttpError) throw error;
     }
-    throw new HttpError(400, 'That request could not be read.');
+    throw new HttpError(400, "The request couldn't be read.");
   }
 
   function login(url: URL, res: ServerResponse) {
@@ -248,7 +248,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     const member = await memberOf(guildId, userId);
     // One answer for every case, so this can't be used to find out which servers have the bot.
     if (!member || !hasAccess(store, member)) {
-      throw new HttpError(404, "That server doesn't have the bot, or you don't have access to its dashboard.");
+      throw new HttpError(404, "The bot isn't in this server, or you don't have dashboard access.");
     }
     return member;
   }
@@ -387,7 +387,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     const signature = '89504e470d0a1a0a0000000d49484452';
     const fits = png.length > 33 && png.subarray(0, 16).toString('hex') === signature && png.readUInt32BE(16) === field.width && png.readUInt32BE(20) === field.height;
     const picture = fits && (await redraw(png, field.width, field.height).catch(() => null));
-    if (!picture) throw new HttpError(400, "That image can't be used.");
+    if (!picture) throw new HttpError(400, "This image isn't supported.");
     return { value: store.saveImage(owner, picture) };
   }
 
@@ -407,7 +407,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     const module = listsOf(guildId).find((m) => m.id === moduleId);
     const member = module && (await memberOf(guildId, session.user.id));
     // One answer for every case, as for the dashboard.
-    if (!member) throw new HttpError(404, "That list is turned off, or you aren't in that server.");
+    if (!member) throw new HttpError(404, "The list is turned off, or you aren't a member of that server.");
     const { id, name, icon } = member.guild;
     const { name: title, read } = module.list!;
     return { server: { id, name, icon }, name: title, ...read(store, member.guild, params.get('q')?.trim().slice(0, 100) ?? '', Math.max(0, Math.trunc(Number(params.get('skip')) || 0))) };

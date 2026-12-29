@@ -8,12 +8,12 @@ import { settings, upgrade } from './settings.ts';
 
 const NEEDED = ['ViewChannel', 'SendMessages', 'EmbedLinks'] as const;
 
-const which = (o: SlashCommandIntegerOption) => o.setName('number').setDescription('Which one. Leave it out to pick from a list').setMinValue(1);
+const which = (o: SlashCommandIntegerOption) => o.setName('number').setDescription('Quote number (opens a list if empty)').setMinValue(1);
 
 export default defineModule({
   id: 'quotes',
   name: 'Quotes',
-  description: 'Keeps what people said. Adds /quote and /quotes, and a list on this website for every member.',
+  description: 'Saves quotes from members. Adds /quote, /quotes and a searchable list on this website.',
   look: {
     hue: 245,
     icon: [
@@ -34,22 +34,22 @@ export default defineModule({
     {
       data: new SlashCommandBuilder()
         .setName('quote')
-        .setDescription('Show a quote')
-        .addIntegerOption((o) => o.setName('number').setDescription('Which one. Leave it out for a random quote').setMinValue(1))
+        .setDescription('View a random or specific quote')
+        .addIntegerOption((o) => o.setName('number').setDescription('Quote number (random if empty)').setMinValue(1))
         .toJSON(),
       run: (interaction, desk) => read(desk, interaction),
     },
     {
       data: new SlashCommandBuilder()
         .setName('quotes')
-        .setDescription('Add, edit and delete quotes')
+        .setDescription('Manage quotes')
         .addSubcommand((s) =>
-          s.setName('add').setDescription('Add something a person said. Send it empty to get a form')
-            .addStringOption((o) => o.setName('message').setDescription('What they said').setMaxLength(LONGEST))
-            .addStringOption((o) => o.setName('source').setDescription('Who said it: a member, or any name').setMaxLength(LONGEST_NAME).setAutocomplete(true))
-            .addStringOption((o) => o.setName('date').setDescription('When they said it, such as 2026-12-28. Leave it out for now').setMaxLength(40)),
+          s.setName('add').setDescription('Add a quote, or open a form if left empty')
+            .addStringOption((o) => o.setName('message').setDescription('Quoted text').setMaxLength(LONGEST))
+            .addStringOption((o) => o.setName('source').setDescription('Member or name of the person quoted').setMaxLength(LONGEST_NAME).setAutocomplete(true))
+            .addStringOption((o) => o.setName('date').setDescription('Date of the quote, such as 2026-12-28 (today if empty)').setMaxLength(40)),
         )
-        .addSubcommand((s) => s.setName('edit').setDescription('Change a quote').addIntegerOption(which))
+        .addSubcommand((s) => s.setName('edit').setDescription('Edit a quote').addIntegerOption(which))
         .addSubcommand((s) => s.setName('delete').setDescription('Delete a quote').addIntegerOption(which))
         .toJSON(),
       run: async (interaction, desk) => {

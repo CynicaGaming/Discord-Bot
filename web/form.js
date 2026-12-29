@@ -144,13 +144,13 @@ function drawField(key, field, value, set, context, values) {
     case 'button':
       return inline(heading, h('button', { type: 'button', id, className: 'button plain', onclick: (e) => {
         const button = e.currentTarget;
-        if (context.isDirty()) return say('Save or Reset First', { detail: 'This uses the settings that are saved.', bad: true });
+        if (context.isDirty()) return say('Save or Reset First', { detail: 'This action uses the saved settings.', bad: true });
         ask({ title: field.button, text: field.confirm, yes: field.button, sign: 'check', bad: false, onyes: async () => {
           button.disabled = true;
           try {
             say(field.button, { detail: (await askBot(`modules/${context.module.id}/run/${key}`, 'POST')).done });
           } catch (error) {
-            say("That Didn't Work", { detail: error.message, bad: true });
+            say('Something Went Wrong', { detail: error.message, bad: true });
           }
           button.disabled = false;
         } });
@@ -176,7 +176,7 @@ document.addEventListener('paste', (e) => {
   e.preventDefault();
   const box = boxes.find((b) => b.matches(':hover')) ?? boxes.find((b) => b.matches(':focus-within')) ?? (boxes.length === 1 ? boxes[0] : null);
   if (box) pasters.get(box)(file);
-  else say('Where Should It Go?', { detail: 'Point at the image you want to change, then paste again.', bad: true });
+  else say('Select an Image Field', { detail: 'Hover over the field you want, then paste again.', bad: true });
 });
 /** Takes a picture that is picked, dropped or pasted, and cuts it to size. */
 function imagePicker(key, field, value, set, module) {
@@ -197,7 +197,7 @@ function imagePicker(key, field, value, set, module) {
       }
       say('No Image to Paste', { detail: 'Copy an image first.', bad: true });
     } catch {
-      say("Couldn't Paste", { detail: "Your browser didn't share what you copied. Allow it, or paste with the keyboard.", bad: true });
+      say('Paste Failed', { detail: 'Clipboard access was denied. Allow it, or paste with the keyboard.', bad: true });
     }
   }
   async function upload(file) {
@@ -210,7 +210,7 @@ function imagePicker(key, field, value, set, module) {
       enter(box.querySelector('img'), { scale: 0.9, kind: 'pop' });
     } catch (error) {
       draw();
-      say("Couldn't Upload That", { detail: error.status !== undefined ? error.message : "That file isn't an image this browser can open.", bad: true });
+      say('Upload Failed', { detail: error.status !== undefined ? error.message : "This file isn't a supported image.", bad: true });
     }
   }
   pasters.set(box, upload);

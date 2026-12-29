@@ -79,7 +79,7 @@ const notBefore = new Map<string, number>();
 const module = defineModule({
   id: 'honeypot',
   name: 'Honeypot',
-  description: 'A channel that catches spam bots: whoever posts or reacts there is punished.',
+  description: 'Catches spam bots by punishing anyone who posts or reacts in a decoy channel.',
   look: {
     hue: 75,
     icon: ['M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z', 'M12 8v4', 'M12 16h.01'],

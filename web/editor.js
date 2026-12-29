@@ -22,11 +22,11 @@ export function variablesOf(field, values) {
     return { token: isClear ? `{${sign}${o.name}}` : `<${code}${o.id}>`, label: o.name, help: about(o), group, color: o.color, example: `${sign}${o.name}` };
   });
   return [
-    ...(values?.[field.placeholdersFrom] ?? []).filter(({ name }) => name).flatMap(({ name, kind }) => (kind === 'member' ? ofMember.map(([key, about]) => one('Inputs', name + key, about)) : [one('Inputs', name, { label: name, help: 'What the member entered.' })])),
+    ...(values?.[field.placeholdersFrom] ?? []).filter(({ name }) => name).flatMap(({ name, kind }) => (kind === 'member' ? ofMember.map(([key, about]) => one('Inputs', name + key, about)) : [one('Inputs', name, { label: name, help: 'Value entered by the member.' })])),
     ...Object.entries(groups).flatMap(([group, names]) => Object.entries(names).map(([name, about]) => one(group, name, about))),
     ...(field.mentions ? [
-      { token: '@everyone', label: 'Everyone', help: 'Notifies every member of this server.', group: 'Notify', example: '@everyone' }, { token: '@here', label: 'Online Members', help: 'Notifies the members who are online.', group: 'Notify', example: '@here' },
-      ...mentions('Roles', server.roles, '@', '@&', () => 'Mentions this role.'), ...mentions('Channels', server.channels, '#', '#', (c) => (c.category ? `Links to this channel, in ${c.category}.` : 'Links to this channel.'))] : []),
+      { token: '@everyone', label: 'Everyone', help: 'Notifies every member.', group: 'Notify', example: '@everyone' }, { token: '@here', label: 'Online Members', help: 'Notifies the members who are online.', group: 'Notify', example: '@here' },
+      ...mentions('Roles', server.roles, '@', '@&', () => ''), ...mentions('Channels', server.channels, '#', '#', (c) => (c.category ? `Links to this channel, in ${c.category}.` : 'Links to this channel.'))] : []),
   ];
 }
 const example = (v) => v.example && h('span', { className: /^[@#]/.test(v.example) ? 'mention' : 'example' }, v.example);
@@ -42,15 +42,15 @@ export function openLibrary(field, values, insert) {
   function draw(isNew = true) {
     if (isNew) (shown = 60), (list.scrollTop = 0);
     let last;
-    const items = [...(!search && !group ? recent.map((t) => all.find((v) => v.token === t)).filter(Boolean).map((v) => ({ ...v, group: 'Used Lately' })) : []), ...found().slice(0, shown)];
+    const items = [...(!search && !group ? recent.map((t) => all.find((v) => v.token === t)).filter(Boolean).map((v) => ({ ...v, group: 'Recently Used' })) : []), ...found().slice(0, shown)];
     list.replaceChildren(...items.flatMap((v) => [
       v.group !== last && h('h3', {}, (last = v.group)),
       h('button', { type: 'button', role: 'listitem', className: 'library-item', onclick: () => {
         mine.set('variables', [v.token, ...recent.filter((t) => t !== v.token)].slice(0, 4));
         close();
         insert(v.token);
-      } }, h('code', { className: 'variable' }, v.token), h('span', {}, h('strong', {}, v.label), h('small', {}, v.help)), example(v)),
-    ]).filter(Boolean), ...(items.length ? [] : [h('p', { className: 'menu-empty' }, 'No variable matches. Try fewer letters.')]));
+      } }, h('code', { className: 'variable' }, v.token), h('span', {}, h('strong', {}, v.label), v.help && h('small', {}, v.help)), example(v)),
+    ]).filter(Boolean), ...(items.length ? [] : [h('p', { className: 'menu-empty' }, 'No results.')]));
     if (isNew) enter(list, { y: 8, kind: 'soft' });
   }
   const input = h('input', { type: 'search', placeholder: 'Search variables', 'aria-label': 'Search Variables', oninput: () => ((search = input.value.trim().toLowerCase()), draw()) });

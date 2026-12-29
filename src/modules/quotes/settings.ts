@@ -3,15 +3,15 @@ import type { Fields } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
 import type { Settings } from '../../core/store.ts';
 
-const quote = { label: 'Quote', help: 'What was said.' };
-const number = { label: 'Quote Number', help: 'The number to find it by, such as 12.' };
-const authorname = { label: 'Name', help: 'The name of whoever said it, without a link.' };
+const quote = { label: 'Quote', help: '' };
+const number = { label: 'Quote Number', help: 'Such as 12.' };
+const authorname = { label: 'Name', help: 'Name of the person quoted, without a mention.' };
 
 export const settings = {
-  channel: { type: 'channel', optional: true, label: 'Quote Channel', help: 'New quotes are posted here. Leave empty to post them where they are added.', tab: 'General', section: 'General' },
+  channel: { type: 'channel', optional: true, label: 'Quote Channel', help: 'Posts where the quote is added if empty.', tab: 'General', section: 'General' },
 
-  allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Only members with one of these can add quotes. Leave empty for everyone.', section: 'Permissions' },
-  ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: "Members with any of these can't add quotes, even if they also have an allowed role." },
+  allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Who can add quotes. Everyone if empty.', section: 'Permissions' },
+  ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: 'Overrides Allowed Roles.' },
 
   ...messageFields('post', 'Message', {
     type: 'embed',
@@ -19,12 +19,12 @@ export const settings = {
     footer: 'Quote {number} | Quoted by: {username}',
     thumbnail: '{avatar}',
     placeholders: {
-      Quote: { quote, author: { label: 'Source', help: 'Whoever said it. Members are linked to their profile, and not notified.' }, authorname, date: { label: 'Date', help: "When it was said, in each reader's own language." }, number },
+      Quote: { quote, author: { label: 'Source', help: 'Person quoted. Members are mentioned, but not notified.' }, authorname, date: { label: 'Date', help: "Shown in each reader's language." }, number },
       'Quoted By': common('user', 'username'),
       Server: common('server'),
     },
     plain: { Quote: { quote, authorname, number }, 'Quoted By': common('username'), Server: common('server') },
-    pictures: { Quote: { avatar: { label: 'Profile Picture', help: 'The picture of whoever said it. Typed names have none.' } } },
+    pictures: { Quote: { avatar: { label: 'Profile Picture', help: 'Picture of the person quoted. Not available for typed names.' } } },
   }),
 } as const satisfies Fields;
 

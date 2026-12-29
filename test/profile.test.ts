@@ -56,9 +56,9 @@ test('nothing is saved when Discord says no', async () => {
     throw new DiscordAPIError({ code: 50035, message: 'Invalid Form Body', errors } as any, 50035, status, 'PATCH', '', {} as any);
   });
   refuse({ avatar: { _errors: [{ code: 'AVATAR_RATE_LIMIT', message: 'You are changing your avatar too fast. Try again later.' }] } });
-  assert.match((await t.save({ botName: 'Tide' })).error, /Wait a few minutes/);
+  assert.match((await t.save({ botName: 'Tide' })).error, /Try again in a few minutes/);
   refuse({ nick: { _errors: [{ code: 'BAD', message: 'That name is not allowed.' }] } });
-  assert.deepEqual(await t.save({ botName: 'Tide' }), { status: 400, error: "Discord didn't accept how the bot should look: That name is not allowed." });
+  assert.deepEqual(await t.save({ botName: 'Tide' }), { status: 400, error: "Discord rejected the change: That name is not allowed." });
   t.guild.members.me.permissions = new PermissionsBitField([]);
   assert.match((await t.save({ botName: 'Tide' })).error, /Change Nickname/);
   assert.equal((await t.settings()).botName, '');

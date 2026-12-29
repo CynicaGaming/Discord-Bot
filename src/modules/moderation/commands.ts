@@ -1,51 +1,39 @@
 import { ApplicationCommandOptionType as Option, PermissionFlagsBits, type RESTPostAPIChatInputApplicationCommandsJSONBody as Data } from 'discord.js';
 
 const member = (description: string) => ({ type: Option.User as const, name: 'member', description, required: true });
-const reason = { type: Option.String as const, name: 'reason', description: 'Why. The member can see it', max_length: 400 };
-const number = { type: Option.Integer as const, name: 'number', description: "The case's number, from /history", required: true, min_value: 1 };
+const reason = (description: string) => ({ type: Option.String as const, name: 'reason', description, max_length: 400 });
 
 /** Each command, and the permission in Discord that is as good as an allowed role. */
 export const COMMANDS: Record<string, { data: Data; needs: bigint }> = {
-  warn: { needs: PermissionFlagsBits.ModerateMembers, data: { name: 'warn', description: 'Warn a member and put it on their record', options: [member('Whom to warn'), reason] } },
+  warn: { needs: PermissionFlagsBits.ModerateMembers, data: { name: 'warn', description: 'Warn a member', options: [member('Member to warn'), reason('Reason for the warning')] } },
   timeout: {
     needs: PermissionFlagsBits.ModerateMembers,
     data: {
       name: 'timeout',
-      description: 'Stop a member from writing and talking for a while',
-      options: [member('Whom to time out'), { type: Option.String, name: 'length', description: 'Such as 10m, 2h or 7d. At most 28 days', required: true, autocomplete: true }, reason],
+      description: 'Time out a member',
+      options: [member('Member to time out'), { type: Option.String, name: 'length', description: 'Duration, such as 10m, 2h or 7d (maximum 28 days)', required: true, autocomplete: true }, reason('Reason for the timeout')],
     },
   },
-  untimeout: { needs: PermissionFlagsBits.ModerateMembers, data: { name: 'untimeout', description: "End a member's time out early", options: [member('Whose time out to end'), reason] } },
-  kick: { needs: PermissionFlagsBits.KickMembers, data: { name: 'kick', description: 'Remove a member, who can come back with an invite', options: [member('Whom to kick'), reason] } },
+  untimeout: { needs: PermissionFlagsBits.ModerateMembers, data: { name: 'untimeout', description: "Remove a member's timeout", options: [member('Member to remove the timeout from'), reason('Reason for the removal')] } },
+  kick: { needs: PermissionFlagsBits.KickMembers, data: { name: 'kick', description: 'Kick a member', options: [member('Member to kick'), reason('Reason for the kick')] } },
   ban: {
     needs: PermissionFlagsBits.BanMembers,
     data: {
       name: 'ban',
-      description: "Ban someone, also if they aren't here",
+      description: 'Ban a user permanently or temporarily',
       options: [
-        member('Whom to ban'),
-        reason,
-        { type: Option.String, name: 'length', description: 'Such as 7d. Leave empty to ban for good', autocomplete: true },
+        member('User or user ID to ban'),
+        reason('Reason for the ban'),
+        { type: Option.String, name: 'length', description: 'Duration, such as 7d (permanent if empty)', autocomplete: true },
         {
           type: Option.String,
           name: 'delete',
-          description: 'How far back to delete their messages',
-          choices: [{ name: "Don't Delete Any", value: '0' }, { name: 'Last Hour', value: '3600' }, { name: 'Last 24 Hours', value: '86400' }, { name: 'Last 7 Days', value: '604800' }],
+          description: 'Message history to delete',
+          choices: [{ name: 'None', value: '0' }, { name: 'Last Hour', value: '3600' }, { name: 'Last 24 Hours', value: '86400' }, { name: 'Last 7 Days', value: '604800' }],
         },
       ],
     },
   },
-  unban: { needs: PermissionFlagsBits.BanMembers, data: { name: 'unban', description: 'Let someone who was banned come back', options: [member('Whom to unban. Their user ID works too'), reason] } },
-  history: { needs: PermissionFlagsBits.ModerateMembers, data: { name: 'history', description: 'Show what was done about a member so far', options: [member('Whose history to show')] } },
-  case: {
-    needs: PermissionFlagsBits.ModerateMembers,
-    data: {
-      name: 'case',
-      description: "Correct an entry in someone's history",
-      options: [
-        { type: Option.Subcommand, name: 'reason', description: 'Change the reason of a case', options: [number, { ...reason, required: true }] },
-        { type: Option.Subcommand, name: 'remove', description: 'Remove a case that was a mistake', options: [number] },
-      ],
-    },
-  },
+  unban: { needs: PermissionFlagsBits.BanMembers, data: { name: 'unban', description: 'Unban a user', options: [member('User or user ID to unban'), reason('Reason for the unban')] } },
+  history: { needs: PermissionFlagsBits.ModerateMembers, data: { name: 'history', description: "View or correct a member's moderation history", options: [member('Member to view')] } },
 };

@@ -21,11 +21,11 @@ type Desk = Context<typeof settings>;
 
 export const rankData = new SlashCommandBuilder()
   .setName('rank')
-  .setDescription("Show your level, or someone else's")
-  .addUserOption((o) => o.setName('member').setDescription('Whose level to show'))
+  .setDescription("View a member's level and rank")
+  .addUserOption((o) => o.setName('member').setDescription('Defaults to you'))
   .toJSON();
 
-export const leaderboardData = new SlashCommandBuilder().setName('leaderboard').setDescription('Show who has the most XP').toJSON();
+export const leaderboardData = new SlashCommandBuilder().setName('leaderboard').setDescription('View the XP leaderboard').toJSON();
 
 export async function rankCard({ settings, store }: Desk, member: GuildMember, xp: number, rank: number) {
   const level = levelAt(settings, xp);

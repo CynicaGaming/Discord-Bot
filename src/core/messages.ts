@@ -23,7 +23,7 @@ export const kindFields = {
   words: {
     type: 'text',
     label: 'Words, One per Line',
-    help: 'Matches whole words and phrases, in any capitalization. Add * at the start or end to match part of a word: scam* also finds scammer.',
+    help: 'Matches whole words and phrases, ignoring case. Add * for partial matches: scam* also matches scammer.',
     default: '',
     maxLength: 4000,
     multiline: true,
@@ -32,22 +32,22 @@ export const kindFields = {
   sites: {
     type: 'text',
     label: 'Allowed Websites, One per Line',
-    help: 'Links to these are fine, such as youtube.com. Subdomains are included.',
+    help: 'Such as youtube.com. Subdomains are included.',
     default: '',
     maxLength: 2000,
     multiline: true,
     optional: true,
     showIf: { field: 'kind', is: ['links'] },
   },
-  percent: { type: 'number', label: 'Capital Letters', help: 'Messages with fewer than 8 letters are left alone.', unit: '% or more', default: 70, min: 1, max: 100, showIf: { field: 'kind', is: ['caps'] } },
-  limit: { type: 'number', label: 'More Than', help: 'How many are still fine.', default: 5, min: 0, max: 500, showIf: { field: 'kind', is: ['emoji', 'mentions', 'lines'] } },
-  characters: { type: 'number', label: 'More Than', help: 'How long a message may be.', unit: 'characters', default: 1000, min: 1, max: 4000, showIf: { field: 'kind', is: ['length'] } },
+  percent: { type: 'number', label: 'Capital Letters', help: 'Ignores messages with fewer than 8 letters.', unit: '% or more', default: 70, min: 1, max: 100, showIf: { field: 'kind', is: ['caps'] } },
+  limit: { type: 'number', label: 'More Than', default: 5, min: 0, max: 500, showIf: { field: 'kind', is: ['emoji', 'mentions', 'lines'] } },
+  characters: { type: 'number', label: 'More Than', unit: 'characters', default: 1000, min: 1, max: 4000, showIf: { field: 'kind', is: ['length'] } },
 } as const satisfies Fields;
 
 export type Kind = Values<typeof kindFields> & { kind: string };
 
 /** Turns a single rule on or off. */
-export const ruleSwitch = { type: 'toggle', entry: true, label: 'Rule On', help: 'Turn it off to pause this without losing it.', default: true } as const;
+export const ruleSwitch = { type: 'toggle', entry: true, label: 'Rule On', default: true } as const;
 
 /** What picks messages in Auto Purge. */
 export const filters = {
@@ -56,18 +56,17 @@ export const filters = {
     item: 'Filter',
     titleKey: 'kind',
     label: 'Filters',
-    help: 'Only messages that fit are deleted. Leave empty for all of them.',
+    help: 'Only matching messages are deleted. All messages if empty.',
     max: 10,
     fields: {
-      kind: { type: 'choice', label: 'Filter', help: 'What a message has to be like.', default: 'words', options: [...kinds, byBot] },
+      kind: { type: 'choice', label: 'Filter', default: 'words', options: [...kinds, byBot] },
       ...kindFields,
-      not: { type: 'toggle', label: 'Reverse This Filter', help: "Picks the messages that don't fit.", default: false },
+      not: { type: 'toggle', label: 'Reverse This Filter', help: "Selects messages that don't match.", default: false },
     },
   },
   matchAll: {
     type: 'choice',
     label: 'Match',
-    help: 'All: a message has to fit every filter. Any: one is enough.',
     default: 'all',
     options: [
       { value: 'all', label: 'All Filters' },

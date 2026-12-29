@@ -6,10 +6,10 @@ import { personOf, type Store } from '../../core/store.ts';
 import { CARD, drawRank, STYLES } from './card.ts';
 
 const settings = {
-  cardImage: { type: 'image', label: 'Background Image', help: 'Shown behind your name and level.', ...CARD },
-  cardStyle: { type: 'choice', cards: true, label: 'Style', help: 'How everything on the card is arranged.', default: 'tide', options: STYLES },
-  cardColor: { type: 'color', label: 'Background Color', help: 'Shown where there is no image.', default: '#1f3a47' },
-  cardAccent: { type: 'color', label: 'Accent', help: 'For the bar and other details.', default: '#f2b84b' },
+  cardImage: { type: 'image', label: 'Background Image', ...CARD },
+  cardStyle: { type: 'choice', cards: true, label: 'Style', default: 'tide', options: STYLES },
+  cardColor: { type: 'color', label: 'Background Color', help: 'Used when there is no image.', default: '#1f3a47' },
+  cardAccent: { type: 'color', label: 'Accent', help: 'Progress bar and details.', default: '#f2b84b' },
 } as const satisfies Fields;
 
 type Design = Values<typeof settings>;
@@ -30,7 +30,7 @@ async function drawCard(store: Store, { cardImage, cardStyle, cardColor, cardAcc
 export const personal = definePersonal({
   id: 'levels',
   name: 'Rank Card',
-  description: 'Shown when someone uses /rank on you. It is the same in every server.',
+  description: 'Shown by /rank in every server.',
   look: {
     hue: 125,
     icon: ['M13 19a4 4 0 0 0-8 0', 'M16 10h2', 'M16 14h2', 'M6 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0', 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z'],

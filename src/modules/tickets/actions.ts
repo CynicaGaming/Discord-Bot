@@ -15,7 +15,7 @@ import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { roleProblem } from '../../core/roles.ts';
 import { zoneOf } from '../../core/zone.ts';
-import { archive, change, channelOf, isStaff, names, note, typeOf, type Desk } from './channel.ts';
+import { archive, change, channelOf, header, isStaff, names, note, typeOf, type Desk } from './channel.ts';
 import { tickets, type Ticket } from './data.ts';
 import type { TicketType } from './settings.ts';
 import { makeTranscript, type File } from './transcript.ts';
@@ -87,14 +87,16 @@ export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decis
 
   await tellOpener(desk, type, closed, decision, reason, files);
   if (!channel) return;
+  // Again under this message: in a long ticket, the first one is far away.
+  const { components } = header(type, closed);
   if (saved) {
     // Only now: a conversation is never deleted before its transcript is safe.
     const due = Date.now() + settings.deleteAfter * HOUR;
     data.update(closed, { delete_at: due });
     if (!settings.deleteAfter) return void (await remove(desk, closed));
-    await channel.send(`This ticket ${what}\nThe channel will be deleted <t:${Math.floor(due / 1000)}:R>.`);
+    await channel.send({ content: `This ticket ${what}\nThe channel will be deleted <t:${Math.floor(due / 1000)}:R>.`, components });
   } else {
-    await channel.send(`This ticket ${what}\nThe transcript couldn't be saved to the transcript channel, so this channel will stay until someone deletes it.`);
+    await channel.send({ content: `This ticket ${what}\nThe transcript couldn't be saved to the transcript channel, so this channel will stay until someone deletes it.`, components });
   }
   if (rolesMissed) await channel.send("Some approval roles couldn't be given. Check that they are below the bot's role and hold no moderator powers.");
 }

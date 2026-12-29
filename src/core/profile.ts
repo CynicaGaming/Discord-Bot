@@ -8,10 +8,10 @@ import type { Settings, Store } from './store.ts';
 export const customize = defineModule({
   id: 'bot',
   name: 'Customize Bot',
-  description: 'How the bot looks in this server.',
+  description: "The bot's appearance in this server.",
   look: { icon: ['M12 8V4H8', 'M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z', 'M2 14h2', 'M20 14h2', 'M15 13v2', 'M9 13v2'] },
   settings: {
-    botName: { type: 'text', optional: true, label: 'Bot Name', help: "Leave anything here empty to keep the bot's usual one.", default: '', maxLength: 32 },
+    botName: { type: 'text', optional: true, label: 'Bot Name', help: "Empty fields use the bot's default profile.", default: '', maxLength: 32 },
     botAvatar: { type: 'image', label: 'Bot Avatar', width: 512, height: 512 },
     botBanner: { type: 'image', label: 'Bot Banner', width: 1020, height: 360 },
     botBio: { type: 'text', optional: true, multiline: true, label: 'Bot Bio', default: '', maxLength: 190 },
@@ -34,14 +34,14 @@ export async function dressBot(store: Store, guild: Guild, before: Settings, aft
     ...(isNew('botBio') && { bio: (after.botBio as string) || null }),
   };
   if (!Object.keys(changes).length) return;
-  if ('nick' in changes && !guild.members.me!.permissions.has('ChangeNickname')) throw new FormError("The bot can't change its name here. Give its role the Change Nickname permission.");
+  if ('nick' in changes && !guild.members.me!.permissions.has('ChangeNickname')) throw new FormError('The bot needs the Change Nickname permission to change its name.');
   try {
     await guild.members.editMe(changes);
   } catch (error) {
     if (error instanceof RateLimitError || (error instanceof DiscordAPIError && /RATE_LIMIT/.test(JSON.stringify(error.rawError)))) {
-      throw new FormError("Discord doesn't let a bot change its look that often. Wait a few minutes, then save again.");
+      throw new FormError('Discord limits how often this can change. Try again in a few minutes.');
     }
-    if (error instanceof DiscordAPIError) throw new FormError(`Discord didn't accept how the bot should look: ${reasonOf(error.rawError) ?? error.message}`);
+    if (error instanceof DiscordAPIError) throw new FormError(`Discord rejected the change: ${reasonOf(error.rawError) ?? error.message}`);
     throw error;
   }
 }

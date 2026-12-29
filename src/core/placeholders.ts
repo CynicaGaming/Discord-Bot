@@ -4,11 +4,11 @@ export type Placeholder = { label: string; help: string };
 export type Placeholders = Record<string, Record<string, Placeholder>>;
 
 const shared = {
-  user: { label: 'Mention', help: 'Tags the member by name, linked to their profile.' },
-  username: { label: 'Display Name', help: "The member's name as it appears in this server." },
-  avatar: { label: 'Profile Picture', help: "A link to the member's profile picture." },
-  server: { label: 'Server Name', help: 'The name of this server.' },
-  count: { label: 'Member Count', help: 'The total number of members in this server.' },
+  user: { label: 'Mention', help: '' },
+  username: { label: 'Display Name', help: 'Name shown in this server.' },
+  avatar: { label: 'Profile Picture', help: "Link to the member's profile picture." },
+  server: { label: 'Server Name', help: '' },
+  count: { label: 'Member Count', help: '' },
 } satisfies Record<string, Placeholder>;
 
 /** The ones that mean the same in every feature. */

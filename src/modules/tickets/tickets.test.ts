@@ -143,6 +143,31 @@ test('buttons only work for the people they are meant for', async () => {
   assert.match((await allowed.press(OUTSIDER, 'tickets:close:1'))[0].content, /Only staff/);
 });
 
+test('/ticket assign without a name takes the ticket, and closing puts Reopen and Delete within reach', async () => {
+  const t = setup();
+  await t.open();
+  const assign = async (who: string, to?: string) => {
+    const said: string[] = [];
+    const say = async (m: any) => void said.push(m.content ?? m);
+    const [no, yes] = [() => false, () => true];
+    await handleInteraction({
+      commandName: 'ticket', guild: t.guild, guildId: '1', channelId: t.latest().channel_id, member: t.members[who], user: t.members[who].user,
+      isMessageComponent: no, isModalSubmit: no, isAutocomplete: no, isChatInputCommand: yes, inCachedGuild: yes, isRepliable: yes,
+      deferReply: async () => {}, reply: say, editReply: say, followUp: say,
+      options: { getSubcommand: () => 'assign', getUser: () => (to ? t.members[to].user : null), getMember: () => (to ? t.members[to] : null) },
+    } as any, modules, t.store);
+    return said[0];
+  };
+  assert.match(await assign(MEMBER), /Only staff/);
+  await assign(HELPER);
+  assert.equal(t.latest().claimed_by, HELPER);
+  assert.match(await assign(HELPER), /has this ticket already/);
+  assert.match(await assign(HELPER, OUTSIDER), /isn't staff/);
+  const channel = t.room();
+  await t.press(HELPER, 'tickets:closed:1', { reason: '' });
+  assert.deepEqual(channel.sent.at(-1).components[0].toJSON().components.map((c: any) => c.label), ['Reopen', 'Delete Now']);
+});
+
 // ---------- Opening ----------
 
 test('limits are enforced, also against double clicks', async () => {

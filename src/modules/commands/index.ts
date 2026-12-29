@@ -8,7 +8,7 @@ import { addMember, baseVariables } from './variables.ts';
 export default defineModule({
   id: 'commands',
   name: 'Custom Commands',
-  description: 'Slash commands you make yourself.',
+  description: 'Create your own slash commands.',
   look: {
     hue: 305,
     icon: ['M15.5 3.5 8.5 20.5'],

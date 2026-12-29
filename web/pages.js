@@ -25,11 +25,11 @@ const accountTabs = (current) => {
 };
 /** What everyone picks for themselves. It counts at once and stays in this browser, so there is nothing to save. */
 export const accountPage = () => page('Account Settings', 'module', h('div', { className: 'column' },
-  h('header', { className: 'head', 'data-in': '' }, h('div', {}, title('Account Settings'), h('p', { className: 'soft' }, 'Only for you, in this browser.'))),
+  h('header', { className: 'head', 'data-in': '' }, h('div', {}, title('Account Settings'), h('p', { className: 'soft' }, 'Saved in this browser only.'))),
   accountTabs('General'),
   h('div', { className: 'form', 'data-in': '' }, h('section', { className: 'group' }, h('div', { className: 'body' },
     h('label', { className: 'row inline tappable' }, h('div', { className: 'words' }, h('span', { className: 'label' }, 'Animations')), toggle({ checked: !isQuiet(), id: 'animations', label: 'Animations', onchange: switchMotion })),
-    h('div', { className: 'row' }, h('div', { className: 'words' }, h('span', { className: 'label' }, 'Size'), h('p', { className: 'help' }, 'Automatic is a bit smaller in a small window.')),
+    h('div', { className: 'row' }, h('div', { className: 'words' }, h('span', { className: 'label' }, 'Size'), h('p', { className: 'help' }, 'Automatic adapts to the window size.')),
       segments({ label: 'Size', value: String(sizePicked()), options: [['auto', 'Automatic'], ...[0.8, 0.9, 1, 1.1, 1.25].map((n) => [String(n), `${Math.round(n * 100)}%`])].map(([value, label]) => ({ value, label })), onchange: pickSize })))))));
 
 // ---------- Overview ----------
@@ -138,7 +138,7 @@ export function overviewPage() {
   const failed = (error) => h('p', { className: 'nothing' }, `${error.message} `);
   if (isMine) {
     ask('log?take=7').then(({ entries }) => {
-      feed.replaceChildren(...(entries.length ? entries.map(event) : [h('li', { className: 'nothing' }, 'Nothing has happened yet. What the bot does shows up here.')]));
+      feed.replaceChildren(...(entries.length ? entries.map(event) : [h('li', { className: 'nothing' }, 'No activity yet.')]));
       stagger(feed.children, { y: 16, kind: 'soft' });
     }).catch((error) => feed.replaceChildren(h('li', {}, failed(error))));
     const times = lastDays();
@@ -169,7 +169,7 @@ export function overviewPage() {
   name.style.setProperty('--longest', Math.max(...server.name.split(/\s+/).map((w) => w.length)));
   return page('Overview', 'overview',
     h('header', { className: 'head', 'data-in': '' }, avatar(server.name, 'big square', iconOf(server)), h('div', {}, name, count), h('button', { type: 'button', className: 'button plain only-phone', 'aria-haspopup': 'listbox', 'aria-label': 'Server and Account', onclick: (e) => account(e.currentTarget) }, icon('swap'))),
-    limping.map((m) => h('section', { className: 'alert', 'data-in': '' }, chip(m), h('div', {}, h('strong', {}, `${m.name} can't do its work`), h('p', {}, `The bot is missing: ${m.missing}.`)), grant('Grant Permissions'))),
+    limping.map((m) => h('section', { className: 'alert', 'data-in': '' }, chip(m), h('div', {}, h('strong', {}, `${m.name} needs permissions`), h('p', {}, `Missing: ${m.missing}.`)), grant('Grant Permissions'))),
     h('div', { className: `overview-grid${isMine ? '' : ' alone'}` },
       h('div', { className: 'overview-main' }, isMine && pulse, groups),
       isMine && h('section', { className: 'panel latest', 'data-in': '' }, h('div', { className: 'section-head' }, h('h2', {}, 'Latest'), h('a', { className: 'text-button', href: link('logs') }, 'All Logs', icon('next'))), feed)));
@@ -183,7 +183,7 @@ export const modulesPage = () => {
   return page('Modules', 'modules',
     h('header', { className: 'head', 'data-in': '' }, h('div', {}, title('Modules')), h('a', { className: 'button', href: link('library') }, icon('plus'), 'Add')),
     on.length ? h('ul', { className: 'module-rows', 'data-in': '' }, on.map((m) => h('li', {}, h('a', { href: link(m.id), oncontextmenu: (e) => contextMenu(e, m.name, moduleActions(m, () => refresh())) }, chip(m), h('span', {}, h('strong', {}, m.name), h('small', {}, m.enabled ? 'On' : 'Off', isDirty(m) && ' · Unsaved Changes')), icon('next')))))
-      : h('div', { className: 'empty', 'data-in': '' }, icon('modules'), h('strong', {}, 'No modules yet'), h('p', { className: 'soft' }, 'Add the first one from the library.')));
+      : h('div', { className: 'empty', 'data-in': '' }, icon('modules'), h('strong', {}, 'No modules yet'), h('p', { className: 'soft' }, 'Add modules from the library.')));
 };
 
 // ---------- Library ----------
@@ -200,7 +200,7 @@ export function libraryPage(only) {
     const buttons = m.enabled
       ? [h('button', { type: 'button', className: 'button plain', onclick: () => (close(), change(m, false)) }, 'Remove'), h('a', { className: 'button', href: link(m.id) }, 'Open')]
       : [h('a', { className: 'button plain', href: link(m.id) }, 'Set Up First'), h('button', { type: 'button', className: 'button', onclick: () => (close(), change(m, true)) }, icon('plus'), 'Add')];
-    const box = h('div', { className: 'tell' }, h('p', { className: 'soft' }, words(m.description)), exampleOf(m), m.missing && h('p', { className: 'server-problem' }, icon('warning'), `Needs a permission first: ${m.missing}`));
+    const box = h('div', { className: 'tell' }, h('p', { className: 'soft' }, words(m.description)), exampleOf(m), m.missing && h('p', { className: 'server-problem' }, icon('warning'), `Missing permissions: ${m.missing}`));
     if (colorOf(m.look) && !server.theme) box.style.setProperty('--accent', colorOf(m.look));
     const close = openSheet({ title: m.name, middle: true, className: 'about', content: box, foot: buttons });
   }
@@ -211,12 +211,12 @@ export function libraryPage(only) {
   let was = '';
   function draw() {
     const on = features.filter((m) => m.enabled).length;
-    status.textContent = `${on} added, ${features.length - on} more to pick from. Removing one keeps its settings.`;
+    status.textContent = `${on} added, ${features.length - on} available. Removed modules keep their settings.`;
     const held = document.activeElement?.closest?.('.shelf-card')?.dataset.id;
     const fits = (m) => `${m.name} ${m.description}`.toLowerCase().includes(search) && (kind === 'all' || (kind === 'added') === m.enabled);
     const shelves = all.filter(([name]) => !group || name === group).map(([name, items]) => [name, items.filter(fits)]).filter(([, items]) => items.length);
     list.replaceChildren(...shelves.map(([name, items]) => h('section', {}, h('h2', { className: 'group-name' }, name), h('ul', {}, items.map(card)))),
-      ...(shelves.length ? [] : [h('div', { className: 'empty' }, icon('search'), h('strong', {}, search ? 'No module matches' : kind === 'added' ? 'Nothing added here yet' : 'Everything here is added'), h('button', { type: 'button', className: 'button plain small', onclick: () => ((search = input.value = ''), (group = ''), (kind = 'all'), kinds.set('all'), groups.set(''), draw()) }, 'Show All'))]));
+      ...(shelves.length ? [] : [h('div', { className: 'empty' }, icon('search'), h('strong', {}, search ? 'No modules found' : kind === 'added' ? 'No modules added' : 'All modules added'), h('button', { type: 'button', className: 'button plain small', onclick: () => ((search = input.value = ''), (group = ''), (kind = 'all'), kinds.set('all'), groups.set(''), draw()) }, 'Show All'))]));
     const now = `${search}|${kind}|${group}`;
     if (now !== was && was) stagger(list.querySelectorAll('.shelf-card'), { y: 20, kind: 'soft' });
     was = now;
@@ -228,7 +228,7 @@ export function libraryPage(only) {
   const groups = segments({ label: 'Category', value: group, options: [{ value: '', label: 'All Categories' }, ...all.map(([name]) => ({ value: name, label: name }))], onchange: (v) => ((group = v), draw()) });
   draw();
   return page('Module Library', 'library-page',
-    h('nav', { className: 'crumbs only-phone', 'aria-label': 'Way Back' }, h('a', { className: 'back', href: link('modules') }, icon('back'), h('span', {}, 'Modules'))),
+    h('nav', { className: 'crumbs only-phone', 'aria-label': 'Breadcrumb' }, h('a', { className: 'back', href: link('modules') }, icon('back'), h('span', {}, 'Modules'))),
     h('header', { className: 'head', 'data-in': '' }, h('div', {}, title('Module Library'), status)),
     h('div', { className: 'tools', 'data-in': '' }, h('span', { className: 'search-box' }, icon('search'), input), kinds, groups),
     h('div', { 'data-in': '' }, list));
@@ -307,11 +307,11 @@ export function modulePage(module, path, base) {
   }
   /** Posts what the preview shows, from the settings that are saved. */
   const test = module.canTest && h('button', { type: 'button', className: 'text-button', onclick: async () => {
-    if (isDirty(module)) return say('Save or Reset First', { detail: 'A test uses the settings that are saved.', bad: true });
+    if (isDirty(module)) return say('Save or Reset First', { detail: 'Tests use the saved settings.', bad: true });
     test.disabled = true;
     try {
       await ask(`modules/${module.id}/test`, 'POST', { focus, tab });
-      say('Test Sent', { detail: 'Look in the channel you picked.' });
+      say('Test Sent', { detail: 'Check the selected channel.' });
     } catch (error) {
       say('No Test Sent', { detail: error.message, bad: true });
     }
@@ -385,9 +385,9 @@ export function modulePage(module, path, base) {
   const box = page(crumbs.map((c) => c.name).toReversed().join(', '), `module${module.canPreview ? ' with-preview' : ''}`, grid);
   grid.append(...[
     h('div', { className: 'column' },
-      back && h('nav', { className: `crumbs${isEntry ? '' : ' only-phone'}`, 'aria-label': 'Way Back' }, isEntry && crumbs.length > 2 && h('ol', {}, crumbs.slice(0, -2).map((c) => h('li', {}, h('a', { href: c.href }, c.name)))), h('a', { className: 'back', href: back.href }, icon('back'), h('span', {}, back.name))),
+      back && h('nav', { className: `crumbs${isEntry ? '' : ' only-phone'}`, 'aria-label': 'Breadcrumb' }, isEntry && crumbs.length > 2 && h('ol', {}, crumbs.slice(0, -2).map((c) => h('li', {}, h('a', { href: c.href }, c.name)))), h('a', { className: 'back', href: back.href }, icon('back'), h('span', {}, back.name))),
       h('header', { className: 'head', 'data-in': '' }, !isEntry && !isProfile() && sign, h('div', {}, heading, !isEntry && h('p', { className: 'soft' }, words(module.description))), h('div', { className: 'head-tools' }, module.list && module.enabled && !isEntry && h('a', { className: 'button plain small', href: `#list/${server.id}/${module.id}` }, icon('rows'), module.list), ownPage && h('a', { className: 'button plain small', href: `#${ownPage[2]}` }, icon(ownPage[1]), ownPage[0]), isSettings && h('a', { className: 'button plain small only-phone', href: link('bot') }, icon('bot'), 'Customize Bot'), module.canPreview && h('button', { type: 'button', className: 'button plain small preview-button', onclick: showPreview }, icon('eye'), 'Preview'), power && h('label', { className: 'power' }, word, power))),
-      module.missing && !isEntry && h('div', { className: 'alert', 'data-in': '' }, icon('warning'), h('div', {}, h('strong', {}, 'The bot is missing permissions'), h('p', {}, module.missing)), grant('Grant Them')),
+      module.missing && !isEntry && h('div', { className: 'alert', 'data-in': '' }, icon('warning'), h('div', {}, h('strong', {}, 'Missing permissions'), h('p', {}, module.missing)), grant('Grant Permissions')),
       isProfile() && !isEntry && accountTabs(module.name),
       tabBar && h('div', { className: 'tabs-row', 'data-in': '' }, tabBar),
       form),

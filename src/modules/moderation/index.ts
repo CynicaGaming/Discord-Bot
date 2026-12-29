@@ -21,7 +21,6 @@ const RUN: Record<string, (interaction: ChatInputCommandInteraction<'cached'>, d
     requireMay(desk, 'history', interaction.member);
     return interaction.reply({ ...history(desk, interaction.guild, interaction.options.getUser('member', true)), flags: desk.settings.hidden ? MessageFlags.Ephemeral : undefined });
   },
-  case: correct,
 };
 
 /** What was done in Discord itself or by another bot, or null if it isn't for the record. */
@@ -39,7 +38,7 @@ function fromAudit({ action, changes }: GuildAuditLogsEntry): { kind: CaseKind; 
 const module = defineModule({
   id: 'moderation',
   name: 'Moderation',
-  description: 'Commands to warn, time out, kick and ban, with a history for every member.',
+  description: 'Commands to warn, time out, kick and ban members, with a history for each.',
   look: {
     hue: 12,
     icon: ['m14 13-8.381 8.38a1 1 0 0 1-3.001-3l8.384-8.381', 'm16 16 6-6', 'm21.5 10.5-8-8', 'm8 8 6-6', 'm8.5 7.5 8 8'],
@@ -58,8 +57,10 @@ const module = defineModule({
     autocomplete: suggestLength,
   })),
 
-  async component(interaction, { guild, ...desk }, _action, userId, page) {
-    if (!interaction.isButton() || !interaction.inCachedGuild()) return;
+  async component(interaction, { guild, ...desk }, action, userId, page) {
+    if (!interaction.inCachedGuild()) return;
+    if (action !== 'history') return correct(interaction, desk, action, userId, page);
+    if (!interaction.isButton()) return;
     requireMay(desk, 'history', interaction.member);
     await interaction.update(history(desk, guild, await guild.client.users.fetch(userId), Number(page)));
   },

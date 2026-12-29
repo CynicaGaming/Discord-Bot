@@ -21,8 +21,8 @@ export const caseTables = `
 /** What each kind is called as a title, and in "you were ... in this server". */
 export const KINDS = {
   warn: { title: 'Warned', done: 'warned', many: 'warnings', one: 'warning' },
-  timeout: { title: 'Timed Out', done: 'timed out', many: 'time outs', one: 'time out' },
-  untimeout: { title: 'Time Out Ended Early', done: 'let back in', many: 'time outs ended early', one: 'time out ended early' },
+  timeout: { title: 'Timed Out', done: 'timed out', many: 'timeouts', one: 'timeout' },
+  untimeout: { title: 'Timeout Removed', done: 'let back in', many: 'timeouts removed', one: 'timeout removed' },
   kick: { title: 'Kicked', done: 'kicked', many: 'kicks', one: 'kick' },
   ban: { title: 'Banned', done: 'banned', many: 'bans', one: 'ban' },
   unban: { title: 'Unbanned', done: 'unbanned', many: 'unbans', one: 'unban' },

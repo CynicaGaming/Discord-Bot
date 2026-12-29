@@ -66,8 +66,8 @@ function linked(image, className = '') {
   if (!image || image.url.startsWith('attachment:')) return null;
   const problem = (text) => h('p', { className: 'when' }, text);
   // The browser blocks these on a safe page.
-  if (!image.url.startsWith('https:')) return problem('Use a link that starts with https:// to see the image here.');
-  const picture = h('img', { src: image.url, alt: 'Image', className: `card ${className}`, onerror: () => picture.replaceWith(problem("This image doesn't load. Check the link.")) });
+  if (!image.url.startsWith('https:')) return problem('Enter a link starting with https:// to preview the image.');
+  const picture = h('img', { src: image.url, alt: 'Image', className: `card ${className}`, onerror: () => picture.replaceWith(problem('The image failed to load. Check the link.')) });
   return picture;
 }
 const now = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
@@ -131,9 +131,9 @@ export function previewPanel(module, draft) {
     } else which?.set(shown);
     const current = posts[shown];
     const channel = server.channels.find((c) => c.id === current?.channel)?.name;
-    place.replaceChildren(...(current?.element ? [icon('user'), h('strong', {}, current.label)] : current?.channel === null ? [icon('user'), h('strong', {}, brand.name), h('small', {}, 'Private Message')] : [icon('hash'), h('strong', {}, channel ?? (current ? 'Where It Is Used' : 'Nothing to Show'))]));
+    place.replaceChildren(...(current?.element ? [icon('user'), h('strong', {}, current.label)] : current?.channel === null ? [icon('user'), h('strong', {}, brand.name), h('small', {}, 'Private Message')] : [icon('hash'), h('strong', {}, channel ?? (current ? 'Where It Is Used' : 'Nothing to Preview'))]));
     const ids = Object.fromEntries([[me.user.id, me.user.name], ...server.roles.map((r) => [r.id, r.name]), ...[...server.channels, ...server.voiceChannels].map((c) => [c.id, c.name])]);
-    const fresh = current?.element ?? (current ? message(current, ids) : h('p', { className: 'nothing' }, 'Add one to see it here.'));
+    const fresh = current?.element ?? (current ? message(current, ids) : h('p', { className: 'nothing' }, 'Add an entry to preview it.'));
     const old = feed.firstChild;
     const wasReal = old && !old.classList.contains('ghost');
     feed.replaceChildren(fresh);

@@ -67,7 +67,7 @@ export function colorBoard(value, onchange, usual, auto) {
     if (!isFirst) onchange(color);
   }
   const board = h('div', { className: 'color-board' }, field, h('div', { className: 'color-line' }, well, bar,
-    'EyeDropper' in window && h('button', { type: 'button', className: 'icon-button', 'aria-label': 'Take a Color From the Screen', 'data-tip': 'Take a Color From the Screen', onclick: () => new EyeDropper().open().then(({ sRGBHex }) => change(split(readHex(sRGBHex) ?? value)), () => {}) }, icon('dropper'))),
+    'EyeDropper' in window && h('button', { type: 'button', className: 'icon-button', 'aria-label': 'Pick a Color From the Screen', 'data-tip': 'Pick a Color From the Screen', onclick: () => new EyeDropper().open().then(({ sRGBHex }) => change(split(readHex(sRGBHex) ?? value)), () => {}) }, icon('dropper'))),
   h('div', { className: 'color-numbers' }, text, ...parts),
   auto && h('button', { type: 'button', className: 'button plain small', onclick: () => (change(split(auto), false, -1, true, auto), onchange('')) }, 'Use Default Embed Color'),
   swatches('Usual', usual ? [usual] : []), swatches('Recent', mine.get('colors', [])),

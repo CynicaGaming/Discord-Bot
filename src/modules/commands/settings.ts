@@ -6,40 +6,40 @@ import { common } from '../../core/placeholders.ts';
 /** What {names} are replaced with is in variables.ts. */
 const user = {
   ...common('username'),
-  'user.account': { label: 'Username', help: "The member's unique Discord username." },
-  'user.id': { label: 'User ID', help: "The member's permanent Discord ID." },
+  'user.account': { label: 'Username', help: 'Unique Discord username.' },
+  'user.id': { label: 'User ID', help: '' },
 };
 const activity = {
-  'user.level': { label: 'Level', help: "The member's current level. Requires Levels." },
-  'user.xp': { label: 'Total XP', help: 'All the XP the member has earned. Requires Levels.' },
-  'user.rank': { label: 'Rank', help: "The member's place on the leaderboard. Requires Levels." },
+  'user.level': { label: 'Level', help: 'Requires Levels.' },
+  'user.xp': { label: 'Total XP', help: 'Requires Levels.' },
+  'user.rank': { label: 'Rank', help: 'Leaderboard position. Requires Levels.' },
 };
 const server = {
   ...common('server', 'count'),
-  'server.boosts': { label: 'Boost Count', help: 'The number of active boosts on this server.' },
-  'server.id': { label: 'Server ID', help: "This server's permanent Discord ID." },
+  'server.boosts': { label: 'Boost Count', help: '' },
+  'server.id': { label: 'Server ID', help: '' },
 };
 const channel = {
-  'channel.name': { label: 'Channel Name', help: 'The name of the channel the command was used in.' },
-  'channel.id': { label: 'Channel ID', help: "That channel's permanent Discord ID." },
+  'channel.name': { label: 'Channel Name', help: '' },
+  'channel.id': { label: 'Channel ID', help: '' },
 };
 const random = {
-  'random:1-100': { label: 'Random Number', help: 'A whole number between the two you enter.' },
-  'choose:heads|tails': { label: 'Random Choice', help: 'One option, picked at random. Separate them with |.' },
+  'random:1-100': { label: 'Random Number', help: 'Whole number between two values.' },
+  'choose:heads|tails': { label: 'Random Choice', help: 'Separate options with |.' },
 };
 const placeholders = {
   User: {
     ...common('user'),
     ...user,
-    'user.joined': { label: 'Join Date', help: 'The date the member joined this server.' },
-    'user.created': { label: 'Account Created', help: 'The date the member signed up for Discord.' },
+    'user.joined': { label: 'Join Date', help: 'Date the member joined this server.' },
+    'user.created': { label: 'Account Created', help: 'Date the Discord account was created.' },
     ...activity,
   },
-  Server: { ...server, 'server.created': { label: 'Server Created', help: 'The date this server was created.' } },
-  Channel: { channel: { label: 'Channel Link', help: 'A clickable link to the channel the command was used in.' }, ...channel },
+  Server: { ...server, 'server.created': { label: 'Server Created', help: '' } },
+  Channel: { channel: { label: 'Channel Link', help: 'Links to the current channel.' }, ...channel },
   'Date and Time': {
-    date: { label: 'Current Date', help: "Shown in each reader's own language." },
-    time: { label: 'Current Time', help: "Shown in each reader's own time zone." },
+    date: { label: 'Current Date', help: "Shown in each reader's language." },
+    time: { label: 'Current Time', help: "Shown in each reader's time zone." },
   },
   Random: random,
 };
@@ -47,17 +47,16 @@ const text = { placeholders, mentions: true, placeholdersFrom: 'inputs' } as con
 // Discord shows mentions and times as codes in titles and footers.
 const plain = { placeholders: { User: { ...user, ...activity }, Server: server, Channel: channel, Random: random }, placeholdersFrom: 'inputs' } as const;
 const pictures = {
-  placeholders: { User: common('avatar'), Server: { 'server.icon': { label: 'Server Icon', help: "A link to this server's icon." } } },
+  placeholders: { User: common('avatar'), Server: { 'server.icon': { label: 'Server Icon', help: '' } } },
   placeholdersFrom: 'inputs',
 } as const;
 
 const input = {
-  name: { type: 'text', label: 'Name', help: 'What this input is called when someone types the command.', default: '', maxLength: 32 },
-  description: { type: 'text', label: 'Description', help: 'Shown while they fill it in.', default: '', maxLength: 100 },
+  name: { type: 'text', label: 'Name', default: '', maxLength: 32 },
+  description: { type: 'text', label: 'Description', default: '', maxLength: 100 },
   kind: {
     type: 'choice',
-    label: 'What They Enter',
-    help: 'What Discord lets them fill in.',
+    label: 'Input Type',
     default: 'text',
     options: [
       { value: 'text', label: 'Text' },
@@ -68,107 +67,104 @@ const input = {
       { value: 'choice', label: 'Pick From a List' },
     ],
   },
-  choices: { type: 'text', label: 'Choices, One per Line', help: 'Members pick one of these.', default: '', maxLength: 2500, multiline: true, showIf: { field: 'kind', is: ['choice'] } },
-  required: { type: 'toggle', label: 'Required', help: 'Off, the command also works without it.', default: true },
+  choices: { type: 'text', label: 'Choices, One per Line', default: '', maxLength: 2500, multiline: true, showIf: { field: 'kind', is: ['choice'] } },
+  required: { type: 'toggle', label: 'Required', default: true },
 } as const satisfies Fields;
 
 const link = {
-  label: { type: 'text', label: 'Text', help: 'What the button says.', default: '', maxLength: 80 },
-  url: { type: 'text', label: 'Link', help: 'The page it opens.', default: '', maxLength: 500 },
+  label: { type: 'text', label: 'Text', default: '', maxLength: 80 },
+  url: { type: 'text', label: 'Link', default: '', maxLength: 500 },
 } as const satisfies Fields;
 
 const action = {
   kind: {
     type: 'choice',
     label: 'Action',
-    help: 'What the bot does when the command is used.',
     default: 'give',
     options: [
       { value: 'give', label: 'Give Roles' },
       { value: 'remove', label: 'Remove Roles' },
-      { value: 'toggle', label: 'Give or Remove Roles, Whichever Applies' },
+      { value: 'toggle', label: 'Toggle Roles' },
       { value: 'post', label: 'Post in a Channel' },
-      { value: 'dm', label: 'Send Them a Private Message' },
+      { value: 'dm', label: 'Send a Private Message' },
     ],
   },
-  roles: { type: 'roles', give: true, label: 'Roles', help: 'Which roles this is about.', showIf: { field: 'kind', is: ['give', 'remove', 'toggle'] } },
+  roles: { type: 'roles', give: true, label: 'Roles', showIf: { field: 'kind', is: ['give', 'remove', 'toggle'] } },
   target: {
     type: 'choice',
     label: 'For',
-    help: 'Whose roles change.',
     default: 'user',
     options: [
-      { value: 'user', label: 'Whoever Uses the Command' },
-      { value: 'member', label: 'The Member They Enter' },
+      { value: 'user', label: 'Command User' },
+      { value: 'member', label: 'Entered Member' },
     ],
     showIf: { field: 'kind', is: ['give', 'remove', 'toggle'] },
   },
-  channel: { type: 'channel', label: 'Channel', help: 'Where the message is posted.', showIf: { field: 'kind', is: ['post'] } },
-  message: { type: 'text', label: 'Message', help: 'What the bot writes.', default: '', maxLength: 2000, multiline: true, placeholders, mentions: true, showIf: { field: 'kind', is: ['post', 'dm'] } },
+  channel: { type: 'channel', label: 'Channel', showIf: { field: 'kind', is: ['post'] } },
+  message: { type: 'text', label: 'Message', default: '', maxLength: 2000, multiline: true, placeholders, mentions: true, showIf: { field: 'kind', is: ['post', 'dm'] } },
 } as const satisfies Fields;
 
 const command = {
-  name: { type: 'text', label: 'Name', help: 'What members type after the slash.', default: '', maxLength: 32 },
-  description: { type: 'text', label: 'Description', help: 'Shown next to the command in Discord.', default: '', maxLength: 100 },
-  message: { type: 'text', label: 'Reply', help: 'What the bot answers.', default: '', maxLength: 2000, multiline: true, optional: true, ...text },
-  hidden: { type: 'toggle', label: 'Ephemeral Reply', help: 'Only the person who used the command sees the reply. It disappears when they dismiss it or restart Discord.', default: false },
+  name: { type: 'text', label: 'Name', default: '', maxLength: 32 },
+  description: { type: 'text', label: 'Description', help: "Shown in Discord's command list.", default: '', maxLength: 100 },
+  message: { type: 'text', label: 'Reply', default: '', maxLength: 2000, multiline: true, optional: true, ...text },
+  hidden: { type: 'toggle', label: 'Ephemeral Reply', help: 'Only visible to the member who used the command.', default: false },
 
-  embed: { type: 'toggle', header: true, label: 'Embed', help: 'A box with a colored edge under the reply, with room for a title and pictures.', section: 'Embed', default: false },
-  embedTitle: { type: 'text', label: 'Title', help: 'The bold line at the top.', default: '', maxLength: 200, optional: true, showIf: 'embed', ...plain },
-  embedText: { type: 'text', label: 'Text', help: 'The main text of the box.', default: '', maxLength: 3500, multiline: true, optional: true, showIf: 'embed', ...text },
-  embedColor: { type: 'color', label: 'Color', help: 'The line along its left side.', default: '', embed: true, showIf: 'embed' },
-  embedImage: { type: 'text', label: 'Image Link', help: 'A large picture at the bottom.', default: '', maxLength: 500, optional: true, showIf: 'embed', ...pictures },
-  embedThumbnail: { type: 'text', label: 'Small Image Link', help: 'A small picture in the corner.', default: '', maxLength: 500, optional: true, showIf: 'embed', ...pictures },
-  embedFooter: { type: 'text', label: 'Footer', help: 'Small text at the very bottom.', default: '', maxLength: 500, optional: true, showIf: 'embed', ...plain },
+  embed: { type: 'toggle', header: true, label: 'Embed', section: 'Embed', default: false },
+  embedTitle: { type: 'text', label: 'Title', default: '', maxLength: 200, optional: true, showIf: 'embed', ...plain },
+  embedText: { type: 'text', label: 'Text', default: '', maxLength: 3500, multiline: true, optional: true, showIf: 'embed', ...text },
+  embedColor: { type: 'color', label: 'Color', default: '', embed: true, showIf: 'embed' },
+  embedImage: { type: 'text', label: 'Image Link', default: '', maxLength: 500, optional: true, showIf: 'embed', ...pictures },
+  embedThumbnail: { type: 'text', label: 'Thumbnail Link', default: '', maxLength: 500, optional: true, showIf: 'embed', ...pictures },
+  embedFooter: { type: 'text', label: 'Footer', default: '', maxLength: 500, optional: true, showIf: 'embed', ...plain },
 
-  random: { type: 'toggle', header: true, label: 'Random Replies', help: 'Picks one of several replies each time.', section: 'Random Replies', default: false },
+  random: { type: 'toggle', header: true, label: 'Random Replies', section: 'Random Replies', default: false },
   replies: {
     type: 'list',
     item: 'Reply',
     titleKey: 'message',
     label: 'Other Replies',
-    help: 'The reply above can be picked too.',
+    help: 'The reply above is also included.',
     max: 50,
     showIf: 'random',
-    fields: { message: { type: 'text', label: 'Reply', help: 'One of the answers the bot can pick.', default: '', maxLength: 2000, multiline: true, placeholders, mentions: true } },
+    fields: { message: { type: 'text', label: 'Reply', default: '', maxLength: 2000, multiline: true, placeholders, mentions: true } },
   },
 
-  buttons: { type: 'toggle', header: true, label: 'Link Buttons', help: 'Buttons under the reply that open a website.', section: 'Link Buttons', default: false },
-  links: { type: 'list', item: 'Button', titleKey: 'label', label: 'Buttons', help: 'Up to five, in this order.', max: 5, showIf: 'buttons', fields: link },
+  buttons: { type: 'toggle', header: true, label: 'Link Buttons', section: 'Link Buttons', default: false },
+  links: { type: 'list', item: 'Button', titleKey: 'label', label: 'Buttons', help: 'Up to five.', max: 5, showIf: 'buttons', fields: link },
 
-  asks: { type: 'toggle', header: true, label: 'Ask for Input', help: 'Lets members add something to the command, such as a name or a number.', section: 'Ask for Input', default: false },
-  inputs: { type: 'list', item: 'Input', titleKey: 'name', label: 'Inputs', help: 'What they are asked for, in this order.', max: 25, showIf: 'asks', fields: input },
+  asks: { type: 'toggle', header: true, label: 'Ask for Input', help: 'Adds options to the command, such as a member or a number.', section: 'Ask for Input', default: false },
+  inputs: { type: 'list', item: 'Input', titleKey: 'name', label: 'Inputs', max: 25, showIf: 'asks', fields: input },
 
-  acts: { type: 'toggle', header: true, label: 'More Actions', help: 'Does more than reply, such as giving a role.', section: 'More Actions', default: false },
-  actions: { type: 'list', item: 'Action', titleKey: 'kind', label: 'Actions', help: 'Done one after another.', max: 10, showIf: 'acts', fields: action },
+  acts: { type: 'toggle', header: true, label: 'More Actions', help: 'Such as giving roles or posting in a channel.', section: 'More Actions', default: false },
+  actions: { type: 'list', item: 'Action', titleKey: 'kind', label: 'Actions', help: 'Performed in order.', max: 10, showIf: 'acts', fields: action },
 
   // Administrators skip all of these.
-  limited: { type: 'toggle', header: true, label: 'Permissions', help: 'Limits who can use the command, and where.', section: 'Permissions', default: false },
-  allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Only these roles can use the command. Leave empty for everyone. Administrators always can.', showIf: 'limited' },
-  blockedRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: "These roles can't use the command, even if they also have an allowed role.", showIf: 'limited' },
-  channels: { type: 'channels', half: true, label: 'Allowed Channels', help: 'The command only works in these channels. Leave empty for all of them. Their threads are included.', showIf: 'limited' },
-  ignoredChannels: { type: 'channels', half: true, label: 'Ignored Channels', help: "The command doesn't work in these channels.", showIf: 'limited' },
+  limited: { type: 'toggle', header: true, label: 'Permissions', section: 'Permissions', default: false },
+  allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: "Everyone if empty. Members with Discord's Administrator permission are exempt.", showIf: 'limited' },
+  blockedRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: 'Overrides Allowed Roles.', showIf: 'limited' },
+  channels: { type: 'channels', half: true, label: 'Allowed Channels', help: 'All channels if empty. Includes threads.', showIf: 'limited' },
+  ignoredChannels: { type: 'channels', half: true, label: 'Ignored Channels', showIf: 'limited' },
 
-  cools: { type: 'toggle', header: true, label: 'Cooldown', help: 'Keeps the command from being used too often.', section: 'Cooldown', default: false },
-  cooldown: { type: 'number', label: 'Wait Between Uses', help: 'How long until it works again.', unit: 'seconds', default: 30, min: 1, max: 86400, showIf: 'cools' },
+  cools: { type: 'toggle', header: true, label: 'Cooldown', section: 'Cooldown', default: false },
+  cooldown: { type: 'number', label: 'Duration', unit: 'seconds', default: 30, min: 1, max: 86400, showIf: 'cools' },
   cooldownFor: {
     type: 'choice',
-    label: 'Counted For',
-    help: 'Whether one use makes only that member wait, or everyone.',
+    label: 'Applies To',
     default: 'member',
     options: [
       { value: 'member', label: 'Each Member' },
-      { value: 'server', label: 'The Whole Server' },
+      { value: 'server', label: 'Entire Server' },
     ],
     showIf: 'cools',
   },
 } as const satisfies Fields;
 
 export const settings = {
-  ignoredChannels: { type: 'channels', half: true, label: 'Ignored Channels', help: "None of your commands work in these channels and their threads. Administrators can always use them.", tab: 'General', section: 'Ignored' },
-  ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: "Members with any of these roles can't use any of your commands." },
+  ignoredChannels: { type: 'channels', half: true, label: 'Ignored Channels', help: "Custom commands are disabled here, including threads. Members with Discord's Administrator permission are exempt.", tab: 'General', section: 'Ignored' },
+  ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: "Can't use any custom command." },
   // Discord allows 100 commands per server, and the bot's own need a few.
-  commands: { type: 'list', item: 'Command', titleKey: 'name', prefix: '/', label: 'Commands', help: 'Each one is a slash command in your server.', tab: 'Commands', section: 'Commands', max: 90, fields: command },
+  commands: { type: 'list', item: 'Command', titleKey: 'name', prefix: '/', label: 'Commands', tab: 'Commands', section: 'Commands', max: 90, fields: command },
 } as const satisfies Fields;
 
 export type CommandSettings = Values<typeof settings>;
