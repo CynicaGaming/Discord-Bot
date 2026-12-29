@@ -1,9 +1,11 @@
 // The Tickets page: every ticket of a server, what was written in it, and everything as files.
+import { refresh } from './app.js';
 import { api, link, server } from './data.js';
 import { h, isPhone } from './dom.js';
+import { editor } from './editor.js';
 import { icon } from './icons.js';
 import { format } from './message.js';
-import { stagger } from './motion.js';
+import { isQuiet, stagger } from './motion.js';
 import { page } from './pages.js';
 import { outside, title } from './start.js';
 import { openTabs } from './state.js';
@@ -154,16 +156,81 @@ async function openLink(home) {
 
 // ---------- A ticket ----------
 
+const text = (value) => format(value ?? '', {});
+const sizeOf = (bytes) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`);
+/** Pictures to look at, and everything else to save. Without an address, only the name is left. */
+const filesOf = (files) => files?.length > 0 && h('div', { className: 'talk-files' }, files.map((f) => {
+  if (!f.url) return h('span', { className: 'talk-file' }, icon('image'), f.name);
+  const save = (className, ...content) => h('a', { className, href: f.url, download: f.name, target: '_blank', rel: 'noopener' }, ...content);
+  if (!f.isPicture) return save('talk-file', icon('down'), h('span', {}, f.name), h('small', {}, sizeOf(f.size)));
+  const image = (props) => h('img', { src: f.url, alt: f.name, width: f.width, height: f.height, ...props });
+  const small = h('button', { type: 'button', className: 'talk-picture', 'aria-label': `Enlarge ${f.name}`, onclick: () => openSheet({ title: f.name, middle: true, className: 'enlarged', content: image(), foot: save('button plain', 'Download') }) },
+    image({ loading: 'lazy', onerror: () => small.replaceWith(h('span', { className: 'talk-file' }, icon('image'), f.name)) }));
+  return small;
+}));
+const said = (m) => h('li', {}, h('div', { className: 'talk-head' }, h('strong', {}, m.name), m.by !== 'member' && h('span', { className: 'badge' }, 'Bot'), h('time', { dateTime: new Date(m.at).toISOString() }, when.format(m.at))), text(m.text),
+  m.embeds?.map((e) => h('div', { className: 'talk-box' }, e.title && h('strong', {}, text(e.title)), text(e.description), e.fields?.map((f) => [h('strong', {}, text(f.name)), text(f.value)]), e.footer && h('small', {}, e.footer))),
+  filesOf(m.files));
+
+/** What was typed but not sent, by ticket, so that it is still there after a look elsewhere. */
+const drafts = new Map();
+function replyBox(home, t, add) {
+  const key = `${home}/${t.number}`;
+  const place = h('div', {});
+  const send = h('button', { type: 'button', className: 'button', onclick: post }, icon('send'), 'Send');
+  function write(value) {
+    drafts.set(key, value);
+    place.replaceChildren(editor({ id: 'reply', field: { label: 'Reply', multiline: true, maxLength: 2000 }, value, set: (now) => (drafts.set(key, now), dress()), describe: { 'aria-label': 'Reply', placeholder: `Reply to ${t.member}` } }));
+    dress();
+  }
+  const dress = () => (send.disabled = !drafts.get(key)?.trim());
+  async function post() {
+    if (send.disabled) return;
+    send.disabled = true;
+    place.inert = true;
+    try {
+      const { messages } = await api(`${key}/reply`, 'POST', { text: drafts.get(key) });
+      write('');
+      add(messages);
+    } catch (error) {
+      say('Not Sent', { detail: error.message, bad: true });
+    }
+    place.inert = false;
+    dress();
+    place.querySelector('textarea').focus({ preventScroll: true });
+  }
+  const saved = t.replies.length > 0 && h('button', { type: 'button', className: 'button plain', 'aria-haspopup': 'listbox', onclick: () => openMenu({ anchor: saved, title: 'Saved Replies', options: t.replies.map((r, value) => ({ value, label: r.name })), onpick: (i) => {
+    const now = drafts.get(key)?.trimEnd();
+    write([now, t.replies[i].text].filter(Boolean).join('\n').slice(0, 2000));
+  } }) }, 'Saved Replies', icon('down'));
+  write(drafts.get(key) ?? '');
+  return h('div', { className: 'reply', onkeydown: (e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && (e.preventDefault(), post()) }, place, h('div', { className: 'link-buttons' }, send, saved));
+}
+
 /** inside: the server and the module, when it is open in the dashboard. */
 function ticketPage(home, t, inside) {
   const line = (name, value) => value && h('div', {}, h('dt', {}, name), h('dd', {}, value));
   const at = (time) => time && when.format(time);
-  const text = (value) => format(value ?? '', {});
-  const said = (m) => h('li', {}, h('div', { className: 'talk-head' }, h('strong', {}, m.name), m.by !== 'member' && h('span', { className: 'badge' }, 'Bot'), h('time', { dateTime: new Date(m.at).toISOString() }, when.format(m.at))), text(m.text),
-    m.embeds?.map((e) => h('div', { className: 'talk-box' }, e.title && h('strong', {}, text(e.title)), text(e.description), e.fields?.map((f) => [h('strong', {}, text(f.name)), text(f.value)]), e.footer && h('small', {}, e.footer))),
-    m.files?.map((file) => h('p', { className: 'talk-file' }, icon('image'), file)));
-  const talk = t.messages?.length ? h('ol', { className: 'talk' }, t.messages.map(said))
-    : h('p', { className: 'soft' }, t.messages ? 'Nothing was written in this ticket.' : t.status === 'open' ? 'The conversation is saved when the ticket closes.' : 'No conversation is saved for this ticket.');
+  const list = h('ol', { className: 'talk', role: 'log', 'aria-label': 'Conversation' });
+  const nothing = h('p', { className: 'soft' }, !t.messages ? (t.status === 'open' ? 'The conversation is saved when the ticket closes.' : 'No conversation is saved for this ticket.') : t.status === 'open' ? 'Nothing was written yet.' : 'Nothing was written in this ticket.');
+  const seen = new Set();
+  /** New ones at the end. Whoever is there stays there. */
+  function add(messages) {
+    const fresh = messages.filter((m) => !m.id || !seen.has(m.id));
+    if (!fresh.length) return;
+    for (const m of fresh) seen.add(m.id);
+    const end = answerBox || list;
+    const isAtEnd = list.isConnected && end.getBoundingClientRect().bottom < innerHeight + 80;
+    const items = fresh.map(said);
+    list.append(...items);
+    nothing.remove();
+    if (!list.isConnected) return;
+    stagger(items, { y: 14, kind: 'soft' });
+    if (isAtEnd) end.scrollIntoView({ block: 'end', behavior: isQuiet() ? 'auto' : 'smooth' });
+  }
+  const answerBox = t.replies && replyBox(home, t, add);
+  add(t.messages ?? []);
+  const talk = [list, !t.messages?.length && nothing, answerBox];
   const name = `Ticket ${numberOf(t)}`;
   const heading = title(`${numberOf(t)} ${t.type}`);
   const open = t.channel && h('a', { className: 'button', href: t.channel.url, target: '_blank', rel: 'noopener' }, 'Open in Discord');
@@ -171,13 +238,30 @@ function ticketPage(home, t, inside) {
       h('aside', { className: 'panel' }, h('h2', {}, 'Details'), h('dl', {}, line('Number', numberOf(t)), line('Type', t.type), line('Status', badge(t)), line('Priority', PRIORITY[t.priority] ?? t.priority), line('Username', t.member), line('Assigned To', t.assigned), line('Opened', at(t.openedAt)), line('First Reply', at(t.firstReplyAt)),
         line('Closed', at(t.closedAt)), line('Closed By', t.closedBy), line('Reason', t.closeReason), line('Rating', t.rating && `${t.rating} / 5`), line('Comment', t.comment))),
       h('div', { className: 'ticket-main' },
-        t.answers?.length > 0 && h('section', { className: 'panel' }, h('h2', {}, 'Form Answers'), h('dl', { className: 'answers' }, t.answers.map((a) => h('div', {}, h('dt', {}, a.question), h('dd', {}, a.answer))))),
-        h('section', { className: 'panel' }, h('div', { className: 'talk-title' }, h('h2', {}, 'Conversation'), t.messages?.length > 0 && h('a', { className: 'button plain small', href: `/api/${home}/${t.number}/transcript`, download: '' }, 'Download Transcript')), talk))));
+        t.answers?.length > 0 && h('section', { className: 'panel' }, h('h2', {}, 'Form Answers'), h('dl', { className: 'answers' }, t.answers.map((a) => h('div', {}, h('dt', {}, a.question), h('dd', {}, a.answer, filesOf(a.files)))))),
+        h('section', { className: 'panel' }, h('div', { className: 'talk-title' }, h('h2', {}, 'Conversation'), t.canDownload && h('a', { className: 'button plain small', href: `/api/${home}/${t.number}/transcript`, download: '' }, 'Download Transcript')), talk))));
+  /** Asks for news every few seconds, for as long as the page is open and looked at. */
+  const leave = () => clearInterval(timer);
+  let [last, isAsking] = [t.last, false];
+  const timer = t.last && setInterval(async () => {
+    if (document.hidden || isAsking) return;
+    isAsking = true;
+    try {
+      const news = await api(`${home}/${t.number}/new?after=${last}`);
+      last = news.last;
+      add(news.messages);
+      if (news.status !== t.status) (leave(), refresh());
+    } catch (error) {
+      // Too many requests, or the bot restarts. The next try may work.
+      if ([401, 403, 404].includes(error.status)) leave();
+    }
+    isAsking = false;
+  }, 4000);
   if (inside) {
     // The way back leads to the list, whichever tab was open before.
     openTabs.set(inside.module, 'Tickets');
-    return page(name, 'module', h('nav', { className: 'crumbs', 'aria-label': 'Breadcrumb' }, h('a', { className: 'back', href: `#${inside.server}/${inside.module}` }, icon('back'), h('span', {}, 'Tickets'))),
-      h('header', { className: 'head', 'data-in': '' }, h('div', {}, heading), open), body);
+    return Object.assign(page(name, 'module', h('nav', { className: 'crumbs', 'aria-label': 'Breadcrumb' }, h('a', { className: 'back', href: `#${inside.server}/${inside.module}` }, icon('back'), h('span', {}, 'Tickets'))),
+      h('header', { className: 'head', 'data-in': '' }, h('div', {}, heading), open), body), { leave });
   }
-  return outside(name, h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, h('a', { className: 'text-button', href: `#${home}` }, icon('back'), 'Tickets'), heading, h('p', { className: 'soft' }, t.server.name)), open), body);
+  return Object.assign(outside(name, h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, h('a', { className: 'text-button', href: `#${home}` }, icon('back'), 'Tickets'), heading, h('p', { className: 'soft' }, t.server.name)), open), body), { leave });
 }

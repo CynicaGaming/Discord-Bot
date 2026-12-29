@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { pipeline } from 'node:stream/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import {
@@ -285,7 +286,13 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const { id, name, icon } = member.guild;
       return json(res, 200, { server: { id, name, icon }, name: module.page!.name, ...(found as object) });
     }
-    res.writeHead(200, { ...headers, 'Content-Type': found.type, 'Content-Disposition': `attachment; filename="${found.name}"`, 'Cache-Control': 'no-store' }).end(found.body);
+    const { name, type, body, size, isShown } = found;
+    // The second is for names that aren't plain letters.
+    const names = `filename="${name.replace(/[^\w. -]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`;
+    res.writeHead(200, { ...headers, 'Content-Type': type, 'Content-Disposition': `${isShown ? 'inline' : 'attachment'}; ${names}`, 'Cache-Control': 'no-store', ...(size !== undefined && { 'Content-Length': size }) });
+    if (typeof body === 'string') return res.end(body);
+    // Whoever closes the page ends it early, which is no failure. Neither can be told anymore.
+    await pipeline(body, res).catch(() => res.destroy());
   }
 
   const visits = new Map<string, Counter>();

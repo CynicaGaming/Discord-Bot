@@ -197,6 +197,8 @@ test('any message and messages by bots go, but bots are never punished', async (
   await bots.say('hi', bot);
   await bots.say('hi');
   assert.equal(bots.deleted.length, 1);
+  await bots.say('hi', { ...bot, applicationId: '999', client: { user: { id: '999' }, application: { id: '999' } } } as any);
+  assert.equal(bots.deleted.length, 1, 'not an answer to a ticket from the website');
 });
 
 test("Auto Delete's rules move in once, and none deletes more than before", () => {

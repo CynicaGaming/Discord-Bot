@@ -1,6 +1,7 @@
 import { MessageType, type Attachment, type Guild, type Message, type TextChannel } from 'discord.js';
 import { minuteIn, nameOfZone } from '../../core/zone.ts';
-import { textOf, type Answered, type Said } from './content.ts';
+import { isReply } from '../../core/messages.ts';
+import { answerText, textOf, type Answered, type Said } from './content.ts';
 import type { Ticket } from './data.ts';
 
 // shortcut: the newest 5000 messages, raise it if a ticket ever gets longer.
@@ -11,11 +12,12 @@ const MAX_IMAGE_TOTAL = 8 * 1024 * 1024;
 
 export type File = { attachment: Buffer; name: string };
 
+export const isWritten = (m: Message) => m.type === MessageType.Default || m.type === MessageType.Reply;
 /** What people and bots wrote, the oldest first. */
-export async function fetchAll(channel: TextChannel) {
+export async function fetchAll(channel: TextChannel, most = MAX_MESSAGES) {
   const all: Message[] = [];
   let before: string | undefined;
-  while (all.length < MAX_MESSAGES) {
+  while (all.length < most) {
     const page = await channel.messages.fetch({ limit: 100, cache: false, ...(before && { before }) });
     if (!page.size) break;
     all.push(...page.values());
@@ -23,7 +25,7 @@ export async function fetchAll(channel: TextChannel) {
     if (page.size < 100) break;
   }
   // Discord gives the newest first.
-  return all.reverse().filter((m) => m.type === MessageType.Default || m.type === MessageType.Reply);
+  return all.reverse().filter(isWritten);
 }
 
 /** Discord's codes for people, roles, channels, emoji and times as words, without the marks for bold and small text. */
@@ -64,7 +66,7 @@ export function savedTranscript(guild: Guild, ticket: Ticket, openedBy: string, 
   const read = (text: string) => readable(text, guild, zone);
   return `${[
     about(guild, ticket, openedBy, zone).join('\n'),
-    ...answers.map((a) => `${a.question}\n${a.answer.replace(/^/gm, '    ')}`),
+    ...answers.map((a) => `${a.question}\n${answerText(a).replace(/^/gm, '    ')}`),
     ...messages.map((m) => rowOf(m.name, m.by !== 'member', minuteIn(zone, m.at), read(textOf(m)))),
   ].join('\n\n')}\n`;
 }
@@ -100,7 +102,7 @@ export async function makeTranscript(guild: Guild, channel: TextChannel, ticket:
       }
     }
     const name = message.member?.displayName ?? message.author.displayName;
-    rows.push(rowOf(name, message.author.bot, minuteIn(zone, message.createdTimestamp), lines.join('\n')));
+    rows.push(rowOf(name, message.author.bot && !isReply(message), minuteIn(zone, message.createdTimestamp), lines.join('\n')));
   }
   const details = about(guild, ticket, ticket.opener_name, zone);
   if (unreadable) details.push("Some messages have no text because the bot can't read message content.");

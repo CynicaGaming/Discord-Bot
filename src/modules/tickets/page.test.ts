@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Collection } from 'discord.js';
 import { toCsv, toSql, type Table } from '../../core/export.ts';
 import { defaults, feature, staffIs, website } from '../../../test/fake.ts';
+import { close } from './actions.ts';
 import { contents } from './content.ts';
+import { withStaff } from './settings.ts';
 
 const [OWNER, MEMBER] = ['100', '102'];
 const DAY = 86_400_000;
@@ -108,7 +111,7 @@ test('what was written is locked in the database, and thrown out in time', async
 test('exports hold what is filtered, and nothing in them runs', async () => {
   const t = await setup();
   const csv = await t.get(t.admin, '/export?as=csv&table=tickets&type=b');
-  assert.match(csv.headers.get('content-disposition')!, /^attachment; filename="tickets-[\d-]+\.csv"$/);
+  assert.match(csv.headers.get('content-disposition')!, /^attachment; filename="tickets-[\d-]+\.csv"; /);
   assert.equal(csv.text.trim().split('\r\n').length, 2);
   assert.match(csv.text, /"'=HYPERLINK\(""x""\)"/);
   assert.match((await t.get(t.admin, '/export?as=csv&table=messages')).text, /mia,No,"a secret message\n\[File: x\.png\]"/);
@@ -143,4 +146,101 @@ test('the link needs no login, leaves out names until they are wanted, and ends 
   assert.equal((await read(next))[0], 200);
   await t.get(t.admin, '/link', 'DELETE');
   assert.equal((await read(next))[0], 404, 'off');
+});
+
+const attachment = (id: string, name: string, contentType: string, more = {}) => ({ id, name, contentType, size: 3, width: null, height: null, url: `https://cdn.fake/${id}`, ...more });
+/** Gives ticket 4, which is open, a channel with these messages in it. */
+async function withChannel(more: any = {}) {
+  const t = await setup();
+  t.guild.client.user.id = '999';
+  const bot = { id: '999', bot: true, username: 'bot', displayName: 'Bot' };
+  const people: any = { '100': { id: '100', bot: false, username: 'name100' }, '901': { id: '901', bot: false, username: 'mia' } };
+  const messages: any[] = [];
+  const say = (author: any, content: string, files: any[] = [], extra = {}) => {
+    const id = String(5000 + messages.length);
+    const m = { id, content, author, type: 0, webhookId: null, member: null, createdTimestamp: messages.length, stickers: new Map(), embeds: [], attachments: new Collection(files.map((f) => [f.id, f])), ...extra };
+    messages.push(m);
+    channel.lastMessageId = id;
+    return m;
+  };
+  const calls: any[] = [];
+  const hook = { owner: { id: '999' }, token: 'x', send: async (m: any) => (calls.push(m), say({ id: '77', bot: true, username: m.username }, m.content, [], { webhookId: '77', applicationId: '999' })) };
+  let asked = 0;
+  const channel: any = {
+    id: '55', name: 'support-0004', client: t.guild.client, lastMessageId: null, isTextBased: () => true, isThread: () => false, isSendable: () => true, sent: [],
+    messages: { fetch: async ({ after = '0' }: any) => (asked++, new Collection(messages.filter((m) => BigInt(m.id) > BigInt(after)).reverse().map((m) => [m.id, m]))), edit: async () => {} },
+    permissionsFor: () => ({ has: () => more.mayHook !== false }), permissionOverwrites: { set: async () => {} },
+    fetchWebhooks: async () => new Collection([['77', hook]]), send: async (m: any) => void channel.sent.push(m), delete: async () => void t.guild.channels.cache.delete('55'),
+  };
+  t.guild.channels.cache.set('55', channel);
+  t.guild.members.cache = new Map([['100', t.members[OWNER]], ['901', { user: people['901'] }]] as any);
+  t.store.db.exec("UPDATE ticket SET channel_id = '55', opener_id = '901', opened_at = 1 WHERE number = 4");
+  return { ...t, bot, people, say, calls, channel, messages, asked: () => asked };
+}
+
+test('an open ticket is read live, and answered under the name of whoever does', async () => {
+  const t = await withChannel();
+  contents(t.store).saveAnswers({ guild_id: '1', number: 4 }, [{ question: 'Proof', answer: '[File: a.png]' }]);
+  t.say(t.bot, '', [attachment('61', 'a.png', 'image/png', { width: 20, height: 10 })]);
+  t.say(t.people['901'], 'Help <@100>', [attachment('62', 'log.txt', 'text/plain')]);
+  const page = (await t.get(t.admin, '/4')).body;
+  assert.deepEqual(page.answers.map((a: any) => [a.question, a.answer, a.files.map((f: any) => [f.url, f.isPicture])]), [['Proof', '', [['https://cdn.fake/61', true]]]], 'files of the form stand with their question');
+  assert.deepEqual(page.messages.map((m: any) => [m.name, m.text, m.files[0].isPicture]), [['mia', 'Help @name100', false]]);
+  assert.deepEqual([page.last, page.canDownload], ['5001', false]);
+
+  const before = t.asked();
+  assert.deepEqual((await t.get(t.admin, '/4/new?after=5001')).body.messages, []);
+  assert.equal(t.asked(), before, "Discord isn't asked when nothing is new");
+  t.say(t.people['901'], 'Hello?');
+  const news = (await t.get(t.admin, '/4/new?after=5001')).body;
+  assert.deepEqual([news.status, news.last, news.messages.map((m: any) => m.text)], ['open', '5002', ['Hello?']]);
+
+  t.store.db.exec('UPDATE ticket SET waiting_since = 1 WHERE number = 4');
+  const { messages } = (await t.get(t.admin, '/4/reply', 'POST', { text: ' On it ' })).body;
+  assert.partialDeepStrictEqual(t.calls, [{ content: 'On it', username: 'user100', allowedMentions: { parse: ['users'] } }]);
+  assert.partialDeepStrictEqual(messages, [{ name: 'name100', by: 'member', text: 'On it' }]);
+  assert.partialDeepStrictEqual({ ...t.store.db.prepare('SELECT * FROM ticket WHERE number = 4').get() }, { waiting_since: null, first_reply_at: 3 }, 'it counts as an answer');
+  assert.equal((await t.get(t.admin, '/4')).body.messages.at(-1).name, 'name100', 'also when it is read again');
+});
+
+test('replies need an open ticket, a text, the permission, and someone who handles it', async () => {
+  const t = await withChannel();
+  const status = async (who: string, path: string, text: any) => (await t.get(who, path, 'POST', { text })).status;
+  assert.equal(await status(t.member, '/4/reply', 'x'), 404);
+  t.members[MEMBER].roles.cache.set('12', {});
+  assert.equal(await status(t.member, '/4/reply', 'x'), 404, 'handles another type');
+  for (const text of ['', '  ', 'x'.repeat(2001), 5]) assert.equal(await status(t.admin, '/4/reply', text), 400);
+  assert.equal(await status(t.admin, '/1/reply', 'x'), 409, 'closed');
+  assert.equal((await t.call(t.admin, 'POST', 'page/1/tickets/4/reply', { text: 'x' }, 'http://evil.example')).status, 403, 'from another website');
+  assert.equal(await status(t.admin, '/4', 'x'), 404);
+  assert.equal(t.calls.length, 0);
+  const other = await withChannel({ mayHook: false });
+  assert.match((await other.get(other.admin, '/4/reply', 'POST', { text: 'x' })).body.error, /Manage Webhooks/);
+});
+
+test('files outlive the channel, for whoever may read the ticket', async () => {
+  const t = await withChannel();
+  const fake = globalThis.fetch;
+  globalThis.fetch = (async (url: any, init: any) => (String(url).startsWith('https://cdn.fake/') ? (String(url).endsWith('64') ? new Response('', { status: 404 }) : new Response(`file ${String(url).slice(-2)}`)) : fake(url, init))) as typeof fetch;
+  t.say(t.people['901'], 'Look', [attachment('61', 'Bild ü.png', 'image/png'), attachment('62', 'x.svg', 'image/svg+xml'), attachment('63', 'SPOILER_b.png', 'image/png'), attachment('64', 'lost.png', 'image/png')]);
+  const settings: any = { ...t.store.get('1', feature('tickets')).settings, transcripts: false, rating: false, deleteAfter: 0 };
+  const row: any = t.store.db.prepare('SELECT * FROM ticket WHERE number = 4').get();
+  await close({ settings: withStaff(settings, t.store, '1'), store: t.store, guild: t.guild }, row, { by: '100' });
+  assert.ok(!t.guild.channels.cache.has('55'), 'the channel is gone, but only after they were saved');
+
+  const [{ files }] = (await t.get(t.admin, '/4')).body.messages;
+  assert.deepEqual(files.map((f: any) => [f.name, f.isPicture, f.url]), [['Bild ü.png', true, '/api/page/1/tickets/4/file/61'], ['x.svg', false, '/api/page/1/tickets/4/file/62'], ['SPOILER_b.png', false, '/api/page/1/tickets/4/file/63'], ['lost.png', true, undefined]]);
+  const picture = await t.get(t.admin, '/4/file/61');
+  assert.deepEqual([picture.text, picture.headers.get('content-type'), picture.headers.get('content-length')], ['file 61', 'image/png', '7']);
+  assert.match(picture.headers.get('content-disposition')!, /^inline; filename="Bild _\.png"; filename\*=UTF-8''Bild%20%C3%BC\.png$/);
+  const drawing = await t.get(t.admin, '/4/file/62');
+  assert.deepEqual([drawing.headers.get('content-type'), drawing.headers.get('content-disposition')!.slice(0, 10)], ['application/octet-stream', 'attachment'], 'it could hold a script');
+  for (const path of ['/4/file/64', '/4/file/99', '/1/file/61', '/4/file/..%2F61', '/4/file']) assert.equal((await t.get(t.admin, path)).status, 404, path);
+  assert.equal((await t.get(t.member, '/4/file/61')).status, 404);
+  assert.match((await t.get(t.admin, '/4/transcript')).text, /Look\n    \[File: Bild ü\.png\]/);
+
+  assert.ok(t.store.files.has(['1', '4', '61']));
+  contents(t.store).prune('1', Date.now() + DAY);
+  assert.deepEqual(t.store.files.list(['1', '4']), [], 'they go with the conversation');
+  globalThis.fetch = fake;
 });

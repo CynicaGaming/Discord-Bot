@@ -113,6 +113,7 @@ channels, and less often with more: every 18 minutes for 100. There are no alert
 
 Once a day, and at the first start of a day before an update can change anything, the database is copied to `/data/backups`. The
 last seven copies are kept. They are on the same disk as the bot, so include `/data` in the machine's own backups too.
+Files from tickets are in `/data/files` and only there, since seven copies of them would take a lot of room.
 
 To go back to one:
 

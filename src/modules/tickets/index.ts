@@ -14,6 +14,7 @@ import { tables, tickets, type Ticket } from './data.ts';
 import { continueForm, start, submitForm } from './open.ts';
 import { answer, mayOpen, shared } from './page.ts';
 import { panelMessage, publishPanels } from './panels.ts';
+import { forgetHook } from './reply.ts';
 import { allTypes, settings, upgrade, withStaff, type TicketSettings } from './settings.ts';
 
 let lastLook = 0;
@@ -41,6 +42,7 @@ const module = defineModule({
     'CreatePublicThreads',
     'CreatePrivateThreads',
     'SendMessagesInThreads',
+    'ManageWebhooks',
   ],
   tables: `${tables};${contentTable}`,
   settings,
@@ -147,6 +149,7 @@ const module = defineModule({
       else data.update(ticket, { waiting_since: ticket.waiting_since ?? now });
     },
     async channelDelete({ store }, channel) {
+      forgetHook(channel.id);
       const ticket = tickets(store).inChannel(channel.id);
       if (ticket) gone(store, ticket);
     },

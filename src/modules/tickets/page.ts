@@ -7,9 +7,12 @@ import { log } from '../../core/log.ts';
 import type { PageRequest } from '../../core/module.ts';
 import { DAY } from '../../core/time.ts';
 import { dayIn, zoneOf } from '../../core/zone.ts';
-import { channelOf, isStaff, type Desk } from './channel.ts';
-import { contents, textOf } from './content.ts';
+import { channelOf, isStaff, names as variables, type Desk } from './channel.ts';
+import { fill } from '../../core/fill.ts';
+import { answerText, contents, filesOf, textOf, type Answered, type FileInfo, type Said } from './content.ts';
 import type { Ticket } from './data.ts';
+import { placeOf } from './keep.ts';
+import { liveConversation, newMessages, reply } from './reply.ts';
 import { allTypes } from './settings.ts';
 import { savedTranscript } from './transcript.ts';
 
@@ -73,31 +76,46 @@ const sumUp = (ticket: Ticket, names: Names) => ({
 
 export async function answer(desk: Desk, request: PageRequest): Promise<unknown> {
   const { guild, store } = desk;
-  const { member, method, path: [first, action], query } = request;
+  const { member, method, path: [first, action, id], query } = request;
   const types = typesOf(desk, member);
   const { db } = store;
   if (first === 'export' || first === 'link') {
     if (!isAdmin(member)) throw new HttpError(403, 'Only administrators can export tickets.');
     return first === 'link' ? changeLink(desk, request, action) : exportAs(desk, member, query);
   }
-  if (method !== 'GET') throw new HttpError(404, 'Not found.');
+  if (method !== 'GET' && !(method === 'POST' && action === 'reply')) throw new HttpError(404, 'Not found.');
 
   if (first) {
     const scope = pick(guild.id, types, new URLSearchParams());
     const ticket = db.prepare(`SELECT * FROM ticket WHERE ${scope.where} AND number = ?`).get(...scope.values, Number(first) || 0) as unknown as Ticket | undefined;
     if (!ticket) throw new HttpError(404, 'Not found.');
-    const names = await namesOf(desk, [ticket.opener_id, ticket.claimed_by, ticket.closed_by]);
-    const { answers, messages } = contents(store).get(ticket);
-    if (action === 'transcript') {
-      if (!messages) throw new HttpError(404, 'Not found.');
-      log(store, guild, 'tickets', { title: 'Transcript Downloaded', action: `${ticket.type_name} #${ticket.number}`, who: member });
-      return new Download(`ticket-${ticket.number}.txt`, 'text/plain; charset=utf-8', savedTranscript(guild, ticket, names.get(ticket.opener_id) ?? ticket.opener_name, answers ?? [], messages, zoneOf(store, guild.id)));
+    const saved = contents(store).get(ticket);
+    if (action === 'file') return sendFile(desk, ticket, filesOf(saved).find((f) => f.id === id));
+    if (action === 'reply') return { messages: showFiles(desk, ticket, await reply(desk, ticket, member, (await request.body()).text)) };
+    if (action === 'new') {
+      const { messages, last } = await newMessages(desk, ticket, query.get('after') ?? '');
+      return { status: ticket.status, messages: showFiles(desk, ticket, messages), last };
     }
+    const names = await namesOf(desk, [ticket.opener_id, ticket.claimed_by, ticket.closed_by]);
+    if (action === 'transcript') {
+      if (!saved.messages) throw new HttpError(404, 'Not found.');
+      log(store, guild, 'tickets', { title: 'Transcript Downloaded', action: `${ticket.type_name} #${ticket.number}`, who: member });
+      return new Download(`ticket-${ticket.number}.txt`, 'text/plain; charset=utf-8', savedTranscript(guild, ticket, names.get(ticket.opener_id) ?? ticket.opener_name, saved.answers ?? [], saved.messages, zoneOf(store, guild.id)));
+    }
+    if (action) throw new HttpError(404, 'Not found.');
     const channel = channelOf(guild, ticket);
+    // A ticket that was reopened has an old conversation, and one that closed before they were saved has none.
+    const live = channel && (ticket.status === 'open' || !saved.messages) ? await liveConversation(desk, ticket) : null;
+    const isOpen = ticket.status === 'open';
     return {
       ...sumUp(ticket, names), firstReplyAt: ticket.first_reply_at, closedBy: nameOf(names, ticket.closed_by), closeReason: ticket.close_reason, comment: ticket.rating_comment,
       channel: channel ? { name: channel.name, url: `https://discord.com/channels/${guild.id}/${channel.id}` } : null,
-      answers, messages,
+      answers: showFiles(desk, ticket, live?.answers ?? saved.answers ?? []),
+      messages: live || !isOpen ? (live?.messages ?? saved.messages) && showFiles(desk, ticket, (live?.messages ?? saved.messages)!) : null,
+      canDownload: !!saved.messages && !isOpen,
+      // Where to go on reading. Without it, nothing new can come.
+      last: isOpen ? live?.last : undefined,
+      replies: isOpen && live ? desk.settings.replies.filter((r) => r.name && r.message).map((r) => ({ name: r.name, text: fill(r.message, variables(guild, ticket), 1950) })) : undefined,
     };
   }
 
@@ -119,7 +137,27 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
   };
 }
 
-// ---------- Files ----------
+// ---------- Screenshots and other files ----------
+
+/** Other types could run something in the browser, so they are only for saving. */
+const PICTURES = /^image\/(png|jpeg|gif|webp|avif)$/;
+const isPicture = ({ type, name }: FileInfo) => PICTURES.test(type) && !name.startsWith('SPOILER_');
+
+/** With where the page finds each file: at Discord while the channel is there, then here. */
+const showFiles = <T extends Answered | Said>({ store }: Desk, ticket: Ticket, list: T[]) =>
+  list.map((entry) => ({ ...entry, files: entry.files?.map((file) => {
+    if (typeof file === 'string') return { name: file };
+    const url = file.url ?? (store.files.has(placeOf(ticket, file.id)) ? `/api/page/${ticket.guild_id}/tickets/${ticket.number}/file/${file.id}` : undefined);
+    return { ...file, url, isPicture: isPicture(file) };
+  }) }));
+
+async function sendFile({ store }: Desk, ticket: Ticket, file?: FileInfo) {
+  const found = file && (await store.files.read(placeOf(ticket, file.id)));
+  if (!found) throw new HttpError(404, 'Not found.');
+  return new Download(file.name, isPicture(file) ? file.type : 'application/octet-stream', found.stream, { size: found.size, isShown: isPicture(file) });
+}
+
+// ---------- Exports ----------
 
 const NUMBER = { key: 'ticket_number', label: 'Ticket Number', type: 'number', keyOf: 'tickets' } as const;
 const COLUMNS = {
@@ -150,7 +188,7 @@ async function tablesOf(desk: Desk, tables: TableName[], query = new URLSearchPa
       ticket_number: t.number, ticket_type: t.type_name, status: NAMES.status[t.status], priority: NAMES.priority[t.priority as 'low'], opened_by: names.get(t.opener_id) ?? t.opener_name, opened_at: t.opened_at, first_reply_at: t.first_reply_at,
       assigned_to: nameOf(names, t.claimed_by), closed_at: t.closed_at, closed_by: nameOf(names, t.closed_by), close_reason: t.close_reason, decision: t.decision && NAMES.decision[t.decision], rating: t.rating, rating_comment: t.rating_comment,
     })),
-    answers: () => found.flatMap((t) => (get(t).answers ?? []).map((a) => ({ ticket_number: t.number, ...a }))),
+    answers: () => found.flatMap((t) => (get(t).answers ?? []).map((a) => ({ ticket_number: t.number, question: a.question, answer: answerText(a) }))),
     messages: () => found.flatMap((t) => (get(t).messages ?? []).map((m) => ({ ticket_number: t.number, sent_at: m.at, author: m.name, from_bot: m.by === 'member' ? 'No' : 'Yes', message: textOf(m) }))),
   };
   return tables.map((table) => ({ name: SQL_NAMES[table], columns: COLUMNS[table], rows: rows[table]() }));

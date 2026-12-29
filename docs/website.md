@@ -92,8 +92,12 @@ details, form answers, rating and conversation.
 
 - **Access:** administrators see every ticket. Members with a role that handles a ticket type see the tickets of that type, and find
   the page under **Your Servers**. Dashboard access alone isn't enough.
-- **What is saved:** form answers when a ticket opens, the conversation when it closes. Images and files are listed by name. Tickets
-  from before this feature have only their details.
+- **Open tickets** show their conversation as it happens. **Reply** answers from the website: Discord shows your name and picture, next
+  to an APP tag. This needs the **Manage Webhooks** permission. Replies count like those in Discord, and can't be edited from your account.
+- **What is saved:** form answers when a ticket opens, and the conversation and its files when it closes. Pictures are shown, and
+  everything else can be downloaded.
+- **Files** of any size are saved, as long as 1 GB of the disk stays free. They are encrypted, in `/data/files`, and not part of the
+  bot's [backups](setup.md#backups). **Save Files** turns this off.
 - **How long:** a year after closing, or as set under **Ticketing > General > Ticket History**, where saving can also be turned off.
   Details such as type, times and rating stay.
 - **Names:** people are listed by username, which rarely changes, and can be found by it after they left. The number of a ticket is the one

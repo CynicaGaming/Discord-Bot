@@ -36,6 +36,11 @@ export const tables = `
     id       TEXT PRIMARY KEY,
     username TEXT NOT NULL
   );
+  -- Who wrote a reply on the website. In Discord, a webhook posted it.
+  CREATE TABLE IF NOT EXISTS ticket_reply (
+    message_id TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS ticket_panel (
     guild_id   TEXT NOT NULL,
     panel_id   TEXT NOT NULL,
@@ -114,6 +119,9 @@ export const tickets = ({ db }: Store) => {
     ofMember: (guildId: string, userId: string) =>
       many('SELECT * FROM ticket WHERE guild_id = ? AND opener_id = ? ORDER BY number DESC LIMIT 200', guildId, userId),
     since: (guildId: string, from: number) => many('SELECT * FROM ticket WHERE guild_id = ? AND opened_at >= ?', guildId, from),
+
+    saveReply: (messageId: string, userId: string) => run('INSERT OR REPLACE INTO ticket_reply VALUES (?, ?)', messageId, userId),
+    replyBy: (messageId: string) => db.prepare('SELECT user_id FROM ticket_reply WHERE message_id = ?').get(messageId)?.user_id as string | undefined,
 
     panels: (guildId: string) =>
       db.prepare('SELECT panel_id, channel_id, message_id FROM ticket_panel WHERE guild_id = ?').all(guildId) as unknown as PanelMessage[],

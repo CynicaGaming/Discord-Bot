@@ -1008,6 +1008,12 @@ a.ticket-row + .ticket-row { border-top: 1px solid var(--line); }
 .talk blockquote { padding-left: 14px; border-left: 3px solid var(--edge); color: var(--soft); }
 .talk code, .talk pre { border-radius: var(--r-small); background: var(--field); font: 400 0.875em/1.45 ui-monospace, Consolas, monospace; } .talk code { padding: 2px 6px; } .talk pre { padding: 10px 14px; }
 .talk-box { display: grid; gap: 4px; padding: 14px 18px; border-radius: var(--r-control); background: var(--field); }
+.talk-files { display: flex; flex-wrap: wrap; align-items: start; gap: 8px; margin-top: 2px; white-space: normal; }
+.talk-picture { display: block; border-radius: var(--r-control); overflow: hidden; background: var(--field); transition: opacity 0.2s; } .talk-picture:hover { opacity: 0.88; } .talk-picture:focus-visible { outline-offset: -3px; }
+.talk-picture img { display: block; width: auto; height: auto; max-width: min(360px, 68cqw); max-height: 260px; }
+.enlarged { width: fit-content; max-width: min(1200px, calc(100% - 32px)); } .enlarged img { display: block; max-width: 100%; height: auto; max-height: calc(100 * var(--dvh) - 260px); margin: 0 auto; border-radius: var(--r-control); object-fit: contain; }
+a.talk-file:hover { background: var(--hover); } .talk-file span { overflow-wrap: anywhere; } .talk-file small { color: var(--soft); }
+.reply { display: grid; gap: 12px; margin-top: 18px; } .reply .editor-area > textarea::placeholder { color: var(--soft); }
 .talk-file { display: inline-flex; align-items: center; justify-self: start; gap: 8px; padding: 6px 14px; border-radius: var(--r-control); background: var(--field); font-size: 0.9375rem; } .talk-file .icon { width: 1rem; height: 1rem; color: var(--soft); }
 .export-link { display: grid; gap: 16px; }
 .formula { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; } .formula code { grid-row: 2; padding: 10px 14px; border-radius: var(--r-control); background: var(--field); font-size: 0.8125rem; overflow-x: auto; white-space: nowrap; }

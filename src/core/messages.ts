@@ -18,6 +18,9 @@ export const kinds = [
 
 export const byBot = { value: 'bots', label: 'Sent by a Bot' };
 
+/** Written on the website by someone who answers a ticket. A webhook of this bot posts it, with their name. */
+export const isReply = (message: Message) => !!message.webhookId && message.webhookId !== message.client?.user.id && !!message.applicationId && message.applicationId === message.client?.application?.id;
+
 /** The settings that go with those kinds, for a form with a field called kind. */
 export const kindFields = {
   words: {

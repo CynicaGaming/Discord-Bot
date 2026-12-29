@@ -1,5 +1,6 @@
 // Tables as files: CSV for spreadsheets, SQL for databases, and secret links that a spreadsheet can read by itself.
 import { randomBytes } from 'node:crypto';
+import type { Readable } from 'node:stream';
 import type { Store } from './store.ts';
 
 /** time: milliseconds. isPrivate: names and what people wrote, which a link leaves out unless an administrator wants them in it. */
@@ -22,11 +23,16 @@ export interface Table {
 export class Download {
   name: string;
   type: string;
-  body: string;
-  constructor(name: string, type: string, body: string) {
+  body: string | Readable;
+  /** How large a stream is. */
+  size?: number;
+  /** Shown in the page, such as a picture, instead of saved. */
+  isShown?: boolean;
+  constructor(name: string, type: string, body: string | Readable, more: { size?: number; isShown?: boolean } = {}) {
     this.name = name;
     this.type = type;
     this.body = body;
+    Object.assign(this, more);
   }
 }
 

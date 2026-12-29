@@ -18,9 +18,9 @@ import { givable } from '../../core/roles.ts';
 import { HOUR } from '../../core/time.ts';
 import { zoneOf } from '../../core/zone.ts';
 import { archive, change, channelOf, header, isStaff, names, note, typeOf, type Desk } from './channel.ts';
-import { contents, conversationOf } from './content.ts';
+import { contents, filesOf, viewOf } from './content.ts';
 import { tickets, type Ticket } from './data.ts';
-import { answerMessages } from './open.ts';
+import { keep, whenKept } from './keep.ts';
 import type { TicketType } from './settings.ts';
 import { fetchAll, makeTranscript, type File } from './transcript.ts';
 
@@ -81,7 +81,11 @@ export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decis
     : undefined;
   if (messages && settings.content) {
     const kept = contents(store);
-    kept.saveMessages(closed, conversationOf(guild, messages, closed, answerMessages((kept.get(closed).answers ?? []).map((a) => ({ label: a.question, text: a.answer })))));
+    const view = viewOf(desk, closed, messages, kept.get(closed).answers ?? []);
+    kept.saveMessages(closed, view.messages);
+    if (view.answers.length) kept.saveAnswers(closed, view.answers);
+    // Not waited for here: a video can take minutes. The channel stays until it's done.
+    if (settings.contentFiles) void keep(desk, closed, filesOf(view));
   }
   const files = settings.transcripts && channel ? await makeTranscript(guild, channel, closed, zoneOf(desk.store, guild.id), settings.images, messages) : [];
   const what = `was ${decision === 'denied' ? 'rejected' : (decision ?? 'closed')} by <@${by}>.${reason ? ` Reason: ${reason}` : ''}`;
@@ -161,6 +165,7 @@ export async function reopen(desk: Desk, ticket: Ticket, by: string) {
 }
 
 export async function remove(desk: Desk, ticket: Ticket) {
+  await whenKept(ticket);
   await channelOf(desk.guild, ticket)?.delete(`Ticket #${ticket.number} is closed`);
   tickets(desk.store).update(ticket, { channel_id: null, delete_at: null });
 }

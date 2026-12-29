@@ -5,6 +5,7 @@ import type { Store } from '../../core/store.ts';
 import { remove } from './actions.ts';
 import { channelOf, typeOf, type Desk } from './channel.ts';
 import { tickets, type Ticket } from './data.ts';
+import { whenKept } from './keep.ts';
 import type { TicketSettings } from './settings.ts';
 
 
@@ -31,7 +32,8 @@ export async function check(desk: Desk, ticket: Ticket, now: number) {
   const channel = channelOf(desk.guild, ticket);
   if (!channel) return void gone(desk.store, ticket);
   if (ticket.status === 'closed') {
-    if (ticket.delete_at && ticket.delete_at <= now) await remove(desk, ticket);
+    // Its files may still be on their way, and the other tickets don't wait for them.
+    if (ticket.delete_at && ticket.delete_at <= now && !whenKept(ticket)) await remove(desk, ticket);
     return;
   }
   const { settings } = desk;

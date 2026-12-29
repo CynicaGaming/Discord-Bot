@@ -127,7 +127,7 @@ export const modulesPage = () => {
   const on = features.filter((m) => m.enabled || isDirty(m));
   return page('Modules', 'modules',
     h('header', { className: 'head', 'data-in': '' }, h('div', {}, title('Modules')), h('a', { className: 'button', href: link('library') }, icon('plus'), 'Install')),
-    on.length ? h('ul', { className: 'module-rows', 'data-in': '' }, on.map((m) => h('li', {}, h('a', { href: link(m.id), oncontextmenu: (e) => contextMenu(e, m.name, moduleActions(m, () => refresh())) }, chip(m), h('span', {}, h('strong', {}, m.name), h('small', {}, m.enabled ? 'On' : 'Off', isDirty(m) && ' · Unsaved Changes')), icon('next')))))
+    on.length ? h('ul', { className: 'module-rows', 'data-in': '' }, on.map((m) => h('li', {}, h('a', { href: link(m.id), oncontextmenu: (e) => contextMenu(e, m.name, moduleActions(m, () => refresh())) }, chip(m), h('span', {}, h('strong', {}, m.name), h('small', {}, m.enabled ? 'Installed' : 'Not Installed', isDirty(m) && ' · Unsaved Changes')), icon('next')))))
       : h('div', { className: 'empty', 'data-in': '' }, icon('modules'), h('strong', {}, 'No modules yet'), h('p', { className: 'soft' }, 'Install modules from the library.')));
 };
 

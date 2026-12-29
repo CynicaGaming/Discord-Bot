@@ -174,6 +174,7 @@ export const settings = {
 
   content: { type: 'toggle', header: true, label: 'Ticket History', help: 'Saves form answers and conversations for the Tickets page and exports.', section: 'Ticket History', default: true },
   contentDays: { type: 'number', label: 'Keep For', help: 'After closing. Details such as type, times and rating are always kept.', unit: 'days', default: 365, min: 1, max: 3650, showIf: 'content' },
+  contentFiles: { type: 'toggle', label: 'Save Files', help: 'Images, videos and other files of any size, on the computer that runs the bot. Not part of its backups.', default: true, showIf: 'content' },
 
   panels: { type: 'list', item: 'Panel', titleKey: 'title', label: 'Panels', help: 'Messages where members open tickets.', tab: 'Panels', section: 'Panels', max: 100, fields: panel },
 
@@ -186,7 +187,7 @@ export const settings = {
     item: 'Saved Reply',
     titleKey: 'name',
     label: 'Saved Replies',
-    help: 'Sent with /ticket reply.',
+    help: 'Sent with /ticket reply, or inserted on the Tickets page.',
     tab: 'Saved Replies',
     section: 'Saved Replies',
     max: 100,

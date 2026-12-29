@@ -2,7 +2,7 @@ import { GatewayIntentBits, type GuildMember, type Message, type PermissionsStri
 import { cases, caseTables, type CaseKind } from '../../core/cases.ts';
 import { log } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
-import { erase, hasWords, kinds, lacking, LENGTHS, matches, placeOf, recordOf, textOf } from '../../core/messages.ts';
+import { erase, hasWords, isReply, kinds, lacking, LENGTHS, matches, placeOf, recordOf, textOf } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
 import { fail } from '../../core/output.ts';
 import { punish, tell, warn } from './act.ts';
@@ -33,7 +33,7 @@ function burst(rule: Rule, seen: Seen[]) {
 export async function judge({ settings, store }: Desk, message: Message, isEdit = false, now = Date.now()) {
   const { member, channel, guild, author } = message;
   // The bot's own messages are its other modules at work.
-  if (!guild || message.system || author.id === message.client.user.id) return;
+  if (!guild || message.system || author.id === message.client.user.id || isReply(message)) return;
   const isBot = author.bot || !!message.webhookId;
   if (!isBot && !member) return;
   if (settings.ignoredRoles.some((id) => member?.roles.cache.has(id))) return;

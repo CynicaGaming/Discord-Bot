@@ -1,9 +1,12 @@
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { GuildMember } from 'discord.js';
 import { linkTable } from './export.ts';
 import { moveStaff } from './staff.ts';
 import type { AnyModule, Field, Fields } from './module.ts';
+import { filesIn } from './vault.ts';
 
 export type Value = string | number | boolean | null | string[] | [number, number][] | Settings[];
 
@@ -45,8 +48,10 @@ function freeze<T>(value: T): T {
 
 /** Locks and unlocks what members wrote, which Discord wants encrypted. With another secret, old text can't be read. */
 function lockWith(secret: string) {
-  const key = Buffer.from(hkdfSync('sha256', secret, '', 'message text', 32));
+  const keyFor = (what: string) => Buffer.from(hkdfSync('sha256', secret, '', what, 32));
+  const key = keyFor('message text');
   return {
+    keyFor,
     seal(text: string) {
       const iv = randomBytes(12);
       const cipher = createCipheriv('aes-256-gcm', key, iv);
@@ -130,6 +135,8 @@ export function openStore(path: string, modules: AnyModule[], secret = '') {
   const known = new Map<string, Map<Kept, ModuleState>>();
 
   const store = {
+    /** Next to the database, but not in it: every backup would hold them all. */
+    files: filesIn(path === ':memory:' ? join(tmpdir(), `bot-files-${process.pid}`) : join(dirname(path), 'files'), lock.keyFor('files')),
     /** What the modules are called, by their id. */
     names: Object.fromEntries(modules.map((m) => [m.id, m.name])) as Record<string, string>,
     get(guildId: string, module: Kept): ModuleState {
