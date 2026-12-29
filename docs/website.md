@@ -95,6 +95,8 @@ details, form answers, rating and conversation.
 - **Open tickets** show their conversation as it happens. **Reply** answers from the website: Discord shows your name and picture, next
   to an APP tag. This needs the **Manage Webhooks** permission. Files can be attached, dropped on it or pasted: up to 10, of 20 MB each, or more in
   a server boosted to level 2. Replies count like those in Discord, and can't be edited from your account.
+- **Buttons:** claim, unclaim, close and reopen a ticket, or approve and reject an application, as in Discord. This works as long as the
+  ticket's channel exists.
 - **What is saved:** form answers when a ticket opens, and the conversation and its files when it closes. Pictures are shown, and
   everything else can be downloaded.
 - **Files** of any size are saved, as long as 1 GB of the disk stays free. They are encrypted, in `/data/files`, and not part of the

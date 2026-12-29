@@ -256,3 +256,24 @@ test('files outlive the channel, for whoever may read the ticket', async () => {
   assert.deepEqual(t.store.files.list(['1', '4']), [], 'they go with the conversation');
   globalThis.fetch = fake;
 });
+
+test('the buttons of a ticket work on the website too, once, and for whoever handles it', async () => {
+  const t = await withChannel();
+  const act = async (what: string, who = t.admin, reason?: string) => (await t.get(who, '/4/do', 'POST', { what, reason })).status;
+  const now = () => (t.store.db.prepare('SELECT status, claimed_by, closed_by, close_reason, decision FROM ticket WHERE number = 4').get());
+  t.store.db.exec('UPDATE ticket SET claimed_by = NULL WHERE number = 4');
+  assert.equal(await act('close', t.member), 404);
+  assert.deepEqual((await t.get(t.admin, '/4')).body.can, ['claim', 'close']);
+  assert.deepEqual([await act('claim'), await act('claim')], [200, 409]);
+  assert.equal((now() as any).claimed_by, '100');
+  assert.equal((await t.get(t.admin, '/4/new?after=1')).body.claimedBy, '100', 'open pages notice');
+  assert.deepEqual([await act('unclaim'), await act('unclaim'), await act('approve'), await act('explode'), await act('reopen')], [200, 400, 400, 400, 400]);
+  assert.deepEqual([await act('close', t.admin, ' Done '), await act('close')], [200, 400]);
+  assert.partialDeepStrictEqual({ ...now() }, { status: 'closed', closed_by: '100', close_reason: 'Done', decision: null });
+  assert.deepEqual((await t.get(t.admin, '/4')).body.can, ['reopen']);
+  assert.equal(await act('reopen'), 200);
+  assert.partialDeepStrictEqual({ ...now() }, { status: 'open', close_reason: null });
+  t.guild.channels.cache.delete('55');
+  assert.deepEqual([(await t.get(t.admin, '/4')).body.can, await act('close')], [[], 409]);
+  assert.equal((await t.get(t.admin, '/4/do')).status, 404, 'only by asking for a change');
+});

@@ -857,6 +857,7 @@ body:has(.saver:not([inert])) #toast { bottom: calc(92px + env(safe-area-inset-b
   .chip.big { width: 56px; height: 56px; }
   .module .head-tools { flex-basis: 100%; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
   .module .head-tools .button { padding-inline: 12px; }
+  .page .head-tools.ticket-actions { flex-basis: 100%; justify-content: flex-start; gap: 8px; }
   .module .head-tools .power { margin-left: auto; } .word { min-width: 0; }
   .body, .section-help, .commands { padding-inline: 18px; } .commands dl > div { grid-template-columns: 116px minmax(0, 1fr); } .section-head { padding-left: 18px; }
   /* What scrolls fades out before it gets under the bar, and can't be pressed there by accident. */
@@ -1008,6 +1009,7 @@ a.ticket-row + .ticket-row { border-top: 1px solid var(--line); }
 .talk blockquote { padding-left: 14px; border-left: 3px solid var(--edge); color: var(--soft); }
 .talk code, .talk pre { border-radius: var(--r-small); background: var(--field); font: 400 0.875em/1.45 ui-monospace, Consolas, monospace; } .talk code { padding: 2px 6px; } .talk pre { padding: 10px 14px; }
 .talk-box { display: grid; gap: 4px; padding: 14px 18px; border-radius: var(--r-control); background: var(--field); }
+.head-tools.ticket-actions { flex-wrap: wrap; justify-content: flex-end; gap: 8px; } .reason { display: grid; gap: 4px; } .reason input { margin-top: 8px; }
 .talk-files { display: flex; flex-wrap: wrap; align-items: start; gap: 8px; margin-top: 2px; white-space: normal; }
 .talk-picture { display: block; border-radius: var(--r-control); overflow: hidden; background: var(--field); transition: opacity 0.2s; } .talk-picture:hover { opacity: 0.88; } .talk-picture:focus-visible { outline-offset: -3px; }
 .talk-picture img { display: block; width: auto; height: auto; max-width: min(360px, 68cqw); max-height: 260px; }

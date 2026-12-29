@@ -1,22 +1,27 @@
 // The Tickets page on the website: every ticket, what was written in it, and everything as files.
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { Guild, GuildMember } from 'discord.js';
 import { isAdmin } from '../../core/dashboard.ts';
 import { Download, isDialect, links, toCsv, toSql, type Column, type Row, type Table } from '../../core/export.ts';
 import { HttpError } from '../../core/http.ts';
 import { log } from '../../core/log.ts';
+import { fail } from '../../core/output.ts';
 import type { PageRequest } from '../../core/module.ts';
 import { DAY } from '../../core/time.ts';
 import { dayIn, zoneOf } from '../../core/zone.ts';
-import { channelOf, isStaff, names as variables, type Desk } from './channel.ts';
+import { claim, close, isTold, reopen, unclaim } from './actions.ts';
+import { channelOf, isStaff, names as variables, typeOf, type Desk } from './channel.ts';
 import { fill } from '../../core/fill.ts';
 import { answerText, contents, filesOf, textOf, type Answered, type FileInfo, type Said } from './content.ts';
 import type { Ticket } from './data.ts';
-import { placeOf } from './keep.ts';
+import { placeOf, whenKept } from './keep.ts';
 import { limitsOf, liveConversation, newMessages, reply } from './reply.ts';
 import { allTypes } from './settings.ts';
 import { savedTranscript } from './transcript.ts';
 
 const TAKE = 50;
+/** How long the website waits for a ticket to close. */
+const PATIENCE = 8000;
 const NAMES = { status: { open: 'Open', closed: 'Closed' }, priority: { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent' }, decision: { approved: 'Approved', denied: 'Rejected' } } as const;
 
 /** The types whose tickets someone handles. null: all of them, and those of types that are gone. */
@@ -83,7 +88,8 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
     if (!isAdmin(member)) throw new HttpError(403, 'Only administrators can export tickets.');
     return first === 'link' ? changeLink(desk, request, action) : exportAs(desk, member, query);
   }
-  if (method !== 'GET' && !(method === 'POST' && action === 'reply')) throw new HttpError(404, 'Not found.');
+  const isChange = action === 'reply' || action === 'do';
+  if (method !== (isChange ? 'POST' : 'GET')) throw new HttpError(404, 'Not found.');
 
   if (first) {
     const scope = pick(guild.id, types, new URLSearchParams());
@@ -92,9 +98,14 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
     const saved = contents(store).get(ticket);
     if (action === 'file') return sendFile(desk, ticket, filesOf(saved).find((f) => f.id === id));
     if (action === 'reply') return { messages: showFiles(desk, ticket, await reply(desk, ticket, member, request.form)) };
+    if (action === 'do') {
+      const { what, reason } = await request.body();
+      await act(desk, ticket, member, what, typeof reason === 'string' ? reason.trim().slice(0, 500) : '');
+      return {};
+    }
     if (action === 'new') {
       const { messages, last } = await newMessages(desk, ticket, query.get('after') ?? '');
-      return { status: ticket.status, messages: showFiles(desk, ticket, messages), last };
+      return { status: ticket.status, claimedBy: ticket.claimed_by, messages: showFiles(desk, ticket, messages), last };
     }
     const names = await namesOf(desk, [ticket.opener_id, ticket.claimed_by, ticket.closed_by]);
     if (action === 'transcript') {
@@ -104,9 +115,10 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
     }
     if (action) throw new HttpError(404, 'Not found.');
     const channel = channelOf(guild, ticket);
-    // A ticket that was reopened has an old conversation, and one that closed before they were saved has none.
-    const live = channel && (ticket.status === 'open' || !saved.messages) ? await liveConversation(desk, ticket) : null;
+    // A ticket that was reopened has an old conversation, one that closed before they were saved has none, and files may still be on their way.
+    const live = channel && (ticket.status === 'open' || !saved.messages || whenKept(ticket)) ? await liveConversation(desk, ticket) : null;
     const isOpen = ticket.status === 'open';
+    const type = typeOf(desk.settings, ticket);
     return {
       ...sumUp(ticket, names), firstReplyAt: ticket.first_reply_at, closedBy: nameOf(names, ticket.closed_by), closeReason: ticket.close_reason, comment: ticket.rating_comment,
       channel: channel ? { name: channel.name, url: `https://discord.com/channels/${guild.id}/${channel.id}` } : null,
@@ -115,6 +127,10 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
       canDownload: !!saved.messages && !isOpen,
       // Where to go on reading. Without it, nothing new can come.
       last: isOpen ? live?.last : undefined,
+      claimedBy: ticket.claimed_by,
+      // Nothing can be done without the channel. told: whether the member sees the reason of a decision.
+      can: channel ? (isOpen ? [...(type.application ? ['approve', 'deny'] : []), ticket.claimed_by ? 'unclaim' : 'claim', 'close'] : ['reopen']) : [],
+      told: { approve: isTold(type, 'approved'), deny: isTold(type, 'denied') },
       limits: limitsOf(guild),
       replies: isOpen && live ? desk.settings.replies.filter((r) => r.name && r.message).map((r) => ({ name: r.name, text: fill(r.message, variables(guild, ticket), 1950) })) : undefined,
     };
@@ -136,6 +152,24 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
     people: claimed.map(({ id }) => ({ id, name: nameOf(names, id) })),
     canExport: isAdmin(member),
   };
+}
+
+/** The same as the buttons in Discord. Whoever gets here may use them, since they see the ticket. */
+async function act(desk: Desk, ticket: Ticket, member: GuildMember, what: unknown, reason: string) {
+  if (!channelOf(desk.guild, ticket)) throw new HttpError(409, "This ticket's channel no longer exists.");
+  if (what === 'claim' && ticket.claimed_by) throw new HttpError(409, 'Someone else has already claimed this ticket.');
+  const decision = ({ approve: 'approved', deny: 'denied' } as const)[what as 'approve'];
+  if (decision && !typeOf(desk.settings, ticket).application) throw new HttpError(400, "This ticket type isn't an application.");
+  const job = what === 'claim' ? claim(desk, ticket, member.id)
+    : what === 'unclaim' ? unclaim(desk, ticket, member.id)
+    : what === 'reopen' ? reopen(desk, ticket, member.id)
+    : what === 'close' || decision ? close(desk, ticket, { by: member.id, reason, decision })
+    : Promise.reject(new HttpError(400, 'Not available.'));
+  // A transcript with many pictures takes a while. It goes on without the page, which would give up at some point.
+  let isWaiting = true;
+  job.catch((error) => isWaiting || fail('tickets', `Couldn't finish closing ticket #${ticket.number} in ${desk.guild.name}`, error));
+  await Promise.race([job, sleep(PATIENCE, undefined, { ref: false })]);
+  isWaiting = false;
 }
 
 // ---------- Screenshots and other files ----------

@@ -252,6 +252,35 @@ function replyBox(home, t, add) {
   return box;
 }
 
+const ACTS = { approve: ['Approve', 'check', 'Approve This Request?', 'Approved'], deny: ['Reject', 'close', 'Reject This Request?', 'Rejected'], claim: ['Claim', 'user', '', 'Claimed'], unclaim: ['Unclaim', 'user', '', 'Unclaimed'], close: ['Close', 'power', 'Close This Ticket?', 'Closed'], reopen: ['Reopen', 'refresh', '', 'Reopened'] };
+/** The buttons that the ticket has in Discord. Those that end it ask for a reason first. */
+function actions(home, t) {
+  const box = h('div', { className: 'head-tools ticket-actions' });
+  async function run(what, reason) {
+    box.inert = true;
+    try {
+      await api(`${home}/${t.number}/do`, 'POST', { what, reason });
+      say(`Ticket ${ACTS[what][3]}`);
+    } catch (error) {
+      say('Not Changed', { detail: error.message, bad: true });
+    }
+    box.inert = false;
+    // Also after a failure, which may come from someone else's change.
+    if (box.isConnected) refresh();
+  }
+  function askReason(what) {
+    const [label, sign, name] = ACTS[what];
+    const input = h('input', { type: 'text', id: 'reason', maxLength: 500, autocomplete: 'off', onkeydown: (e) => e.key === 'Enter' && go() });
+    const go = () => (close(), run(what, input.value));
+    const close = openSheet({ title: name, middle: true, className: 'ask', content: h('div', { className: 'reason' }, h('label', { className: 'label', htmlFor: 'reason' }, 'Reason'), h('p', { className: 'help' }, t.told[what] === false ? 'Optional. Only administrators can see it.' : 'Optional. The member can see it.'), input),
+      foot: [h('button', { type: 'button', className: 'button plain', onclick: () => close() }, 'Cancel'), h('button', { type: 'button', className: what === 'approve' ? 'button' : 'button danger', onclick: go }, icon(sign), label)] });
+    input.focus();
+  }
+  box.append(...t.can.map((what) => h('button', { type: 'button', className: 'button plain', onclick: () => (ACTS[what][2] ? askReason(what) : run(what)) }, icon(ACTS[what][1]), ACTS[what][0])),
+    ...(t.channel ? [h('a', { className: 'button', href: t.channel.url, target: '_blank', rel: 'noopener' }, 'Open in Discord')] : []));
+  return box;
+}
+
 /** inside: the server and the module, when it is open in the dashboard. */
 function ticketPage(home, t, inside) {
   const line = (name, value) => value && h('div', {}, h('dt', {}, name), h('dd', {}, value));
@@ -278,7 +307,7 @@ function ticketPage(home, t, inside) {
   const talk = [list, !t.messages?.length && nothing, answerBox];
   const name = `Ticket ${numberOf(t)}`;
   const heading = title(`${numberOf(t)} ${t.type}`);
-  const open = t.channel && h('a', { className: 'button', href: t.channel.url, target: '_blank', rel: 'noopener' }, 'Open in Discord');
+  const buttons = t.channel && actions(home, t);
   const body = h('div', { className: 'tickets-view', 'data-in': '' }, h('div', { className: 'ticket' },
       h('aside', { className: 'panel' }, h('h2', {}, 'Details'), h('dl', {}, line('Number', numberOf(t)), line('Type', t.type), line('Status', badge(t)), line('Priority', PRIORITY[t.priority] ?? t.priority), line('Username', t.member), line('Assigned To', t.assigned), line('Opened', at(t.openedAt)), line('First Reply', at(t.firstReplyAt)),
         line('Closed', at(t.closedAt)), line('Closed By', t.closedBy), line('Reason', t.closeReason), line('Rating', t.rating && `${t.rating} / 5`), line('Comment', t.comment))),
@@ -295,7 +324,7 @@ function ticketPage(home, t, inside) {
       const news = await api(`${home}/${t.number}/new?after=${last}`);
       last = news.last;
       add(news.messages);
-      if (news.status !== t.status) (leave(), refresh());
+      if (news.status !== t.status || news.claimedBy !== t.claimedBy) (leave(), refresh());
     } catch (error) {
       // Too many requests, or the bot restarts. The next try may work.
       if ([401, 403, 404].includes(error.status)) leave();
@@ -306,7 +335,7 @@ function ticketPage(home, t, inside) {
     // The way back leads to the list, whichever tab was open before.
     openTabs.set(inside.module, 'Tickets');
     return Object.assign(page(name, 'module', h('nav', { className: 'crumbs', 'aria-label': 'Breadcrumb' }, h('a', { className: 'back', href: `#${inside.server}/${inside.module}` }, icon('back'), h('span', {}, 'Tickets'))),
-      h('header', { className: 'head', 'data-in': '' }, h('div', {}, heading), open), body), { leave });
+      h('header', { className: 'head', 'data-in': '' }, h('div', {}, heading), buttons), body), { leave });
   }
-  return Object.assign(outside(name, h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, h('a', { className: 'text-button', href: `#${home}` }, icon('back'), 'Tickets'), heading, h('p', { className: 'soft' }, t.server.name)), open), body), { leave });
+  return Object.assign(outside(name, h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, h('a', { className: 'text-button', href: `#${home}` }, icon('back'), 'Tickets'), heading, h('p', { className: 'soft' }, t.server.name)), buttons), body), { leave });
 }
