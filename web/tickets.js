@@ -184,7 +184,7 @@ function replyBox(home, t, add) {
   const files = () => attached.get(key) ?? [];
   function write(value) {
     drafts.set(key, value);
-    place.replaceChildren(editor({ id: 'reply', field: { label: 'Reply', multiline: true, maxLength: 2000 }, value, set: (now) => (drafts.set(key, now), dress()), describe: { 'aria-label': 'Reply', placeholder: `Reply to ${t.member}` } }));
+    place.replaceChildren(editor({ id: 'reply', field: { label: 'Reply', multiline: true, maxLength: 2000 }, value, set: (now) => (drafts.set(key, now), dress()), describe: { 'aria-label': 'Reply', placeholder: `Reply to ${t.member}` }, attach: () => input.click() }));
     dress();
   }
   let isSending = false;
@@ -235,7 +235,6 @@ function replyBox(home, t, add) {
     place.querySelector('textarea').focus({ preventScroll: true });
   }
   const input = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => (attach(input.files), (input.value = '')) });
-  const clip = h('button', { type: 'button', className: 'button plain', onclick: () => input.click() }, icon('plus'), 'Attach');
   const saved = t.replies.length > 0 && h('button', { type: 'button', className: 'button plain', 'aria-haspopup': 'listbox', onclick: () => openMenu({ anchor: saved, title: 'Saved Replies', options: t.replies.map((r, value) => ({ value, label: r.name })), onpick: (i) => {
     const now = drafts.get(key)?.trimEnd();
     write([now, t.replies[i].text].filter(Boolean).join('\n').slice(0, 2000));
@@ -248,7 +247,7 @@ function replyBox(home, t, add) {
     ondrop: (e) => {
       box.classList.remove('over');
       if (e.dataTransfer.files.length && !isSending) (e.preventDefault(), attach(e.dataTransfer.files));
-    } }, place, chips, input, h('div', { className: 'link-buttons' }, send, clip, saved));
+    } }, place, chips, input, h('div', { className: 'link-buttons' }, send, saved));
   return box;
 }
 
@@ -295,7 +294,7 @@ function actions(home, t, list) {
   }
   const askDelete = () => ask({ title: 'Delete the Channel?', yes: 'Delete Now', sign: 'trash', onyes: () => run('delete'),
     text: `This deletes the ticket's channel in Discord and can't be undone. The ticket can't be reopened afterward. ${t.canDownload ? 'Its saved conversation stays on this page.' : 'Its conversation isn\u2019t saved here and will be lost.'}` });
-  box.append(...t.can.map((what) => h('button', { type: 'button', className: 'button plain', onclick: (e) => (what === 'delete' ? askDelete() : what === 'reassign' ? askPerson(e.currentTarget) : ACTS[what][2] ? askReason(what) : run(what)) }, icon(ACTS[what][1]), ACTS[what][0])),
+  box.append(...t.can.map((what) => h('button', { type: 'button', className: `button ${what === 'close' || what === 'delete' ? 'danger' : 'plain'}`, onclick: (e) => (what === 'delete' ? askDelete() : what === 'reassign' ? askPerson(e.currentTarget) : ACTS[what][2] ? askReason(what) : run(what)) }, icon(ACTS[what][1]), ACTS[what][0])),
     ...(t.channel ? [h('a', { className: 'button', href: t.channel.url, target: '_blank', rel: 'noopener' }, 'Open in Discord')] : []));
   return { buttons: t.channel && box,
     priority: t.channel ? pick('Priority', Object.entries(PRIORITY).map(([value, label]) => ({ value, label })), t.priority, 'priority') : PRIORITY[t.priority] ?? t.priority,

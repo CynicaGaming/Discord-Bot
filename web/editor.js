@@ -61,8 +61,8 @@ export function openLibrary(field, values, insert) {
   input.focus();
 }
 
-/** set(text) runs on every change. field: { multiline, maxLength, placeholders, mentions, label }. values: the settings next to it. */
-export function editor({ id, field, value, set, values, describe = {} }) {
+/** attach: adds a button for files, and runs when it is clicked. set(text) runs on every change. field: { multiline, maxLength, placeholders, mentions, label }. values: the settings next to it. */
+export function editor({ id, field, value, set, values, describe = {}, attach }) {
   let variables = [];
   let known = new Set();
   let inputs = null;
@@ -250,7 +250,7 @@ export function editor({ id, field, value, set, values, describe = {} }) {
       ...(has ? TOOLS.slice(0, 4).map(([sign, label, run, keys]) => ({ value: run, label, icon: sign, keys, group: 'Format' })) : []),
       ...(variables.length ? [{ value: () => openLibrary(field, values, insert), label: 'Insert Variable', icon: 'braces', group: 'Insert' }] : []),
     ].map((o) => ({ group: 'Edit', ...o })), onpick: (run) => setTimeout(run, 160) });
-  } }, field.multiline && h('div', { className: 'toolbar', role: 'toolbar', 'aria-label': 'Formatting' }, TOOLS.map((t) => (t ? button(t) : h('i', {}))), smile, h('span', { className: 'push' }), library), h('div', { className: 'editor-line' }, area, !field.multiline && library), counter, hint);
+  } }, field.multiline && h('div', { className: 'toolbar', role: 'toolbar', 'aria-label': 'Formatting' }, TOOLS.map((t) => (t ? button(t) : h('i', {}))), attach && button(['clip', 'Attach Files', attach]), smile, h('span', { className: 'push' }), library), h('div', { className: 'editor-line' }, area, !field.multiline && library), counter, hint);
   draw();
   root.insert = insert;
   return root;
