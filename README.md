@@ -19,22 +19,17 @@ One bot for many servers, including what other bots charge for. Each server sets
 
 ## Modules
 
-### Community
+### Server Management
 
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Module | What It Does |
 |---|---|---|
-| <img src="docs/images/modules/levels.svg" alt="" width="32"> | **[Levels](docs/modules.md#levels)** | Members level up by writing, and by talking in voice if you like. Role rewards, rank cards they design themselves, and an XP curve you can draw.<br>`/rank` `/leaderboard` |
-| <img src="docs/images/modules/quotes.svg" alt="" width="32"> | **[Quotes](docs/modules.md#quotes)** | Keeps what people said, with a list on the website for every member.<br>`/quote` `/quotes`, **Apps > Quote** |
-| <img src="docs/images/modules/suggestions.svg" alt="" width="32"> | **[Suggestion&nbsp;Box](docs/modules.md#suggestion-box)** | Members share ideas and vote on them, and your staff decide.<br>`/suggest` |
+| <img src="docs/images/modules/welcome.svg" alt="" width="32"> | **[Announcements](docs/modules.md#announcements)** | Posts a message when someone joins, leaves, or is kicked or banned. |
+| <img src="docs/images/modules/autorole.svg" alt="" width="32"> | **[Auto&nbsp;Roles](docs/modules.md#auto-roles)** | Gives roles to everyone who joins, and to those who are already here. |
+| <img src="docs/images/modules/reactionroles.svg" alt="" width="32"> | **[Reaction&nbsp;Roles](docs/modules.md#reaction-roles)** | Members pick their own roles with reactions, buttons or a menu. |
 | <img src="docs/images/modules/tickets.svg" alt="" width="32"> | **[Ticketing](docs/modules.md#ticketing)** | Private channels between a member and your staff, with forms, transcripts, reminders and ratings.<br>`/ticket` |
 | <img src="docs/images/modules/tempvoice.svg" alt="" width="32"> | **[Temporary&nbsp;Channels](docs/modules.md#temporary-channels)** | Members get a voice or text channel of their own. It is deleted when nobody uses it anymore.<br>`/channel` |
-| <img src="docs/images/modules/alerts.svg" alt="" width="32"> | **[Social&nbsp;Alerts](docs/modules.md#social-alerts)** | Posts when someone goes live on Twitch, Kick or YouTube, or uploads a video. |
-| <img src="docs/images/modules/commands.svg" alt="" width="32"> | **[Custom&nbsp;Commands](docs/modules.md#custom-commands)** | Slash commands you make yourself, with inputs, buttons, random replies and actions. |
-| <img src="docs/images/modules/lfg.svg" alt="" width="32"> | **[Looking&nbsp;for&nbsp;Group](docs/modules.md#looking-for-group)** | Members start a party, others join with a button, and everyone is told when it is full.<br>`/lfg` |
-| <img src="docs/images/modules/afk.svg" alt="" width="32"> | **[AFK&nbsp;Status](docs/modules.md#afk-status)** | Tells people that someone they mention is away, why, and for how long.<br>`/afk` |
-| <img src="docs/images/modules/roll.svg" alt="" width="32"> | **[Dice&nbsp;Roller](docs/modules.md#dice-roller)** | Rolls a die with up to 1,000 sides.<br>`/roll` |
 
-### Keep It Safe
+### Moderation and Safety
 
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Module | What It Does |
 |---|---|---|
@@ -44,13 +39,23 @@ One bot for many servers, including what other bots charge for. Each server sets
 | <img src="docs/images/modules/autopurge.svg" alt="" width="32"> | **[Auto&nbsp;Purge](docs/modules.md#auto-purge)** | Empties channels on a schedule, when they fill up, or when they go quiet. |
 | <img src="docs/images/modules/activity.svg" alt="" width="32"> | **[Activity&nbsp;Logs](docs/modules.md#activity-logs)** | Writes down what happens in your server, with a switch for each event. |
 
-### Welcome and Roles
+### Engagement
 
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Module | What It Does |
 |---|---|---|
-| <img src="docs/images/modules/welcome.svg" alt="" width="32"> | **[Announcements](docs/modules.md#announcements)** | Posts a message when someone joins, leaves, or is kicked or banned. |
-| <img src="docs/images/modules/autorole.svg" alt="" width="32"> | **[Auto&nbsp;Roles](docs/modules.md#auto-roles)** | Gives roles to everyone who joins, and to those who are already here. |
-| <img src="docs/images/modules/reactionroles.svg" alt="" width="32"> | **[Reaction&nbsp;Roles](docs/modules.md#reaction-roles)** | Members pick their own roles with reactions, buttons or a menu. |
+| <img src="docs/images/modules/levels.svg" alt="" width="32"> | **[Levels](docs/modules.md#levels)** | Members level up by writing, and by talking in voice if you like. Role rewards, rank cards they design themselves, and an XP curve you can draw.<br>`/rank` `/leaderboard` |
+| <img src="docs/images/modules/quotes.svg" alt="" width="32"> | **[Quotes](docs/modules.md#quotes)** | Keeps what people said, with a list on the website for every member.<br>`/quote` `/quotes`, **Apps > Quote** |
+| <img src="docs/images/modules/suggestions.svg" alt="" width="32"> | **[Suggestion&nbsp;Box](docs/modules.md#suggestion-box)** | Members share ideas and vote on them, and your administrators decide.<br>`/suggest` |
+| <img src="docs/images/modules/lfg.svg" alt="" width="32"> | **[Looking&nbsp;for&nbsp;Group](docs/modules.md#looking-for-group)** | Members start a party, others join with a button, and everyone is told when it is full.<br>`/lfg` |
+
+### Utilities
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Module | What It Does |
+|---|---|---|
+| <img src="docs/images/modules/commands.svg" alt="" width="32"> | **[Custom&nbsp;Commands](docs/modules.md#custom-commands)** | Slash commands you make yourself, with inputs, buttons, random replies and actions. |
+| <img src="docs/images/modules/alerts.svg" alt="" width="32"> | **[Social&nbsp;Alerts](docs/modules.md#social-alerts)** | Posts when someone goes live on Twitch, Kick or YouTube, or uploads a video. |
+| <img src="docs/images/modules/afk.svg" alt="" width="32"> | **[AFK&nbsp;Status](docs/modules.md#afk-status)** | Tells people that someone they mention is away, why, and for how long.<br>`/afk` |
+| <img src="docs/images/modules/roll.svg" alt="" width="32"> | **[Dice&nbsp;Roller](docs/modules.md#dice-roller)** | Rolls a die with up to 1,000 sides.<br>`/roll` |
 
 ## Add It to Your Server
 

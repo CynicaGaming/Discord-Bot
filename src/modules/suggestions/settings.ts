@@ -22,7 +22,7 @@ export const settings = {
   ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: "Members with any of these can't make suggestions or vote." },
 
   threads: { type: 'toggle', label: 'Discussion Threads', help: 'Opens a thread under each suggestion, so members can talk about it.', section: 'Suggestions', default: true },
-  anonymous: { type: 'toggle', label: 'Anonymous Suggestions', help: "Suggestions are posted without the member's name. Staff can still see who it was, with the Manage button and in the logs.", default: false },
+  anonymous: { type: 'toggle', label: 'Anonymous Suggestions', help: "Suggestions are posted without the member's name. Administrators can still see who it was, with the Manage button and in the logs.", default: false },
   wait: { type: 'number', label: 'Suggestion Cooldown', unit: 'minutes', help: '0 means no cooldown.', default: 5, min: 0, max: 10_080 },
   maxOpen: { type: 'number', label: 'Suggestions per Person', help: 'How many open suggestions someone can have at once. 0 means no limit.', default: 0, min: 0, max: 100 },
 

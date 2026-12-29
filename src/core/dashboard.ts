@@ -14,7 +14,7 @@ const settings = {
     type: 'roles',
     label: 'Roles',
     section: 'Who Has Access',
-    help: 'They can change every module, but not this page. Administrators always have access.',
+    help: "They can change every module, but not this page. Anyone with Discord's Administrator permission always has access.",
   },
   members: { type: 'members', label: 'Members', help: 'People who get the same access, without a role.' },
 
@@ -32,7 +32,7 @@ const settings = {
 export const dashboard = defineModule({
   id: 'dashboard',
   name: 'Dashboard',
-  description: 'Who can use this website for your server, who your staff are, your time zone, where logs go, and how embeds and this website look.',
+  description: 'Who can use this website for your server, who your administrators are, your time zone, where logs go, and how embeds and this website look.',
   look: { icon: ['M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915', 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'] },
   settings,
   check({ colors, accent, background }) {
@@ -46,7 +46,7 @@ export const dashboard = defineModule({
   },
   async saved({ settings }, guild) {
     const channel = guild.channels.cache.get(settings.log ?? '');
-    if (channel?.permissionsFor(guild.roles.everyone)?.has('ViewChannel')) return `Saved, but everyone can see #${channel.name}. The log has deleted messages and punishments in it, so a channel for staff is safer.`;
+    if (channel?.permissionsFor(guild.roles.everyone)?.has('ViewChannel')) return `Saved, but everyone can see #${channel.name}. The log has deleted messages and punishments in it, so a channel for administrators is safer.`;
   },
 });
 

@@ -57,10 +57,10 @@ columns to resize them, or hide them.
 | Setting | What It Does |
 |---|---|
 | **Time Zone** | For dates that people type, and in ticket transcripts. Discord shows all others in each reader's own time zone |
-| **Roles** and **Members** | Who can use this website besides administrators. They can change every module, but not this page |
-| **Staff Roles** | Who helps run the server in Discord. This doesn't let them use the website |
+| **Roles** and **Members** | Who can use this website besides those with Discord's Administrator permission. They can change every module, but not this page |
+| **Administrator Roles** | Who answers tickets, decides on suggestions and looks after quotes in Discord. This doesn't let them use the website |
 | **Keep Logs For** | 30 days, unless you pick something else |
-| **Log Channel** | Where the bot also posts its logs. That includes deleted messages, so pick one that only staff can see |
+| **Log Channel** | Where the bot also posts its logs. That includes deleted messages, so pick one that only administrators can see |
 | **Default Embed Color** | For every embed without a color of its own. Messages that stay in a channel, such as ticket panels, change with it |
 | **Custom Colors** | How the website looks for everyone who manages the server |
 

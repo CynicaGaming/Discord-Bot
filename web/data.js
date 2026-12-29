@@ -48,11 +48,16 @@ export const moduleOf = (id) => byId(id) ?? brand.modules.find((m) => m.id === i
 export const link = (path = '') => `#${server.id}${path && `/${path}`}`;
 export const nameOf = (m) => (m.id === 'dashboard' ? 'Settings' : m.name);
 
-const GROUPS = [['Community', ['levels', 'quotes', 'suggestions', 'tickets', 'tempvoice', 'alerts', 'commands', 'lfg', 'afk', 'roll']], ['Keep It Safe', ['moderation', 'automod', 'honeypot', 'autopurge', 'activity']], ['Welcome and Roles', ['welcome', 'autorole', 'reactionroles']]];
+const GROUPS = [
+  ['Server Management', ['welcome', 'autorole', 'reactionroles', 'tickets', 'tempvoice']],
+  ['Moderation and Safety', ['moderation', 'automod', 'honeypot', 'autopurge', 'activity']],
+  ['Engagement', ['levels', 'quotes', 'suggestions', 'lfg']],
+  ['Utilities', ['commands', 'alerts', 'afk', 'roll']],
+];
 /** Modules by what they are for: [[name, modules]]. One that isn't in a group yet comes last. */
 export function groupsOf(list) {
   const known = GROUPS.flatMap(([, ids]) => ids);
-  return [...GROUPS.map(([name, ids]) => [name, ids.map((id) => list.find((m) => m.id === id)).filter(Boolean)]), ['More', list.filter((m) => !known.includes(m.id))]].filter(([, items]) => items.length);
+  return [...GROUPS.map(([name, ids]) => [name, ids.map((id) => list.find((m) => m.id === id)).filter(Boolean)]), ['Other', list.filter((m) => !known.includes(m.id))]].filter(([, items]) => items.length);
 }
 
 const cdn = (kind, id, hash) => `https://cdn.discordapp.com/${kind}/${id}/${hash}.png?size=128`;

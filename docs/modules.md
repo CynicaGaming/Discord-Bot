@@ -3,17 +3,19 @@
 What each module does, its commands and what you can change. All of it is set up on the website, and every module is off until a
 server adds it.
 
-**Community:** [Levels](#levels), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Ticketing](#ticketing), [Temporary Channels](#temporary-channels), [Social Alerts](#social-alerts), [Custom Commands](#custom-commands), [Looking for Group](#looking-for-group), [AFK Status](#afk-status), [Dice Roller](#dice-roller)
+**Server Management:** [Announcements](#announcements), [Auto Roles](#auto-roles), [Reaction Roles](#reaction-roles), [Ticketing](#ticketing), [Temporary Channels](#temporary-channels)
 
-**Keep It Safe:** [Moderation](#moderation), [Auto Mod](#auto-mod), [Honeypot](#honeypot), [Auto Purge](#auto-purge), [Activity Logs](#activity-logs)
+**Moderation and Safety:** [Moderation](#moderation), [Auto Mod](#auto-mod), [Honeypot](#honeypot), [Auto Purge](#auto-purge), [Activity Logs](#activity-logs)
 
-**Welcome and Roles:** [Announcements](#announcements), [Auto Roles](#auto-roles), [Reaction Roles](#reaction-roles)
+**Engagement:** [Levels](#levels), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Looking for Group](#looking-for-group)
+
+**Utilities:** [Custom Commands](#custom-commands), [Social Alerts](#social-alerts), [AFK Status](#afk-status), [Dice Roller](#dice-roller)
 
 ## The Same Everywhere
 
 - **Allowed Roles** and **Ignored Roles** are in the **General** tab, which comes first. With no allowed role, everyone is allowed.
   An ignored role wins over an allowed one.
-- **Staff Roles** are picked once, in the server's **Settings**. They answer tickets, decide on suggestions, edit and delete quotes,
+- **Administrator Roles** are picked once, in the server's **Settings**. They answer tickets, decide on suggestions, edit and delete quotes,
   and manage every temporary channel.
 - **The Default Embed Color** is picked there too. A module's **Color** set to **Default** follows it.
 - **The Log Channel** is picked there too. Every module writes to it, and to the **Logs** page.
@@ -23,62 +25,40 @@ server adds it.
 
 ---
 
-# Community
+# Server Management
 
-## Levels
+## Announcements
 
-<img src="images/modules/levels.svg" alt="" width="44">
+<img src="images/modules/welcome.svg" alt="" width="44">
 
-Members level up by writing, and by talking in voice if you like. Role rewards, rank cards they design themselves, and an XP curve you can draw.
+Posts a message when someone joins, leaves, or is kicked or banned.
 
-Members earn XP for messages, 20 at a time and once a minute unless you change it, and a role when they reach a level you pick.
+A message of its own for joins, leaves, kicks and bans, all in one channel.
 
-| Command | What It Does |
-|---|---|
-| `/rank` | Show your level, or someone else's |
-| `/leaderboard` | Show who has the most XP |
+- **Plain messages or embeds**, with pictures and variables such as the member's name.
+- **Image Card** for new members, with your own background and colors.
+- **Private Message** for new members.
 
-- **XP Curve:** Linear, Exponential or Custom, which you draw by dragging points. There is no highest level.
-- **Voice XP:** counts with someone else in the channel. Deafened members and the server's AFK channel don't count.
-- **Level-Up Message:** where they leveled up, in one channel, in private, or not at all.
-- **Role Rewards:** up to 50, all kept or only the highest.
-- **Rank Card:** members design their own in the website's **Account Settings**, in five styles. It is the same in every server.
+## Auto Roles
 
-## Quotes
+<img src="images/modules/autorole.svg" alt="" width="44">
 
-<img src="images/modules/quotes.svg" alt="" width="44">
+Gives roles to everyone who joins, and to those who are already here.
 
-Keeps what people said, with a list on the website for every member.
+Separate roles for people and for bots, given as they join. A button gives the same roles to everyone who joined earlier.
 
-Every quote gets a number that is never used again.
+## Reaction Roles
 
-| Command | What It Does |
-|---|---|
-| `/quote` | Show a random quote, or one by its number |
-| `/quotes add` | Add one. Sent empty, it opens a form for the quote, its source and the date |
-| `/quotes edit` | Pick a quote from a list and change it. For staff |
-| `/quotes delete` | Pick a quote from a list, look at it, and delete it. For staff |
-| **Apps > Quote** on a message | Opens the same form, filled in from that message |
+<img src="images/modules/reactionroles.svg" alt="" width="44">
 
-- **Source:** a member, or any other name.
-- **Quote Channel:** where new quotes are posted. Without one, they appear where they are added.
-- **All Quotes:** every member of the server can read and search the quotes on the website.
+Members pick their own roles with reactions, buttons or a menu.
 
-> [!NOTE]
-> That list has every quote, also those that came from a private channel.
+Up to 50 messages, posted by the bot or already there, each with up to 25 choices.
 
-## Suggestion Box
-
-<img src="images/modules/suggestions.svg" alt="" width="44">
-
-Members share ideas and vote on them, and your staff decide.
-
-Members use `/suggest` or the button in the channel. Everyone who sees a suggestion can vote, unless they have an ignored role, and staff approve or reject it.
-
-- **Discussion Threads** under each suggestion.
-- **Anonymous Suggestions:** the member's name isn't posted. Staff can still see who it was.
-- **Suggestion Cooldown** and **Suggestions per Person** against floods.
-- **Private messages** on approval and rejection, with the reason and a link.
+- **Members Pick With:** reactions, buttons or a private menu.
+- **Allow Multiple Roles**, or let a new choice take away the last one.
+- **Members Can Remove Them:** turn it off for something like accepting your rules.
+- **Reset Reactions:** only the bot's reaction stays, so nobody sees who picked what.
 
 ## Ticketing
 
@@ -125,74 +105,9 @@ Members start from a creator channel. Their new channel has controls in it, whic
 > [!CAUTION]
 > Everything written in a temporary channel is deleted with it.
 
-## Social Alerts
-
-<img src="images/modules/alerts.svg" alt="" width="44">
-
-Posts when someone goes live on Twitch, Kick or YouTube, or uploads a video.
-
-Watches channels and posts in the Discord channel you pick for each. The bot's host adds [the keys](setup.md#keys-for-social-alerts).
-
-- **Twitch and Kick:** when someone goes live.
-- **YouTube:** videos, Shorts and live streams, each with a switch.
-- **Notify:** nobody, roles, online members or everyone.
-- **Message:** one for each website, or a **Custom Message** for a single alert.
-- **Delete Alert When Stream Ends**, ten minutes later, in case the stream comes back.
-
-## Custom Commands
-
-<img src="images/modules/commands.svg" alt="" width="44">
-
-Slash commands you make yourself, with inputs, buttons, random replies and actions.
-
-Up to 90 slash commands of your own.
-
-- **Reply** in public or only to whoever used it, with an embed, link buttons, or one of several random replies.
-- **Inputs:** text, a number, a member, a role, a channel, or a choice from a list.
-- **Actions:** give or remove roles, post in a channel, or send a private message.
-- **Permissions and Cooldown** for each command.
-
-## Looking for Group
-
-<img src="images/modules/lfg.svg" alt="" width="44">
-
-Members start a party, others join with a button, and everyone is told when it is full.
-
-`/lfg` takes the name of the party and how many it needs, from 2 to 25, counting whoever starts it. The bot posts a picture of
-who is in and how many places are left.
-
-- **Join Party** and **Leave Party:** the buttons under the picture. If the leader leaves, whoever joined next leads. When the last one leaves, the party is deleted.
-- **Party Ready:** when the last place is taken, everyone in the party is mentioned. You can change the message.
-- **Party Channel:** where parties are posted. Without one, they appear where `/lfg` is used.
-- **Close After:** a party that hasn't filled up by then is deleted, after 24 hours unless you change it.
-- **Allowed Roles** and **Ignored Roles:** who can start and join parties.
-
-## AFK Status
-
-<img src="images/modules/afk.svg" alt="" width="44">
-
-Tells people that someone they mention is away, why, and for how long.
-
-| Command | What It Does |
-|---|---|
-| `/afk` | Whoever mentions you is told: **Robin is AFK (5 Minutes Ago)** |
-| `/afk` with a reason | The same, with your reason: **Robin is AFK: Walking the dog (5 Minutes Ago)** |
-
-- **Coming back:** use `/afk` again, or write a message in that server. `/afk` with a new reason changes the reason.
-- **Messages:** both can be changed.
-- **Allowed Roles** and **Ignored Roles:** who can use the command.
-
-## Dice Roller
-
-<img src="images/modules/roll.svg" alt="" width="44">
-
-Rolls a die with up to 1,000 sides.
-
-`/roll` rolls a die with 2 to 1,000 sides. **Default Sides** is for when nobody says how many.
-
 ---
 
-# Keep It Safe
+# Moderation and Safety
 
 ## Moderation
 
@@ -236,7 +151,7 @@ The bot makes a channel that no person has a reason to write in. Spam bots post 
 
 - **When Someone Posts** and **When Someone Reacts:** nothing, a warning, a kick or a ban.
 - **Delete Their Recent Messages** in every channel, up to the last 7 days.
-- **Ignored Roles** are left alone. Add your staff there.
+- **Ignored Roles** are left alone. Add your administrators there.
 
 ## Auto Purge
 
@@ -271,37 +186,128 @@ Each event has a switch, named like its entry in the logs:
 
 ---
 
-# Welcome and Roles
+# Engagement
 
-## Announcements
+## Levels
 
-<img src="images/modules/welcome.svg" alt="" width="44">
+<img src="images/modules/levels.svg" alt="" width="44">
 
-Posts a message when someone joins, leaves, or is kicked or banned.
+Members level up by writing, and by talking in voice if you like. Role rewards, rank cards they design themselves, and an XP curve you can draw.
 
-A message of its own for joins, leaves, kicks and bans, all in one channel.
+Members earn XP for messages, 20 at a time and once a minute unless you change it, and a role when they reach a level you pick.
 
-- **Plain messages or embeds**, with pictures and variables such as the member's name.
-- **Image Card** for new members, with your own background and colors.
-- **Private Message** for new members.
+| Command | What It Does |
+|---|---|
+| `/rank` | Show your level, or someone else's |
+| `/leaderboard` | Show who has the most XP |
 
-## Auto Roles
+- **XP Curve:** Linear, Exponential or Custom, which you draw by dragging points. There is no highest level.
+- **Voice XP:** counts with someone else in the channel. Deafened members and the server's AFK channel don't count.
+- **Level-Up Message:** where they leveled up, in one channel, in private, or not at all.
+- **Role Rewards:** up to 50, all kept or only the highest.
+- **Rank Card:** members design their own in the website's **Account Settings**, in five styles. It is the same in every server.
 
-<img src="images/modules/autorole.svg" alt="" width="44">
+## Quotes
 
-Gives roles to everyone who joins, and to those who are already here.
+<img src="images/modules/quotes.svg" alt="" width="44">
 
-Separate roles for people and for bots, given as they join. A button gives the same roles to everyone who joined earlier.
+Keeps what people said, with a list on the website for every member.
 
-## Reaction Roles
+Every quote gets a number that is never used again.
 
-<img src="images/modules/reactionroles.svg" alt="" width="44">
+| Command | What It Does |
+|---|---|
+| `/quote` | Show a random quote, or one by its number |
+| `/quotes add` | Add one. Sent empty, it opens a form for the quote, its source and the date |
+| `/quotes edit` | Pick a quote from a list and change it. For administrators |
+| `/quotes delete` | Pick a quote from a list, look at it, and delete it. For administrators |
+| **Apps > Quote** on a message | Opens the same form, filled in from that message |
 
-Members pick their own roles with reactions, buttons or a menu.
+- **Source:** a member, or any other name.
+- **Quote Channel:** where new quotes are posted. Without one, they appear where they are added.
+- **All Quotes:** every member of the server can read and search the quotes on the website.
 
-Up to 50 messages, posted by the bot or already there, each with up to 25 choices.
+> [!NOTE]
+> That list has every quote, also those that came from a private channel.
 
-- **Members Pick With:** reactions, buttons or a private menu.
-- **Allow Multiple Roles**, or let a new choice take away the last one.
-- **Members Can Remove Them:** turn it off for something like accepting your rules.
-- **Reset Reactions:** only the bot's reaction stays, so nobody sees who picked what.
+## Suggestion Box
+
+<img src="images/modules/suggestions.svg" alt="" width="44">
+
+Members share ideas and vote on them, and your administrators decide.
+
+Members use `/suggest` or the button in the channel. Everyone who sees a suggestion can vote, unless they have an ignored role, and administrators approve or reject it.
+
+- **Discussion Threads** under each suggestion.
+- **Anonymous Suggestions:** the member's name isn't posted. Administrators can still see who it was.
+- **Suggestion Cooldown** and **Suggestions per Person** against floods.
+- **Private messages** on approval and rejection, with the reason and a link.
+
+## Looking for Group
+
+<img src="images/modules/lfg.svg" alt="" width="44">
+
+Members start a party, others join with a button, and everyone is told when it is full.
+
+`/lfg` takes the name of the party and how many it needs, from 2 to 25, counting whoever starts it. The bot posts a picture of
+who is in and how many places are left.
+
+- **Join Party** and **Leave Party:** the buttons under the picture. If the leader leaves, whoever joined next leads. When the last one leaves, the party is deleted.
+- **Party Ready:** when the last place is taken, everyone in the party is mentioned. You can change the message.
+- **Party Channel:** where parties are posted. Without one, they appear where `/lfg` is used.
+- **Close After:** a party that hasn't filled up by then is deleted, after 24 hours unless you change it.
+- **Allowed Roles** and **Ignored Roles:** who can start and join parties.
+
+---
+
+# Utilities
+
+## Custom Commands
+
+<img src="images/modules/commands.svg" alt="" width="44">
+
+Slash commands you make yourself, with inputs, buttons, random replies and actions.
+
+Up to 90 slash commands of your own.
+
+- **Reply** in public or only to whoever used it, with an embed, link buttons, or one of several random replies.
+- **Inputs:** text, a number, a member, a role, a channel, or a choice from a list.
+- **Actions:** give or remove roles, post in a channel, or send a private message.
+- **Permissions and Cooldown** for each command.
+
+## Social Alerts
+
+<img src="images/modules/alerts.svg" alt="" width="44">
+
+Posts when someone goes live on Twitch, Kick or YouTube, or uploads a video.
+
+Watches channels and posts in the Discord channel you pick for each. The bot's host adds [the keys](setup.md#keys-for-social-alerts).
+
+- **Twitch and Kick:** when someone goes live.
+- **YouTube:** videos, Shorts and live streams, each with a switch.
+- **Notify:** nobody, roles, online members or everyone.
+- **Message:** one for each website, or a **Custom Message** for a single alert.
+- **Delete Alert When Stream Ends**, ten minutes later, in case the stream comes back.
+
+## AFK Status
+
+<img src="images/modules/afk.svg" alt="" width="44">
+
+Tells people that someone they mention is away, why, and for how long.
+
+| Command | What It Does |
+|---|---|
+| `/afk` | Whoever mentions you is told: **Robin is AFK (5 Minutes Ago)** |
+| `/afk` with a reason | The same, with your reason: **Robin is AFK: Walking the dog (5 Minutes Ago)** |
+
+- **Coming back:** use `/afk` again, or write a message in that server. `/afk` with a new reason changes the reason.
+- **Messages:** both can be changed.
+- **Allowed Roles** and **Ignored Roles:** who can use the command.
+
+## Dice Roller
+
+<img src="images/modules/roll.svg" alt="" width="44">
+
+Rolls a die with up to 1,000 sides.
+
+`/roll` rolls a die with 2 to 1,000 sides. **Default Sides** is for when nobody says how many.

@@ -57,7 +57,7 @@ export async function start(desk: Desk, interaction: ChatInputCommandInteraction
   const refused = store.refusal(member, channelId, typed);
   if (refused) throw new FormError(refused);
   const channel = channelId === interaction.channelId ? null : guild.channels.cache.get(channelId);
-  if (channel !== null && !channel?.isSendable()) throw new FormError('The channel for parties no longer exists. Please tell the staff.');
+  if (channel !== null && !channel?.isSendable()) throw new FormError('The channel for parties no longer exists. Please tell an administrator.');
 
   await interaction.deferReply(channel ? { flags: MessageFlags.Ephemeral } : {});
   const data = parties(store);
@@ -71,7 +71,7 @@ export async function start(desk: Desk, interaction: ChatInputCommandInteraction
   } catch (error) {
     data.drop(party.id);
     logFailure(store, guild, 'lfg', error, { channelId });
-    throw new FormError("The bot couldn't post your party. Please tell the staff.");
+    throw new FormError("The bot couldn't post your party. Please tell an administrator.");
   }
 }
 

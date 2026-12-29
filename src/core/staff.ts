@@ -7,9 +7,9 @@ import type { Store } from './store.ts';
 export const staffSettings = {
   staff: {
     type: 'roles',
-    label: 'Staff Roles',
-    section: 'Staff',
-    help: "They can see and answer tickets, decide on suggestions, edit and delete quotes, and manage every temporary channel. Administrators always can. This doesn't let them use this website.",
+    label: 'Administrator Roles',
+    section: 'Administrators',
+    help: "They can see and answer tickets, decide on suggestions, edit and delete quotes, and manage every temporary channel. Anyone with Discord's Administrator permission always can. This doesn't let them use this website.",
   },
 } as const satisfies Fields;
 

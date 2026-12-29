@@ -199,7 +199,7 @@ test('owners decide who can join', async () => {
   assert.equal(t.members[101].voice.channelId, null);
   assert.equal(t.can(t.id, '101'), 'see -, join no');
   assert.deepEqual(t.data.get(t.id)!.choices, { access: 'open', invited: [], removed: ['101'] });
-  await assert.rejects(t.press('102', 'UserSelectMenu', 'removed', t.id, ['101', '100']), /user100 is staff/);
+  await assert.rejects(t.press('102', 'UserSelectMenu', 'removed', t.id, ['101', '100']), /user100 is an administrator/);
   assert.match((await t.press('102', 'UserSelectMenu', 'removed', t.id, [])).content, /saved/);
   assert.equal(t.can(t.id, '101'), 'see -, join -');
 });

@@ -42,7 +42,7 @@ const question = {
 
 // Set once for the whole server, staff in the dashboard's settings. A ticket type can switch to its own version of either group.
 const staff = {
-  staff: { type: 'roles', label: 'Staff Roles', help: 'They can see and answer these tickets.' },
+  staff: { type: 'roles', label: 'Roles', help: 'They can see and answer these tickets.' },
   ping: { type: 'toggle', label: 'Reminder of New Tickets', help: 'Tags them in each new ticket.', default: true },
 } as const satisfies Fields;
 
@@ -123,7 +123,7 @@ const type = {
     showIf: 'tellDenied',
   },
 
-  ownStaff: { type: 'toggle', header: true, label: 'Custom Roles', help: 'Other roles than your Staff Roles handle this type.', section: 'Custom Roles', default: false },
+  ownStaff: { type: 'toggle', header: true, label: 'Custom Roles', help: 'Other roles than your Administrator Roles handle this type.', section: 'Custom Roles', default: false },
   ...only('ownStaff', staff),
   // Without it, the usual staff could read these tickets' transcripts in the shared channel.
   ownTranscripts: { type: 'channel', optional: true, label: 'Transcript Channel', help: 'Only for this type. Leave empty for the usual channel, where your other staff can read along.', showIf: 'ownStaff' },
@@ -171,7 +171,7 @@ export const settings = {
   accountAge: { type: 'number', label: 'Minimum Account Age', help: 'How old their Discord account has to be. 0 means any age.', unit: 'days', default: 0, min: 0, max: 3650, showIf: 'spam' },
   memberAge: { type: 'number', label: 'Minimum Time in Server', help: 'How long they have to be in the server. 0 means no wait.', unit: 'days', default: 0, min: 0, max: 3650, showIf: 'spam' },
 
-  ping: { ...staff.ping, help: 'Pick your Staff Roles in Dashboard Settings.', section: 'Staff Reminders' },
+  ping: { ...staff.ping, help: 'Pick your Administrator Roles in Dashboard Settings.', section: 'Staff Reminders' },
   reminders: { type: 'toggle', label: 'Reminder of Unanswered Tickets', help: 'Tags staff again when a member is still waiting for an answer.', default: false },
   replyTarget: { type: 'number', label: 'Remind When Unanswered For', help: 'How long a member may wait before staff are reminded.', unit: 'minutes', default: 30, min: 1, max: 10080, showIf: 'reminders' },
   escalate: { type: 'roles', label: 'Also Notify These Roles', help: 'For example a team lead. They only hear about late answers.', showIf: 'reminders' },

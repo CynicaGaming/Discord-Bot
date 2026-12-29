@@ -106,7 +106,7 @@ test('staff decide, with a reason, and the member hears about it', async () => {
   assert.deepEqual([suggestion.embeds[0].description, t.labels(suggestion), suggestion.components[0].components.map((c: any) => !!c.data.disabled)], ['Good one', ['1', '0', 'Manage'], [true, true, false]]);
   assert.deepEqual(t.sentTo, ['Good news, <@102>: your suggestion "Idea" in Test Server was approved.\n**Reason:** Love it\nhttps://discord.com/m2\n-# Sent from Test Server']);
   await assert.rejects(t.use(MEMBER, 'Button', 'up:1'), /is over/);
-  await assert.rejects(t.use(MEMBER, 'Button', 'delete:1'), /Only staff can do that now/);
+  await assert.rejects(t.use(MEMBER, 'Button', 'delete:1'), /Only administrators can do that now/);
   await t.use(HELPER, 'StringSelectMenu', 'status:1', ['open']);
   assert.deepEqual([t.all()[0].embeds[0].fields, t.sentTo.length], [[], 1]);
   assert.deepEqual(t.lines(), ['New Suggestion', 'Suggestion Approved', 'Suggestion Reopened']);
@@ -115,11 +115,11 @@ test('staff decide, with a reason, and the member hears about it', async () => {
 test('only staff decide, and only the author can take back their own', async () => {
   const t = await setup();
   await t.suggest(ADMIN, 'Not yours');
-  for (const id of ['manage:1', 'delete:1']) await assert.rejects(t.use(MEMBER, 'Button', id), /Only staff and whoever/);
+  for (const id of ['manage:1', 'delete:1']) await assert.rejects(t.use(MEMBER, 'Button', id), /Only administrators and whoever/);
   await t.suggest(MEMBER, 'Mine');
   assert.equal((await t.use(MEMBER, 'Button', 'manage:2')).components.length, 1, 'nothing to decide with');
-  await assert.rejects(t.use(MEMBER, 'ModalSubmit', 'decided:2:approved'), /Only staff can/);
-  await assert.rejects(t.use(MEMBER, 'StringSelectMenu', 'status:2', ['approved']), /Only staff can/);
+  await assert.rejects(t.use(MEMBER, 'ModalSubmit', 'decided:2:approved'), /Only administrators can/);
+  await assert.rejects(t.use(MEMBER, 'StringSelectMenu', 'status:2', ['approved']), /Only administrators can/);
   await t.use(MEMBER, 'Button', 'delete:2');
   assert.deepEqual(t.all().map((m) => m.embeds[0].title), ['Not yours', 'Suggestion Box']);
   assert.ok(![...t.guild.channels.cache.values()].some((c: any) => c.name === 'Mine'), 'its thread goes too');

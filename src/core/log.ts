@@ -19,7 +19,7 @@ export const logSettings = {
     type: 'channel',
     optional: true,
     label: 'Log Channel',
-    help: 'What every module does is posted here, and every change on this website. That includes deleted messages, so pick a channel that only staff can see. Level-ups and used custom commands are left out, because there are so many. The Logs page has everything.',
+    help: 'What every module does is posted here, and every change on this website. That includes deleted messages, so pick a channel that only administrators can see. Level-ups and used custom commands are left out, because there are so many. The Logs page has everything.',
   },
 } as const satisfies Fields;
 

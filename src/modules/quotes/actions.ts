@@ -133,9 +133,9 @@ async function add(desk: Desk, interaction: Command | ModalSubmitInteraction<'ca
   const refused = store.refusal(member, channelId, `${text}\n${author.author_name}`);
   if (refused) throw new FormError(refused);
   const channel = channelId === interaction.channelId ? null : guild.channels.cache.get(channelId);
-  if (channel !== null && !channel?.isSendable()) throw new FormError('The channel for quotes no longer exists. Please tell the staff.');
+  if (channel !== null && !channel?.isSendable()) throw new FormError('The channel for quotes no longer exists. Please tell an administrator.');
   const data = quotes(store);
-  if (data.count(guild.id) >= MOST) throw new FormError('This server has as many quotes as it can keep. Staff can delete some.');
+  if (data.count(guild.id) >= MOST) throw new FormError('This server has as many quotes as it can keep. Administrators can delete some.');
 
   const quote = data.add(guild.id, { text, ...author, by_id: member.id, by_name: member.displayName, at });
   log(store, guild, 'quotes', { title: 'Quote Added', action: `Quote ${quote.number}, said by ${author.author_name}`, who: member, channelId, text });
@@ -143,7 +143,7 @@ async function add(desk: Desk, interaction: Command | ModalSubmitInteraction<'ca
   if (!channel) return interaction.reply(message);
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const sent = await channel.send(message).catch((error) => void logFailure(store, guild, 'quotes', error, { channelId }));
-  return interaction.editReply(sent ? `Quote ${quote.number} was added: ${sent.url}` : `Quote ${quote.number} was added, but the bot couldn't post it in <#${channelId}>. Please tell the staff.`);
+  return interaction.editReply(sent ? `Quote ${quote.number} was added: ${sent.url}` : `Quote ${quote.number} was added, but the bot couldn't post it in <#${channelId}>. Please tell an administrator.`);
 }
 
 /** The form for a quote, with what is known already. name: who it is as long as no member is picked, for someone who can't be. */

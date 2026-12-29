@@ -24,7 +24,7 @@ type Task = 'edit' | 'delete';
 const PAGE = 25;
 
 function requireStaff({ store }: Desk, member: GuildMember) {
-  if (!isStaff(store, member)) throw new FormError('Only staff can edit or delete quotes.');
+  if (!isStaff(store, member)) throw new FormError('Only administrators can edit or delete quotes.');
 }
 
 /** A quote with a line of our own above it. */

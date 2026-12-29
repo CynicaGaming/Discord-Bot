@@ -201,7 +201,7 @@ test('only staff edit and delete, and a number is never used again', async () =>
   staffIs(t.store, ['12']);
   await t.add('Helo', 'Oscar');
   const tries = [t.edit(1), t.edit(), t.save(1, 'x', '', MEMBER), t.drop(1), t.drop(), t.press('quotes:page:edit:0', undefined, MEMBER), t.press('quotes:pick:edit', '1', MEMBER), t.press('quotes:drop:1', undefined, MEMBER)];
-  for (const answer of await Promise.all(tries)) assert.match(answer.content, /Only staff/);
+  for (const answer of await Promise.all(tries)) assert.match(answer.content, /Only administrators/);
   t.members[MEMBER].roles.cache.set('12', {});
   assert.deepEqual(filled(await t.edit(1)).slice(0, 2), ['Helo', 'Leave empty for Oscar.'], 'staff by role is enough, and the form is filled in');
 

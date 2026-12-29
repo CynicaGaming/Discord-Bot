@@ -198,7 +198,7 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
       const isInvite = action === 'invited';
       if (!isInvite) {
         const staff = interaction.members.find((m) => ids.includes(m.id) && isStaff(store, m));
-        if (staff) throw new FormError(`${staff.displayName} is staff, so you can't block them.`);
+        if (staff) throw new FormError(`${staff.displayName} is an administrator, so you can't block them.`);
       }
       const { invited, removed } = voice.choices;
       const added = ids.filter((id) => !(isInvite ? invited : removed).includes(id));

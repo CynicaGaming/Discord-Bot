@@ -60,7 +60,7 @@ async function submit(desk: Desk, interaction: ModalSubmitInteraction<'cached'>)
   const details = fields.getTextInputValue('details').trim();
   if (!title) throw new FormError('Write down your idea first.');
   const channel = textChannel(guild, settings.channel);
-  if (!channel) throw new FormError('The channel for suggestions no longer exists. Please tell the staff.');
+  if (!channel) throw new FormError('The channel for suggestions no longer exists. Please tell an administrator.');
   // Again: the form may have been open for a while, or twice.
   requireMay(desk, member);
   const text = [title, details].filter(Boolean).join('\n');
@@ -120,8 +120,8 @@ export async function act(desk: Desk, interaction: MessageComponentInteraction |
   }
 
   const staff = isStaff(store, member);
-  if (!staff && member.id !== suggestion.author_id) throw new FormError('Only staff and whoever suggested it can do that.');
-  if (!staff && (suggestion.status !== 'open' || !['manage', 'delete'].includes(action))) throw new FormError('Only staff can do that now.');
+  if (!staff && member.id !== suggestion.author_id) throw new FormError('Only administrators and whoever suggested it can do that.');
+  if (!staff && (suggestion.status !== 'open' || !['manage', 'delete'].includes(action))) throw new FormError('Only administrators can do that now.');
   if (action === 'manage') return (interaction as MessageComponentInteraction).reply({ ...manage(desk, suggestion, member), flags: MessageFlags.Ephemeral });
 
   if (action === 'status' && interaction.isStringSelectMenu()) {

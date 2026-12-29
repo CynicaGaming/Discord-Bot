@@ -88,7 +88,7 @@ bot.example.com {
 
 1. Open the website, log in, and choose **Add Bot** next to your server.
 2. In Discord, drag the bot's role above every role it should give out. A bot can't touch roles above its own.
-3. In the website's **Settings**, pick a **Log Channel** that only staff can see, your **Staff Roles**, and your **Time Zone**.
+3. In the website's **Settings**, pick a **Log Channel** that only administrators can see, your **Administrator Roles**, and your **Time Zone**.
 4. Press the + next to **Modules** and add what you need.
 
 ## Keys for Social Alerts

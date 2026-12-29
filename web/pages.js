@@ -225,7 +225,7 @@ export function libraryPage(only) {
   }
   const input = h('input', { type: 'search', placeholder: 'Search modules', 'aria-label': 'Search Modules', oninput: () => ((search = input.value.trim().toLowerCase()), draw()) });
   const kinds = segments({ label: 'Show', value: 'all', options: [{ value: 'all', label: 'All' }, { value: 'more', label: 'Not Added' }, { value: 'added', label: 'Added' }], onchange: (v) => ((kind = v), draw()) });
-  const groups = segments({ label: 'Group', value: group, options: [{ value: '', label: 'Every Group' }, ...all.map(([name]) => ({ value: name, label: name }))], onchange: (v) => ((group = v), draw()) });
+  const groups = segments({ label: 'Category', value: group, options: [{ value: '', label: 'All Categories' }, ...all.map(([name]) => ({ value: name, label: name }))], onchange: (v) => ((group = v), draw()) });
   draw();
   return page('Module Library', 'library-page',
     h('nav', { className: 'crumbs only-phone', 'aria-label': 'Way Back' }, h('a', { className: 'back', href: link('modules') }, icon('back'), h('span', {}, 'Modules'))),

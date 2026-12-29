@@ -198,7 +198,7 @@ export function logsPage() {
       const isFiltered = query.search || query.levels.length || query.modules.length || query.users.length || query.days;
       if (found.total) empty.hidden = true;
       else if (isFiltered) showEmpty('search', 'Nothing matches', 'Take away a filter, or look further back.', 'Clear Filters', clear);
-      else showEmpty('logs', 'Nothing here yet', 'What the bot and your staff do shows up here.', 'Refresh', start);
+      else showEmpty('logs', 'Nothing here yet', 'What the bot and your administrators do shows up here.', 'Refresh', start);
       scroller.hidden = !found.total;
     }
     found.entries.forEach((e, i) => (entries[skip + i] = e));
