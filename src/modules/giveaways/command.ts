@@ -1,0 +1,108 @@
+import {
+  ActionRowBuilder, ButtonStyle, MessageFlags, SlashCommandBuilder, StringSelectMenuBuilder,
+  type AutocompleteInteraction, type ChatInputCommandInteraction, type GuildMember, type MessageComponentInteraction, type ModalSubmitInteraction, type SlashCommandSubcommandBuilder,
+} from 'discord.js';
+import { FormError } from '../../core/form.ts';
+import { SHIELD } from '../../core/module.ts';
+import { nameOf, namesOf } from '../../core/people.ts';
+import { isStaff } from '../../core/staff.ts';
+import { inWords, MINUTE, parseLength } from '../../core/time.ts';
+import { cancel, end, find, join, leave, pick, start, urlOf } from './actions.ts';
+import { giveaways } from './data.ts';
+import { button, mentions, row, type Desk } from './post.ts';
+import { newFields } from './settings.ts';
+
+const which = (s: SlashCommandSubcommandBuilder) => s.addIntegerOption((o) => o.setName('giveaway').setDescription('Giveaway').setRequired(true).setAutocomplete(true));
+export const data = new SlashCommandBuilder()
+  .setName('giveaway')
+  .setDescription('Manage giveaways')
+  .addSubcommand((s) =>
+    s.setName('start').setDescription(`${SHIELD}Start a giveaway`)
+      .addStringOption((o) => o.setName('prize').setDescription('Prize').setMaxLength(newFields.prize.maxLength).setRequired(true))
+      .addStringOption((o) => o.setName('length').setDescription('Such as 12h or 7d. Defaults to no end time').setAutocomplete(true))
+      .addIntegerOption((o) => o.setName('winners').setDescription('Defaults to 1').setMinValue(newFields.winners.min).setMaxValue(newFields.winners.max))
+      .addStringOption((o) => o.setName('description').setDescription('Description').setMaxLength(newFields.description.maxLength))
+      .addStringOption((o) => o.setName('image').setDescription('Link to an image').setMaxLength(newFields.image.maxLength)),
+  )
+  .addSubcommand((s) => which(s.setName('pick').setDescription(`${SHIELD}Pick the winners at random`)))
+  .addSubcommand((s) => which(s.setName('end').setDescription(`${SHIELD}Close entries`)))
+  .addSubcommand((s) => which(s.setName('cancel').setDescription(`${SHIELD}Cancel a giveaway without a winner`)))
+  .toJSON();
+
+function requireStaff({ store }: Desk, member: GuildMember) {
+  if (!isStaff(store, member)) throw new FormError('Only administrators can do that.');
+}
+const picked = (winners: GuildMember[]) => `${winners.length === 1 ? 'Winner' : 'Winners'}: ${mentions(winners.map((m) => m.id))}`;
+const quietly = { flags: MessageFlags.Ephemeral } as const;
+
+export async function autocomplete(interaction: AutocompleteInteraction<'cached'>, { store }: Pick<Desk, 'store'>) {
+  const { name, value } = interaction.options.getFocused(true);
+  const typed = String(value).trim().toLowerCase();
+  if (name === 'length') {
+    const choices = parseLength(typed) ? [typed] : /^\d{1,3}$/.test(typed) ? ['m', 'h', 'd', 'w'].map((unit) => typed + unit) : ['1h', '12h', '1d', '3d', '7d', '14d'];
+    return interaction.respond(choices.map((text) => ({ name: inWords(parseLength(text)!), value: text })));
+  }
+  // Titles only, which everyone in the channel can read, but not to members who can't use them.
+  const all = isStaff(store, interaction.member) ? giveaways(store).list(interaction.guildId, 200) : [];
+  await interaction.respond(
+    all.filter((g) => (g.status === 'open' || (g.status === 'closed' && interaction.options.getSubcommand() !== 'end')) && g.prize.toLowerCase().includes(typed)).slice(0, 25).map((g) => ({ name: g.prize.slice(0, 100), value: g.number })),
+  );
+}
+
+export async function run(interaction: ChatInputCommandInteraction<'cached'>, desk: Desk) {
+  const { options, member } = interaction;
+  requireStaff(desk, member);
+  const command = options.getSubcommand();
+  const typed = options.getString('length');
+  const length = typed ? parseLength(typed) : 0;
+  if (length === null) throw new FormError(`"${typed!.slice(0, 50)}" isn't a valid duration. Use a format such as 30m, 12h or 7d.`);
+  await interaction.deferReply(quietly);
+  if (command === 'start') {
+    const g = await start(desk, member, {
+      prize: options.getString('prize', true), description: options.getString('description') ?? '', image: options.getString('image') ?? '', winners: options.getInteger('winners') ?? 1,
+      length: Math.ceil(length / MINUTE), unit: 'minutes', channel: desk.settings.channel ?? interaction.channelId,
+    });
+    return interaction.editReply(`Giveaway started: ${urlOf(g)}`);
+  }
+  const number = options.getInteger('giveaway', true);
+  if (command === 'pick') return interaction.editReply(picked(await pick(desk, number, member)));
+  if (command === 'cancel') return cancel(desk, number, member).then(() => interaction.editReply('Giveaway cancelled.'));
+  const winners = await end(desk, number, member);
+  return interaction.editReply(winners.length ? picked(winners) : 'Entries are closed. Pick a winner when you are ready.');
+}
+
+/** The buttons under a giveaway, and what they open. */
+export async function press(desk: Desk, interaction: MessageComponentInteraction<'cached'> | ModalSubmitInteraction<'cached'>, action: string, id: string) {
+  if (!interaction.isMessageComponent()) return;
+  const { store, guild } = desk;
+  const { member } = interaction;
+  const number = Number(id);
+  if (action === 'join') {
+    const isNew = join(desk, member, number);
+    return interaction.reply({ content: isNew ? `You joined the giveaway for **${find(desk, number).prize}**. Good luck!` : "You've already joined this giveaway.", components: [row(button(`leave:${number}`, 'Leave', ButtonStyle.Secondary))], ...quietly });
+  }
+  if (action === 'leave') {
+    leave(desk, member.id, number);
+    return interaction.update({ content: 'You left the giveaway.', components: [] });
+  }
+  requireStaff(desk, member);
+  const g = find(desk, number);
+  const data = giveaways(store);
+  // Asks first: the button is right next to Join, and winners are notified at once.
+  if (action === 'pick') {
+    const entries = data.count(guild.id, number);
+    if (!entries) throw new FormError('Nobody has joined yet.');
+    const what = `Pick ${g.winners === 1 ? 'a winner' : `${g.winners} winners`} for **${g.prize}** from ${entries.toLocaleString('en-US')} ${entries === 1 ? 'entry' : 'entries'}?`;
+    return interaction.reply({ content: `${what}${g.status === 'open' ? ' This closes entries.' : ''}`, components: [row(button(`draw:${number}`, g.winners === 1 ? 'Pick Winner' : 'Pick Winners', ButtonStyle.Success))], ...quietly });
+  }
+  if (action === 'again') {
+    const winners = data.winners(guild.id, number);
+    const names = await namesOf(desk, winners);
+    const menu = new StringSelectMenuBuilder().setCustomId(`giveaways:replace:${number}`).setPlaceholder('Winner to Replace').addOptions(winners.map((who) => ({ label: nameOf(names, who)!, value: who })));
+    return interaction.reply({ content: 'Select a winner to replace. Someone else is picked at random, and notified at once.', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)], ...quietly });
+  }
+  const instead = action === 'replace' && interaction.isStringSelectMenu() ? interaction.values[0] : null;
+  if (action !== 'draw' && !instead) return;
+  await interaction.deferUpdate();
+  await interaction.editReply({ content: picked(await pick(desk, number, member, instead)), components: [] });
+}

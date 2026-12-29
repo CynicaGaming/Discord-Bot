@@ -7,7 +7,7 @@ modules it installs.
 
 **Moderation and Safety:** [Moderation](#moderation), [Auto Mod](#auto-mod), [Server Protection](#server-protection), [Honeypot](#honeypot), [Auto Purge](#auto-purge), [Activity Logs](#activity-logs)
 
-**Engagement:** [Levels](#levels), [Invite Tracker](#invite-tracker), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Looking for Group](#looking-for-group), [Birthdays](#birthdays), [Starboard](#starboard)
+**Engagement:** [Levels](#levels), [Invite Tracker](#invite-tracker), [Giveaways](#giveaways), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Looking for Group](#looking-for-group), [Birthdays](#birthdays), [Starboard](#starboard)
 
 **Utilities:** [Custom Commands](#custom-commands), [Social Alerts](#social-alerts), [AFK Status](#afk-status), [Dice Roller](#dice-roller)
 
@@ -306,6 +306,27 @@ An invited member counts once they stayed long enough, and only the first time t
 
 The bot needs the **Manage Server** and **View Audit Log** permissions. Members who joined before the module was installed aren't on the leaderboard. When it can't
 be certain which invite was used, the invite is listed as unknown. The server's custom link and invites made by bots count for nobody.
+
+## Giveaways
+
+<img src="images/modules/giveaways.svg" alt="" width="44">
+
+Members join with a button, and winners are picked at random.
+
+Administrators start a giveaway with `/giveaway start` or on the website, which shows a preview. Everyone has one entry. When the winner is picked, those who left the server or are no longer allowed to join are skipped.
+
+| Command | What It Does |
+|---|---|
+| `/giveaway start` 🛡️ `<prize> [length] [winners] [description] [image]` | Start a giveaway |
+| `/giveaway pick` 🛡️ `<giveaway>` | Pick the winners at random. The **Pick Winner** button does the same |
+| `/giveaway end` 🛡️ `<giveaway>` | Close entries |
+| `/giveaway cancel` 🛡️ `<giveaway>` | Cancel a giveaway without a winner |
+
+- **End time:** closes entries. An administrator then picks the winners, unless **Pick Winners Automatically** is on.
+- **Pick Again:** replaces a winner with someone else. Nobody is picked twice in the same giveaway.
+- **Permissions:** Allowed Roles, Ignored Roles, a minimum account age of 7 days unless you change it, and a minimum time in the server.
+- **Messages:** the announcement, the winners and a private message to each winner can all be changed.
+- **Giveaways**, a tab on the website, has every giveaway with its entries and winners, and the same actions as in Discord.
 
 ## Quotes
 

@@ -8,6 +8,7 @@ import { icon } from './icons.js';
 import { previewPanel } from './message.js';
 import { enter, exit, flip, isQuiet, stagger } from './motion.js';
 import { exampleOf, listTab, problemPage } from './start.js';
+import * as giveaways from './giveaways.js';
 import * as invites from './invites.js';
 import * as tickets from './tickets.js';
 import { draftOf, forget, isDirty, keep, keepSwitch, openTabs } from './state.js';
@@ -180,7 +181,7 @@ export function libraryPage(only) {
 // ---------- One module ----------
 
 /** Modules with a page of their own. openPage(path, isInside) asks the bot and returns what draws the page, tab(module) promises the parts of its tab. */
-export const OWN = { tickets, invites };
+export const OWN = { tickets, invites, giveaways };
 
 /** What a module keeps, as a tab: its own page, or the list for every member. Asked for once it is looked at. */
 function keptView(module) {
