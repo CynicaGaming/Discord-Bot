@@ -21,35 +21,35 @@ One bot for many servers, including what other bots charge for. Each server sets
 
 ### Community
 
-| Module | What It Does |
-|---|---|
-| <img src="docs/images/modules/levels.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Levels](docs/modules.md#levels)** | Members level up by writing, and by talking in voice if you like. Role rewards, rank cards they design themselves, and an XP curve you can draw.<br>`/rank` `/leaderboard` |
-| <img src="docs/images/modules/quotes.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Quotes](docs/modules.md#quotes)** | Keeps what people said, with a list on the website for every member.<br>`/quote` `/quotes`, **Apps > Quote** |
-| <img src="docs/images/modules/suggestions.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Suggestion&nbsp;Box](docs/modules.md#suggestion-box)** | Members share ideas and vote on them, and your staff decide.<br>`/suggest` |
-| <img src="docs/images/modules/tickets.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Ticketing](docs/modules.md#ticketing)** | Private channels between a member and your staff, with forms, transcripts, reminders and ratings.<br>`/ticket` |
-| <img src="docs/images/modules/tempvoice.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Temporary&nbsp;Channels](docs/modules.md#temporary-channels)** | Members get a voice or text channel of their own. It is deleted when nobody uses it anymore.<br>`/channel` |
-| <img src="docs/images/modules/alerts.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Social&nbsp;Alerts](docs/modules.md#social-alerts)** | Posts when someone goes live on Twitch, Kick or YouTube, or uploads a video. |
-| <img src="docs/images/modules/commands.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Custom&nbsp;Commands](docs/modules.md#custom-commands)** | Slash commands you make yourself, with inputs, buttons, random replies and actions. |
-| <img src="docs/images/modules/afk.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[AFK&nbsp;Status](docs/modules.md#afk-status)** | Tells people that someone they mention is away, why, and for how long.<br>`/afk` |
-| <img src="docs/images/modules/roll.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Dice&nbsp;Roller](docs/modules.md#dice-roller)** | Rolls a die with up to 1,000 sides.<br>`/roll` |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Module | What It Does |
+|---|---|---|
+| <img src="docs/images/modules/levels.svg" alt="" width="32"> | **[Levels](docs/modules.md#levels)** | Members level up by writing, and by talking in voice if you like. Role rewards, rank cards they design themselves, and an XP curve you can draw.<br>`/rank` `/leaderboard` |
+| <img src="docs/images/modules/quotes.svg" alt="" width="32"> | **[Quotes](docs/modules.md#quotes)** | Keeps what people said, with a list on the website for every member.<br>`/quote` `/quotes`, **Apps > Quote** |
+| <img src="docs/images/modules/suggestions.svg" alt="" width="32"> | **[Suggestion&nbsp;Box](docs/modules.md#suggestion-box)** | Members share ideas and vote on them, and your staff decide.<br>`/suggest` |
+| <img src="docs/images/modules/tickets.svg" alt="" width="32"> | **[Ticketing](docs/modules.md#ticketing)** | Private channels between a member and your staff, with forms, transcripts, reminders and ratings.<br>`/ticket` |
+| <img src="docs/images/modules/tempvoice.svg" alt="" width="32"> | **[Temporary&nbsp;Channels](docs/modules.md#temporary-channels)** | Members get a voice or text channel of their own. It is deleted when nobody uses it anymore.<br>`/channel` |
+| <img src="docs/images/modules/alerts.svg" alt="" width="32"> | **[Social&nbsp;Alerts](docs/modules.md#social-alerts)** | Posts when someone goes live on Twitch, Kick or YouTube, or uploads a video. |
+| <img src="docs/images/modules/commands.svg" alt="" width="32"> | **[Custom&nbsp;Commands](docs/modules.md#custom-commands)** | Slash commands you make yourself, with inputs, buttons, random replies and actions. |
+| <img src="docs/images/modules/afk.svg" alt="" width="32"> | **[AFK&nbsp;Status](docs/modules.md#afk-status)** | Tells people that someone they mention is away, why, and for how long.<br>`/afk` |
+| <img src="docs/images/modules/roll.svg" alt="" width="32"> | **[Dice&nbsp;Roller](docs/modules.md#dice-roller)** | Rolls a die with up to 1,000 sides.<br>`/roll` |
 
 ### Keep It Safe
 
-| Module | What It Does |
-|---|---|
-| <img src="docs/images/modules/moderation.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Moderation](docs/modules.md#moderation)** | Warn, time out, kick and ban, with a history for every member.<br>`/warn` `/timeout` `/untimeout` `/kick` `/ban` `/unban` `/history` `/case` |
-| <img src="docs/images/modules/automod.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Auto&nbsp;Mod](docs/modules.md#auto-mod)** | Rules for messages and new members, and what happens to those who break them. |
-| <img src="docs/images/modules/honeypot.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Honeypot](docs/modules.md#honeypot)** | A channel that catches spam bots: whoever posts or reacts there is punished. |
-| <img src="docs/images/modules/autopurge.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Auto&nbsp;Purge](docs/modules.md#auto-purge)** | Empties channels on a schedule, when they fill up, or when they go quiet. |
-| <img src="docs/images/modules/activity.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Activity&nbsp;Logs](docs/modules.md#activity-logs)** | Writes down what happens in your server, with a switch for each event. |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Module | What It Does |
+|---|---|---|
+| <img src="docs/images/modules/moderation.svg" alt="" width="32"> | **[Moderation](docs/modules.md#moderation)** | Warn, time out, kick and ban, with a history for every member.<br>`/warn` `/timeout` `/untimeout` `/kick` `/ban` `/unban` `/history` `/case` |
+| <img src="docs/images/modules/automod.svg" alt="" width="32"> | **[Auto&nbsp;Mod](docs/modules.md#auto-mod)** | Rules for messages and new members, and what happens to those who break them. |
+| <img src="docs/images/modules/honeypot.svg" alt="" width="32"> | **[Honeypot](docs/modules.md#honeypot)** | A channel that catches spam bots: whoever posts or reacts there is punished. |
+| <img src="docs/images/modules/autopurge.svg" alt="" width="32"> | **[Auto&nbsp;Purge](docs/modules.md#auto-purge)** | Empties channels on a schedule, when they fill up, or when they go quiet. |
+| <img src="docs/images/modules/activity.svg" alt="" width="32"> | **[Activity&nbsp;Logs](docs/modules.md#activity-logs)** | Writes down what happens in your server, with a switch for each event. |
 
 ### Welcome and Roles
 
-| Module | What It Does |
-|---|---|
-| <img src="docs/images/modules/welcome.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Announcements](docs/modules.md#announcements)** | Posts a message when someone joins, leaves, or is kicked or banned. |
-| <img src="docs/images/modules/autorole.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Auto&nbsp;Roles](docs/modules.md#auto-roles)** | Gives roles to everyone who joins, and to those who are already here. |
-| <img src="docs/images/modules/reactionroles.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Reaction&nbsp;Roles](docs/modules.md#reaction-roles)** | Members pick their own roles with reactions, buttons or a menu. |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Module | What It Does |
+|---|---|---|
+| <img src="docs/images/modules/welcome.svg" alt="" width="32"> | **[Announcements](docs/modules.md#announcements)** | Posts a message when someone joins, leaves, or is kicked or banned. |
+| <img src="docs/images/modules/autorole.svg" alt="" width="32"> | **[Auto&nbsp;Roles](docs/modules.md#auto-roles)** | Gives roles to everyone who joins, and to those who are already here. |
+| <img src="docs/images/modules/reactionroles.svg" alt="" width="32"> | **[Reaction&nbsp;Roles](docs/modules.md#reaction-roles)** | Members pick their own roles with reactions, buttons or a menu. |
 
 ## Add It to Your Server
 
