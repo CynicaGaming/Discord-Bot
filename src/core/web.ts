@@ -63,15 +63,23 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     });
   }
 
-  async function readBody(req: IncomingMessage) {
+  async function readBody(req: IncomingMessage, most = MAX_BODY) {
     const chunks: Buffer[] = [];
     let size = 0;
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > MAX_BODY) throw new HttpError(413, 'The upload is too large.');
+      if (size > most) throw new HttpError(413, 'The upload is too large.');
       chunks.push(chunk);
     }
     return Buffer.concat(chunks);
+  }
+
+  // shortcut: whole forms are in memory while they are read, stream them if many people ever upload at once.
+  async function readForm(req: IncomingMessage, most: number) {
+    const body = await readBody(req, most);
+    return new Response(body, { headers: { 'Content-Type': req.headers['content-type'] ?? '' } }).formData().catch(() => {
+      throw new HttpError(400, "The request couldn't be read.");
+    });
   }
 
   async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -281,7 +289,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     // One answer for every case, as for the dashboard.
     if (!open) throw new HttpError(404, "The module isn't installed, or you don't have access to it.");
     const { module, member, context } = open;
-    const found = await module.page!.answer(context, { member, method: req.method!, path: path.filter(Boolean), query: url.searchParams, body: () => readJson(req) });
+    const found = await module.page!.answer(context, { member, method: req.method!, path: path.filter(Boolean), query: url.searchParams, body: () => readJson(req), form: (most) => readForm(req, most) });
     if (!(found instanceof Download)) {
       const { id, name, icon } = member.guild;
       return json(res, 200, { server: { id, name, icon }, name: module.page!.name, ...(found as object) });

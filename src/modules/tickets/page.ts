@@ -12,7 +12,7 @@ import { fill } from '../../core/fill.ts';
 import { answerText, contents, filesOf, textOf, type Answered, type FileInfo, type Said } from './content.ts';
 import type { Ticket } from './data.ts';
 import { placeOf } from './keep.ts';
-import { liveConversation, newMessages, reply } from './reply.ts';
+import { limitsOf, liveConversation, newMessages, reply } from './reply.ts';
 import { allTypes } from './settings.ts';
 import { savedTranscript } from './transcript.ts';
 
@@ -91,7 +91,7 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
     if (!ticket) throw new HttpError(404, 'Not found.');
     const saved = contents(store).get(ticket);
     if (action === 'file') return sendFile(desk, ticket, filesOf(saved).find((f) => f.id === id));
-    if (action === 'reply') return { messages: showFiles(desk, ticket, await reply(desk, ticket, member, (await request.body()).text)) };
+    if (action === 'reply') return { messages: showFiles(desk, ticket, await reply(desk, ticket, member, request.form)) };
     if (action === 'new') {
       const { messages, last } = await newMessages(desk, ticket, query.get('after') ?? '');
       return { status: ticket.status, messages: showFiles(desk, ticket, messages), last };
@@ -115,6 +115,7 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
       canDownload: !!saved.messages && !isOpen,
       // Where to go on reading. Without it, nothing new can come.
       last: isOpen ? live?.last : undefined,
+      limits: limitsOf(guild),
       replies: isOpen && live ? desk.settings.replies.filter((r) => r.name && r.message).map((r) => ({ name: r.name, text: fill(r.message, variables(guild, ticket), 1950) })) : undefined,
     };
   }

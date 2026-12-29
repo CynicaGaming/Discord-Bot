@@ -172,39 +172,84 @@ const said = (m) => h('li', {}, h('div', { className: 'talk-head' }, h('strong',
   m.embeds?.map((e) => h('div', { className: 'talk-box' }, e.title && h('strong', {}, text(e.title)), text(e.description), e.fields?.map((f) => [h('strong', {}, text(f.name)), text(f.value)]), e.footer && h('small', {}, e.footer))),
   filesOf(m.files));
 
-/** What was typed but not sent, by ticket, so that it is still there after a look elsewhere. */
+/** What was typed but not sent, by ticket, so that it is still there after a look elsewhere. The same for files. */
 const drafts = new Map();
+const attached = new Map();
 function replyBox(home, t, add) {
   const key = `${home}/${t.number}`;
   const place = h('div', {});
-  const send = h('button', { type: 'button', className: 'button', onclick: post }, icon('send'), 'Send');
+  const chips = h('div', { className: 'talk-files' });
+  const word = h('span', {}, 'Send');
+  const send = h('button', { type: 'button', className: 'button', onclick: post }, icon('send'), word);
+  const files = () => attached.get(key) ?? [];
   function write(value) {
     drafts.set(key, value);
     place.replaceChildren(editor({ id: 'reply', field: { label: 'Reply', multiline: true, maxLength: 2000 }, value, set: (now) => (drafts.set(key, now), dress()), describe: { 'aria-label': 'Reply', placeholder: `Reply to ${t.member}` } }));
     dress();
   }
-  const dress = () => (send.disabled = !drafts.get(key)?.trim());
+  let isSending = false;
+  const dress = () => (send.disabled = isSending || !(drafts.get(key)?.trim() || files().length));
+  function hold(list) {
+    attached.set(key, list);
+    chips.replaceChildren(...list.map((file) => {
+      const picture = /^image\/(png|jpeg|gif|webp|avif)$/.test(file.type) && h('img', { src: URL.createObjectURL(file), alt: '', onload: (e) => URL.revokeObjectURL(e.target.src) });
+      return h('span', { className: 'talk-file' }, picture || icon('image'), h('span', {}, file.name), h('small', {}, sizeOf(file.size)), h('button', { type: 'button', 'aria-label': `Remove ${file.name}`, onclick: () => hold(files().filter((f) => f !== file)) }, icon('close')));
+    }));
+    chips.hidden = !list.length;
+    dress();
+  }
+  /** Takes what fits, and says what doesn't. */
+  function attach(more) {
+    const { each, all, files: most } = t.limits;
+    const list = [...files()];
+    const left = [];
+    for (const file of more) {
+      const total = list.reduce((sum, f) => sum + f.size, file.size);
+      if (file.size > each || total > all || list.length >= most) left.push(file.name);
+      else list.push(file);
+    }
+    if (left.length) say(left.length === 1 ? 'File Not Attached' : 'Files Not Attached', { detail: `${left.join(', ')}. Discord takes ${most} files of up to ${each / 2 ** 20} MB each, and the website ${all / 2 ** 20} MB together.`, bad: true });
+    hold(list);
+  }
   async function post() {
     if (send.disabled) return;
-    send.disabled = true;
-    place.inert = true;
+    isSending = true;
+    word.textContent = files().length ? 'Uploading…' : 'Sending…';
+    dress();
+    place.inert = chips.inert = true;
     try {
-      const { messages } = await api(`${key}/reply`, 'POST', { text: drafts.get(key) });
+      const form = new FormData();
+      form.append('text', drafts.get(key) ?? '');
+      for (const file of files()) form.append('files', file, file.name);
+      const { messages } = await api(`${key}/reply`, 'POST', form);
       write('');
+      hold([]);
       add(messages);
     } catch (error) {
       say('Not Sent', { detail: error.message, bad: true });
     }
-    place.inert = false;
+    isSending = false;
+    word.textContent = 'Send';
+    place.inert = chips.inert = false;
     dress();
     place.querySelector('textarea').focus({ preventScroll: true });
   }
+  const input = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => (attach(input.files), (input.value = '')) });
+  const clip = h('button', { type: 'button', className: 'button plain', onclick: () => input.click() }, icon('plus'), 'Attach');
   const saved = t.replies.length > 0 && h('button', { type: 'button', className: 'button plain', 'aria-haspopup': 'listbox', onclick: () => openMenu({ anchor: saved, title: 'Saved Replies', options: t.replies.map((r, value) => ({ value, label: r.name })), onpick: (i) => {
     const now = drafts.get(key)?.trimEnd();
     write([now, t.replies[i].text].filter(Boolean).join('\n').slice(0, 2000));
   } }) }, 'Saved Replies', icon('down'));
   write(drafts.get(key) ?? '');
-  return h('div', { className: 'reply', onkeydown: (e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && (e.preventDefault(), post()) }, place, h('div', { className: 'link-buttons' }, send, saved));
+  hold(files());
+  const box = h('div', { className: 'reply', onkeydown: (e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && (e.preventDefault(), post()),
+    onpaste: (e) => e.clipboardData.files.length && !isSending && (e.preventDefault(), attach(e.clipboardData.files)),
+    ondragover: (e) => e.dataTransfer.types.includes('Files') && (e.preventDefault(), box.classList.add('over')), ondragleave: () => box.classList.remove('over'),
+    ondrop: (e) => {
+      box.classList.remove('over');
+      if (e.dataTransfer.files.length && !isSending) (e.preventDefault(), attach(e.dataTransfer.files));
+    } }, place, chips, input, h('div', { className: 'link-buttons' }, send, clip, saved));
+  return box;
 }
 
 /** inside: the server and the module, when it is open in the dashboard. */

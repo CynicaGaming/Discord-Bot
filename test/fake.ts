@@ -129,7 +129,7 @@ export async function website() {
     realFetch(`${base}/api/${path}`, {
       method,
       headers: { cookie, origin },
-      body: body instanceof Uint8Array ? (body as any) : body && JSON.stringify(body),
+      body: body instanceof Uint8Array || body instanceof FormData ? (body as any) : body && JSON.stringify(body),
     });
   return { base, realFetch, store, guild, members, logIn, call };
 }

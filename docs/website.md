@@ -93,7 +93,8 @@ details, form answers, rating and conversation.
 - **Access:** administrators see every ticket. Members with a role that handles a ticket type see the tickets of that type, and find
   the page under **Your Servers**. Dashboard access alone isn't enough.
 - **Open tickets** show their conversation as it happens. **Reply** answers from the website: Discord shows your name and picture, next
-  to an APP tag. This needs the **Manage Webhooks** permission. Replies count like those in Discord, and can't be edited from your account.
+  to an APP tag. This needs the **Manage Webhooks** permission. Files can be attached, dropped on it or pasted: up to 10, of 20 MB each, or more in
+  a server boosted to level 2. Replies count like those in Discord, and can't be edited from your account.
 - **What is saved:** form answers when a ticket opens, and the conversation and its files when it closes. Pictures are shown, and
   everything else can be downloaded.
 - **Files** of any size are saved, as long as 1 GB of the disk stays free. They are encrypted, in `/data/files`, and not part of the

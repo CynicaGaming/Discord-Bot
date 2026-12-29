@@ -12,7 +12,9 @@ export let settingsPage;
 
 export async function api(path, method = 'GET', body, signal) {
   const isFile = body instanceof Blob;
-  const response = await fetch(`/api/${path}`, { method, headers: body ? { 'Content-Type': isFile ? body.type : 'application/json' } : {}, body: isFile ? body : body && JSON.stringify(body), signal }).catch(() => {
+  // The browser says by itself what a form is.
+  const isForm = body instanceof FormData;
+  const response = await fetch(`/api/${path}`, { method, headers: body && !isForm ? { 'Content-Type': isFile ? body.type : 'application/json' } : {}, body: isFile || isForm ? body : body && JSON.stringify(body), signal }).catch(() => {
     throw Object.assign(new Error("The bot isn't responding. Try again in a minute."), { status: 0, path });
   });
   if (response.status === 204) return null;

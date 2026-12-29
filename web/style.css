@@ -1013,7 +1013,9 @@ a.ticket-row + .ticket-row { border-top: 1px solid var(--line); }
 .talk-picture img { display: block; width: auto; height: auto; max-width: min(360px, 68cqw); max-height: 260px; }
 .enlarged { width: fit-content; max-width: min(1200px, calc(100% - 32px)); } .enlarged img { display: block; max-width: 100%; height: auto; max-height: calc(100 * var(--dvh) - 260px); margin: 0 auto; border-radius: var(--r-control); object-fit: contain; }
 a.talk-file:hover { background: var(--hover); } .talk-file span { overflow-wrap: anywhere; } .talk-file small { color: var(--soft); }
-.reply { display: grid; gap: 12px; margin-top: 18px; } .reply .editor-area > textarea::placeholder { color: var(--soft); }
+.reply { display: grid; gap: 12px; margin-top: 18px; } .reply.over .editor { background: color-mix(in oklab, var(--field), var(--accent) 20%); outline: 2px dashed var(--mark); }
+.reply .talk-file { padding: 6px 6px 6px 14px; } .reply .talk-file img { width: 32px; height: 32px; margin-left: -8px; border-radius: var(--r-small); object-fit: cover; }
+.reply .talk-file button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-small); } .reply .talk-file button:hover { background: var(--hover); } .reply .editor-area > textarea::placeholder { color: var(--soft); }
 .talk-file { display: inline-flex; align-items: center; justify-self: start; gap: 8px; padding: 6px 14px; border-radius: var(--r-control); background: var(--field); font-size: 0.9375rem; } .talk-file .icon { width: 1rem; height: 1rem; color: var(--soft); }
 .export-link { display: grid; gap: 16px; }
 .formula { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; } .formula code { grid-row: 2; padding: 10px 14px; border-radius: var(--r-control); background: var(--field); font-size: 0.8125rem; overflow-x: auto; white-space: nowrap; }

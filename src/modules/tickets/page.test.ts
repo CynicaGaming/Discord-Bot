@@ -148,6 +148,12 @@ test('the link needs no login, leaves out names until they are wanted, and ends 
   assert.equal((await read(next))[0], 404, 'off');
 });
 
+const form = (text: string, ...files: File[]) => {
+  const all = new FormData();
+  all.append('text', text);
+  for (const file of files) all.append('files', file);
+  return all;
+};
 const attachment = (id: string, name: string, contentType: string, more = {}) => ({ id, name, contentType, size: 3, width: null, height: null, url: `https://cdn.fake/${id}`, ...more });
 /** Gives ticket 4, which is open, a channel with these messages in it. */
 async function withChannel(more: any = {}) {
@@ -196,8 +202,9 @@ test('an open ticket is read live, and answered under the name of whoever does',
   assert.deepEqual([news.status, news.last, news.messages.map((m: any) => m.text)], ['open', '5002', ['Hello?']]);
 
   t.store.db.exec('UPDATE ticket SET waiting_since = 1 WHERE number = 4');
-  const { messages } = (await t.get(t.admin, '/4/reply', 'POST', { text: ' On it ' })).body;
+  const { messages } = (await t.get(t.admin, '/4/reply', 'POST', form(' On it ', new File(['abc'], 'fix ü.txt')))).body;
   assert.partialDeepStrictEqual(t.calls, [{ content: 'On it', username: 'user100', allowedMentions: { parse: ['users'] } }]);
+  assert.deepEqual(t.calls[0].files.map((f: any) => [f.name, f.attachment.toString()]), [['fix ü.txt', 'abc']]);
   assert.partialDeepStrictEqual(messages, [{ name: 'name100', by: 'member', text: 'On it' }]);
   assert.partialDeepStrictEqual({ ...t.store.db.prepare('SELECT * FROM ticket WHERE number = 4').get() }, { waiting_since: null, first_reply_at: 3 }, 'it counts as an answer');
   assert.equal((await t.get(t.admin, '/4')).body.messages.at(-1).name, 'name100', 'also when it is read again');
@@ -205,17 +212,22 @@ test('an open ticket is read live, and answered under the name of whoever does',
 
 test('replies need an open ticket, a text, the permission, and someone who handles it', async () => {
   const t = await withChannel();
-  const status = async (who: string, path: string, text: any) => (await t.get(who, path, 'POST', { text })).status;
+  const status = async (who: string, path: string, text: any) => (await t.get(who, path, 'POST', form(text))).status;
   assert.equal(await status(t.member, '/4/reply', 'x'), 404);
   t.members[MEMBER].roles.cache.set('12', {});
   assert.equal(await status(t.member, '/4/reply', 'x'), 404, 'handles another type');
-  for (const text of ['', '  ', 'x'.repeat(2001), 5]) assert.equal(await status(t.admin, '/4/reply', text), 400);
+  for (const text of ['', '  ', 'x'.repeat(2001)]) assert.equal(await status(t.admin, '/4/reply', text), 400);
+  assert.equal((await t.get(t.admin, '/4/reply', 'POST', { text: 'x' })).status, 400, 'not a form');
+  const send = (...files: File[]) => t.get(t.admin, '/4/reply', 'POST', form('', ...files));
+  assert.match((await send(new File([Buffer.alloc(21 << 20)], 'film.mp4'))).body.error, /^film\.mp4 is larger than 20 MB\.$/);
+  assert.equal((await send(...Array.from({ length: 11 }, () => new File(['x'], 'x')))).status, 400);
   assert.equal(await status(t.admin, '/1/reply', 'x'), 409, 'closed');
-  assert.equal((await t.call(t.admin, 'POST', 'page/1/tickets/4/reply', { text: 'x' }, 'http://evil.example')).status, 403, 'from another website');
+  assert.equal((await t.call(t.admin, 'POST', 'page/1/tickets/4/reply', form('x'), 'http://evil.example')).status, 403, 'from another website');
   assert.equal(await status(t.admin, '/4', 'x'), 404);
   assert.equal(t.calls.length, 0);
+  assert.equal((await send(new File(['x'], 'x.txt'))).status, 200, 'a file is enough');
   const other = await withChannel({ mayHook: false });
-  assert.match((await other.get(other.admin, '/4/reply', 'POST', { text: 'x' })).body.error, /Manage Webhooks/);
+  assert.match((await other.get(other.admin, '/4/reply', 'POST', form('x'))).body.error, /Manage Webhooks/);
 });
 
 test('files outlive the channel, for whoever may read the ticket', async () => {

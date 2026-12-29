@@ -154,6 +154,8 @@ export interface PageRequest {
   path: string[];
   query: URLSearchParams;
   body(): Promise<Record<string, unknown>>;
+  /** A form with files, of up to so many bytes. */
+  form(most: number): Promise<FormData>;
 }
 
 /** What a preview shows instead of a message: voice channels that nobody can join. isOpen: the one being edited. */

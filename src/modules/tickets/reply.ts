@@ -1,5 +1,5 @@
 // The conversation of an open ticket on the website, and replies from there. They carry the name and picture of whoever wrote them.
-import { PermissionFlagsBits, type GuildMember, type Message, type TextChannel, type Webhook } from 'discord.js';
+import { GuildPremiumTier, PermissionFlagsBits, type Guild, type GuildMember, type Message, type TextChannel, type Webhook } from 'discord.js';
 import { HttpError } from '../../core/http.ts';
 import { staffReplied } from './actions.ts';
 import { channelOf, type Desk } from './channel.ts';
@@ -41,20 +41,38 @@ function hookOf(channel: TextChannel) {
   return found;
 }
 
-export async function reply(desk: Desk, ticket: Ticket, member: GuildMember, text: unknown) {
-  const content = typeof text === 'string' ? text.trim() : '';
-  if (!content || content.length > 2000) throw new HttpError(400, 'Enter a reply of up to 2,000 characters.');
+const MB = 1024 * 1024;
+const MOST_FILES = 10;
+/** What Discord takes in a message here. each: per file, from how much the server is boosted. all: so that it fits in memory, and through a tunnel. */
+export const limitsOf = ({ premiumTier }: Guild) => ({ files: MOST_FILES, each: (premiumTier === GuildPremiumTier.Tier3 ? 100 : premiumTier === GuildPremiumTier.Tier2 ? 50 : 20) * MB, all: 100 * MB });
+
+/** read: gets the form, up to so many bytes. */
+export async function reply(desk: Desk, ticket: Ticket, member: GuildMember, read: (most: number) => Promise<FormData>) {
   const channel = channelOf(desk.guild, ticket);
   if (ticket.status !== 'open' || !channel) throw new HttpError(409, 'This ticket is closed.');
   if (!channel.permissionsFor(desk.guild.members.me!)?.has(PermissionFlagsBits.ManageWebhooks)) throw new HttpError(403, 'The bot needs the Manage Webhooks permission to post replies.');
+  const { each, all } = limitsOf(desk.guild);
+  // The text and what stands between the files take some room too.
+  const form = await read(all + MB);
+  const content = String(form.get('text') ?? '').trim();
+  const uploads = form.getAll('files').filter((f) => typeof f !== 'string');
+  if (!content && !uploads.length) throw new HttpError(400, 'Enter a reply or attach a file.');
+  if (content.length > 2000) throw new HttpError(400, 'Replies can have up to 2,000 characters.');
+  if (uploads.length > MOST_FILES) throw new HttpError(400, `Attach up to ${MOST_FILES} files.`);
+  const large = uploads.find((f) => f.size > each);
+  if (large) throw new HttpError(413, `${large.name} is larger than ${each / MB} MB.`);
+  const files = await Promise.all(uploads.map(async (f) => ({ attachment: Buffer.from(await f.arrayBuffer()), name: f.name || 'file' })));
   const send = async (): Promise<Message> => (await hookOf(channel)).send({
-    content,
+    ...(content && { content }),
+    files,
     // Discord refuses names with these in them.
     username: /discord|clyde/i.test(member.displayName) ? 'Administrator' : member.displayName.slice(0, 80),
     avatarURL: member.displayAvatarURL({ extension: 'png', size: 256 }),
     allowedMentions: { parse: ['users'] },
   });
   const sent = await send().catch((error) => {
+    // Its limits change now and then.
+    if (error?.code === 40005 || error?.status === 413) throw new HttpError(413, 'Discord rejected the files because they are too large.');
     // Someone deleted it in the channel's settings.
     if (error?.code !== 10015) throw error;
     hooks.delete(channel.id);
