@@ -31,6 +31,11 @@ something first, such as a channel, it opens there instead of failing.
 
 ![The module library](images/library.webp)
 
+### Commands
+
+A module that adds commands has a **Commands** tab, which comes last. It lists each one with what it does and its options, straight from
+what the bot tells Discord.
+
 ### Messages With a Live Preview
 
 The editor has formatting, Discord's emoji, and a list of every variable with what it stands for. The preview can show a

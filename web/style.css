@@ -393,6 +393,13 @@ main { position: relative; height: 100%; min-width: 0; overflow: hidden; }
 .body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; padding: 0 24px 16px; }
 .group > .body:first-child { padding-top: 12px; }
 .row { grid-column: 1 / -1; min-width: 0; padding: 12px 0; }
+.commands { padding: 0 24px 12px; }
+.commands li { padding: 16px 0; } .commands li + li { border-top: 1px solid var(--line); }
+.commands p { margin-top: 8px; }
+.commands dl { display: grid; gap: 6px; margin: 12px 0 0; font-size: 0.9375rem; }
+.commands dl > div { grid-template-columns: 150px minmax(0, 1fr); padding: 0; }
+.commands dt { color: var(--text); font-weight: 600; } .commands dt small { margin-left: 6px; color: var(--soft); font-weight: 400; }
+.commands dd { color: var(--soft); }
 .row.found, .section-head.found, .group.found { border-radius: var(--r-control); animation: found 1.8s ease-out; }
 @keyframes found { 0%, 40% { background: color-mix(in oklab, transparent, var(--accent) 24%); box-shadow: 0 0 0 10px color-mix(in oklab, transparent, var(--accent) 24%); } }
 .row.inline { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; min-height: 60px; }
@@ -813,7 +820,7 @@ body:has(.saver:not([inert])) #toast { bottom: calc(92px + env(safe-area-inset-b
   .chip.big { width: 56px; height: 56px; }
   .module .head-tools { flex-basis: 100%; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
   .module .head-tools .button { padding-inline: 12px; }
-  .body, .section-help { padding-inline: 18px; } .section-head { padding-left: 18px; }
+  .body, .section-help, .commands { padding-inline: 18px; } .commands dl > div { grid-template-columns: 116px minmax(0, 1fr); } .section-head { padding-left: 18px; }
   /* What scrolls fades out before it gets under the bar, and can't be pressed there by accident. */
   #app > .shell { --gone: calc(86px + env(safe-area-inset-bottom)); }
   #app > .shell:has(.saver:not([inert])) { --gone: calc(158px + env(safe-area-inset-bottom)); }

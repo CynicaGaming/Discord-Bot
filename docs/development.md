@@ -38,6 +38,7 @@ it is, and the website is plain JavaScript.
 - The same thing has the same name everywhere. Names are in Title Case, with small words such as
   "a", "or" and "to" in lowercase unless they come first or last: **Approve or Reject**, but **Turn On**. Also, help texts are only for names that can't speak for themselves.
 - Every text is professional, descriptive and concise, and never explains the obvious. A command starts with a verb: **View ticket statistics**. An option is a short phrase, with what happens when it is empty: **Quote number (random if empty)**.
+- A module's commands are listed on its page by themselves, in a tab called Commands that comes last. Its description doesn't name them.
 - A command that does the same as a button isn't needed.
 - The bot's replies share their wording: "You don't have permission to …", "… no longer exists", "Contact an administrator", "Select …". The bot calls itself "the bot", not "I".
 - A switch that replaces the usual with something else is called **Custom**, such as **Custom Message** or **Custom Colors**.

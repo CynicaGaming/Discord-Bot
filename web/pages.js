@@ -1,6 +1,6 @@
 // The pages of one server: the overview, the list of modules, and the settings of a module.
 import { account, dock, drawNav, moduleActions, ownPages, refresh } from './app.js';
-import { ask, features, groupsOf, iconOf, isAdmin, isProfile, link, moduleOf, nameOf, server, settingsPage } from './data.js';
+import { ask, features, groupsOf, iconOf, isAdmin, isProfile, link, moduleOf, nameOf, server, settingsPage, summary } from './data.js';
 import { clamp, h, mine, own, pickSize, rectOf, sizePicked, words } from './dom.js';
 import { drawForm, entryTitle } from './form.js';
 import { icon } from './icons.js';
@@ -195,18 +195,18 @@ export function libraryPage(only) {
     const buttons = m.enabled
       ? [h('button', { type: 'button', className: 'button plain', onclick: () => (close(), change(m, false)) }, 'Uninstall'), h('a', { className: 'button', href: link(m.id) }, 'Open')]
       : [h('a', { className: 'button plain', href: link(m.id) }, 'Set Up First'), h('button', { type: 'button', className: 'button', onclick: () => (close(), change(m, true)) }, icon('plus'), 'Install')];
-    const box = h('div', { className: 'tell' }, h('p', { className: 'soft' }, words(m.description)), exampleOf(m), m.missing && h('p', { className: 'server-problem' }, icon('warning'), `Missing permissions: ${m.missing}`));
+    const box = h('div', { className: 'tell' }, h('p', { className: 'soft' }, words(summary(m))), exampleOf(m), m.missing && h('p', { className: 'server-problem' }, icon('warning'), `Missing permissions: ${m.missing}`));
     if (colorOf(m.look) && !server.theme) box.style.setProperty('--accent', colorOf(m.look));
     const close = openSheet({ title: m.name, middle: true, className: 'about', content: box, foot: buttons });
   }
   const card = (m) => h('li', { className: `shelf-card${m.enabled ? ' added' : ''}`, 'data-id': m.id, oncontextmenu: (e) => contextMenu(e, m.name, moduleActions(m, () => draw())) },
-    chip(m, '', true), h('div', {}, h('h3', {}, h('button', { type: 'button', 'aria-haspopup': 'dialog', onclick: () => about(m) }, m.name)), h('p', { className: 'soft' }, words(m.description))),
+    chip(m, '', true), h('div', {}, h('h3', {}, h('button', { type: 'button', 'aria-haspopup': 'dialog', onclick: () => about(m) }, m.name)), h('p', { className: 'soft' }, words(summary(m)))),
     h('div', { className: 'shelf-foot' }, m.enabled ? [h('span', { className: 'added-word' }, icon('check'), 'Installed'), h('button', { type: 'button', className: 'button plain small', 'aria-label': `Uninstall ${m.name}`, onclick: () => change(m, false) }, 'Uninstall'), h('a', { className: 'button plain small', href: link(m.id), 'aria-label': `Open ${m.name}` }, 'Open')]
       : [m.missing && h('span', { className: 'soft', 'data-tip': m.missing }, 'Needs a permission'), h('button', { type: 'button', className: 'button small', 'aria-label': `Install ${m.name}`, onclick: () => change(m, true) }, icon('plus'), 'Install')]));
   let was = '';
   function draw() {
     const held = document.activeElement?.closest?.('.shelf-card')?.dataset.id;
-    const fits = (m) => `${m.name} ${m.description}`.toLowerCase().includes(search) && (kind === 'all' || (kind === 'added') === m.enabled);
+    const fits = (m) => `${m.name} ${m.description} ${m.commands.map((c) => c.name).join(' ')}`.toLowerCase().includes(search) && (kind === 'all' || (kind === 'added') === m.enabled);
     const shelves = all.filter(([name]) => !group || name === group).map(([name, items]) => [name, items.filter(fits)]).filter(([, items]) => items.length);
     list.replaceChildren(...shelves.map(([name, items]) => h('section', {}, h('h2', { className: 'group-name' }, name), h('ul', {}, items.map(card)))),
       ...(shelves.length ? [] : [h('div', { className: 'empty' }, icon('search'), h('strong', {}, search ? 'No modules found' : kind === 'added' ? 'No modules installed' : 'All modules installed'), h('button', { type: 'button', className: 'button plain small', onclick: () => ((search = input.value = ''), (group = ''), (kind = 'all'), kinds.set('all'), groups.set(''), draw()) }, 'Show All'))]));
@@ -228,6 +228,10 @@ export function libraryPage(only) {
 }
 
 // ---------- One module ----------
+
+const commandList = (commands) => h('section', { className: 'group' }, h('div', { className: 'section-head' }, h('h2', {}, 'Commands')),
+  h('ul', { className: 'commands' }, commands.map(({ name, description, options }) => h('li', {}, h('code', { className: 'command' }, name), h('p', {}, description),
+    options.length > 0 && h('dl', {}, options.map((o) => h('div', {}, h('dt', {}, o.name, !o.required && h('small', {}, 'optional')), h('dd', {}, o.description))))))));
 
 export function modulePage(module, path, base) {
   const draft = draftOf(module);
@@ -323,7 +327,9 @@ export function modulePage(module, path, base) {
     drawNav();
   }
 
-  const sections = drawForm(fields, values, { path: isEntry ? crumbs.at(-1).href : base, changed, module, isDirty: () => isDirty(module) }, parent);
+  let sections = drawForm(fields, values, { path: isEntry ? crumbs.at(-1).href : base, changed, module, isDirty: () => isDirty(module) }, parent);
+  // Something to look up, not to set, so it comes last. Settings without a tab get one to come back to.
+  if (!isEntry && module.commands?.length) sections = [...sections.map((s) => ({ ...s, tab: s.tab ?? 'General' })), { tab: 'Commands', element: commandList(module.commands) }];
   const names = isEntry ? [] : [...new Set(sections.map((s) => s.tab).filter(Boolean))];
   if (!names.includes(tab)) tab = names[0];
   const form = h('div', { className: 'form', 'data-in': '' });

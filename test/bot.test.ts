@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { globSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { PermissionsBitField } from 'discord.js';
+import { commandsOf } from '../src/core/commands.ts';
 import { contrast, dashboard } from '../src/core/dashboard.ts';
 import type { Fields } from '../src/core/module.ts';
 import { broken, modules } from '../src/core/modules.ts';
@@ -248,8 +249,18 @@ test('the front page gets every module, and no two keys look alike', async () =>
   const { base, realFetch } = await website();
   const { modules: shown } = (await (await realFetch(`${base}/api/brand`)).json()) as any;
   assert.deepEqual(shown.map((m: any) => m.id), modules.map((m) => m.id));
-  assert.deepEqual(Object.keys(shown[0]).sort(), ['description', 'id', 'look', 'name'], 'nothing about any server');
+  assert.deepEqual(Object.keys(shown[0]).sort(), ['commands', 'description', 'id', 'look', 'name'], 'nothing about any server');
   const hues = shown.flatMap((m: any) => m.look?.hue ?? []).sort((a: number, b: number) => a - b);
   hues.forEach((hue: number, i: number) => assert.ok(i === 0 || hue - hues[i - 1] >= 20, `${hue} is too close to ${hues[i - 1]}`));
   for (const { look } of shown) for (const path of look?.icon ?? []) assert.match(path, /^[Mm][\dMmLlHhVvCcSsQqTtAaZz .,-]+$/);
+});
+
+test('the website lists every command, with its options', () => {
+  const of = (id: string) => commandsOf(feature(id));
+  assert.deepEqual(of('birthdays').map((c) => c.name), ['/birthday set', '/birthday remove', '/birthday view', '/birthday list']);
+  assert.deepEqual(of('birthdays')[0].options.map((o) => [o.name, o.required]), [['month', true], ['day', true]]);
+  assert.deepEqual(of('levels').map((c) => c.name), ['/rank', '/leaderboard']);
+  assert.equal(of('quotes').at(-1)!.name, 'Apps > Quote');
+  assert.deepEqual(of('starboard'), []);
+  for (const m of modules) assert.doesNotMatch(m.description, /\/[a-z]/, `${m.id}: its commands are listed already`);
 });

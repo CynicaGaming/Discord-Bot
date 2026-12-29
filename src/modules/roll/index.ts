@@ -5,7 +5,7 @@ import { defineModule } from '../../core/module.ts';
 export default defineModule({
   id: 'roll',
   name: 'Dice Roller',
-  description: 'Rolls dice. Adds /roll.',
+  description: 'Rolls dice.',
   look: {
     hue: 95,
     icon: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z', 'M16 8h.01', 'M8 8h.01', 'M8 16h.01', 'M16 16h.01', 'M12 12h.01'],

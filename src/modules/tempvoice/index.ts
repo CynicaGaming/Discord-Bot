@@ -67,7 +67,7 @@ const module = defineModule({
   id: 'tempvoice',
   // Its name used to be Temporary Voice Channels.
   name: 'Temporary Channels',
-  description: 'Gives members their own voice or text channels, deleted when no longer in use. Adds /channel.',
+  description: 'Gives members their own voice or text channels, deleted when no longer in use.',
   look: {
     hue: 205,
     icon: ['M2 10v3', 'M6 6v11', 'M10 3v18', 'M14 8v7', 'M18 5v13', 'M22 10v3'],

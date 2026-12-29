@@ -56,7 +56,7 @@ let last = 0;
 const module = defineModule({
   id: 'birthdays',
   name: 'Birthdays',
-  description: "Celebrates members' birthdays with a message and a role for the day. Adds /birthday.",
+  description: "Celebrates members' birthdays with a message and a role for the day.",
   look: {
     icon: ['M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8', 'M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1', 'M2 21h20', 'M7 8v3', 'M12 8v3', 'M17 8v3', 'M7 4h.01', 'M12 4h.01', 'M17 4h.01'],
     sample: { content: 'Happy birthday, <@0>!' },
@@ -73,7 +73,7 @@ const module = defineModule({
         .setDescription('View and manage birthdays')
         .addSubcommand((s) =>
           s.setName('set').setDescription('Set your birthday, visible to everyone in this server')
-            .addIntegerOption((o) => o.setName('month').setDescription('Month').setRequired(true).addChoices(MONTHS.map((name, i) => ({ name, value: i + 1 }))))
+            .addIntegerOption((o) => o.setName('month').setDescription('Birth month').setRequired(true).addChoices(MONTHS.map((name, i) => ({ name, value: i + 1 }))))
             .addIntegerOption((o) => o.setName('day').setDescription('Day of the month').setMinValue(1).setMaxValue(31).setRequired(true)),
         )
         .addSubcommand((s) => s.setName('remove').setDescription('Remove your birthday'))

@@ -14,7 +14,7 @@ import {
 } from 'discord.js';
 import { brand } from '../brand.ts';
 import { isAllowedUrl } from './address.ts';
-import { isTaken, syncCommands } from './commands.ts';
+import { commandsOf, isTaken, syncCommands } from './commands.ts';
 import { dashboard, hasAccess, isAdmin, isShared, theme } from './dashboard.ts';
 import { deliver } from './deliver.ts';
 import { sendFile } from './files.ts';
@@ -131,6 +131,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     const missing = guild.members.me!.permissions.missing(module.permissions ?? []);
     return {
       ...introduce(module),
+      commands: commandsOf(module),
       alwaysOn: isAlwaysOn(module),
       list: module.list?.name,
       canPreview: !!module.messages || module === customize,
@@ -287,7 +288,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     const [, , root, guildId, what, moduleId, action, key] = url.pathname.split('/');
     const route = `${req.method} ${root}`;
     if (route === 'GET brand') {
-      return json(res, 200, { name: brand.name, tagline: brand.tagline, invite: invite(), modules: modules.map(({ id, name, description, look }) => ({ id, name, description, look })) });
+      return json(res, 200, { name: brand.name, tagline: brand.tagline, invite: invite(), modules: modules.map((m) => ({ id: m.id, name: m.name, description: m.description, look: m.look, commands: commandsOf(m) })) });
     }
 
     const session = access.authenticate(req);

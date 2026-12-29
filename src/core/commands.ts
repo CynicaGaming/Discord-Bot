@@ -1,4 +1,5 @@
-import { ApplicationCommandType, type Guild } from 'discord.js';
+import { ApplicationCommandOptionType, ApplicationCommandType, type Guild } from 'discord.js';
+import type { AnyModule } from './module.ts';
 import { modules } from './modules.ts';
 import type { Store } from './store.ts';
 
@@ -14,3 +15,16 @@ export function syncCommands(guild: Guild, store: Store) {
 
 /** Names taken by the bot's own commands, also while they are turned off. */
 export const isTaken = (name: string) => modules.some((m) => m.commands?.some((c) => c.data.name === name));
+
+/** What a module adds to Discord, as the website lists it: every command, with subcommands as commands of their own. */
+export function commandsOf({ commands = [], messageMenu = [] }: Pick<AnyModule, 'commands' | 'messageMenu'>) {
+  const optionsOf = (options: { name: string; description: string; required?: boolean }[] = []) => options.map(({ name, description, required }) => ({ name, description, required: !!required }));
+  return [
+    ...commands.flatMap(({ data }) => {
+      const parts = (data.options ?? []).filter((o) => o.type === ApplicationCommandOptionType.Subcommand);
+      if (!parts.length) return [{ name: `/${data.name}`, description: data.description, options: optionsOf(data.options) }];
+      return parts.map((part) => ({ name: `/${data.name} ${part.name}`, description: part.description, options: optionsOf(part.options) }));
+    }),
+    ...messageMenu.map(({ name }) => ({ name: `Apps > ${name}`, description: 'In the menu of every message. Right-click a message, or hold it on a phone.', options: [] })),
+  ];
+}

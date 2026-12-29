@@ -13,7 +13,7 @@ const which = (o: SlashCommandIntegerOption) => o.setName('number').setDescripti
 export default defineModule({
   id: 'quotes',
   name: 'Quotes',
-  description: 'Saves quotes from members. Adds /quote and a searchable list on this website.',
+  description: 'Saves quotes from members, with a searchable list on this website.',
   look: {
     hue: 245,
     icon: [
