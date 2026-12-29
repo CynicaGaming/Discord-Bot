@@ -219,7 +219,7 @@ export async function rate(desk: Desk, interaction: MessageComponentInteraction,
       .setTitle('Thank You')
       .addLabelComponents(
         new LabelBuilder()
-          .setLabel('Anything You Want To Add?')
+          .setLabel('Anything You Want to Add?')
           .setTextInputComponent(new TextInputBuilder().setCustomId('comment').setStyle(TextInputStyle.Paragraph).setMaxLength(1000).setRequired(false)),
       ),
   );

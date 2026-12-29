@@ -381,7 +381,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     const as = { displayName: { value: name }, displayAvatarURL: { value: () => client.user.displayAvatarURL({ size: 256, extension: 'png' }) } };
     return Object.create(member, { ...as, user: { value: Object.create(member.user, { ...as, username: { value: name }, globalName: { value: name } }) } });
   }
-  const STAND_INS = { long: 'Moonlit Wanderer Of The Tides', new: 'zed' };
+  const STAND_INS = { long: 'Moonlit Wanderer of the Tides', new: 'zed' };
 
   /** The website crops and converts uploads itself, so anything but a PNG of the exact size was tampered with. */
   async function saveUpload(req: IncomingMessage, owner: string, field: Extract<Field, { type: 'image' }>) {

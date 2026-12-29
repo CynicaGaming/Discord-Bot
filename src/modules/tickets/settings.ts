@@ -20,13 +20,13 @@ const question = {
     options: [
       { value: 'short', label: 'Short Text' },
       { value: 'long', label: 'Long Text' },
-      { value: 'choice', label: 'Pick From A List' },
+      { value: 'choice', label: 'Pick From a List' },
       { value: 'files', label: 'Files' },
     ],
   },
   options: {
     type: 'text',
-    label: 'Choices, One Per Line',
+    label: 'Choices, One per Line',
     help: 'Members pick one of these.',
     default: '',
     maxLength: 2000,
@@ -35,7 +35,7 @@ const question = {
   },
   hint: { type: 'text', label: 'Hint', help: 'Shown in the empty answer box, as an example.', default: '', maxLength: 100, optional: true },
   required: { type: 'toggle', label: 'Required', help: 'Off, members can leave it empty.', default: true },
-  conditional: { type: 'toggle', label: 'Only Ask After A Certain Answer', help: 'Skips this question unless an earlier one got the answer you set.', default: false },
+  conditional: { type: 'toggle', label: 'Only Ask After a Certain Answer', help: 'Skips this question unless an earlier one got the answer you set.', default: false },
   ifQuestion: { type: 'number', label: 'Question Number', help: 'Which earlier question to look at, counted from the top.', default: 1, min: 1, max: 25, showIf: 'conditional' },
   ifAnswer: { type: 'text', label: 'Answer', help: "Has to match exactly. Capital letters don't matter.", default: '', maxLength: 100, showIf: 'conditional' },
 } as const satisfies Fields;
@@ -43,7 +43,7 @@ const question = {
 // Set once for the whole server, staff in the dashboard's settings. A ticket type can switch to its own version of either group.
 const staff = {
   staff: { type: 'roles', label: 'Staff Roles', help: 'They can see and answer these tickets.' },
-  ping: { type: 'toggle', label: 'Reminder Of New Tickets', help: 'Tags them in each new ticket.', default: true },
+  ping: { type: 'toggle', label: 'Reminder of New Tickets', help: 'Tags them in each new ticket.', default: true },
 } as const satisfies Fields;
 
 const channel = {
@@ -98,8 +98,8 @@ const type = {
 
   questions: { type: 'list', item: 'Question', titleKey: 'label', label: 'Questions', help: 'Asked before the ticket opens.', section: 'Questions', max: 25, fields: question },
 
-  application: { type: 'toggle', header: true, label: 'Approve Or Reject', help: 'For requests that staff say yes or no to, such as applications.', section: 'Approve Or Reject', default: false },
-  approvedRoles: { type: 'roles', give: true, label: 'Roles Given On Approval', help: 'Members get these as soon as they are approved.', showIf: 'application' },
+  application: { type: 'toggle', header: true, label: 'Approve or Reject', help: 'For requests that staff say yes or no to, such as applications.', section: 'Approve or Reject', default: false },
+  approvedRoles: { type: 'roles', give: true, label: 'Roles Given on Approval', help: 'Members get these as soon as they are approved.', showIf: 'application' },
   tellApproved: { type: 'toggle', label: 'Send Approval Message', help: 'Sent to the member privately.', default: true, showIf: 'application' },
   approvedMessage: {
     type: 'text',
@@ -164,27 +164,27 @@ export const settings = {
 
   ...channel,
 
-  maxOpen: { type: 'number', label: 'Open Tickets Per Person', help: '0 means no limit.', default: 1, min: 0, max: 20 },
+  maxOpen: { type: 'number', label: 'Open Tickets per Person', help: '0 means no limit.', default: 1, min: 0, max: 20 },
 
   spam: { type: 'toggle', header: true, label: 'Spam Protection', help: 'Keeps people from opening tickets just to annoy.', section: 'Spam Protection', default: false },
   cooldown: { type: 'number', label: 'Wait Between Tickets', help: 'Counted from the last ticket they opened. 0 means no wait.', unit: 'minutes', default: 10, min: 0, max: 43200, showIf: 'spam' },
   accountAge: { type: 'number', label: 'Minimum Account Age', help: 'How old their Discord account has to be. 0 means any age.', unit: 'days', default: 0, min: 0, max: 3650, showIf: 'spam' },
-  memberAge: { type: 'number', label: 'Minimum Time In Server', help: 'How long they have to be in the server. 0 means no wait.', unit: 'days', default: 0, min: 0, max: 3650, showIf: 'spam' },
+  memberAge: { type: 'number', label: 'Minimum Time in Server', help: 'How long they have to be in the server. 0 means no wait.', unit: 'days', default: 0, min: 0, max: 3650, showIf: 'spam' },
 
   ping: { ...staff.ping, help: 'Pick your Staff Roles in Dashboard Settings.', section: 'Staff Reminders' },
-  reminders: { type: 'toggle', label: 'Reminder Of Unanswered Tickets', help: 'Tags staff again when a member is still waiting for an answer.', default: false },
+  reminders: { type: 'toggle', label: 'Reminder of Unanswered Tickets', help: 'Tags staff again when a member is still waiting for an answer.', default: false },
   replyTarget: { type: 'number', label: 'Remind When Unanswered For', help: 'How long a member may wait before staff are reminded.', unit: 'minutes', default: 30, min: 1, max: 10080, showIf: 'reminders' },
   escalate: { type: 'roles', label: 'Also Notify These Roles', help: 'For example a team lead. They only hear about late answers.', showIf: 'reminders' },
 
   transcripts: { type: 'toggle', header: true, label: 'Transcripts', help: 'Keeps a copy of the conversation when a ticket closes.', section: 'Transcripts', default: true },
   transcriptChannel: { type: 'channel', optional: true, label: 'Transcript Channel', help: 'Where copies are posted. Anyone who sees this channel can read them.', showIf: 'transcripts' },
-  sendTranscript: { type: 'toggle', label: 'Send Transcript To Member', help: 'They get the same copy in a private message.', default: true, showIf: 'transcripts' },
+  sendTranscript: { type: 'toggle', label: 'Send Transcript to Member', help: 'They get the same copy in a private message.', default: true, showIf: 'transcripts' },
   images: { type: 'toggle', label: 'Include Images', help: 'Makes the copies larger, but complete.', default: true, showIf: 'transcripts' },
 
   panels: { type: 'list', item: 'Panel', titleKey: 'title', label: 'Panels', help: 'A message where members open tickets.', tab: 'Panels', section: 'Panels', max: 100, fields: panel },
 
   memberCloses: { type: 'toggle', tab: 'Closing', label: 'Member Can Close Their Ticket', help: 'Off, only staff can close it.', section: 'Closing', default: true },
-  rating: { type: 'toggle', label: 'Ask For Rating', help: 'After closing, the member can give up to five stars.', default: true },
+  rating: { type: 'toggle', label: 'Ask for Rating', help: 'After closing, the member can give up to five stars.', default: true },
   deleteAfter: { type: 'number', label: 'Delete Channel After', help: 'Counted from when the ticket closes. 0 means right away.', unit: 'hours', default: 24, min: 0, max: 720 },
 
   replies: {

@@ -83,7 +83,7 @@ const module = defineModule({
   look: {
     hue: 75,
     icon: ['M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z', 'M12 8v4', 'M12 16h.01'],
-    sample: { embed: { title: "Don't Post Or React Here", description: 'This channel catches spam bots. Anyone who posts here is banned, and anyone who reacts is warned.', color: 0xb3261e }, reactions: ['🍯'] },
+    sample: { embed: { title: "Don't Post or React Here", description: 'This channel catches spam bots. Anyone who posts here is banned, and anyone who reacts is warned.', color: 0xb3261e }, reactions: ['🍯'] },
   },
   intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.MessageContent],
   permissions: [...ALWAYS, 'AddReactions', 'KickMembers', 'BanMembers'],

@@ -3,16 +3,16 @@
 Notes for whoever runs the bot, from creating it to keeping it up to date. Running a copy of your own needs permission, as the
 [license](../LICENSE) explains.
 
-- [Create The Bot](#create-the-bot)
+- [Create the Bot](#create-the-bot)
 - [Run It](#run-it)
-- [Put The Website Online](#put-the-website-online)
+- [Put the Website Online](#put-the-website-online)
 - [First Steps](#first-steps)
-- [Keys For Social Alerts](#keys-for-social-alerts)
+- [Keys for Social Alerts](#keys-for-social-alerts)
 - [Backups](#backups)
 - [Updates](#updates)
 - [When Something Is Wrong](#when-something-is-wrong)
 
-## Create The Bot
+## Create the Bot
 
 At https://discord.com/developers/applications choose **New Application**, then:
 
@@ -45,7 +45,7 @@ The image is `ghcr.io/cynicagaming/discord-bot:latest`, for both Intel and ARM.
 
 Without `DISCORD_CLIENT_SECRET` and `PUBLIC_URL` the bot runs, but nobody can change settings.
 
-### On A NAS
+### On a NAS
 
 In your NAS's Docker app, add the image by the name above and create a container from it. The variables are already listed, but
 empty, so only fill them in. Map a folder to `/data` and a free port, such as 8090, to port 8080, and let the container restart
@@ -63,7 +63,7 @@ sudo docker compose up -d
 It also starts a Cloudflare Tunnel, which needs its own `TUNNEL_TOKEN`. Remove the `tunnel` part if you don't use one, and give
 the bot a `ports` entry instead, such as `8090:8080`.
 
-## Put The Website Online
+## Put the Website Online
 
 The website has to be reached over HTTPS. There are two ways.
 
@@ -91,7 +91,7 @@ bot.example.com {
 3. In the website's **Settings**, pick a **Log Channel** that only staff can see, your **Staff Roles**, and your **Time Zone**.
 4. Press the + next to **Modules** and add what you need.
 
-## Keys For Social Alerts
+## Keys for Social Alerts
 
 The bot asks Twitch, Kick and YouTube who is live and what is new. Each wants to know who is asking, so each needs a free key of
 your own. One set serves every server the bot is in, and a website without a key is left alone. Add them to the container's
@@ -133,7 +133,7 @@ Pull a new image only when `Dockerfile` or `start.sh` changes, or to get a newer
 
 ## When Something Is Wrong
 
-| What You See | What To Do |
+| What You See | What to Do |
 |---|---|
 | `Check DISCORD_TOKEN, then restart me.` | The token is wrong or was reset. Copy a new one from the **Bot** page |
 | `Can't write to /data.` | Give user id 1000 write access to that folder |

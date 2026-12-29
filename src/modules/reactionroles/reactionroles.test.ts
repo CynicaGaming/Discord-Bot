@@ -180,7 +180,7 @@ test('reset reactions leaves only those of the bot, and a second click takes the
   assert.deepEqual([...t.only().reactions.cache.keys()], ['🎮', '7', '❤']);
 });
 
-test('Only One At A Time turns into Allow Multiple Roles', () => {
+test('Only One at a Time turns into Allow Multiple Roles', () => {
   const store = openStore();
   store.save('1', feature('reactionroles'), { enabled: true, settings: { posts: [{ id: 'a', one: true }, { id: 'b', one: false }, { id: 'c', multiple: false }] } });
   assert.deepEqual((store.get('1', feature('reactionroles')).settings.posts as any[]).map((p) => [p.multiple, 'one' in p]), [[false, false], [true, false], [false, false]]);

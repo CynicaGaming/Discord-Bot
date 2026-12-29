@@ -31,7 +31,7 @@ export const settings = {
 
   ...messageFields('message', 'Message', {
     type: 'embed',
-    title: "Don't Post Or React Here",
+    title: "Don't Post or React Here",
     text: 'This channel catches spam bots. Anyone who posts here is {posting}, and anyone who reacts is {reacting}.',
     color: '#b3261e',
     placeholders: {

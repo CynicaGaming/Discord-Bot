@@ -7,7 +7,7 @@ server adds it.
 
 **Keep It Safe:** [Moderation](#moderation), [Auto Mod](#auto-mod), [Honeypot](#honeypot), [Auto Purge](#auto-purge), [Activity Logs](#activity-logs)
 
-**Welcome And Roles:** [Announcements](#announcements), [Auto Roles](#auto-roles), [Reaction Roles](#reaction-roles)
+**Welcome and Roles:** [Announcements](#announcements), [Auto Roles](#auto-roles), [Reaction Roles](#reaction-roles)
 
 ## The Same Everywhere
 
@@ -76,7 +76,7 @@ Members use `/suggest` or the button in the channel. Everyone who sees a suggest
 
 - **Discussion Threads** under each suggestion.
 - **Anonymous Suggestions:** the member's name isn't posted. Staff can still see who it was.
-- **Suggestion Cooldown** and **Suggestions Per Person** against floods.
+- **Suggestion Cooldown** and **Suggestions per Person** against floods.
 - **Private messages** on approval and rejection, with the reason and a link.
 
 ## Ticketing
@@ -97,7 +97,7 @@ Members open a ticket from a panel you design, with buttons or a menu for each t
 | `/ticket transcript`, `list`, `stats` | The conversation as a file, open tickets, and how support is doing |
 
 - **Questions** before a ticket opens: text, a list or files, and some only after a certain answer.
-- **Approve Or Reject** for applications, with roles on approval.
+- **Approve or Reject** for applications, with roles on approval.
 - **Custom Roles** and **Custom Message** for a type that other staff handle, or that needs its own message, category and channel
   name.
 - **Staff Reminders** for new tickets and for those nobody answered.
@@ -231,7 +231,7 @@ Each event has a switch, named like its entry in the logs:
 
 ---
 
-# Welcome And Roles
+# Welcome and Roles
 
 ## Announcements
 

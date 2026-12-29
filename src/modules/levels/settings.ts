@@ -39,7 +39,7 @@ export const settings = {
   },
   curve: {
     type: 'choice',
-    label: 'Kind Of Curve',
+    label: 'Kind of Curve',
     partOf: 'curvePoints',
     default: 'exponential',
     options: [
@@ -48,7 +48,7 @@ export const settings = {
       { value: 'custom', label: 'Custom' },
     ],
   },
-  levelXp: { type: 'number', label: 'XP For Level 1', partOf: 'curvePoints', default: 100, min: 10, max: 100_000, unit: 'XP' },
+  levelXp: { type: 'number', label: 'XP for Level 1', partOf: 'curvePoints', default: 100, min: 10, max: 100_000, unit: 'XP' },
   curvePoints: { type: 'curve', label: 'XP Curve', help: 'How much XP each level takes. Changing this moves everyone to the level their XP is worth.' },
 
   voice: { type: 'toggle', header: true, label: 'Voice XP', help: 'Members also earn XP by talking in voice channels.', section: 'Voice XP', default: false },

@@ -12,7 +12,7 @@ type Kind = { tab: 'messages' | 'members' | 'moderation' | 'server'; key: EventK
 
 const server = (key: EventKey, title: string, icon = '', level?: Entry['level']): Kind => ({ tab: 'server', key, title, icon, level });
 const moderation = (key: EventKey, title: string, level?: Entry['level']): Kind => ({ tab: 'moderation', key, title, about: 'member', level });
-const flagged = moderation('blocked', 'Flagged By AutoMod', 'warning');
+const flagged = moderation('blocked', 'Flagged by AutoMod', 'warning');
 
 const KINDS: Partial<Record<A, Kind>> = {
   [A.MemberBanAdd]: moderation('banned', 'User Banned', 'warning'),

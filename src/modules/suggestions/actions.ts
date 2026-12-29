@@ -46,7 +46,7 @@ export function start(desk: Desk, interaction: MessageComponentInteraction<'cach
   return interaction.showModal(
     new ModalBuilder()
       .setCustomId('suggestions:sent')
-      .setTitle('Make A Suggestion')
+      .setTitle('Make a Suggestion')
       .addLabelComponents(field('title', 'Your Idea', TextInputStyle.Short, 100, true, 'In a few words.'), field('details', 'Details', TextInputStyle.Paragraph, 2000, false)),
   );
 }

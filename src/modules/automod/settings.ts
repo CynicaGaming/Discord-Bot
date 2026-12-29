@@ -51,11 +51,11 @@ const rule = {
     type: 'choice',
     label: 'Rule Type',
     default: 'words',
-    help: 'Bots are left alone, except by Any Message and Sent By A Bot. Those can only delete what a bot wrote, not punish it.',
+    help: 'Bots are left alone, except by Any Message and Sent by a Bot. Those can only delete what a bot wrote, not punish it.',
     options: [
       ...kinds,
       { value: 'spam', label: 'Sending Messages Too Fast' },
-      { value: 'repeat', label: 'Repeating The Same Message' },
+      { value: 'repeat', label: 'Repeating the Same Message' },
       byBot,
       { value: 'any', label: 'Any Message' },
     ],
@@ -67,7 +67,7 @@ const rule = {
   not: {
     type: 'toggle',
     label: 'Reverse This Rule',
-    help: "Applies to the messages that don't fit. Reverse Has An Attachment for a channel that is only for pictures.",
+    help: "Applies to the messages that don't fit. Reverse Has an Attachment for a channel that is only for pictures.",
     default: false,
     showIf: { field: 'kind', is: kinds.map((k) => k.value) },
   },

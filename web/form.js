@@ -128,9 +128,9 @@ function drawField(key, field, value, set, context, values) {
       return block(name, input);
     }
     case 'emoji':
-      return inline(heading, picker({ id, field, set, get: () => values[key], options: loadEmoji, emoji: true, empty: '', tool: toneButton, title: 'Pick An Emoji' }));
+      return inline(heading, picker({ id, field, set, get: () => values[key], options: loadEmoji, emoji: true, empty: '', tool: toneButton, title: 'Pick an Emoji' }));
     case 'channel':
-      return block(heading, picker({ id, field, set, get: () => values[key], empty: null, none: field.category ? 'Pick A Category' : 'Pick A Channel', options: field.category ? server.categories.map((c) => ({ value: c.id, label: c.name, icon: 'folder' })) : channels() }));
+      return block(heading, picker({ id, field, set, get: () => values[key], empty: null, none: field.category ? 'Pick a Category' : 'Pick a Channel', options: field.category ? server.categories.map((c) => ({ value: c.id, label: c.name, icon: 'folder' })) : channels() }));
     case 'channels':
       return block(heading, tokens({ id, field, get: () => values[key], set, options: channels(field.voice), what: 'Channels' }));
     case 'roles':
@@ -144,7 +144,7 @@ function drawField(key, field, value, set, context, values) {
     case 'button':
       return inline(heading, h('button', { type: 'button', id, className: 'button plain', onclick: (e) => {
         const button = e.currentTarget;
-        if (context.isDirty()) return say('Save Or Reset First', { detail: 'This uses the settings that are saved.', bad: true });
+        if (context.isDirty()) return say('Save or Reset First', { detail: 'This uses the settings that are saved.', bad: true });
         ask({ title: field.button, text: field.confirm, yes: field.button, sign: 'check', bad: false, onyes: async () => {
           button.disabled = true;
           try {
@@ -311,10 +311,10 @@ function entries(key, field, items, set, context) {
         const title = entryTitle(field, item, i);
         const row = h('div', { className: `entry${switchKey && !item[switchKey] ? ' is-off' : ''}`, oncontextmenu: (e) => contextMenu(e, title, [
           { label: 'Open', icon: 'pencil', run: () => (location.hash = path(i)) },
-          { label: 'Make A Copy', icon: 'copy', run: () => copy(i), problem: items.length >= field.max && 'Full' },
-          i > 0 && { label: 'Move To Top', icon: 'up', run: () => (move(i, 0), rowsIn().slice(0, i + 1).forEach((r, n) => enter(r, { y: n ? -ENTRY : i * ENTRY, fade: false }))) },
+          { label: 'Make a Copy', icon: 'copy', run: () => copy(i), problem: items.length >= field.max && 'Full' },
+          i > 0 && { label: 'Move to Top', icon: 'up', run: () => (move(i, 0), rowsIn().slice(0, i + 1).forEach((r, n) => enter(r, { y: n ? -ENTRY : i * ENTRY, fade: false }))) },
           { label: 'Remove', icon: 'trash', bad: true, run: () => remove(i, row) }]) },
-          items.length > 1 && h('button', { type: 'button', className: 'grip', 'aria-label': `Move ${title}, ${i + 1} of ${items.length}. Use the up and down arrow keys.`, 'data-tip': 'Drag To Move' }, icon('grip')),
+          items.length > 1 && h('button', { type: 'button', className: 'grip', 'aria-label': `Move ${title}, ${i + 1} of ${items.length}. Use the up and down arrow keys.`, 'data-tip': 'Drag to Move' }, icon('grip')),
           h('a', { href: path(i), className: 'entry-link', draggable: false }, h('strong', {}, title), h('small', {}, words(about(field, item)))),
           switchKey && toggle({ checked: item[switchKey], label: `${title}, On`, onchange: (on) => ((item[switchKey] = on), row.classList.toggle('is-off', !on), set(items)) }),
           h('button', { type: 'button', className: 'icon-button', 'aria-label': `Remove ${title}`, 'data-tip': 'Remove', onclick: () => remove(i, row) }, icon('trash')),

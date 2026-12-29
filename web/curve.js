@@ -57,7 +57,7 @@ export function curveEditor(settings, changed) {
     fly();
   } });
   const after = h('p', { className: 'help curve-after' });
-  const first = h('input', { type: 'text', inputMode: 'numeric', 'aria-label': 'XP For Level 1', oninput: () => {
+  const first = h('input', { type: 'text', inputMode: 'numeric', 'aria-label': 'XP for Level 1', oninput: () => {
     const v = clamp(Number(first.value.replace(/\D/g, '')) || 0, 10, 100000);
     const by = v / cost(settings)(1);
     settings.levelXp = v;
@@ -141,7 +141,7 @@ export function curveEditor(settings, changed) {
     dot.setAttribute('cx', x(level));
     dot.setAttribute('cy', y(now(level)));
     const messages = Math.ceil(total / Math.max(1, settings.xp));
-    facts.replaceChildren(...[['Level', level], ['This Level', `${short(now(level))} XP`], ['In Total', `${short(total)} XP`], ['Messages', short(messages)], ['At The Fastest', time((messages * settings.cooldown) / 60)]].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))));
+    facts.replaceChildren(...[['Level', level], ['This Level', `${short(now(level))} XP`], ['In Total', `${short(total)} XP`], ['Messages', short(messages)], ['At the Fastest', time((messages * settings.cooldown) / 60)]].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))));
   }
   function draw() {
     const now = cost(settings);

@@ -447,7 +447,7 @@ test('stats add up', () => {
   const embed = statsEmbed([t({ first_reply_at: 10 * MINUTE, closed_at: HOUR, rating: 5 }), t({ first_reply_at: 60 * MINUTE, closed_at: 3 * HOUR, rating: 4 })], 7, 30);
   const value = (name: string) => embed.data.fields!.find((f) => f.name === name)?.value;
   assert.equal(value('Usual First Reply'), '35 min');
-  assert.equal(value('Answered In Time'), '50%');
+  assert.equal(value('Answered in Time'), '50%');
   assert.equal(value('Rating'), '4.5 ★ from 2');
   assert.doesNotThrow(() => statsEmbed([], 30, 0).toJSON());
 });

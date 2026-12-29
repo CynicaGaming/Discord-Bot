@@ -37,7 +37,7 @@ const placeholders = {
   },
   Server: { ...server, 'server.created': { label: 'Server Created', help: 'The date this server was created.' } },
   Channel: { channel: { label: 'Channel Link', help: 'A clickable link to the channel the command was used in.' }, ...channel },
-  'Date And Time': {
+  'Date and Time': {
     date: { label: 'Current Date', help: "Shown in each reader's own language." },
     time: { label: 'Current Time', help: "Shown in each reader's own time zone." },
   },
@@ -65,10 +65,10 @@ const input = {
       { value: 'member', label: 'Member' },
       { value: 'role', label: 'Role' },
       { value: 'channel', label: 'Channel' },
-      { value: 'choice', label: 'Pick From A List' },
+      { value: 'choice', label: 'Pick From a List' },
     ],
   },
-  choices: { type: 'text', label: 'Choices, One Per Line', help: 'Members pick one of these.', default: '', maxLength: 2500, multiline: true, showIf: { field: 'kind', is: ['choice'] } },
+  choices: { type: 'text', label: 'Choices, One per Line', help: 'Members pick one of these.', default: '', maxLength: 2500, multiline: true, showIf: { field: 'kind', is: ['choice'] } },
   required: { type: 'toggle', label: 'Required', help: 'Off, the command also works without it.', default: true },
 } as const satisfies Fields;
 
@@ -86,9 +86,9 @@ const action = {
     options: [
       { value: 'give', label: 'Give Roles' },
       { value: 'remove', label: 'Remove Roles' },
-      { value: 'toggle', label: 'Give Or Remove Roles, Whichever Applies' },
-      { value: 'post', label: 'Post In A Channel' },
-      { value: 'dm', label: 'Send Them A Private Message' },
+      { value: 'toggle', label: 'Give or Remove Roles, Whichever Applies' },
+      { value: 'post', label: 'Post in a Channel' },
+      { value: 'dm', label: 'Send Them a Private Message' },
     ],
   },
   roles: { type: 'roles', give: true, label: 'Roles', help: 'Which roles this is about.', showIf: { field: 'kind', is: ['give', 'remove', 'toggle'] } },
@@ -98,7 +98,7 @@ const action = {
     help: 'Whose roles change.',
     default: 'user',
     options: [
-      { value: 'user', label: 'Whoever Uses The Command' },
+      { value: 'user', label: 'Whoever Uses the Command' },
       { value: 'member', label: 'The Member They Enter' },
     ],
     showIf: { field: 'kind', is: ['give', 'remove', 'toggle'] },
@@ -136,7 +136,7 @@ const command = {
   buttons: { type: 'toggle', header: true, label: 'Link Buttons', help: 'Buttons under the reply that open a website.', section: 'Link Buttons', default: false },
   links: { type: 'list', item: 'Button', titleKey: 'label', label: 'Buttons', help: 'Up to five, in this order.', max: 5, showIf: 'buttons', fields: link },
 
-  asks: { type: 'toggle', header: true, label: 'Ask For Input', help: 'Lets members add something to the command, such as a name or a number.', section: 'Ask For Input', default: false },
+  asks: { type: 'toggle', header: true, label: 'Ask for Input', help: 'Lets members add something to the command, such as a name or a number.', section: 'Ask for Input', default: false },
   inputs: { type: 'list', item: 'Input', titleKey: 'name', label: 'Inputs', help: 'What they are asked for, in this order.', max: 25, showIf: 'asks', fields: input },
 
   acts: { type: 'toggle', header: true, label: 'More Actions', help: 'Does more than reply, such as giving a role.', section: 'More Actions', default: false },

@@ -2,15 +2,15 @@
 
 How the bot is built, and how to add to it.
 
-- [Run It On Your Computer](#run-it-on-your-computer)
+- [Run It on Your Computer](#run-it-on-your-computer)
 - [Ground Rules](#ground-rules)
 - [Where Things Are](#where-things-are)
-- [Add, Change Or Remove A Module](#add-change-or-remove-a-module)
-- [How It Reaches The Bot](#how-it-reaches-the-bot)
-- [Change The Name](#change-the-name)
+- [Add, Change or Remove a Module](#add-change-or-remove-a-module)
+- [How It Reaches the Bot](#how-it-reaches-the-bot)
+- [Change the Name](#change-the-name)
 - [Licenses](#licenses)
 
-## Run It On Your Computer
+## Run It on Your Computer
 
 You need Node 24.
 
@@ -34,19 +34,20 @@ it is, and the website is plain JavaScript.
 - Dates go to Discord as timestamps, so everyone sees their own time. Where that can't be, `src/core/zone.ts` has the server's time zone.
 - Nothing is tied to one server. Every choice is a setting, saved per server.
 - Every module stands alone in its own folder. It may use `src/core`, never another module. A test checks this.
-- The same thing has the same name everywhere. Names are in Title Case, and help texts are only for names that can't speak for themselves.
+- The same thing has the same name everywhere. Names are in Title Case, with small words such as
+  "a", "or" and "to" in lowercase unless they come first or last: **Approve or Reject**, but **Turn On**. Also, help texts are only for names that can't speak for themselves.
 - A switch that replaces the usual with something else is called **Custom**, such as **Custom Message** or **Custom Colors**.
 
 ## Where Things Are
 
-| Folder | What's In It |
+| Folder | What's in It |
 |---|---|
 | `src/modules/<id>/` | One module, with its code, its tests and any tables of its own. `index.ts` describes it: settings, events, commands, permissions |
 | `src/core/` | What every module shares: storage, the website's server, logs, staff, checks on settings and roles |
 | `web/` | The website. It draws each module's form from its `settings` |
 | `test/` | Tests of what is shared, and a stand-in for Discord in `fake.ts` |
 
-| File In `web/` | What's In It |
+| File in `web/` | What's in It |
 |---|---|
 | `app.js` | Which page is shown, the menu, saving |
 | `pages.js`, `start.js`, `logs.js` | The pages: a server's, those before one is open, and the logs |
@@ -55,7 +56,7 @@ it is, and the website is plain JavaScript.
 | `motion.js`, `backdrop.js`, `hero.js` | Animations, the background, the scene on the front page |
 | `icons.js`, `theme.js`, `style.css` | Icons, colors and the design |
 
-## Add, Change Or Remove A Module
+## Add, Change or Remove a Module
 
 To add one, copy a folder, rename it, and set `id` to the folder's name. To remove one, delete its folder. There is no list to
 update: the website, commands, invite link and permissions follow by themselves. If a module can't load, the bot runs without it
@@ -76,13 +77,13 @@ library it is in. Without those it shows the symbol from its `look`, under **Mor
 
 Then add it to the [README](../README.md) and to [Modules](modules.md).
 
-## How It Reaches The Bot
+## How It Reaches the Bot
 
 A push to `main` runs the checks and publishes a new image. A bot that is already running doesn't need it: it installs `main` at
 its next start, and only keeps it if the tests pass there too. Those tests also run on other people's machines, so they must not
 depend on a time zone.
 
-## Change The Name
+## Change the Name
 
 Edit `src/brand.ts`, and the name in `web/index.html`. The standard colors are `--accent` and `--ground` in `web/style.css`, and
 again as the defaults in `src/core/dashboard.ts`. The bot's name and picture inside Discord are set in the Developer Portal. The

@@ -6,8 +6,8 @@ A tour of the bot's website. The servers and people in the pictures are made up.
 
 - [For Administrators](#for-administrators)
 - [For Every Member](#for-every-member)
-- [Phones And Tablets](#phones-and-tablets)
-- [The Same On Every Page](#the-same-on-every-page)
+- [Phones and Tablets](#phones-and-tablets)
+- [The Same on Every Page](#the-same-on-every-page)
 
 ## For Administrators
 
@@ -31,7 +31,7 @@ something first, such as a channel, it opens there instead of failing.
 
 ![The module library](images/library.webp)
 
-### Messages With A Live Preview
+### Messages With a Live Preview
 
 The editor has formatting, Discord's emoji, and a list of every variable with what it stands for. The preview can show someone with
 a long name or someone new, on a computer or a phone, in Discord's dark or light look. Drag the bar next to it to make it wider.
@@ -81,13 +81,13 @@ Every quote of a server, with a search. It is there for each server you are in t
 
 ![The quotes of a server](images/quotes.webp)
 
-## Phones And Tablets
+## Phones and Tablets
 
 Phones have their menu at the bottom, and dialogs that slide up and can be swiped away.
 
 ![The overview, the modules and Levels on a phone](images/phone.webp)
 
-## The Same On Every Page
+## The Same on Every Page
 
 - **Light and dark** follow the device, or the choice in the menu.
 - **Search** with <kbd>Ctrl</kbd> <kbd>K</kbd> finds every page and setting.

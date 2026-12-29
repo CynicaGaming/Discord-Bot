@@ -83,13 +83,13 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
       case 'invite':
         return interaction.reply({
           content: 'Who can always see and join this channel? Take someone off the list to undo it.',
-          components: [people('invited', 'Pick People To Invite', invited)],
+          components: [people('invited', 'Pick People to Invite', invited)],
           flags: MessageFlags.Ephemeral,
         });
       case 'kick': {
         const others = guild.voiceStates.cache.filter((v) => v.channelId === channelId && v.member && v.id !== voice.owner_id && !isStaff(store, v.member)).first(MOST_PICKED);
         if (!others.length) throw new FormError('There is nobody here you can kick.');
-        const menu = new StringSelectMenuBuilder().setCustomId(id('kicked')).setPlaceholder('Pick People To Kick').setMaxValues(others.length).addOptions(others.map((v) => ({ label: v.member!.displayName, value: v.id })));
+        const menu = new StringSelectMenuBuilder().setCustomId(id('kicked')).setPlaceholder('Pick People to Kick').setMaxValues(others.length).addOptions(others.map((v) => ({ label: v.member!.displayName, value: v.id })));
         return interaction.reply({
           content: `Who should leave this channel? They can join again${settings.guard ? ', unless you block them' : ''}.`,
           components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)],
@@ -99,13 +99,13 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
       case 'remove':
         return interaction.reply({
           content: 'Who can never join this channel? Take someone off the list to undo it.',
-          components: [people('removed', 'Pick People To Block', removed)],
+          components: [people('removed', 'Pick People to Block', removed)],
           flags: MessageFlags.Ephemeral,
         });
       case 'transfer': {
         const others = [...peopleIn(guild, channelId).values()].filter((v) => v.id !== voice.owner_id && v.member).slice(0, MOST_PICKED);
         if (!others.length) throw new FormError('Nobody else is in the channel.');
-        const menu = new StringSelectMenuBuilder().setCustomId(id('given')).setPlaceholder('Pick The New Owner').addOptions(others.map((v) => ({ label: v.member!.displayName, value: v.id })));
+        const menu = new StringSelectMenuBuilder().setCustomId(id('given')).setPlaceholder('Pick the New Owner').addOptions(others.map((v) => ({ label: v.member!.displayName, value: v.id })));
         return interaction.reply({ content: 'Who should this channel belong to?', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)], flags: MessageFlags.Ephemeral });
       }
     }
@@ -197,7 +197,7 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
       const names = added.map((id) => `<@${id}>`).join(', ');
       if (isInvite) {
         if (!added.length) return answer('Your list is saved.');
-        note(desk, 'Invited To Voice Channel', member, channelId, names);
+        note(desk, 'Invited to Voice Channel', member, channelId, names);
         await channel.send({ content: `${names}, <@${member.id}> invited you to this channel.`, allowedMentions: { users: added } });
         return answer(`${names} can join now.`);
       }

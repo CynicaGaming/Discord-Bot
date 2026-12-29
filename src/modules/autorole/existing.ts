@@ -54,7 +54,7 @@ export async function giveToExisting(
           job.done++;
         }
         const action = [`${people(job.done - failed, what)} got their roles`, failed && `${people(failed, what)} didn't`, job.done < job.all && 'Stopped before the end'].filter(Boolean).join('. ');
-        log(store, guild, 'autorole', { title: 'Roles Given To Existing Members', level: failed ? 'warning' : 'info', action, who: by });
+        log(store, guild, 'autorole', { title: 'Roles Given to Existing Members', level: failed ? 'warning' : 'info', action, who: by });
       } finally {
         jobs.delete(guild.id);
       }

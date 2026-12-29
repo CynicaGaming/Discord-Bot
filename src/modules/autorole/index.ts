@@ -12,7 +12,7 @@ const settings = {
     type: 'button',
     label: 'Members Who Are Already Here',
     help: 'Auto Roles only reaches people as they join. This gives the same roles to everyone who joined earlier.',
-    button: 'Give To Existing Members',
+    button: 'Give to Existing Members',
     confirm: 'Give these roles to every member who is missing them? In a big server this takes a while, and there is no button to undo it.',
   },
   botRoles: { type: 'roles', give: true, label: 'Roles', help: 'Given to every bot as it is added.', tab: 'Bots', section: 'Bots' },
@@ -20,7 +20,7 @@ const settings = {
     type: 'button',
     label: 'Bots That Are Already Here',
     help: 'Gives the same roles to bots that were added earlier.',
-    button: 'Give To Existing Bots',
+    button: 'Give to Existing Bots',
     confirm: 'Give these roles to every bot that is missing them?',
   },
 } as const satisfies Fields;

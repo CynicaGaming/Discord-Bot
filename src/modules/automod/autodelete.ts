@@ -42,7 +42,7 @@ export function upgrade({ autoDelete, ...saved }: Settings): Settings {
       name: rule.name || `Auto Delete ${i + 1}`,
       // None would mean every channel.
       channels: channels.length ? channels : rule.channels,
-      // Sent By A Bot can't be reversed here.
+      // Sent by a Bot can't be reversed here.
       enabled: !!on && rule.enabled !== false && !!isSame && !(kind.kind === 'bots' && kind.not),
     }));
   });

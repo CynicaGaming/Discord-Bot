@@ -165,7 +165,7 @@ export function form(id: string, title: string, { text, memberId, name, date }: 
 /** The form for a new one. sentAt: when the message was sent that it's filled in from. */
 const newForm = (known: Parameters<typeof form>[2], sentAt?: number) => {
   const name = known.name?.slice(0, LONGEST_NAME).toWellFormed();
-  return form(`quotes:add:${sentAt ?? ''}:${name ?? ''}`, 'Add A Quote', { ...known, name });
+  return form(`quotes:add:${sentAt ?? ''}:${name ?? ''}`, 'Add a Quote', { ...known, name });
 };
 /** What was filled in. A form is gone once it's sent, so if something is wrong with it they get their text back. */
 export async function filledIn(interaction: ModalSubmitInteraction<'cached'>, use: (text: string, member: User | undefined, date: string) => Promise<unknown>) {

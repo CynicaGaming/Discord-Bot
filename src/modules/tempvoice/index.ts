@@ -77,7 +77,7 @@ const module = defineModule({
   async messages({ settings, store }, { guild, id }, focus = 0) {
     const { access = 'open', limit = 0 } = settings.creators[focus] ?? settings.creators[0] ?? {};
     const voice = { channel_id: '0', owner_id: id, choices: { access: access as 'open', invited: [], removed: [] } };
-    return [{ label: "In The Channel's Chat", channel: '', message: panel({ settings, store, guild }, voice, limit, true) }];
+    return [{ label: "In the Channel's Chat", channel: '', message: panel({ settings, store, guild }, voice, limit, true) }];
   },
 
   component: (interaction, desk, action, channelId) => control(desk, interaction, action, channelId),

@@ -29,13 +29,13 @@ export const settings = {
   ban: { type: 'toggle', label: 'Ban Message', help: 'When a moderator bans someone.', default: false },
 
   ...messageFields('join', EVENTS.join, { text: 'Welcome to {server}, {user}!', color: '#8fdcb0', thumbnail, placeholders: joined, plain, pictures }),
-  card: { type: 'toggle', header: true, label: 'Add An Image Card', help: 'A picture with their name and profile picture, under the message.', section: 'Image Card', default: false },
+  card: { type: 'toggle', header: true, label: 'Add an Image Card', help: 'A picture with their name and profile picture, under the message.', section: 'Image Card', default: false },
   cardTitle: { type: 'text', label: 'Title', help: 'The large line on the card.', default: 'Welcome, {username}!', maxLength: 100, placeholders: plain, showIf: 'card' },
   cardSubtitle: { type: 'text', label: 'Subtitle', help: 'The small line under it.', default: 'Member {count} of {server}', maxLength: 100, placeholders: plain, optional: true, showIf: 'card' },
   cardImage: { type: 'image', label: 'Background Image', help: 'Shown behind the text.', ...CARD, showIf: 'card' },
   cardColor: { type: 'color', label: 'Background Color', help: 'Shown where there is no image.', default: '#1f3a47', showIf: 'card' },
   cardTextColor: { type: 'color', label: 'Text Color', help: 'Pick one that stands out from the background.', default: '#ffffff', showIf: 'card' },
-  dm: { type: 'toggle', header: true, label: 'Send A Private Message', help: 'Greets new members in private as well.', section: 'Private Message', default: false },
+  dm: { type: 'toggle', header: true, label: 'Send a Private Message', help: 'Greets new members in private as well.', section: 'Private Message', default: false },
   dmMessage: { type: 'text', label: 'Message', help: "Many members don't accept private messages, and won't get it.", default: 'Thanks for joining {server}!', maxLength: 1500, multiline: true, placeholders: joined, showIf: 'dm' },
 
   ...messageFields('leave', EVENTS.leave, { text: '{username} has left the server.', color: '#99aab5', thumbnail, placeholders: plain, pictures }),

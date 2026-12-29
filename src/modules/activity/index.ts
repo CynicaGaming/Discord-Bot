@@ -115,7 +115,7 @@ const module = defineModule({
       const known = others.filter((m): m is Message => !m.partial).sort((a, b) => a.createdTimestamp - b.createdTimestamp);
       const text = known.map((m) => `${m.member?.displayName ?? m.author.displayName}: ${recordOf(m)}`).join('\n');
       note(desk, channel.guild, {
-        title: 'Messages Deleted In Bulk',
+        title: 'Messages Deleted in Bulk',
         level: isOurs ? 'info' : 'warning',
         action: `${others.length} ${others.length === 1 ? 'message' : 'messages'}${known.length < others.length ? `, ${known.length} with known text` : ''}${isOurs ? `\nBy <@${channel.client.user.id}>` : ''}`,
         channelId: channel.id,
@@ -131,7 +131,7 @@ const module = defineModule({
       const age = Date.now() - user.createdTimestamp;
       const isNew = settings.flagNew && age < settings.newDays * DAY;
       note(desk, guild, {
-        title: isNew ? 'User Joined With A New Account' : 'User Joined',
+        title: isNew ? 'User Joined With a New Account' : 'User Joined',
         level: isNew ? 'warning' : 'info',
         action: [`Account is ${inWords(age)} old`, invite].filter(Boolean).join('\n'),
         who: member,

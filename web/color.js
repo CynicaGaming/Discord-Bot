@@ -67,7 +67,7 @@ export function colorBoard(value, onchange, usual) {
     if (!isFirst) onchange(color);
   }
   const board = h('div', { className: 'color-board' }, field, h('div', { className: 'color-line' }, well, bar,
-    'EyeDropper' in window && h('button', { type: 'button', className: 'icon-button', 'aria-label': 'Take A Color From The Screen', 'data-tip': 'Take A Color From The Screen', onclick: () => new EyeDropper().open().then(({ sRGBHex }) => change(split(readHex(sRGBHex) ?? value)), () => {}) }, icon('dropper'))),
+    'EyeDropper' in window && h('button', { type: 'button', className: 'icon-button', 'aria-label': 'Take a Color From the Screen', 'data-tip': 'Take a Color From the Screen', onclick: () => new EyeDropper().open().then(({ sRGBHex }) => change(split(readHex(sRGBHex) ?? value)), () => {}) }, icon('dropper'))),
   h('div', { className: 'color-numbers' }, text, ...parts),
   swatches('Usual', usual ? [usual] : []), swatches('Recent', mine.get('colors', [])),
   // Discord's black means that a role has no color.

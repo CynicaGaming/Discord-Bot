@@ -71,7 +71,7 @@ test('bulk deletions keep what was written', async () => {
   const channel = t.guild.channels.cache.get('21');
   Object.assign(channel, { guild: t.guild, client });
   await t.fire('messageDeleteBulk', new Collection([['2', t.message('second', { createdTimestamp: 2 })], ['1', t.message('first', { createdTimestamp: 1 })], ['3', { id: '3', partial: true }]]), channel);
-  assert.partialDeepStrictEqual(t.last(), { title: 'Messages Deleted In Bulk', level: 2, action: '3 messages, 2 with known text', text: 'user102: first\nuser102: second' });
+  assert.partialDeepStrictEqual(t.last(), { title: 'Messages Deleted in Bulk', level: 2, action: '3 messages, 2 with known text', text: 'user102: first\nuser102: second' });
 });
 
 test('joins flag new accounts, and leaving after a kick is not logged twice', async () => {
@@ -80,7 +80,7 @@ test('joins flag new accounts, and leaving after a kick is not logged twice', as
   await t.fire('guildMemberAdd', joining(400));
   assert.partialDeepStrictEqual(t.last(), { title: 'User Joined', level: 1, action: 'Account is 1 year old' });
   await t.fire('guildMemberAdd', joining(3));
-  assert.partialDeepStrictEqual(t.last(), { title: 'User Joined With A New Account', level: 2 });
+  assert.partialDeepStrictEqual(t.last(), { title: 'User Joined With a New Account', level: 2 });
   const leaving = { ...joining(1), partial: false, joinedTimestamp: Date.now() - 86_400_000 * 45, roles: { cache: new Collection([['1', { id: '1' }], ['11', { id: '11' }]]) } };
   await t.fire('guildMemberRemove', leaving);
   assert.partialDeepStrictEqual(t.last(), { title: 'User Left', action: 'Was here for 1 month\nHad @role11' });
@@ -134,7 +134,7 @@ test("Discord's audit log is told in words", async () => {
   assert.deepEqual(await say(A.RoleUpdate, { target: { name: 'Mod' }, changes: [{ key: 'permissions', old: '0', new: String(P.BanMembers) }] }), ['Role Modified', 2, '@Mod\nAllowed: Ban Members', '101']);
   assert.deepEqual(await say(A.GuildUpdate, { changes: [{ key: 'name', old: 'A', new: 'B' }, { key: 'icon_hash', old: 'x', new: 'y' }, { key: 'owner_id', old: '100', new: '101' }] }), ['Server Settings Modified', 1, 'Name: A → B\nIcon Changed\nOwner: @user100 → @user101', '101']);
   assert.deepEqual(await say(A.BotAdd, { targetId: '555' }), ['Bot Added', 2, 'By @user101', '555']);
-  assert.deepEqual(await say(A.AutoModerationBlockMessage, { executorId: '102', extra: { autoModerationRuleName: 'Slurs', channel: { id: '21' } } }), ['Flagged By AutoMod', 2, 'Blocked the message\nRule: Slurs', '102']);
+  assert.deepEqual(await say(A.AutoModerationBlockMessage, { executorId: '102', extra: { autoModerationRuleName: 'Slurs', channel: { id: '21' } } }), ['Flagged by AutoMod', 2, 'Blocked the message\nRule: Slurs', '102']);
   assert.equal(await say(A.InviteCreate, {}), null, 'off unless someone wants it');
   assert.equal(await say(A.HomeSettingsUpdate, {}), null);
 });

@@ -42,7 +42,7 @@ One bot for many servers, including what other bots charge for. Each server sets
 | <img src="docs/images/modules/autopurge.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Auto&nbsp;Purge](docs/modules.md#auto-purge)** | Empties channels on a schedule, when they fill up, or when they go quiet. |
 | <img src="docs/images/modules/activity.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Activity&nbsp;Logs](docs/modules.md#activity-logs)** | Writes down what happens in your server, with a switch for each event. |
 
-### Welcome And Roles
+### Welcome and Roles
 
 | Module | What It Does |
 |---|---|
@@ -50,7 +50,7 @@ One bot for many servers, including what other bots charge for. Each server sets
 | <img src="docs/images/modules/autorole.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Auto&nbsp;Roles](docs/modules.md#auto-roles)** | Gives roles to everyone who joins, and to those who are already here. |
 | <img src="docs/images/modules/reactionroles.svg" alt="" width="32" align="middle">&nbsp;&nbsp;**[Reaction&nbsp;Roles](docs/modules.md#reaction-roles)** | Members pick their own roles with reactions, buttons or a menu. |
 
-## Add It To Your Server
+## Add It to Your Server
 
 1. Open the bot's website and log in with Discord.
 2. Choose **Add Bot** next to your server.
@@ -58,14 +58,14 @@ One bot for many servers, including what other bots charge for. Each server sets
 
 ## Guides
 
-| Guide | What's In It |
+| Guide | What's in It |
 |---|---|
 | [Modules](docs/modules.md) | What each module does, its commands and what you can change |
 | [Website](docs/website.md) | A tour of the website, for administrators and members |
 | [Development](docs/development.md) | Run it on your computer, ground rules, and how to add a module |
 | [Setup](docs/setup.md) | For whoever runs the bot: the website, backups, updates, and keys for Social Alerts |
 
-## Good To Know
+## Good to Know
 
 - **Who gets in:** administrators of a server, and the roles and members they add in **Settings**. Everyone else only sees their
   own profile, and lists that are for every member.

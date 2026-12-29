@@ -86,7 +86,7 @@ export function logsPage() {
   /** The edge of a column. It is dragged, moved with the arrow keys, and goes back with a double click. */
   function resizer(id, name, side) {
     const to = (w) => ((set.widths[id] = Math.round(clamp(w, 76, 340))), lay());
-    const edge = h('i', { className: `edge ${side > 0 ? 'after' : 'before'}`, role: 'separator', tabIndex: 0, 'aria-orientation': 'vertical', 'aria-label': `Width Of ${name}`, 'aria-valuenow': widthOf(id), 'data-tip': 'Drag To Resize', ondblclick: () => (delete set.widths[id], keepSet(), lay()), onkeydown: (e) => {
+    const edge = h('i', { className: `edge ${side > 0 ? 'after' : 'before'}`, role: 'separator', tabIndex: 0, 'aria-orientation': 'vertical', 'aria-label': `Width of ${name}`, 'aria-valuenow': widthOf(id), 'data-tip': 'Drag to Resize', ondblclick: () => (delete set.widths[id], keepSet(), lay()), onkeydown: (e) => {
       const by = { ArrowLeft: -12, ArrowRight: 12 }[e.key];
       if (by) (e.preventDefault(), to(widthOf(id) + by * side), keepSet());
     }, onpointerdown: (e) => {
@@ -102,7 +102,7 @@ export function logsPage() {
     const draw = () => rows.replaceChildren(...set.order.map((id) => h('div', { className: 'entry' }, h('button', { type: 'button', className: 'grip', 'aria-label': `Move ${COLUMNS[id][0]}. Use the up and down arrow keys.` }, icon('grip')), h('span', { className: 'entry-link' }, COLUMNS[id][0]), id === 'event' ? h('small', {}, 'Always there') : toggle({ checked: !set.off.includes(id), label: `Show ${COLUMNS[id][0]}`, onchange: (on) => ((set.off = on ? set.off.filter((o) => o !== id) : [...set.off, id]), keepSet(), lay()) }))));
     draw();
     sortable(rows, { move: (from, to) => (set.order.splice(to, 0, ...set.order.splice(from, 1)), keepSet(), draw(), lay()) });
-    openPop({ anchor, title: 'Columns', width: 290, content: h('div', { className: 'columns' }, h('p', { className: 'help' }, 'Only you see the table this way.'), rows, h('label', { className: 'row inline tappable' }, h('span', { className: 'label' }, 'Compact Rows'), toggle({ checked: set.dense, label: 'Compact Rows', onchange: (on) => ((set.dense = on), keepSet(), lay(), list.reset({ size: size() }), stagger(list.rows(), { y: on ? 14 : -14, kind: 'soft' })) })), h('button', { type: 'button', className: 'button plain small wide', onclick: () => (Object.assign(set, usual()), keepSet(), draw(), lay(), list.reset({ size: size() })) }, 'Back To Usual')) });
+    openPop({ anchor, title: 'Columns', width: 290, content: h('div', { className: 'columns' }, h('p', { className: 'help' }, 'Only you see the table this way.'), rows, h('label', { className: 'row inline tappable' }, h('span', { className: 'label' }, 'Compact Rows'), toggle({ checked: set.dense, label: 'Compact Rows', onchange: (on) => ((set.dense = on), keepSet(), lay(), list.reset({ size: size() }), stagger(list.rows(), { y: on ? 14 : -14, kind: 'soft' })) })), h('button', { type: 'button', className: 'button plain small wide', onclick: () => (Object.assign(set, usual()), keepSet(), draw(), lay(), list.reset({ size: size() })) }, 'Back to Usual')) });
   }
 
   // ---------- Rows ----------
@@ -125,7 +125,7 @@ export function logsPage() {
     const m = moduleOf(e.moduleId);
     return h('div', { className: `log${open === e ? ' open' : ''}`, role: 'row', 'aria-rowindex': i + 2, tabIndex: 0, onclick: () => look(i), oncontextmenu: (k) => contextMenu(k, e.title, [
       { label: 'Show Details', icon: 'eye', run: () => look(i) },
-      { label: 'Copy As Text', icon: 'copy', run: () => navigator.clipboard.writeText([when.format(e.at), LEVELS[e.level][0], nameOf(m), e.title, e.action, e.userName, e.channel && `#${e.channel}`].filter(Boolean).join(' | ')).then(() => say('Entry Copied')) },
+      { label: 'Copy as Text', icon: 'copy', run: () => navigator.clipboard.writeText([when.format(e.at), LEVELS[e.level][0], nameOf(m), e.title, e.action, e.userName, e.channel && `#${e.channel}`].filter(Boolean).join(' | ')).then(() => say('Entry Copied')) },
       { label: `Only ${nameOf(m)}`, icon: 'filter', group: 'Filter', run: () => add('modules', m.id) },
       e.userId && { label: `Only ${e.userName}`, icon: 'user', group: 'Filter', run: () => add('users', e.userId) },
       { label: `Only ${LEVELS[e.level][0]}`, icon: LEVELS[e.level][1], group: 'Filter', run: () => add('levels', e.level) },
@@ -247,7 +247,7 @@ export function logsPage() {
   const byLevel = filter('Level', 'levels', LEVELS.slice(1).map(([label, i], n) => ({ value: n + 1, label, icon: i })));
   const byModule = filter('Module', 'modules', server.modules.map((m) => ({ value: m.id, label: nameOf(m), mark: () => chip(m, 'mini', true) })));
   const byTime = filter('Time', 'days', DAYS.filter(([d]) => d <= settingsPage.settings.logDays).map(([value, label]) => ({ value, label, icon: 'clock' })), false);
-  const SORTS = [['time', false, 'Newest First'], ['time', true, 'Oldest First'], ['level', false, 'Most Serious First'], ['member', true, 'Member, A To Z'], ['module', true, 'Module, A To Z'], ['channel', true, 'Channel, A To Z']];
+  const SORTS = [['time', false, 'Newest First'], ['time', true, 'Oldest First'], ['level', false, 'Most Serious First'], ['member', true, 'Member, A to Z'], ['module', true, 'Module, A to Z'], ['channel', true, 'Channel, A to Z']];
   const order = h('button', { type: 'button', className: 'filter sort', 'aria-haspopup': 'listbox', onclick: () => openMenu({ anchor: order, title: 'Sort', options: SORTS.map(([, , label], i) => ({ value: i, label })), selected: [SORTS.findIndex(([s, a]) => s === query.sort && a === query.ascending)], onpick: (i) => sortBy(SORTS[i][0], SORTS[i][1]) }) }, 'Sort', icon('down'));
 
   // Typing also offers what could be meant: a module, a level or a member.

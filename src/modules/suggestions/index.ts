@@ -16,7 +16,7 @@ export default defineModule({
   look: {
     hue: 325,
     icon: ['M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5', 'M9 18h6', 'M10 22h4'],
-    sample: { embed: { title: 'Movie Night On Fridays', description: 'We could vote on the movie each week.', color: 0xf2b84b }, buttons: [{ label: '👍 12', style: 2 }, { label: '👎 3', style: 2 }, { label: 'Manage', style: 2 }] },
+    sample: { embed: { title: 'Movie Night on Fridays', description: 'We could vote on the movie each week.', color: 0xf2b84b }, buttons: [{ label: '👍 12', style: 2 }, { label: '👎 3', style: 2 }, { label: 'Manage', style: 2 }] },
   },
   intents: [GatewayIntentBits.GuildMessages],
   permissions: [...NEEDED, ...FOR_THREADS],
@@ -37,7 +37,7 @@ export default defineModule({
   },
 
   async messages({ settings }, member, _focus, tab) {
-    const title = 'Movie Night On Fridays';
+    const title = 'Movie Night on Fridays';
     if (tab === 'Private Messages') {
       return ([['approved', 'On Approval'], ['denied', 'On Rejection']] as const).flatMap(([status, label]) => {
         const message = verdict(settings, member.guild, status, member.user, 1, title);

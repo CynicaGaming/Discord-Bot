@@ -24,7 +24,7 @@ export const settings = {
   threads: { type: 'toggle', label: 'Discussion Threads', help: 'Opens a thread under each suggestion, so members can talk about it.', section: 'Suggestions', default: true },
   anonymous: { type: 'toggle', label: 'Anonymous Suggestions', help: "Suggestions are posted without the member's name. Staff can still see who it was, with the Manage button and in the logs.", default: false },
   wait: { type: 'number', label: 'Suggestion Cooldown', unit: 'minutes', help: '0 means no cooldown.', default: 5, min: 0, max: 10_080 },
-  maxOpen: { type: 'number', label: 'Suggestions Per Person', help: 'How many open suggestions someone can have at once. 0 means no limit.', default: 0, min: 0, max: 100 },
+  maxOpen: { type: 'number', label: 'Suggestions per Person', help: 'How many open suggestions someone can have at once. 0 means no limit.', default: 0, min: 0, max: 100 },
 
   ...messageFields('box', 'Message', {
     type: 'embed',
@@ -33,9 +33,9 @@ export const settings = {
     placeholders: { Server: common('server', 'count') },
   }),
 
-  tellApproved: { type: 'toggle', header: true, label: 'Private Message On Approval', help: 'Tells members the good news.', tab: 'Private Messages', section: 'Private Message On Approval', default: true },
+  tellApproved: { type: 'toggle', header: true, label: 'Private Message on Approval', help: 'Tells members the good news.', tab: 'Private Messages', section: 'Private Message on Approval', default: true },
   approvedMessage: { ...told, label: 'Approval Message', default: 'Good news, {user}: your suggestion "{title}" in {server} was approved.', showIf: 'tellApproved' },
-  tellDenied: { type: 'toggle', header: true, label: 'Private Message On Rejection', help: 'Tells members it was turned down.', section: 'Private Message On Rejection', default: true },
+  tellDenied: { type: 'toggle', header: true, label: 'Private Message on Rejection', help: 'Tells members it was turned down.', section: 'Private Message on Rejection', default: true },
   deniedMessage: { ...told, label: 'Rejection Message', default: 'Your suggestion "{title}" in {server} was not approved this time.', showIf: 'tellDenied' },
 } as const satisfies Fields;
 

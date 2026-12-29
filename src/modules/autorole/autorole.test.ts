@@ -15,8 +15,8 @@ test("auto roles can't hand out power, or roles above the admin", async () => {
   const admin = await logIn('101');
   assert.deepEqual(await save(admin, ['11', '11', 'gone']), ['11']);
   assert.match(await save(admin, ['13']), /Moderator Powers/);
-  assert.match(await save(admin, ['14']), /Above The Bot/);
-  assert.match(await save(admin, ['15']), /Managed By An App/);
+  assert.match(await save(admin, ['14']), /Above the Bot/);
+  assert.match(await save(admin, ['15']), /Managed by an App/);
   assert.match(await save(admin, ['12']), /Above Your Role/);
   const owner = await logIn('100');
   assert.deepEqual(await save(owner, ['12']), ['12'], 'the owner is above every role');
@@ -65,7 +65,7 @@ test('the button gives everyone who is here what newcomers get, once', async () 
   release();
   await new Promise((done) => setTimeout(done, 5));
   assert.deepEqual([members[102].given, members[101].given], [['11'], []], 'whoever has not accepted the rules has to wait');
-  assert.partialDeepStrictEqual(readLog(store, '1', {}).entries[0], { title: 'Roles Given To Existing Members', action: '1 member got their roles', userId: '101' });
+  assert.partialDeepStrictEqual(readLog(store, '1', {}).entries[0], { title: 'Roles Given to Existing Members', action: '1 member got their roles', userId: '101' });
   members[102].roles.cache.set('11', {});
   assert.match((await press()).done, /already has these roles/);
   assert.equal((await call(admin, 'POST', 'servers/1/modules/autorole/run/constructor')).status, 404);

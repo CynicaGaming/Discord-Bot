@@ -6,9 +6,9 @@ import type { Fields, Values } from './module.ts';
 /** Kinds of messages that can be told apart one at a time. */
 export const kinds = [
   { value: 'words', label: 'Contains Words' },
-  { value: 'links', label: 'Contains A Link' },
-  { value: 'invites', label: 'Contains A Server Invite' },
-  { value: 'files', label: 'Has An Attachment' },
+  { value: 'links', label: 'Contains a Link' },
+  { value: 'invites', label: 'Contains a Server Invite' },
+  { value: 'files', label: 'Has an Attachment' },
   { value: 'caps', label: 'Mostly Capital Letters' },
   { value: 'emoji', label: 'Too Many Emoji' },
   { value: 'mentions', label: 'Too Many Mentions' },
@@ -16,13 +16,13 @@ export const kinds = [
   { value: 'length', label: 'Too Long' },
 ];
 
-export const byBot = { value: 'bots', label: 'Sent By A Bot' };
+export const byBot = { value: 'bots', label: 'Sent by a Bot' };
 
 /** The settings that go with those kinds, for a form with a field called kind. */
 export const kindFields = {
   words: {
     type: 'text',
-    label: 'Words, One Per Line',
+    label: 'Words, One per Line',
     help: 'Matches whole words and phrases, in any capitalization. Add * at the start or end to match part of a word: scam* also finds scammer.',
     default: '',
     maxLength: 4000,
@@ -31,7 +31,7 @@ export const kindFields = {
   },
   sites: {
     type: 'text',
-    label: 'Allowed Websites, One Per Line',
+    label: 'Allowed Websites, One per Line',
     help: 'Links to these are fine, such as youtube.com. Subdomains are included.',
     default: '',
     maxLength: 2000,

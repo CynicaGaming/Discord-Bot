@@ -58,7 +58,7 @@ function menu(post: Post, member: GuildMember) {
   const { guild } = member;
   const select = new StringSelectMenuBuilder()
     .setCustomId(`reactionroles:set:${post.id}`)
-    .setPlaceholder(post.multiple ? 'Pick Your Roles' : 'Pick A Role')
+    .setPlaceholder(post.multiple ? 'Pick Your Roles' : 'Pick a Role')
     .setMinValues(0)
     .setMaxValues(post.multiple ? post.options.length : 1);
   let picked = false;

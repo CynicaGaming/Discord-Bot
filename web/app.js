@@ -28,7 +28,7 @@ const scroller = h('div', { className: 'nav-scroll' });
 const fold = h('button', { type: 'button', className: 'icon-button', onclick: () => setFold(!shell.classList.contains('folded')) }, icon('panel'));
 const home = h('a', { className: 'logo' }, face());
 const bot = h('span', { className: 'nav-name brand' });
-const self = h('button', { type: 'button', className: 'me', 'data-tip': 'Server And Account', 'aria-label': 'Server And Account', 'aria-haspopup': 'listbox', onclick: (e) => account(e.currentTarget) });
+const self = h('button', { type: 'button', className: 'me', 'data-tip': 'Server and Account', 'aria-label': 'Server and Account', 'aria-haspopup': 'listbox', onclick: (e) => account(e.currentTarget) });
 const nav = h('nav', { className: 'nav', 'aria-label': 'Main' }, h('div', { className: 'nav-top' }, home, bot, fold), scroller, self);
 const hover = glide(scroller, 'thumb hover');
 scroller.addEventListener('pointerover', (e) => {
@@ -40,8 +40,8 @@ scroller.addEventListener('pointerleave', () => hover(null));
 /** Everything there is to do with a module, for right clicks. */
 export const moduleActions = (m, after) => [
   { label: `Open ${m.name}`, icon: 'next', run: () => (location.hash = link(m.id)) },
-  !isProfile() && { label: m.enabled ? 'Turn Off' : 'Add And Turn On', icon: m.enabled ? 'power' : 'plus', run: () => flick(m, !m.enabled, after) },
-  isAdmin() && { label: 'Show In Logs', icon: 'logs', run: () => (mine.set('logs-once', { modules: [m.id] }), (location.hash = link('logs'))) },
+  !isProfile() && { label: m.enabled ? 'Turn Off' : 'Add and Turn On', icon: m.enabled ? 'power' : 'plus', run: () => flick(m, !m.enabled, after) },
+  isAdmin() && { label: 'Show in Logs', icon: 'logs', run: () => (mine.set('logs-once', { modules: [m.id] }), (location.hash = link('logs'))) },
   isDirty(m) && { label: 'Drop Unsaved Changes', icon: 'refresh', bad: true, run: () => (forget(m), drawNav(), refresh(), say('Changes Reset')) },
 ];
 
@@ -102,7 +102,7 @@ export const dock = h('div', { className: 'dock' });
 const shell = h('div', { className: 'shell' }, nav, main, bar, dock);
 function setFold(isFolded, isFirst) {
   shell.classList.toggle('folded', isFolded);
-  const name = isFolded ? 'Open The Menu' : 'Fold The Menu';
+  const name = isFolded ? 'Open the Menu' : 'Fold the Menu';
   fold.setAttribute('aria-label', name);
   fold.dataset.tip = name;
   fold.setAttribute('aria-expanded', !isFolded);
@@ -214,7 +214,7 @@ function search() {
     ...(isProfile() ? [] : [...features]).sort((a, b) => b.enabled - a.enabled).map((m) => ({ value: m.id, label: m.name, detail: m.enabled ? m.description : 'Not added', group: 'Modules', mark: () => chip(m, 'mini') })),
     ...(isProfile() ? [] : features).map((m) => ({ value: `!${m.id}`, label: m.enabled ? `Turn Off ${m.name}` : `Add ${m.name}`, detail: 'Action', group: 'Actions', quiet: true, icon: m.enabled ? 'power' : 'plus' })),
     ...ownPages().map(([label, sign, path]) => ({ value: `@${path}`, label, detail: 'For You', group: 'Go To', icon: sign })),
-    { value: '!look', label: 'Switch Between Light And Dark', detail: 'Action', group: 'Actions', icon: 'moon' },
+    { value: '!look', label: 'Switch Between Light and Dark', detail: 'Action', group: 'Actions', icon: 'moon' },
     { value: '!servers', label: 'All Servers', group: 'Servers', icon: 'swap' },
     ...me.guilds.filter((g) => g.hasBot && g.id !== server.id).map((g) => ({ value: `@${g.id}`, label: g.name, detail: 'Server', group: 'Servers', quiet: true, mark: () => avatar(g.name, 'square tiny', iconOf(g)) })),
     { value: '!out', label: 'Log Out', detail: 'Action', group: 'Actions', quiet: true, icon: 'leave' },

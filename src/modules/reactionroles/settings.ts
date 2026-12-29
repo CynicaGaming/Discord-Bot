@@ -100,7 +100,7 @@ export type RoleSettings = Values<typeof settings>;
 export type Post = Item<typeof post>;
 export type Option = Post['options'][number];
 
-/** Allow Multiple Roles used to be the opposite: Only One At A Time. */
+/** Allow Multiple Roles used to be the opposite: Only One at a Time. */
 export const upgrade = (saved: Settings): Settings => ({
   ...saved,
   posts: ((saved.posts ?? []) as Settings[]).map(({ one, ...post }) => (one === undefined ? post : { multiple: !one, ...post })),

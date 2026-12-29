@@ -127,7 +127,7 @@ function activity(perDay) {
 }
 
 /** Opens the library, on a group if there is one. */
-const plus = (group) => h('a', { className: 'icon-button plus', href: link(group ? `library/${encodeURIComponent(group)}` : 'library'), 'aria-label': group ? `Add Modules To ${group}` : 'Add Modules', 'data-tip': 'Add Modules' }, icon('plus'));
+const plus = (group) => h('a', { className: 'icon-button plus', href: link(group ? `library/${encodeURIComponent(group)}` : 'library'), 'aria-label': group ? `Add Modules to ${group}` : 'Add Modules', 'data-tip': 'Add Modules' }, icon('plus'));
 
 export function overviewPage() {
   const count = h('p', { className: 'soft' });
@@ -168,7 +168,7 @@ export function overviewPage() {
   const name = title(server.name);
   name.style.setProperty('--longest', Math.max(...server.name.split(/\s+/).map((w) => w.length)));
   return page('Overview', 'overview',
-    h('header', { className: 'head', 'data-in': '' }, avatar(server.name, 'big square', iconOf(server)), h('div', {}, name, count), h('button', { type: 'button', className: 'button plain only-phone', 'aria-haspopup': 'listbox', 'aria-label': 'Server And Account', onclick: (e) => account(e.currentTarget) }, icon('swap'))),
+    h('header', { className: 'head', 'data-in': '' }, avatar(server.name, 'big square', iconOf(server)), h('div', {}, name, count), h('button', { type: 'button', className: 'button plain only-phone', 'aria-haspopup': 'listbox', 'aria-label': 'Server and Account', onclick: (e) => account(e.currentTarget) }, icon('swap'))),
     limping.map((m) => h('section', { className: 'alert', 'data-in': '' }, chip(m), h('div', {}, h('strong', {}, `${m.name} can't do its work`), h('p', {}, `The bot is missing: ${m.missing}.`)), grant('Grant Permissions'))),
     h('div', { className: `overview-grid${isMine ? '' : ' alone'}` },
       h('div', { className: 'overview-main' }, isMine && pulse, groups),
@@ -306,7 +306,7 @@ export function modulePage(module, path, base) {
   }
   /** Posts what the preview shows, from the settings that are saved. */
   const test = module.canTest && h('button', { type: 'button', className: 'text-button', onclick: async () => {
-    if (isDirty(module)) return say('Save Or Reset First', { detail: 'A test uses the settings that are saved.', bad: true });
+    if (isDirty(module)) return say('Save or Reset First', { detail: 'A test uses the settings that are saved.', bad: true });
     test.disabled = true;
     try {
       await ask(`modules/${module.id}/test`, 'POST', { focus, tab });
@@ -370,7 +370,7 @@ export function modulePage(module, path, base) {
   const PREVIEW = { least: 300, most: 620, usual: 390 };
   const widen = (w) => (grid.style.setProperty('--preview', `${w}px`), splitter && splitter.setAttribute('aria-valuenow', w));
   let wide = mine.get('preview-width', PREVIEW.usual);
-  const splitter = module.canPreview && h('div', { className: 'splitter', role: 'separator', tabIndex: 0, 'aria-orientation': 'vertical', 'aria-label': 'Width Of The Preview', 'aria-valuemin': PREVIEW.least, 'aria-valuemax': PREVIEW.most, 'data-tip': 'Drag To Resize', ondblclick: () => (widen((wide = PREVIEW.usual)), mine.set('preview-width', wide)), onkeydown: (e) => {
+  const splitter = module.canPreview && h('div', { className: 'splitter', role: 'separator', tabIndex: 0, 'aria-orientation': 'vertical', 'aria-label': 'Width of the Preview', 'aria-valuemin': PREVIEW.least, 'aria-valuemax': PREVIEW.most, 'data-tip': 'Drag to Resize', ondblclick: () => (widen((wide = PREVIEW.usual)), mine.set('preview-width', wide)), onkeydown: (e) => {
     const by = { ArrowLeft: 20, ArrowRight: -20 }[e.key];
     if (by) (widen((wide = clamp(wide + by, PREVIEW.least, PREVIEW.most))), mine.set('preview-width', wide));
   }, onpointerdown: (e) => {

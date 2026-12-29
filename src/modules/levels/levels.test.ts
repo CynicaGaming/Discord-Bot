@@ -52,7 +52,7 @@ test('both curves agree with themselves', () => {
 test('every rank card can be drawn, for any name and level', async () => {
   const seen = new Set<string>();
   for (const { value: style } of STYLES) {
-    for (const [name, level] of [['Alex', 5], ['𝕸oonlit Wanderer Of The Seven Tides 🌊', 1_234_567], ['', 0]] as const) {
+    for (const [name, level] of [['Alex', 5], ['𝕸oonlit Wanderer of the Seven Tides 🌊', 1_234_567], ['', 0]] as const) {
       const png = await drawRank({ style, avatar: null, background: null, backgroundColor: '#1f3a47', accent: '#f2b84b', name, level, rank: 9999, done: level && 5, needed: 10 });
       assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1000, 280]);
       seen.add(png.toString('base64'));

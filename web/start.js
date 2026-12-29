@@ -41,7 +41,7 @@ export const exampleOf = (m) => {
 const TRIED = {
   welcome: () => message({ embed: { title: 'Welcome, Alex!', description: 'You are member **1,204** of Tidepool Gaming. Say hi in {#general}.', color: '#4fb7e8' } }),
   levels: () => message({ content: 'GG **Alex**, you reached level **6**!', card: drawCard({ ...CARD, style: 'tide', accent: '#c2e05a', level: 6, rank: 4, part: 0.55 }) }),
-  tickets: () => message({ embed: { title: 'Need Help?', description: 'Pick a topic to open a private ticket with our staff.', color: '#6d9bff' }, buttons: [{ label: 'Support', style: 1 }, { label: 'Report A Member', style: 2 }] }),
+  tickets: () => message({ embed: { title: 'Need Help?', description: 'Pick a topic to open a private ticket with our staff.', color: '#6d9bff' }, buttons: [{ label: 'Support', style: 1 }, { label: 'Report a Member', style: 2 }] }),
   moderation: () => message({ embed: { title: 'Member Warned', description: '**zed** was warned by {@Robin}\n> Spamming in #general', color: '#ff7b8a' } }),
 };
 export function landingPage() {
@@ -92,15 +92,15 @@ export function landingPage() {
   }, delay));
   let level = 5;
   const TRY = [
-    ['roll', 'Roll A Die', () => (put(message({ author: 'You', content: '/roll' })), put(message({ content: `🎲 You rolled **${1 + Math.floor(Math.random() * 20)}** out of 20` }), 420))],
+    ['roll', 'Roll a Die', () => (put(message({ author: 'You', content: '/roll' })), put(message({ content: `🎲 You rolled **${1 + Math.floor(Math.random() * 20)}** out of 20` }), 420))],
     ['levels', 'Level Up', () => put(message({ content: `GG {user}, you reached level **${++level}**!`, card: drawCard({ style: ['tide', 'aurora', 'orbit', 'bold'][level % 4], ground: '#16252b', accent: ['#f2b84b', '#5fd0c5', '#c79bff', '#ff8f6b'][level % 4], name: 'You', level, rank: Math.max(1, 12 - level), part: 0.2 + Math.random() * 0.7 }) }))],
-    ['automod', 'Post An Invite', () => put(message({ author: 'zed', content: 'free stuff here!! discord.gg/not-a-real-invite' })).then((bad) => setTimeout(() => {
+    ['automod', 'Post an Invite', () => put(message({ author: 'zed', content: 'free stuff here!! discord.gg/not-a-real-invite' })).then((bad) => setTimeout(() => {
       bad.classList.add('gone');
       put(message({ content: '**zed**, invites to other servers are not allowed here.' }), 380);
       setTimeout(() => exit(bad, { x: -40 }).then(() => bad.remove()), 700);
     }, 600))],
-    ['welcome', 'Join The Server', () => put(TRIED.welcome())],
-    ['tickets', 'Open A Ticket', () => put(TRIED.tickets())],
+    ['welcome', 'Join the Server', () => put(TRIED.welcome())],
+    ['tickets', 'Open a Ticket', () => put(TRIED.tickets())],
     ['moderation', 'Warn Someone', () => (put(message({ author: 'Robin', content: '/warn zed Spamming in #general' })), put(TRIED.moderation(), 480))],
   ];
   const tryOut = h('section', { className: 'try' },
@@ -125,7 +125,7 @@ export function landingPage() {
   const whole = page('', 'landing',
     h('header', { className: 'landing-top' }, wordmark('#'), h('a', { className: 'button plain', href: '#login' }, 'Log In')),
     h('section', { className: 'hero' },
-      h('div', { className: 'pitch' }, h('div', { 'data-in': '' }, title(brand.tagline)), h('p', { className: 'soft', 'data-in': '' }, 'One bot for moderation, levels, tickets, roles and more. Set up here, without typing commands.'), h('div', { className: 'actions', 'data-in': '' }, h('a', { className: 'button large', href: '#login' }, 'Log In With Discord'), h('a', { className: 'button plain large', href: brand.invite }, 'Add To A Server'))),
+      h('div', { className: 'pitch' }, h('div', { 'data-in': '' }, title(brand.tagline)), h('p', { className: 'soft', 'data-in': '' }, 'One bot for moderation, levels, tickets, roles and more. Set up here, without typing commands.'), h('div', { className: 'actions', 'data-in': '' }, h('a', { className: 'button large', href: '#login' }, 'Log In With Discord'), h('a', { className: 'button plain large', href: brand.invite }, 'Add to a Server'))),
       h('div', { className: 'hero-stage' }, spare, canvas, name)),
     tryOut, all,
     h('section', { className: 'last' }, onSight(h('div', {}, face(), h('h2', {}, 'Ready when your server is'), h('a', { className: 'button large', href: '#login' }, 'Log In With Discord')))));
@@ -162,7 +162,7 @@ const number = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFr
 export function serversPage(isKnown) {
   let [search, kind, order] = ['', 'all', mine.get('server-order', 'members')];
   const byName = (a, b) => a.name.localeCompare(b.name);
-  const ORDER = { members: ['Largest First', (a, b) => (b.members ?? 0) - (a.members ?? 0) || byName(a, b)], name: ['Name, A To Z', byName], online: ['Most Online First', (a, b) => (b.online ?? 0) - (a.online ?? 0) || byName(a, b)] };
+  const ORDER = { members: ['Largest First', (a, b) => (b.members ?? 0) - (a.members ?? 0) || byName(a, b)], name: ['Name, A to Z', byName], online: ['Most Online First', (a, b) => (b.online ?? 0) - (a.online ?? 0) || byName(a, b)] };
   const features = brand.modules;
   const last = mine.get('last-server', null);
   const picture = (s) => {
@@ -175,7 +175,7 @@ export function serversPage(isKnown) {
     // Someone's own server without the bot, or one where the bot is.
     const on = s.hasBot && (s.on ?? []).filter((id) => features.some((m) => m.id === id));
     const open = `#${s.id}`;
-    const element = h('li', { className: `server${isFirst ? ' first' : ''}${on ? '' : ' without'}`, oncontextmenu: (e) => contextMenu(e, s.name, on ? [{ label: 'Open Dashboard', icon: 'next', run: () => (location.hash = s.id) }, s.role !== 'Dashboard Access' && { label: 'Open Logs', icon: 'logs', run: () => (location.hash = `${s.id}/logs`) }, { label: 'Copy Server ID', icon: 'copy', run: () => navigator.clipboard.writeText(s.id).then(() => say('Server ID Copied')) }] : [{ label: 'Add The Bot', icon: 'plus', run: () => (location.href = s.invite) }]) },
+    const element = h('li', { className: `server${isFirst ? ' first' : ''}${on ? '' : ' without'}`, oncontextmenu: (e) => contextMenu(e, s.name, on ? [{ label: 'Open Dashboard', icon: 'next', run: () => (location.hash = s.id) }, s.role !== 'Dashboard Access' && { label: 'Open Logs', icon: 'logs', run: () => (location.hash = `${s.id}/logs`) }, { label: 'Copy Server ID', icon: 'copy', run: () => navigator.clipboard.writeText(s.id).then(() => say('Server ID Copied')) }] : [{ label: 'Add the Bot', icon: 'plus', run: () => (location.href = s.invite) }]) },
       picture(s), h('div', { className: 'server-words' }, h('h3', {}, on ? h('a', { href: open }, s.name) : s.name), people(s),
         s.problem && h('p', { className: 'server-problem' }, icon('warning'), s.problem),
         on && h('div', { className: 'server-on' }, h('span', { className: 'glyphs' }, on.slice(0, isFirst ? 15 : 9).map((id) => h('span', { 'data-tip': features.find((m) => m.id === id).name }, chip(features.find((m) => m.id === id), 'mini', true)))), h('small', {}, `${on.length} of ${features.length} modules on`)),
@@ -197,7 +197,7 @@ export function serversPage(isKnown) {
     if (!isStill) stagger(list.querySelectorAll('.server'), { y: 26 });
   }
   const input = h('input', { type: 'search', placeholder: 'Search servers', 'aria-label': 'Search Servers', oninput: () => ((search = input.value.trim().toLowerCase()), draw()) });
-  const kinds = segments({ label: 'Show', value: 'all', options: [{ value: 'all', label: 'All' }, { value: 'with', label: 'With The Bot' }, { value: 'without', label: 'Without' }], onchange: (v) => ((kind = v), draw()) });
+  const kinds = segments({ label: 'Show', value: 'all', options: [{ value: 'all', label: 'All' }, { value: 'with', label: 'With the Bot' }, { value: 'without', label: 'Without' }], onchange: (v) => ((kind = v), draw()) });
   const sort = h('button', { type: 'button', className: 'filter', 'aria-haspopup': 'listbox', onclick: () => openMenu({ anchor: sort, title: 'Sort', options: Object.entries(ORDER).map(([value, [label]]) => ({ value, label })), selected: [order], onpick: (v) => ((order = v), mine.set('server-order', v), (sort.firstChild.textContent = ORDER[v][0]), draw()) }) }, h('span', {}, ORDER[order][0]), icon('down'));
   draw();
   const lists = me.lists.length > 0 && h('section', { className: 'server-lists', 'data-in': '' }, h('h2', { className: 'group-name' }, 'For Every Member'),
@@ -252,7 +252,7 @@ export function listPage(path, first) {
 
 /** kind: [face, title, text, buttons]. */
 const PROBLEMS = {
-  denied: ['lost', "Can't open that server", "Either the bot isn't there, or nobody gave you access to its dashboard. A server administrator can do both.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers'), h('button', { type: 'button', className: 'button plain', onclick: () => navigator.clipboard.writeText(location.href).then(() => say('Link Copied', { detail: 'Send it to an administrator of the server.' })) }, icon('link'), 'Copy Link For An Admin')]],
+  denied: ['lost', "Can't open that server", "Either the bot isn't there, or nobody gave you access to its dashboard. A server administrator can do both.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers'), h('button', { type: 'button', className: 'button plain', onclick: () => navigator.clipboard.writeText(location.href).then(() => say('Link Copied', { detail: 'Send it to an administrator of the server.' })) }, icon('link'), 'Copy Link for an Admin')]],
   unlisted: ['lost', "Can't open that list", "It is turned off, or you aren't in that server.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers')]],
   missing: ['lost', "This page isn't here", 'It may have been removed, or the link has a typo.', (_, error, home) => [h('a', { className: 'button', href: home }, home === '#servers' ? 'Your Servers' : 'Overview'), h('button', { type: 'button', className: 'button plain', onclick: () => history.back() }, icon('back'), 'Go Back')]],
   error: ['stuck', "The bot isn't answering", 'Your settings are safe. It may be restarting, which takes about a minute.', (box, error) => {

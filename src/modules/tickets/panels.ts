@@ -21,7 +21,7 @@ export function panelMessage(panel: Panel): Pick<MessageCreateOptions, 'embeds' 
   if (panel.style === 'menu' && panel.types.length) {
     const menu = new StringSelectMenuBuilder()
       .setCustomId(`tickets:pick:${panel.id}`)
-      .setPlaceholder('Pick A Topic')
+      .setPlaceholder('Pick a Topic')
       .addOptions(
         panel.types.map((type) => ({
           label: type.name,
