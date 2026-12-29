@@ -233,8 +233,7 @@ const shield = (who) => h('span', { className: 'shield', role: 'img', 'aria-labe
 const optionMark = ({ name, required }) => h('span', { className: required ? 'argument required' : 'argument' }, required ? `<${name}>` : `[${name}]`);
 /** Written like command-line manuals do: <required> and [optional]. */
 const commandList = (commands, who = 'Administrators') => h('section', { className: 'group' },
-  h('div', { className: 'section-head' }, h('h2', {}, 'Commands'), h('p', { className: 'syntax' }, optionMark({ name: 'required', required: true }), optionMark({ name: 'optional' }),
-    commands.some((c) => c.isShielded || c.options.some((o) => o.isShielded)) && h('span', {}, icon('role'), who))),
+  h('div', { className: 'section-head' }, h('h2', {}, 'Commands')),
   h('ul', { className: 'commands' }, commands.map(({ name, description, options, isShielded }) => h('li', {},
     h('div', { className: 'usage' }, h('span', { className: 'who' }, h('code', { className: 'command' }, name), isShielded && shield(who)), ...options.map(optionMark)),
     h('p', {}, description),
