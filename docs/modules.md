@@ -72,17 +72,17 @@ Members open a ticket from a panel you design, with buttons or a menu for each t
 |---|---|
 | `/ticket open <type> [member]` | Open a ticket. Doing so for another member is 🛡️ |
 | `/ticket close [reason]` | Close this ticket |
-| `/ticket assign [member]` 🛡️ | Assign this ticket. Defaults to you |
-| `/ticket move <type>` 🛡️ | Change this ticket's type |
-| `/ticket add <member>` 🛡️ | Add a member to this ticket |
-| `/ticket remove <member>` 🛡️ | Remove a member from this ticket |
-| `/ticket priority <level>` 🛡️ | Set this ticket's priority |
-| `/ticket rename <name>` 🛡️ | Rename this ticket |
-| `/ticket note <text>` 🛡️ | Add a note, hidden from the member |
-| `/ticket reply <name>` 🛡️ | Send a saved reply |
+| `/ticket assign` 🛡️ `[member]` | Assign this ticket. Defaults to you |
+| `/ticket move` 🛡️ `<type>` | Change this ticket's type |
+| `/ticket add` 🛡️ `<member>` | Add a member to this ticket |
+| `/ticket remove` 🛡️ `<member>` | Remove a member from this ticket |
+| `/ticket priority` 🛡️ `<level>` | Set this ticket's priority |
+| `/ticket rename` 🛡️ `<name>` | Rename this ticket |
+| `/ticket note` 🛡️ `<text>` | Add a note, hidden from the member |
+| `/ticket reply` 🛡️ `<name>` | Send a saved reply |
 | `/ticket transcript` 🛡️ | Download this ticket's transcript |
 | `/ticket list` 🛡️ | View open tickets |
-| `/ticket stats [days]` 🛡️ | View ticket statistics. Defaults to 30 days |
+| `/ticket stats` 🛡️ `[days]` | View ticket statistics. Defaults to 30 days |
 
 - **Buttons** in the ticket claim, close, reopen and delete it.
 - **Questions** before a ticket opens: text, a list or files, and some only after a certain answer.
@@ -125,13 +125,13 @@ Warn, time out, kick and ban, with a history for every member.
 
 | Command | What It Does |
 |---|---|
-| `/warn <member> [reason]` 🛡️ | Warn a member |
-| `/timeout <member> <length> [reason]` 🛡️ | Time out a member, for up to 28 days |
-| `/untimeout <member> [reason]` 🛡️ | Remove a timeout |
-| `/kick <member> [reason]` 🛡️ | Kick a member |
-| `/ban <member> [reason] [length] [delete]` 🛡️ | Ban a user, also by user ID. Permanent without a length |
-| `/unban <member> [reason]` 🛡️ | Unban a user |
-| `/history <member>` 🛡️ | View a member's moderation history. Pick an entry to edit its reason or remove it |
+| `/warn` 🛡️ `<member> [reason]` | Warn a member |
+| `/timeout` 🛡️ `<member> <length> [reason]` | Time out a member, for up to 28 days |
+| `/untimeout` 🛡️ `<member> [reason]` | Remove a timeout |
+| `/kick` 🛡️ `<member> [reason]` | Kick a member |
+| `/ban` 🛡️ `<member> [reason] [length] [delete]` | Ban a user, also by user ID. Permanent without a length |
+| `/unban` 🛡️ `<member> [reason]` | Unban a user |
+| `/history` 🛡️ `<member>` | View a member's moderation history. Pick an entry to edit its reason or remove it |
 
 - **Allowed Roles** can use every command. So can anyone with Discord's own permission for it, such as Ban Members for `/ban`.
 - **Protected Roles** can't be punished. Nobody can act on a member with the same or a higher role.
@@ -261,8 +261,8 @@ Every quote gets a number that is never used again.
 | `/quote view [number]` | Go through the quotes with **Previous** and **Next**, from the first or from a number |
 | `/quote random` | Show a random quote |
 | `/quote add [message] [source] [date]` | Add one. Sent empty, it opens a form for the quote, its source and the date |
-| `/quote edit [number]` 🛡️ | Edit a quote. Opens a list if left empty |
-| `/quote delete [number]` 🛡️ | Delete a quote. Opens a list if left empty |
+| `/quote edit` 🛡️ `[number]` | Edit a quote. Opens a list if left empty |
+| `/quote delete` 🛡️ `[number]` | Delete a quote. Opens a list if left empty |
 | **Apps > Quote** on a message | Opens the same form, filled in from that message |
 
 - **Source:** a member, or any other name.

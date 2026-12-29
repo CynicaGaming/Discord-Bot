@@ -236,9 +236,9 @@ const commandList = (commands, who = 'Administrators') => h('section', { classNa
   h('div', { className: 'section-head' }, h('h2', {}, 'Commands'), h('p', { className: 'syntax' }, optionMark({ name: 'required', required: true }), optionMark({ name: 'optional' }),
     commands.some((c) => c.isShielded || c.options.some((o) => o.isShielded)) && h('span', {}, icon('role'), who))),
   h('ul', { className: 'commands' }, commands.map(({ name, description, options, isShielded }) => h('li', {},
-    h('div', { className: 'usage' }, h('code', { className: 'command' }, name), ...options.map(optionMark)),
-    h('p', {}, description, isShielded && shield(who)),
-    options.some((o) => o.description) && h('dl', {}, options.filter((o) => o.description).map((o) => h('div', {}, h('dt', {}, o.name), h('dd', {}, o.description, o.isShielded && shield(who)))))))));
+    h('div', { className: 'usage' }, h('span', { className: 'who' }, h('code', { className: 'command' }, name), isShielded && shield(who)), ...options.map(optionMark)),
+    h('p', {}, description),
+    options.some((o) => o.description) && h('dl', {}, options.filter((o) => o.description).map((o) => h('div', {}, h('dt', {}, o.name, o.isShielded && shield(who)), h('dd', {}, o.description))))))));
 
 export function modulePage(module, path, base) {
   const draft = draftOf(module);
