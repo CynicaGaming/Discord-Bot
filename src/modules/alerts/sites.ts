@@ -1,4 +1,5 @@
 // What Twitch, Kick and YouTube have in common, and how the bot asks them something.
+import { fail } from '../../core/output.ts';
 
 /** Something that alerts are about. */
 export interface Post {
@@ -79,7 +80,7 @@ export async function inBatches(all: string[], size: number, question: (some: st
       if (some.length > 1) answers.push(...(await inBatches(some, Math.ceil(some.length / 2), question)));
       else if (!leftOut.has(some[0])) {
         leftOut.add(some[0]);
-        console.error(`No alerts for ${some[0]}:`, error.message);
+        fail('alerts', `No alerts for ${some[0]}`, error);
       }
     }
   }

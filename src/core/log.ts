@@ -1,7 +1,8 @@
 // What the bot did: kept for the Logs page, and posted in the server's log channel if it has one.
 import { setImmediate } from 'node:timers/promises';
-import { ActionRowBuilder, embedLength, EmbedBuilder, escapeMarkdown, type ButtonBuilder, type Guild, type SendableChannels } from 'discord.js';
+import { ActionRowBuilder, embedLength, EmbedBuilder, escapeMarkdown, type ButtonBuilder, type Guild, type GuildTextBasedChannel } from 'discord.js';
 import type { AnyModule, Fields, Values } from './module.ts';
+import { fail } from './output.ts';
 import type { Store } from './store.ts';
 import { DAY } from './time.ts';
 import { inTurn } from './turns.ts';
@@ -79,7 +80,7 @@ const waiting = new Map<string, EmbedBuilder[]>();
 const MOST_WAITING = 200;
 
 /** Posts at once. What comes in while Discord is busy goes out together, or a raid would leave the bot posting for an hour. */
-async function post(channel: SendableChannels, embed: EmbedBuilder) {
+async function post(channel: GuildTextBasedChannel, embed: EmbedBuilder) {
   const line = waiting.get(channel.id);
   // Beyond this, the Logs page still has them all.
   if (line) return void (line.length < MOST_WAITING && line.push(embed));
@@ -92,7 +93,7 @@ async function post(channel: SendableChannels, embed: EmbedBuilder) {
     try {
       await channel.send({ embeds: queue.splice(0, size || 1) });
     } catch (error) {
-      console.error(`Posting in log channel ${channel.id} failed:`, error);
+      fail('Logs', `Couldn't post in #${channel.name}, ${channel.guild.name}`, error);
     }
   }
   waiting.delete(channel.id);
@@ -121,7 +122,7 @@ export function log(store: Store, guild: Guild, moduleId: string, { title, level
       components: buttons.length ? [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)] : [],
       allowedMentions: { roles: notify },
     })
-    .catch((error) => console.error(`Posting in log channel ${channel.id} failed:`, error));
+    .catch((error) => fail('Logs', `Couldn't post in #${channel.name}, ${channel.guild.name}`, error));
 }
 
 /** The same fault over and over is written down once in ten minutes. */
@@ -129,7 +130,7 @@ const told = new Map<string, number>();
 
 /** Something that didn't work. The details stay in the bot's own log. */
 export function logFailure(store: Store, guild: Guild, moduleId: string, error: unknown, more: Partial<Entry> = {}) {
-  console.error(`${moduleId} failed in ${guild.id}:`, error);
+  fail(moduleId, `Something went wrong in ${guild.name}`, error);
   const action = error instanceof Error ? error.message : String(error);
   const key = `${guild.id} ${moduleId} ${action}`;
   const now = Date.now();

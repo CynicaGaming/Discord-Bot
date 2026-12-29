@@ -1,6 +1,7 @@
 import { DiscordAPIError, GatewayIntentBits, type Guild, type GuildMember } from 'discord.js';
 import { log, logFailure } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
+import { fail } from '../../core/output.ts';
 import type { Store } from '../../core/store.ts';
 
 type Job = { done: number; all: number };
@@ -58,7 +59,7 @@ export async function giveToExisting(
       } finally {
         jobs.delete(guild.id);
       }
-    })().catch(console.error);
+    })().catch((error) => fail('autorole', `Couldn't give roles to existing members in ${guild.name}`, error));
     return `Giving roles to ${people(ready.length, what)}. Completion is reported on the Logs page.`;
   } catch (error) {
     jobs.delete(guild.id);

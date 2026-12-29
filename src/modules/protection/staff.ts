@@ -3,6 +3,7 @@ import { AuditLogEvent as A, type Guild, type GuildAuditLogsEntry, type GuildMem
 import { cases } from '../../core/cases.ts';
 import { log, logFailure } from '../../core/log.ts';
 import { spaced } from '../../core/form.ts';
+import { fail } from '../../core/output.ts';
 import { hasPowers, powersIn } from '../../core/roles.ts';
 import { inTurn } from '../../core/turns.ts';
 import { alert, LOG_ONLY, NAME, undoButton, type Desk } from './alert.ts';
@@ -146,7 +147,7 @@ async function checkBot(desk: Desk, guild: Guild, by: string, botId: string) {
   await bot.kick(`Added by ${adder?.user.username ?? by} without approval`).then(
     () => report('Kicked'),
     (error) => {
-      console.error(`protection: kicking a bot from ${guild.id} failed:`, error);
+      fail('protection', `Couldn't kick a bot from ${guild.name}`, error);
       report("Couldn't kick: check the bot's role and permissions");
     },
   );

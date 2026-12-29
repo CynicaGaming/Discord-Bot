@@ -1,6 +1,7 @@
 import { MessageFlags, type Interaction, type RepliableInteraction } from 'discord.js';
 import { FormError } from './form.ts';
 import type { AnyModule } from './module.ts';
+import { fail } from './output.ts';
 import type { Store } from './store.ts';
 
 const quietly = async (interaction: RepliableInteraction, content: string) => {
@@ -60,8 +61,8 @@ export async function handleInteraction(interaction: Interaction, modules: AnyMo
   } catch (error) {
     // A FormError is an answer for the person, such as "You can't do that". Anything else is a fault.
     const expected = error instanceof FormError;
-    if (!expected) console.error(error);
+    if (!expected) fail('Commands', `Something went wrong in ${interaction.guild?.name}`, error);
     if (!interaction.isRepliable()) return;
-    await quietly(interaction, expected ? error.message : 'Something went wrong. Try again.').catch(console.error);
+    await quietly(interaction, expected ? error.message : 'Something went wrong. Try again.').catch((error) => fail('Commands', "Couldn't answer a member", error));
   }
 }

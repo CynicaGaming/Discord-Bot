@@ -4,6 +4,7 @@ import { log } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
 import { erase, hasWords, kinds, lacking, LENGTHS, matches, placeOf, recordOf, textOf } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
+import { fail } from '../../core/output.ts';
 import { punish, tell, warn } from './act.ts';
 import { tables as move, upgrade } from './autodelete.ts';
 import { settings, type JoinRule, type ModSettings, type Rule } from './settings.ts';
@@ -73,7 +74,7 @@ async function enforce({ settings, store }: Desk, rule: Rule, member: GuildMembe
     const channels = Map.groupBy(caught, (m) => m.channelId);
     const results = await Promise.allSettled([...channels].map(([id, messages]) => erase(guild, id, messages.map((m) => m.id), { logged: [message.id] })));
     const failed = results.find((r) => r.status === 'rejected');
-    if (failed) console.error(`automod: deleting failed in ${guild.id}:`, failed.reason);
+    if (failed) fail('automod', `Couldn't delete messages in ${guild.name}`, failed.reason);
     done.push(failed ? "Couldn't delete: check the bot's permissions" : caught.length === 1 ? 'Deleted the message' : `Deleted ${caught.length} messages`);
   }
   if (member) {

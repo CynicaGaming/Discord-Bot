@@ -3,6 +3,7 @@ import { colorOf } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { defineModule } from '../../core/module.ts';
+import { fail } from '../../core/output.ts';
 import { claim, close, comment, isTold, rate, reasonForm, remove, reopen, requireCloser, requireStaff, staffReplied, unclaim } from './actions.ts';
 import { gone, lookAfter } from './automation.ts';
 import { channelOf, header, isStaff, names, syncAccess, typeOf, type Desk } from './channel.ts';
@@ -49,7 +50,7 @@ const module = defineModule({
   },
   async saved({ settings: own, store, enabled }, guild) {
     const settings = withStaff(own, store, guild.id);
-    if (enabled) void syncAccess({ settings, store, guild }).catch(console.error);
+    if (enabled) void syncAccess({ settings, store, guild }).catch((error) => fail('tickets', `Couldn't update who sees tickets in ${guild.name}`, error));
     const problem = await publishPanels(settings, store, enabled, guild);
     if (problem || !enabled || !settings.transcripts || settings.transcriptChannel || settings.sendTranscript) return problem;
     return 'Saved, but no transcript channel is selected.';

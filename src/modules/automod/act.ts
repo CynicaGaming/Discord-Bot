@@ -1,6 +1,7 @@
 import type { GuildMember } from 'discord.js';
 import { deliver } from '../../core/deliver.ts';
 import { fill } from '../../core/fill.ts';
+import { fail } from '../../core/output.ts';
 import type { JoinRule, Rule } from './settings.ts';
 
 const textFor = (template: string, rule: Rule | JoinRule, member: GuildMember, limit?: number) =>
@@ -17,7 +18,7 @@ export async function tell(rule: Rule | JoinRule, member: GuildMember) {
 /** Tells the member off in the chat. */
 export async function warn(rule: Rule, member: GuildMember, channelId: string) {
   const sent = await deliver(member.guild, member.user, channelId, { content: textFor(rule.warning, rule, member), allowedMentions: { users: [member.id] } }).catch((error) => {
-    console.error(`automod: warning failed in ${member.guild.id}:`, error);
+    fail('automod', `Couldn't warn a member in ${member.guild.name}`, error);
   });
   return sent ? 'Warned in the channel' : "Couldn't warn: check the bot's permissions";
 }
@@ -43,7 +44,7 @@ export async function punish({ punish, minutes, name }: Rule | JoinRule, member:
     }
     return null;
   } catch (error) {
-    console.error(`automod: ${punish} failed in ${member.guild.id}:`, error);
+    fail('automod', `Couldn't punish a member in ${member.guild.name} (${punish})`, error);
     return "Couldn't punish: rejected by Discord";
   }
 }

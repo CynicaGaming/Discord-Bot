@@ -3,6 +3,7 @@ import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { erase, lacking } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
+import { fail } from '../../core/output.ts';
 import { isAllowed } from '../../core/roles.ts';
 import { away, tables, type Away } from './data.ts';
 import { settings } from './settings.ts';
@@ -78,7 +79,7 @@ export default defineModule({
       if (lines.length) await answer(lines.join('\n'));
       if (!isBack) return;
       const { id } = await answer(BACK(author.id));
-      setTimeout(() => erase(guild, message.channelId, [id]).catch(console.error), SHOWN).unref();
+      setTimeout(() => erase(guild, message.channelId, [id]).catch((error) => fail('afk', `Couldn't delete a message in ${guild.name}`, error)), SHOWN).unref();
     },
   },
 

@@ -12,6 +12,7 @@ import { colorOf } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import type { Context } from '../../core/module.ts';
+import { fail } from '../../core/output.ts';
 import { zoneOf } from '../../core/zone.ts';
 import { claim, close, move, requireCloser, requireStaff, setMember, staffReplied } from './actions.ts';
 import { change, channelOf, isStaff, names, PRIORITIES, typeOf, type Desk } from './channel.ts';
@@ -166,7 +167,7 @@ export async function run(interaction: Command, context: Context<typeof settings
       // Discord allows two renames per ten minutes, and the library waits when they are used up.
       const done = channel.setName(interaction.options.getString('name', true)).then(() => true);
       const quick = await Promise.race([done, new Promise<false>((resolve) => setTimeout(resolve, 3000, false))]);
-      done.catch(console.error);
+      done.catch((error) => fail('tickets', `Couldn't rename a ticket in ${interaction.guild?.name}`, error));
       return answer(quick ? 'Renamed.' : 'Discord allows two renames every ten minutes. The new name will appear shortly.');
     }
     case 'note': {

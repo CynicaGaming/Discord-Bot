@@ -3,6 +3,7 @@ import { log, logFailure } from '../../core/log.ts';
 import { deliver } from '../../core/deliver.ts';
 import { fill } from '../../core/fill.ts';
 import type { Context } from '../../core/module.ts';
+import { fail } from '../../core/output.ts';
 import { givable } from '../../core/roles.ts';
 import type { Store } from '../../core/store.ts';
 import { MINUTE } from '../../core/time.ts';
@@ -83,7 +84,7 @@ export async function payVoice(client: Client<true>, store: Store, stateOf: (gui
     );
     for (const { member, channelId } of listening.values()) {
       if (listening.filter((v) => v.channelId === channelId).size < 2) continue;
-      await earn({ settings, store }, member!, channelId!, settings.voiceXp).catch(console.error);
+      await earn({ settings, store }, member!, channelId!, settings.voiceXp).catch((error) => fail('levels', `Couldn't give voice XP in ${guild.name}`, error));
     }
   }
 }

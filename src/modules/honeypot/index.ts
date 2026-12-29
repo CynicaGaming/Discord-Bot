@@ -4,6 +4,7 @@ import { fill } from '../../core/fill.ts';
 import { log, logFailure } from '../../core/log.ts';
 import { erase, recordOf } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
+import { fail } from '../../core/output.ts';
 import { inTurn } from '../../core/turns.ts';
 import { ALWAYS, bait, lacks, poster, pots, publish, tables, turnOff, type Desk } from './channel.ts';
 import { settings, type HoneypotSettings, type Punishment } from './settings.ts';
@@ -19,7 +20,7 @@ async function purge(guild: Guild, userId: string, since: number) {
   for (const channel of guild.channels.cache.values()) {
     const ids = channel.isTextBased() ? channel.messages.cache.filter((m) => m.author?.id === userId && m.createdTimestamp >= since).map((m) => m.id) : [];
     if (!ids.length) continue;
-    await erase(guild, channel.id, ids).then(() => (count += ids.length), (error) => console.error(`honeypot: deleting in ${channel.id} failed:`, error));
+    await erase(guild, channel.id, ids).then(() => (count += ids.length), (error) => fail('honeypot', `Couldn't delete messages in #${channel.name}, ${guild.name}`, error));
   }
   return count;
 }

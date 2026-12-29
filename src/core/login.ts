@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { PermissionFlagsBits, type Client } from 'discord.js';
 import { headers, HttpError, isWithin, newCounter, requireWithin, type Counter } from './http.ts';
+import { fail } from './output.ts';
 
 const SESSION_MS = 7 * 24 * 60 * 60_000;
 /** Requests a session may make per minute, so nobody can keep the host busy drawing cards. */
@@ -97,7 +98,7 @@ export function createLogin(client: Client<true>, { publicUrl, clientSecret }: {
       }),
     });
     if (!tokenResponse.ok) {
-      console.error(`Login failed: Discord answered ${tokenResponse.status}. Check DISCORD_CLIENT_SECRET and the redirect URL.`);
+      fail('Website', `Login failed: Discord answered ${tokenResponse.status}. Check DISCORD_CLIENT_SECRET and the redirect URL`);
       return redirect(res, '/?login=failed', [clear]);
     }
     // The access token is used for these two requests and then forgotten.

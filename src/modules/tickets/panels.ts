@@ -8,6 +8,7 @@ import {
   type MessageCreateOptions,
 } from 'discord.js';
 import { colorOf } from '../../core/embed.ts';
+import { fail } from '../../core/output.ts';
 import type { Store } from '../../core/store.ts';
 import { tickets } from './data.ts';
 import type { Panel, TicketSettings } from './settings.ts';
@@ -67,7 +68,7 @@ export async function publishPanels(settings: TicketSettings, store: Store, enab
       const sent = await channel.send(panelMessage(panel, colorOf(store, guild.id, panel.color)));
       data.savePanel(guild.id, { panel_id: panel.id, channel_id: channel.id, message_id: sent.id });
     } catch (error) {
-      console.error(`Posting panel ${panel.id} in ${guild.id} failed:`, error);
+      fail('tickets', `Couldn't post a panel in ${guild.name}`, error);
       failed.push(panel.title);
     }
   }

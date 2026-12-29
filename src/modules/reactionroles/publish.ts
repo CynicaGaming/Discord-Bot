@@ -1,5 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type Guild } from 'discord.js';
 import { colorOf } from '../../core/embed.ts';
+import { fail } from '../../core/output.ts';
 import type { Store } from '../../core/store.ts';
 import { places, type Place } from './data.ts';
 import { emojiOf, react } from '../../core/emoji.ts';
@@ -48,7 +49,7 @@ export async function publish(guild: Guild, posts: Post[], store: Store) {
     const post = posts.find((p) => p.id === place.post_id);
     if (post && !isMoved(post, place)) continue;
     const message = await find(place);
-    if (message) await (place.own ? message.delete() : react(message, [])).catch(console.error);
+    if (message) await (place.own ? message.delete() : react(message, [])).catch((error) => fail('reactionroles', `Couldn't remove an old message in ${guild.name}`, error));
     data.forget(guild.id, place.post_id);
     at.delete(place.post_id);
   }
@@ -74,7 +75,7 @@ export async function publish(guild: Guild, posts: Post[], store: Store) {
       data.save(guild.id, { post_id: post.id, channel_id: message.channelId, message_id: message.id, own: post.source === 'existing' ? 0 : 1 });
       await react(message, reactionsOf(guild, post), post.reset);
     } catch (error) {
-      console.error(`reactionroles: publishing ${post.id} in ${guild.id} failed:`, error);
+      fail('reactionroles', `Couldn't publish a message in ${guild.name}`, error);
       failed.push(post.name || `Message ${index + 1}`);
     }
   }

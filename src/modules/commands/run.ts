@@ -18,6 +18,7 @@ import { colorOf } from '../../core/embed.ts';
 import { harmless, isLink } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { placeOf } from '../../core/messages.ts';
+import { fail } from '../../core/output.ts';
 import { givable, isAllowed } from '../../core/roles.ts';
 import type { Store } from '../../core/store.ts';
 import type { Command, CommandSettings, Input } from './settings.ts';
@@ -163,7 +164,7 @@ export async function runCommand(interaction: ChatInputCommandInteraction<'cache
         if (who) await changeRoles(who, roles, kind, `/${command.name} by ${member.user.username}`);
       }
     } catch (error) {
-      console.error(`Action ${action.kind} of /${command.name} in ${guild.id} failed:`, error);
+      fail('commands', `/${command.name} couldn't do everything in ${guild.name} (${action.kind})`, error);
       problems.push(action.kind === 'post' ? "The message couldn't be posted." : "Some roles couldn't be changed. Check the bot's permissions.");
     }
   }

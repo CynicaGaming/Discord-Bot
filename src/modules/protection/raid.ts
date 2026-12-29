@@ -1,6 +1,7 @@
 import { ButtonBuilder, ButtonStyle, type Client, type Guild, type GuildMember, type MessageComponentInteraction } from 'discord.js';
 import { cases } from '../../core/cases.ts';
 import { log, logFailure } from '../../core/log.ts';
+import { fail } from '../../core/output.ts';
 import type { Store } from '../../core/store.ts';
 import { inWords, MINUTE } from '../../core/time.ts';
 import { alert, LOG_ONLY, NAME, requireAdministrator, undoButton, type Desk } from './alert.ts';
@@ -70,7 +71,7 @@ export async function joined(desk: Desk, member: GuildMember, now = Date.now()) 
     // The invites first: they stop more than any punishment.
     if (settings.pause) await pauseInvites(desk, guild, lockdown).catch((error) => {
       paused = "Couldn't pause invites: check the bot's permissions";
-      console.error(`protection: pausing invites in ${guild.id} failed:`, error);
+      fail('protection', `Couldn't pause invites in ${guild.name}`, error);
     });
     const punished = settings.punish !== 'none' && `New members are ${WORDS[settings.punish as 'kick']}${settings.punish === 'timeout' ? ` for ${inWords(settings.minutes * MINUTE)}` : ''}`;
     alert(desk, guild, {

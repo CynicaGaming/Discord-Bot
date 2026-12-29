@@ -8,6 +8,7 @@ import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { log } from '../../core/log.ts';
 import type { Context } from '../../core/module.ts';
+import { fail } from '../../core/output.ts';
 import { DAY, inWords, parseLength } from '../../core/time.ts';
 import { bans } from './bans.ts';
 import { COMMANDS } from './commands.ts';
@@ -103,7 +104,7 @@ export async function act(interaction: Command, desk: Desk) {
     }
   } catch (error: any) {
     if (error?.code === 10026) return interaction.editReply(`${user.displayName} isn't banned.`);
-    console.error(`/${kind} in ${guild.id} failed:`, error);
+    fail('moderation', `/${kind} didn't work in ${guild.name}`, error);
     return interaction.editReply(`Discord rejected this action. Check the bot's permissions.${reached ? ' The member has already been notified.' : ''}`);
   }
   const who = { id: user.id, displayName: target?.displayName ?? user.displayName };

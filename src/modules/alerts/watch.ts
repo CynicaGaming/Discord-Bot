@@ -1,6 +1,7 @@
 import type { Client, Guild } from 'discord.js';
 import { log, logFailure } from '../../core/log.ts';
 import type { AnyModule } from '../../core/module.ts';
+import { fail } from '../../core/output.ts';
 import type { Store } from '../../core/store.ts';
 import { DAY, MINUTE } from '../../core/time.ts';
 import { seen, type Place } from './data.ts';
@@ -63,7 +64,7 @@ export function watch(client: Client, store: Store, module: AnyModule, now = Dat
       await look(store, site, accounts, now);
     } catch (error) {
       failed = failures + 1;
-      if (failed === 1 || failed === PATIENCE) console.error(`Looking at ${site.name} failed:`, error);
+      if (failed === 1 || failed === PATIENCE) fail('alerts', `Couldn't check ${site.name}`, error);
       if (failed === PATIENCE) {
         for (const guild of new Set([...accounts.values()].flat().map((f) => f.guild))) {
           log(store, guild, module.id, { title: `${site.name} Alerts Delayed`, level: 'warning', action: `${site.name} isn't responding. Alerts resume automatically once it does.` });

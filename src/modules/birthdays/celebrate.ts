@@ -3,6 +3,7 @@ import { deliver } from '../../core/deliver.ts';
 import { buildMessage } from '../../core/embed.ts';
 import { log, logFailure } from '../../core/log.ts';
 import type { Context } from '../../core/module.ts';
+import { fail } from '../../core/output.ts';
 import { givable, isAllowed } from '../../core/roles.ts';
 import type { Store } from '../../core/store.ts';
 import { DAY } from '../../core/time.ts';
@@ -88,7 +89,7 @@ export async function look(client: Client<true>, store: Store, stateOf: (guildId
       if (month === 2 && day === 28 && new Date(Date.UTC(year, 1, 29)).getUTCDate() !== 29) due.push(...birthdays(store).due(guild.id, 2, 29, now));
       for (const birthday of due) await celebrate({ settings, store }, guild, birthday, now);
     } catch (error) {
-      console.error(`Birthdays in ${guild.id} failed:`, error);
+      fail('birthdays', `Couldn't celebrate in ${guild.name}`, error);
     }
   }
 }

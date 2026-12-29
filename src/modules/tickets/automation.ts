@@ -1,4 +1,5 @@
 import type { Client } from 'discord.js';
+import { fail } from '../../core/output.ts';
 import { MINUTE } from '../../core/time.ts';
 import type { Store } from '../../core/store.ts';
 import { remove } from './actions.ts';
@@ -20,7 +21,7 @@ export async function lookAfter(client: Client<true>, store: Store, load: (guild
     try {
       await check({ settings, store, guild }, ticket, Date.now());
     } catch (error) {
-      console.error(`Looking after ticket ${ticket.number} in ${guild.id} failed:`, error);
+      fail('tickets', `Couldn't look after ticket #${ticket.number} in ${guild.name}`, error);
     }
   }
 }

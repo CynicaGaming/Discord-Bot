@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { backup, type DatabaseSync } from 'node:sqlite';
+import { done } from './output.ts';
 
 const KEPT = 7;
 const NAME = /^bot-\d{4}-\d\d-\d\d\.db$/;
@@ -18,5 +19,5 @@ export async function backUp(db: DatabaseSync, path: string, now = new Date()) {
   renameSync(unfinished, file);
   const old = readdirSync(folder).filter((name) => NAME.test(name)).sort().slice(0, -KEPT);
   for (const name of old) rmSync(join(folder, name));
-  console.log(`Backed up the database to ${file}.`);
+  done('Backup', `Saved to ${file}`);
 }

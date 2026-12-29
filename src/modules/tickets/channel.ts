@@ -13,6 +13,7 @@ import {
 } from 'discord.js';
 import { log } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
+import { fail } from '../../core/output.ts';
 import { withDefaults, type Store } from '../../core/store.ts';
 import { tickets, type Ticket } from './data.ts';
 import { resolve, typeById, typeFields, type TicketSettings, type TicketType } from './settings.ts';
@@ -76,7 +77,7 @@ export async function syncAccess(desk: Desk) {
     const bits = wanted.map((o) => PermissionOverwrites.resolve(o, guild));
     const { cache } = channel.permissionOverwrites;
     const same = cache.size === bits.length && bits.every((o) => cache.get(o.id)?.allow.equals(BigInt(o.allow)) && cache.get(o.id)?.deny.equals(BigInt(o.deny)));
-    if (!same) await channel.permissionOverwrites.set(wanted).catch((error) => console.error(`Updating ticket ${ticket.number} in ${guild.id} failed:`, error));
+    if (!same) await channel.permissionOverwrites.set(wanted).catch((error) => fail('tickets', `Couldn't update who sees ticket #${ticket.number} in ${guild.name}`, error));
   }
 }
 
@@ -141,7 +142,7 @@ export async function archive({ settings, guild }: Desk, ticket: Ticket, type: T
     await channel.send({ embeds: [embed], files });
     return true;
   } catch (error) {
-    console.error(`Saving a transcript in ${guild.id} failed:`, error);
+    fail('tickets', `Couldn't post a transcript in ${guild.name}`, error);
     return false;
   }
 }

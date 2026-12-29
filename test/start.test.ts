@@ -48,3 +48,28 @@ test('an update that never gets to Discord is taken back', (t) => {
   utimesSync(join(data, 'skipped'), old, old);
   assert.equal(start(), 'D');
 });
+
+test('the log stays short, unless an update fails', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'start-'));
+  t.after(() => rmSync(root, { recursive: true }));
+  const [data, image, bin] = ['data', 'image', 'bin'].map((name) => join(root, name));
+  for (const folder of [data, join(image, 'src'), bin, join(root, 'main/src')]) mkdirSync(folder, { recursive: true });
+  for (const folder of [image, join(root, 'main')]) writeFileSync(join(folder, 'src/index.ts'), WORKS);
+  execFileSync('tar', ['czf', join(root, 'main.tgz'), '-C', root, 'main']);
+  const script = readFileSync(new URL('../start.sh', import.meta.url), 'utf8').replaceAll('/data', data).replaceAll('/app', image);
+  const { NODE_TEST_CONTEXT, ...env } = process.env;
+  const start = (npm: string) => {
+    for (const [name, text] of [['wget', `cp ${root}/main.tgz new.tgz`], ['npm', npm]]) {
+      writeFileSync(join(bin, name), `#!/bin/sh\n${text}\n`);
+      chmodSync(join(bin, name), 0o755);
+    }
+    const { stdout, stderr } = spawnSync('sh', ['-c', script], { env: { ...env, PATH: `${bin}:${dirname(process.execPath)}:${env.PATH}`, UPDATE_URL: 'x' }, encoding: 'utf8' });
+    return stdout + stderr;
+  };
+  const first = start('echo added 80 packages');
+  assert.match(first, /🟢 Update {14}New version installed\n$/);
+  assert.doesNotMatch(first, /80 packages/);
+  assert.match(start('exit 0'), /🟢 Update {14}Up to date\n$/);
+  assert.match(start('echo no space left; exit 1'), /🔴 Update {14}The update couldn't be installed.*\n {6}no space left\n$/);
+  assert.match(start("printf 'ok 1\\nfailing tests:\\nlevels\\n'; exit 1"), /tests\. .*\n {6}levels\n$/, 'only the tests that failed');
+});

@@ -1,9 +1,17 @@
 #!/bin/sh
 # Installs the latest main, then starts the bot. If the download, install or tests fail, the last good version runs. A version that
 # never gets as far as Discord is taken back at the next start, which Docker does by itself after a crash.
+# Lines like those of src/core/output.ts.
+say() { printf '%s %-19s %s\n' "$1" "$2" "$3"; }
+failed() {
+  say 🔴 Update "$1. Starting the last good version. More in /data/update.log"
+  if grep -q 'failing tests:' update.log; then sed '1,/failing tests:/d' update.log; else tail -n 20 update.log; fi | head -n 40 | sed 's/^/      /'
+}
+
+printf '\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  Discord-Bot\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n'
 cd /data || exit 1
 if ! touch bot.db; then
-  echo "Can't write to /data. Give user id 1000 write access to the folder mounted there, then restart."
+  say 🔴 Storage "Can't write to /data. Give user id 1000 write access to the folder mounted there, then restart"
   sleep 60
   exit 1
 fi
@@ -12,7 +20,7 @@ fi
 if [ -e works ]; then
   rm -rf old
 elif [ -d old ]; then
-  echo "UPDATE TAKEN BACK: the last update didn't start. Running the version before it, and trying again in a day or with the next update."
+  say 🟡 Update "Taken back: the last update didn't start. Running the version before it, and trying again in a day or with the next update"
   rm -rf app && mv old app && mv installed skipped && touch skipped
 else
   # The version that used to work didn't either, so it wasn't the update.
@@ -21,19 +29,26 @@ fi
 rm -f works
 [ -n "$(find skipped -mmin +1440 2>/dev/null)" ] && rm -f skipped
 
+say 🔵 Update "Installing and testing the newest version"
 rm -rf new && mkdir new
-if ! wget -T 30 -qO new.tgz "$UPDATE_URL"; then
-  echo "UPDATE FAILED (see above). Starting the last good version."
-elif version=$(gunzip -c new.tgz | sha256sum) && [ "$version" = "$(cat skipped 2>/dev/null)" ]; then
-  echo "Skipping the update that didn't start."
-elif tar xzf new.tgz -C new --strip-components=1 &&
-  (cd new && npm ci --omit=dev --ignore-scripts --no-audit --no-fund && node --test); then
+if ! wget -T 30 -qO new.tgz "$UPDATE_URL" >update.log 2>&1; then
+  failed "Couldn't download the update"
+elif version=$(gunzip -c new.tgz 2>>update.log | sha256sum) && [ "$version" = "$(cat skipped 2>/dev/null)" ]; then
+  say 🟡 Update "Skipped the update that didn't start"
+elif (tar xzf new.tgz -C new --strip-components=1 && cd new &&
+  npm ci --omit=dev --ignore-scripts --no-audit --no-fund && node --test) >>update.log 2>&1; then
   # The same version again is no update, so there is nothing to go back to.
-  if [ "$version" = "$(cat installed 2>/dev/null)" ]; then rm -rf app; elif [ -d app ]; then mv app old; fi
+  if [ "$version" = "$(cat installed 2>/dev/null)" ]; then
+    rm -rf app
+    news="Up to date"
+  else
+    [ -d app ] && mv app old
+    news="New version installed"
+  fi
   mv new app && echo "$version" >installed && rm -f skipped
-  echo "Running the latest version."
+  say 🟢 Update "$news"
 else
-  echo "UPDATE FAILED (see above). Starting the last good version."
+  failed "The update couldn't be installed or didn't pass its tests"
 fi
 # /app is the version built into the image, for when no update has worked yet.
 export WORKS_FILE=/data/works

@@ -13,6 +13,7 @@ import {
 } from 'discord.js';
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
+import { fail } from '../../core/output.ts';
 import { givable } from '../../core/roles.ts';
 import { HOUR } from '../../core/time.ts';
 import { zoneOf } from '../../core/zone.ts';
@@ -77,7 +78,7 @@ export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decis
   if (decision === 'approved' && type.approvedRoles.length) {
     const member = await guild.members.fetch(closed.opener_id).catch(() => null);
     const ids = givable(guild, type.approvedRoles);
-    if (member && ids.length) await member.roles.add(ids, `Ticket #${closed.number} approved`).then(() => roles.push(...ids), console.error);
+    if (member && ids.length) await member.roles.add(ids, `Ticket #${closed.number} approved`).then(() => roles.push(...ids), (error) => fail('tickets', `Couldn't give roles for ticket #${closed.number} in ${guild.name}`, error));
   }
   const rolesMissed = decision === 'approved' && roles.length < type.approvedRoles.length;
 

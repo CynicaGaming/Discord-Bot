@@ -26,6 +26,7 @@ import { createLogin, type Session } from './login.ts';
 import type { AnyModule, Field, Fields, Personal } from './module.ts';
 import { modules } from './modules.ts';
 import { defaultColor } from './embed.ts';
+import { caution, fail, say } from './output.ts';
 import { customize, dressBot, usualLook } from './profile.ts';
 import { outranks, roleProblem } from './roles.ts';
 import { personOf, type Store } from './store.ts';
@@ -45,7 +46,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   if (!isAllowedUrl(publicUrl)) {
     throw new Error(`PUBLIC_URL must look like https://bot.example.com, or http://10.0.0.10:8080 on a home network, not ${publicUrl}`);
   }
-  if (!secure) console.warn('PUBLIC_URL is not HTTPS, so logins are readable on your network. Use it for testing only.');
+  if (!secure) caution('Website', 'PUBLIC_URL is not HTTPS, so logins are readable on your network. Use it for testing only');
   const access = createLogin(client, { publicUrl, clientSecret });
 
   function invite(guild?: string) {
@@ -270,7 +271,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const body = await readJson(req);
       store.save(owner, page, { enabled: true, settings: check(body.settings) });
       store.dropImages(owner);
-      console.log(`${user.name} (${user.id}) saved their own ${page.name}`);
+      say(page.name, `${user.name} changed their own`);
       return describe(page);
     }
     if (req.method === 'POST' && action === 'preview') {
@@ -349,17 +350,18 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const settings = readSettings(module, body.settings, { member, before, store, enabled, isTaken });
       if (module === customize) await dressBot(store, member.guild, before.settings, settings);
       store.save(guildId, module, { enabled, settings });
-      console.log(`${session.user.name} (${session.user.id}) saved ${module.id} in ${guildId}, ${enabled ? 'on' : 'off'}`);
       const changes = Object.entries(module.settings as Fields)
         .filter(([key]) => !isDeepStrictEqual(before.settings[key], settings[key]))
         .map(([, field]) => field.label);
       const isSwitched = !isAlwaysOn(module) && enabled !== before.enabled;
       if (isSwitched || changes.length) {
         const title = !isSwitched ? 'Settings Changed' : enabled ? 'Turned On' : 'Turned Off';
-        log(store, member.guild, module.id, { title, action: [...new Set(changes)].join(', '), who: member });
+        const action = [...new Set(changes)].join(', ');
+        log(store, member.guild, module.id, { title, action, who: member });
+        say(module === dashboard ? 'Settings' : module.name, `${session.user.name} ${isSwitched ? `turned it ${enabled ? 'on' : 'off'}` : `changed ${action}`} in ${member.guild.name}`);
       }
       let warning = await module.saved?.({ settings, store, enabled }, member.guild).catch((error) => {
-        console.error(`${module.id} failed after saving:`, error);
+        fail(module.name, `Saved, but something went wrong in ${member.guild.name}`, error);
         return "Saved, but an error occurred. Check the bot's permissions and save again.";
       });
       if (module === dashboard && !isDeepStrictEqual(before.settings.staff, settings.staff)) {
@@ -376,7 +378,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       }
       if (module.custom || module.commands?.some((c) => c.adapt) || (module.commands && enabled !== before.enabled)) {
         await syncCommands(member.guild, store).catch((error) => {
-          console.error(`Publishing commands in ${guildId} failed:`, error);
+          fail('Commands', `Discord rejected them in ${member.guild.name}`, error);
           warning = "Saved, but Discord rejected the commands. Save again in a minute.";
         });
       }
@@ -416,7 +418,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       if (url.pathname === '/login') return access.login(url, res);
       if (url.pathname === '/callback') {
         return await access.callback(url, req, res).catch((error) => {
-          console.error('Login failed:', error);
+          fail('Website', 'Login failed', error);
           access.fail(res);
         });
       }
@@ -425,7 +427,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       // They closed the page, or searched for something else.
       if (error instanceof Error && error.name === 'AbortError') return res.destroy();
       const status = error instanceof HttpError ? error.status : error instanceof FormError ? 400 : 500;
-      if (status === 500) console.error('Website error:', error);
+      if (status === 500) fail('Website', 'Something went wrong', error);
       if (res.headersSent || res.destroyed) return res.destroy();
       json(res, status, { error: status === 500 ? 'Something went wrong. Try again.' : (error as Error).message, ...(error instanceof HttpError && error.wait && { wait: error.wait }) });
     }

@@ -1,5 +1,6 @@
 import { FormError } from '../../core/form.ts';
 import { defineModule, type AnyModule } from '../../core/module.ts';
+import { fail } from '../../core/output.ts';
 import { tables } from './data.ts';
 import { buildExample } from './message.ts';
 import { settings, type Alert } from './settings.ts';
@@ -44,7 +45,7 @@ const module: AnyModule = defineModule({
         const missing = accounts.filter((account) => !found.has(account));
         if (missing.length) problems.push(`${site.name} couldn't find ${missing.join(', ')}. Check the spelling.`);
       } catch (error) {
-        console.error(`Asking ${site.name} failed:`, error);
+        fail('alerts', `Couldn't look up accounts on ${site.name}`, error);
         problems.push(`${site.name} isn't responding, so the channels weren't verified.`);
       }
     }
@@ -69,7 +70,7 @@ const module: AnyModule = defineModule({
   },
 
   async tick(client, store) {
-    for (const look of watch(client, store, module)) look.catch(console.error);
+    for (const look of watch(client, store, module)) look.catch((error) => fail('alerts', "Couldn't check for posts", error));
   },
 });
 

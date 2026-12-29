@@ -1,5 +1,6 @@
 import { ApplicationFlags, GatewayIntentBits, REST, Routes, type RESTGetCurrentApplicationResult } from 'discord.js';
 import type { AnyModule } from './module.ts';
+import { caution } from './output.ts';
 
 /** Kinds of data that are off until the bot's owner turns them on in the Developer Portal. */
 const SWITCHES = new Map([
@@ -16,7 +17,7 @@ export async function usableIntents(token: string, modules: AnyModule[]) {
     if (!wanted.has(intent) || (app.flags ?? 0) & flags) continue;
     wanted.delete(intent);
     const affected = modules.filter((m) => m.intents?.includes(intent)).map((m) => m.name);
-    console.warn(`${name} is off, so some of this won't work: ${affected.join(', ')}. Turn it on in the Developer Portal, on the Bot page, then restart.`);
+    caution('Discord', `${name} is off, which limits ${affected.join(', ')}. Turn it on in the Developer Portal, on the Bot page, then restart`);
   }
   return [...wanted];
 }

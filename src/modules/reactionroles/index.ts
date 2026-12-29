@@ -13,6 +13,7 @@ import { log } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
 import { lacking } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
+import { fail } from '../../core/output.ts';
 import { places, tables } from './data.ts';
 import { change, isPicked, NOTHING, refusal, set, STAYS, toggle } from './pick.ts';
 import { build, nameOf, publish } from './publish.ts';
@@ -37,7 +38,7 @@ async function takeBack(reaction: MessageReaction | PartialMessageReaction, user
   const id = `${reaction.message.id}:${userId}:${keyOf(reaction)}`;
   ours.add(id);
   setTimeout(() => ours.delete(id), 60_000).unref();
-  await reaction.users.remove(userId).catch((error) => console.error('reactionroles: taking back a reaction failed:', error));
+  await reaction.users.remove(userId).catch((error) => fail('reactionroles', `Couldn't take back a reaction in ${reaction.message.guild?.name}`, error));
 }
 
 /** The entry, choice and member behind a reaction, if it is one of ours. */
