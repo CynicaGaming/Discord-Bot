@@ -147,6 +147,12 @@ export interface Look {
   };
 }
 
+/** What a preview shows instead of a message: voice channels that nobody can join. isOpen: the one being edited. */
+export interface ChannelList {
+  category: string | null;
+  channels: { name: string; isOpen: boolean }[];
+}
+
 /** A page of charts. The website draws it without knowing what it is about. Days are written like 2026-12-29. */
 export interface Report {
   /** The first day there are numbers for. */
@@ -237,7 +243,7 @@ export interface Module<S extends Fields> {
     focus?: number,
     /** The tab that is open on the website. */
     tab?: string,
-  ): Promise<{ label: string; channel: string | null; message: MessageCreateOptions; reactions?: string[] }[]>;
+  ): Promise<{ label: string; channel: string | null; message: MessageCreateOptions; reactions?: string[]; channels?: ChannelList }[]>;
   /** Something that every member of a server can read on the website, such as its quotes. The newest first, a page at a time. */
   list?: {
     name: string;

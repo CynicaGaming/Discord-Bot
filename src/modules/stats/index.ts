@@ -115,8 +115,10 @@ const module = defineModule({
       return [{ label: 'Server Statistics', channel: '', message }];
     }
     const names = await Promise.all(settings.counters.map((counter) => nameOf(guild, counter, store)));
-    const shown = names.flatMap((name) => (name === null ? [] : `🔊 ${name}`));
-    return shown.length ? [{ label: 'Channel List', channel: '', message: { content: shown.join('\n') } }] : [];
+    // The tab is only unknown while a single counter is open.
+    const channels = names.flatMap((name, i) => (name === null ? [] : [{ name, isOpen: !tab && i === focus }]));
+    const category = guild.channels.cache.get(settings.category ?? '')?.name ?? null;
+    return channels.length ? [{ label: 'Channel List', channel: '', message: {}, channels: { category, channels } }] : [];
   },
 });
 

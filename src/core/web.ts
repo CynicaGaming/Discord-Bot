@@ -23,7 +23,7 @@ import { headers, HttpError, json, requireWithin } from './http.ts';
 import { redraw } from './image.ts';
 import { countLog, findInLog, log, logFailure, searchLog } from './log.ts';
 import { createLogin, type Session } from './login.ts';
-import type { AnyModule, Field, Fields, Personal } from './module.ts';
+import type { AnyModule, Field, Fields, Personal, ChannelList } from './module.ts';
 import { modules } from './modules.ts';
 import { defaultColor } from './embed.ts';
 import { caution, fail, say } from './output.ts';
@@ -195,7 +195,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   }
 
   /** Turns a message into something the website can draw. Files become data URLs. */
-  function describeMessage({ label, channel, message, reactions = [] }: { label: string; channel?: string | null; message: MessageCreateOptions; reactions?: string[] }) {
+  function describeMessage({ label, channel, message, reactions = [], channels }: { label: string; channel?: string | null; message: MessageCreateOptions; reactions?: string[]; channels?: ChannelList }) {
     const image = (message.files ?? []).find((f) => f instanceof AttachmentBuilder)?.attachment as Buffer | undefined;
     const embed = message.embeds?.[0];
     return {
@@ -205,6 +205,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       embed: embed && 'toJSON' in embed ? embed.toJSON() : null,
       buttons: describeButtons(message),
       reactions,
+      channels,
       image: image ? `data:image/png;base64,${image.toString('base64')}` : null,
     };
   }

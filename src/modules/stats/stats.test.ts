@@ -174,3 +174,11 @@ test('the website gets the statistics, for those with access to the server', asy
   for (const days of [1, 91, 364]) lengths.push((await report(store, guild, days)).charts[0].points.length);
   assert.deepEqual(lengths, [1, 13, 13], 'weeks, then four at a time');
 });
+
+test('the preview shows counters as channels, with the open one lit up', async () => {
+  const t = setUp({ category: '40', counters: [counter('a', 'members'), counter('b', 'boosts', { name: '🚀 {count}' })] });
+  t.guild.channels.cache.set('40', { id: '40', name: 'Stats', type: ChannelType.GuildCategory, isThread: () => false });
+  const shown = async (...where: any[]) => (await feature('stats').messages!(t.desk, { guild: t.guild } as any, ...where))[0].channels;
+  assert.deepEqual(await shown(1), { category: 'Stats', channels: [{ name: 'Members: 1,204', isOpen: false }, { name: '🚀 14', isOpen: true }] });
+  assert.ok((await shown(0, 'Counters'))!.channels.every((c) => !c.isOpen));
+});

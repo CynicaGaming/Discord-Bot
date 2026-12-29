@@ -94,6 +94,10 @@ export function message({ content = '', embed, buttons = [], reactions = [], ima
     reactions.length > 0 && h('div', { className: 'fake-buttons reactions' }, reactions.map((r) => h('span', {}, emojiMark(r), '1')))));
 }
 
+/** The side of Discord where the channels are. */
+const channelList = ({ category, channels }) => h('div', { className: 'channel-list' }, category && h('p', {}, icon('down'), h('span', {}, category)),
+  h('ul', {}, channels.map(({ name, isOpen }) => h('li', { className: isOpen ? 'open' : '' }, icon('locked'), h('span', {}, name)))));
+
 /** How it will look in Discord, asked from the bot. The frame stays while the settings change, and only what is different moves. */
 export function previewPanel(module, draft) {
   let [tab, focus, shown, run, timer] = [undefined, 0, 0, 0, 0];
@@ -131,9 +135,9 @@ export function previewPanel(module, draft) {
     } else which?.set(shown);
     const current = posts[shown];
     const channel = server.channels.find((c) => c.id === current?.channel)?.name;
-    place.replaceChildren(...(current?.element ? [icon('user'), h('strong', {}, current.label)] : current?.channel === null ? [icon('user'), h('strong', {}, brand.name), h('small', {}, 'Private Message')] : [icon('hash'), h('strong', {}, channel ?? (current ? 'Where It Is Used' : 'Nothing to Preview'))]));
+    place.replaceChildren(...(current?.channels ? [h('strong', {}, server.name)] : current?.element ? [icon('user'), h('strong', {}, current.label)] : current?.channel === null ? [icon('user'), h('strong', {}, brand.name), h('small', {}, 'Private Message')] : [icon('hash'), h('strong', {}, channel ?? (current ? 'Where It Is Used' : 'Nothing to Preview'))]));
     const ids = Object.fromEntries([[me.user.id, me.user.name], ...server.roles.map((r) => [r.id, r.name]), ...[...server.channels, ...server.voiceChannels].map((c) => [c.id, c.name])]);
-    const fresh = current?.element ?? (current ? message(current, ids) : h('p', { className: 'nothing' }, 'Add an entry to preview it.'));
+    const fresh = current?.element ?? (current?.channels ? channelList(current.channels) : current ? message(current, ids) : h('p', { className: 'nothing' }, 'Add an entry to preview it.'));
     const old = feed.firstChild;
     const wasReal = old && !old.classList.contains('ghost');
     feed.replaceChildren(fresh);
