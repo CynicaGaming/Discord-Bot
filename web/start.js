@@ -9,9 +9,11 @@ import { bitten, skin } from './shape.js';
 import { leave, retry } from './app.js';
 import { chip, colorOf, contextMenu, openMenu, openSheet, say, segments } from './ui.js';
 
-const title = (text) => h('h1', { tabIndex: -1 }, text);
+export const title = (text) => h('h1', { tabIndex: -1 }, text);
 const page = (name, className, ...content) => h('div', { className, 'data-title': name }, ...content);
 const wordmark = (href) => h('a', { className: 'wordmark', href }, h('span', { className: 'logo' }, face()), brand.name);
+/** A page that is outside of every dashboard, for whoever is logged in. */
+export const outside = (name, ...content) => page(name, 'servers', h('header', { className: 'landing-top' }, wordmark('#'), h('a', { className: 'button plain', href: '#servers' }, 'Your Servers')), ...content);
 /** Comes in when it is scrolled to. */
 function onSight(element, from = { y: 60 }) {
   if (isQuiet()) return element;
@@ -136,7 +138,7 @@ export function landingPage() {
 export function loginPage(to) {
   const mark = face();
   // Discord's own page comes next, so this only says what is happening until then.
-  const go = h('a', { className: 'button large wide', href: /^(\d+|me|list\/\d+\/[a-z]+)$/.test(to ?? '') ? `/login?to=${to}` : '/login', onclick: () => {
+  const go = h('a', { className: 'button large wide', href: /^(\d+|me|list\/\d+\/[a-z]+|page\/\d+\/[a-z]+(\/\d+)?)$/.test(to ?? '') ? `/login?to=${to}` : '/login', onclick: () => {
     const line = h('li', { className: 'busy' }, h('span', { className: 'step' }), 'Waiting for Discord');
     setTimeout(() => (under.replaceChildren(h('ol', { className: 'steps', 'aria-live': 'polite' }, line)), stagger([line], { y: 12 })), 80);
     // Coming back with the browser's own button finds the page as it was left.
@@ -195,8 +197,11 @@ export function serversPage(isKnown) {
   const kinds = segments({ label: 'Show', value: 'all', options: [{ value: 'all', label: 'All' }, { value: 'with', label: 'With the Bot' }, { value: 'without', label: 'Without' }], onchange: (v) => ((kind = v), draw()) });
   const sort = h('button', { type: 'button', className: 'filter', 'aria-haspopup': 'listbox', onclick: () => openMenu({ anchor: sort, title: 'Sort', options: Object.entries(ORDER).map(([value, [label]]) => ({ value, label })), selected: [order], onpick: (v) => ((order = v), mine.set('server-order', v), (sort.firstChild.textContent = ORDER[v][0]), draw()) }) }, h('span', {}, ORDER[order][0]), icon('down'));
   draw();
-  const lists = me.lists.length > 0 && h('section', { className: 'server-lists', 'data-in': '' }, h('h2', { className: 'group-name' }, 'For Every Member'),
-    h('div', {}, me.lists.map((l) => h('a', { className: 'own-page', href: `#${l.path}` }, chip(brand.modules.find((m) => m.id === l.module), 'mini', true), h('span', {}, h('strong', {}, l.name), h('small', {}, l.server)), icon('next')))));
+  const group = (name, pages) => pages.length > 0 && h('section', { className: 'server-lists', 'data-in': '' }, h('h2', { className: 'group-name' }, name),
+    h('div', {}, pages.map((l) => h('a', { className: 'own-page', href: `#${l.path}` }, chip(brand.modules.find((m) => m.id === l.module), 'mini', true), h('span', {}, h('strong', {}, l.name), h('small', {}, l.server)), icon('next')))));
+  // Whoever has the dashboard finds these pages there.
+  const forRoles = me.rolePages.filter((p) => !me.guilds.some((s) => s.hasBot && p.path.split('/')[1] === s.id));
+  const lists = [group('For Your Roles', forRoles), group('For Every Member', me.lists)].filter(Boolean);
   // What was known is there at once. What changed since comes a moment later.
   if (isKnown) loadMe().then(() => list.isConnected && !list.contains(document.activeElement) && draw(true), () => {});
   return page('Your Servers', 'servers',
@@ -204,7 +209,7 @@ export function serversPage(isKnown) {
     h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, title('Your Servers'), h('p', { className: 'soft' }, 'Servers where you can manage or add the bot.')),
       h('a', { className: 'own-page', href: '#me/account' }, icon('settings'), h('span', {}, h('strong', {}, 'Account Settings'), h('small', {}, [...me.pages.map((p) => p.name), 'Size', 'Animations'].join(', '))), icon('next'))),
     // Most members manage no server, and are here for these.
-    ...(me.guilds.length ? [h('div', { className: 'tools', 'data-in': '' }, h('span', { className: 'search-box' }, icon('search'), input), kinds, sort), list, lists] : [lists || list]).filter(Boolean));
+    ...(me.guilds.length ? [h('div', { className: 'tools', 'data-in': '' }, h('span', { className: 'search-box' }, icon('search'), input), kinds, sort), list, ...lists] : lists.length ? lists : [list]));
 }
 
 // ---------- A list for every member ----------
@@ -238,7 +243,7 @@ export function listPage(path, first) {
   }
   const input = h('input', { type: 'search', placeholder: 'Search text and names', 'aria-label': `Search ${name}`, oninput: () => ((search = input.value.trim()), clearTimeout(timer), (timer = setTimeout(load, 300, 0))) });
   draw(first, 0);
-  return page(name, 'servers', h('header', { className: 'landing-top' }, wordmark('#'), h('a', { className: 'button plain', href: '#servers' }, 'Your Servers')),
+  return outside(name,
     h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, title(name), status)),
     h('div', { className: 'tools', 'data-in': '' }, h('span', { className: 'search-box' }, icon('search'), input)), h('div', { 'data-in': '' }, box), more);
 }
@@ -249,6 +254,7 @@ export function listPage(path, first) {
 const PROBLEMS = {
   denied: ['lost', 'Access denied', "The bot isn't in this server, or you don't have dashboard access. A server administrator can change both.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers'), h('button', { type: 'button', className: 'button plain', onclick: () => navigator.clipboard.writeText(location.href).then(() => say('Link Copied', { detail: 'Send it to a server administrator.' })) }, icon('link'), 'Copy Link for an Admin')]],
   unlisted: ['lost', 'List unavailable', "The list is turned off, or you aren't a member of that server.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers')]],
+  closed: ['lost', 'Page unavailable', "It's turned off or gone, or you don't have access to it.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers')]],
   missing: ['lost', 'Page not found', 'It may have been removed, or the link is incorrect.', (_, error, home) => [h('a', { className: 'button', href: home }, home === '#servers' ? 'Your Servers' : 'Overview'), h('button', { type: 'button', className: 'button plain', onclick: () => history.back() }, icon('back'), 'Go Back')]],
   error: ['stuck', "The bot isn't responding", 'It may be restarting, which takes about a minute. Your settings are safe.', (box, error) => {
     const again = h('button', { type: 'button', className: 'button', onclick: () => {

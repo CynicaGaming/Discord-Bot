@@ -172,6 +172,9 @@ export const settings = {
   sendTranscript: { type: 'toggle', label: 'Send Transcript to Member', help: 'Sent as a private message.', default: true, showIf: 'transcripts' },
   images: { type: 'toggle', label: 'Include Images', help: 'Increases the file size.', default: true, showIf: 'transcripts' },
 
+  content: { type: 'toggle', header: true, label: 'Ticket History', help: 'Saves form answers and conversations for the Tickets page and exports.', section: 'Ticket History', default: true },
+  contentDays: { type: 'number', label: 'Keep For', help: 'After closing. Details such as type, times and rating are always kept.', unit: 'days', default: 365, min: 1, max: 3650, showIf: 'content' },
+
   panels: { type: 'list', item: 'Panel', titleKey: 'title', label: 'Panels', help: 'Messages where members open tickets.', tab: 'Panels', section: 'Panels', max: 100, fields: panel },
 
   memberCloses: { type: 'toggle', tab: 'Closing', label: 'Member Can Close Their Ticket', help: 'When off, only administrators can close tickets.', section: 'Closing', default: true },

@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import type { GuildMember } from 'discord.js';
+import { linkTable } from './export.ts';
 import { moveStaff } from './staff.ts';
 import type { AnyModule, Field, Fields } from './module.ts';
 
@@ -107,6 +108,7 @@ export function openStore(path: string, modules: AnyModule[], secret = '') {
   const lock = lockWith(secret);
   // So that a search can look inside.
   db.function('unseal', (sealed) => lock.unseal(sealed as Uint8Array | null));
+  db.exec(linkTable);
   for (const module of modules) if (module.tables) db.exec(module.tables);
   moveStaff(db);
   bringUpToDate(db, modules);

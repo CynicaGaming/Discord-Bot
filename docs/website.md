@@ -83,6 +83,34 @@ because Discord has only one for each bot.
 
 ![Customizing the bot](images/customize-bot.webp)
 
+## Tickets
+
+The **Tickets** button on the **Ticketing** page opens every ticket of the server, with a search and filters. A ticket shows its
+details, form answers, rating and conversation.
+
+![Every ticket of a server](images/tickets.webp)
+
+- **Access:** administrators see every ticket. Members with a role that handles a ticket type see the tickets of that type, and find
+  the page under **Your Servers**. Dashboard access alone isn't enough.
+- **What is saved:** form answers when a ticket opens, the conversation when it closes. Images and files are listed by name. Tickets
+  from before this feature have only their details.
+- **How long:** a year after closing, or as set under **Ticketing > General > Ticket History**, where saving can also be turned off.
+  Details such as type, times and rating stay.
+- **Encryption:** answers and conversations are encrypted with the client secret. A new secret can't open the old ones, so export them
+  before you reset it. The search covers details only, not conversations.
+
+**Export** is for administrators, and is written to the log. CSV and SQL contain the tickets that match the filters.
+
+| Format | For |
+|---|---|
+| CSV | Power BI, Excel and other tools. Tickets, form answers and messages are separate files, joined by ticket number |
+| Google Sheets | A formula that keeps a sheet up to date, about once an hour. It always covers every ticket |
+| SQL | A script that creates and fills three tables in PostgreSQL, SQLite, MySQL, MariaDB or SQL Server |
+
+> [!WARNING]
+> Anyone who has the Google Sheets link can read its data without logging in. It leaves out names, reasons, answers and messages
+> unless you include them. **New Link** and **Turn Off** end the old link at once.
+
 ## For Every Member
 
 Anyone can log in. Nobody needs to manage a server for these.

@@ -7,6 +7,7 @@ import { withDefaults } from '../../core/store.ts';
 import { fakeServer, feature, openStore, staffIs, website } from '../../../test/fake.ts';
 import { check } from './automation.ts';
 import { typeOf } from './channel.ts';
+import { contents } from './content.ts';
 import { tickets } from './data.ts';
 import { answerMessages, nextQuestions } from './open.ts';
 import { settings as fields, typeById, upgrade, withStaff } from './settings.ts';
@@ -294,6 +295,23 @@ test('with transcripts off, nothing is saved or sent, and the channel still goes
   assert.equal(t.log.sent.length, 0);
   assert.equal(t.dms[0].files.length, 0);
   assert.ok(channel.deleted);
+});
+
+test('a closed ticket keeps its conversation, with transcripts on or off, unless that is turned off', async () => {
+  for (const [transcripts, content] of [[true, true], [false, true], [false, false]]) {
+    const t = setup({}, { transcripts, content, deleteAfter: 0 });
+    t.guild.members.cache = new Map(Object.entries(t.members));
+    await t.open();
+    const said = (id: string, author: string, text: string) => t.room().history.set(id, {
+      id, content: text, author: { ...t.members[author]?.user, id: author, bot: author === '999', displayName: 'Bot', displayAvatarURL: () => '' }, member: t.members[author] ?? null, createdAt: new Date(5), createdTimestamp: 5, type: MessageType.Default,
+      stickers: new Collection(), embeds: [], attachments: new Collection(), reactions: { cache: new Collection() }, components: [],
+    });
+    said(t.latest().header_id!, '999', 'The first message');
+    said('9001', MEMBER, 'Hi <@103>');
+    await t.press(HELPER, 'tickets:closed:1', { reason: '' });
+    const { messages } = contents(t.store).get(t.latest());
+    assert.deepEqual(messages?.map((m) => [m.name, m.by, m.text]) ?? null, content ? [['user102', 'member', 'Hi @user103']] : null);
+  }
 });
 
 test('a type with its own staff can keep its transcripts apart', async () => {

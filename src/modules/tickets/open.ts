@@ -22,6 +22,7 @@ import { FormError } from '../../core/form.ts';
 import { isAllowed } from '../../core/roles.ts';
 import { DAY } from '../../core/time.ts';
 import { header, isStaff, names, note, overwrites, type Desk } from './channel.ts';
+import { contents } from './content.ts';
 import { tickets } from './data.ts';
 import { typeById, type Question, type TicketType } from './settings.ts';
 
@@ -207,7 +208,7 @@ export async function submitForm(desk: Desk, interaction: ModalSubmitInteraction
 }
 
 /** Answers as messages, split so that none is too long for Discord. */
-export function answerMessages(answers: Answer[]) {
+export function answerMessages(answers: Pick<Answer, 'label' | 'text'>[]) {
   const pages: string[] = [];
   for (const { label, text } of answers) {
     if (!text) continue;
@@ -243,6 +244,7 @@ async function create(desk: Desk, type: TicketType, member: GuildMember, answers
     });
     data.update(ticket, { channel_id: channel.id });
     ticket.channel_id = channel.id;
+    if (desk.settings.content && answers.length) contents(store).saveAnswers(ticket, answers.map((a) => ({ question: a.label, answer: [a.text, ...a.files.map((f) => `[File: ${f.name}]`)].filter(Boolean).join('\n') })));
     note(desk, ticket, 'Opened', member.id);
 
     const staff = type.ping ? type.staff.filter((id) => guild.roles.cache.has(id)) : [];

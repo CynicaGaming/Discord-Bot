@@ -150,4 +150,4 @@ The container's log has one line per event: 🟢 worked, 🔵 for your informati
 | `Server Members Intent is off` or `Message Content Intent is off` | Turn it on on the **Bot** page, then restart |
 | New commands don't show, or old ones still do | Reload Discord |
 | You have to log in again after a restart | That is normal. Logins aren't kept |
-| Old log entries lost their text | It is encrypted with the client secret, so a new secret can't open it. Everything else is kept |
+| Old log entries or tickets lost their text | It is encrypted with the client secret, so a new secret can't open it. Everything else is kept |

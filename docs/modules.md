@@ -99,6 +99,8 @@ Members open a ticket from a panel you design, with buttons or a menu for each t
 - **Administrator Reminders** for new tickets and for those nobody answered.
 - **Spam Protection:** a wait between tickets, and a minimum account age or time in the server.
 - **Transcripts** in a channel and for the member, and a rating of up to five stars.
+- **Tickets page:** every ticket on the website with its form answers and conversation, and exports as CSV, SQL or a live Google
+  Sheets link. See [Website](website.md#tickets).
 
 ## Temporary Channels
 

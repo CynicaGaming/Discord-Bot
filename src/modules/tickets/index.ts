@@ -4,16 +4,20 @@ import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { defineModule } from '../../core/module.ts';
 import { fail } from '../../core/output.ts';
+import { DAY, HOUR } from '../../core/time.ts';
 import { claim, close, comment, isTold, rate, reasonForm, remove, reopen, requireCloser, requireStaff, staffReplied, unclaim } from './actions.ts';
 import { gone, lookAfter } from './automation.ts';
 import { channelOf, header, isStaff, names, syncAccess, typeOf, type Desk } from './channel.ts';
 import { autocomplete, data, run } from './command.ts';
+import { contents, contentTable } from './content.ts';
 import { tables, tickets, type Ticket } from './data.ts';
 import { continueForm, start, submitForm } from './open.ts';
+import { answer, mayOpen, shared } from './page.ts';
 import { panelMessage, publishPanels } from './panels.ts';
 import { allTypes, settings, upgrade, withStaff, type TicketSettings } from './settings.ts';
 
 let lastLook = 0;
+let lastPrune = 0;
 
 const module = defineModule({
   id: 'tickets',
@@ -38,13 +42,19 @@ const module = defineModule({
     'CreatePrivateThreads',
     'SendMessagesInThreads',
   ],
-  tables,
+  tables: `${tables};${contentTable}`,
   settings,
   stays: true,
   commands: [{ data, run, autocomplete }],
   noTest: true,
 
   upgrade,
+  page: {
+    name: 'Tickets',
+    mayOpen: ({ settings, store, guild }, member) => mayOpen({ settings: withStaff(settings, store, guild.id), store, guild }, member),
+    answer: ({ settings, store, guild }, request) => answer({ settings: withStaff(settings, store, guild.id), store, guild }, request),
+    shared: ({ settings, store, guild }, file, isFull) => shared({ settings: withStaff(settings, store, guild.id), store, guild }, file, isFull),
+  },
   async staffChanged({ settings, store }, guild) {
     await syncAccess({ settings: withStaff(settings, store, guild.id), store, guild });
   },
@@ -150,6 +160,12 @@ const module = defineModule({
   async tick(client, store) {
     if (Date.now() - lastLook < 60_000) return;
     lastLook = Date.now();
+    if (lastLook - lastPrune >= HOUR) {
+      lastPrune = lastLook;
+      const kept = contents(store);
+      // Also where the module is off by now.
+      for (const id of kept.guilds()) kept.prune(id, lastLook - (store.get(id, module).settings.contentDays as number) * DAY);
+    }
     await lookAfter(client, store, (guildId) => {
       const { enabled, settings } = store.get(guildId, module);
       return enabled ? withStaff(settings as unknown as TicketSettings, store, guildId) : null;

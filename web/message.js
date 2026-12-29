@@ -74,19 +74,23 @@ const now = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 const hex = (color) => (typeof color === 'number' ? `#${color.toString(16).padStart(6, '0')}` : color ?? '#f2b84b');
 // Discord's numbers for button styles. 0 is a menu, and the last one is a link.
 const STYLES = ['menu', 'blue', 'gray', 'green', 'red', 'gray'];
-/** One message, as the bot's server describes it. card: an element to put in it. Nothing in it can be clicked for real, except spoilers. */
-export function message({ content = '', embed, buttons = [], reactions = [], image, card, author }, names) {
-  const picture = image ? h('img', { src: image, alt: 'Image card', className: 'card' }) : card;
-  const small = embed && linked(embed.thumbnail, 'small');
-  const box = embed && h('div', { className: `embed${small ? ' with-small' : ''}` },
+function drawEmbed(embed, picture, names) {
+  const small = linked(embed.thumbnail, 'small');
+  const box = h('div', { className: `embed${small ? ' with-small' : ''}` },
     embed.author && h('div', { className: 'by' }, embed.author.icon_url && h('img', { src: embed.author.icon_url, alt: '', onerror: (e) => e.target.remove() }), embed.author.name),
     embed.title && h('strong', {}, inline(embed.title, names)), format(embed.description ?? '', names),
     embed.fields?.length > 0 && h('dl', {}, embed.fields.map((f) => h('div', { className: f.inline ? 'beside' : '' }, h('dt', {}, inline(f.name, names)), h('dd', {}, format(f.value, names))))),
     small, linked(embed.image), picture, embed.footer && h('small', {}, embed.footer.text));
-  if (box) box.style.borderColor = hex(embed.color);
-  return h('div', { className: 'message' }, author ? h('span', { className: 'person' }, author[0]) : h('span', { className: 'bot' }, face()), h('div', {},
-    h('div', { className: 'author' }, h('strong', {}, author ?? brand.name), !author && h('span', {}, 'APP'), h('time', {}, now.format(Date.now()))),
-    content && format(content, names), box, !box && picture,
+  box.style.borderColor = hex(embed.color);
+  return box;
+}
+/** One message, as the bot's server describes it. card: an element to put in it. author: a name, if the bot didn't write it. files: their names. time: when it was sent, in words. Nothing in it can be clicked for real, except spoilers. */
+export function message({ content = '', embed, buttons = [], reactions = [], image, card, author, isApp = !author, embeds = embed ? [embed] : [], files = [], time = now.format(Date.now()) }, names) {
+  const picture = image ? h('img', { src: image, alt: 'Image card', className: 'card' }) : card;
+  const boxes = embeds.map((embed) => drawEmbed(embed, picture, names));
+  return h('div', { className: 'message' }, author ? h('span', { className: 'person' }, [...author][0]) : h('span', { className: 'bot' }, face()), h('div', {},
+    h('div', { className: 'author' }, h('strong', {}, author ?? brand.name), isApp && h('span', {}, 'APP'), h('time', {}, time)),
+    content && format(content, names), boxes, !boxes.length && picture, files.map((name) => h('p', {}, h('span', { className: 'when' }, `File: ${name}`))),
     buttons.length > 0 && h('div', { className: 'fake-buttons' }, buttons.map(({ label, emoji, style, options }) => [
       h('span', { className: STYLES[style] ?? 'gray' }, emoji && emojiMark(emoji), label, style === 0 && icon('down')),
       // Menus are drawn open, so their choices can be seen.

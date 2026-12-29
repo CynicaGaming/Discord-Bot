@@ -18,9 +18,11 @@ import { givable } from '../../core/roles.ts';
 import { HOUR } from '../../core/time.ts';
 import { zoneOf } from '../../core/zone.ts';
 import { archive, change, channelOf, header, isStaff, names, note, typeOf, type Desk } from './channel.ts';
+import { contents, conversationOf } from './content.ts';
 import { tickets, type Ticket } from './data.ts';
+import { answerMessages } from './open.ts';
 import type { TicketType } from './settings.ts';
-import { makeTranscript, type File } from './transcript.ts';
+import { fetchAll, makeTranscript, type File } from './transcript.ts';
 
 
 export function requireStaff(desk: Desk, ticket: Ticket, member: GuildMember): TicketType {
@@ -70,7 +72,18 @@ export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decis
   );
   note(desk, closed, decision === 'approved' ? 'Approved' : decision ? 'Rejected' : 'Closed', by, reason && `Reason: ${reason}`);
   const channel = channelOf(guild, closed);
-  const files = settings.transcripts && channel ? await makeTranscript(guild, channel, closed, zoneOf(desk.store, guild.id), settings.images) : [];
+  const messages = channel && (settings.transcripts || settings.content)
+    ? await fetchAll(channel).catch((error) => {
+        if (settings.transcripts) throw error;
+        fail('tickets', `Couldn't save the conversation of ticket #${closed.number} in ${guild.name}`, error);
+        return undefined;
+      })
+    : undefined;
+  if (messages && settings.content) {
+    const kept = contents(store);
+    kept.saveMessages(closed, conversationOf(guild, messages, closed, answerMessages((kept.get(closed).answers ?? []).map((a) => ({ label: a.question, text: a.answer })))));
+  }
+  const files = settings.transcripts && channel ? await makeTranscript(guild, channel, closed, zoneOf(desk.store, guild.id), settings.images, messages) : [];
   const what = `was ${decision === 'denied' ? 'rejected' : (decision ?? 'closed')} by <@${by}>.${reason ? ` Reason: ${reason}` : ''}`;
   const saved = await archive(desk, closed, type, what, files);
 

@@ -106,7 +106,7 @@ export async function website() {
     user: { displayName: 'Bot', username: 'bot', displayAvatarURL: () => 'http://127.0.0.1:1/none.png', bannerURL: () => null },
     guilds: { cache: new Collection([['1', guild]]) },
     generateInvite: () => 'https://discord.com/invite',
-    users: { fetch: async (id: string) => members[id]?.user },
+    users: { cache: new Map(), fetch: async (id: string) => members[id]?.user },
   };
   guild.client = client;
   const server = createWeb(client, store, { publicUrl: 'http://localhost', clientSecret: 'secret' }).listen(0, '127.0.0.1');

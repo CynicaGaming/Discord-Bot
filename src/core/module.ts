@@ -147,6 +147,15 @@ export interface Look {
   };
 }
 
+export interface PageRequest {
+  member: GuildMember;
+  method: string;
+  /** What comes after the page's own address. */
+  path: string[];
+  query: URLSearchParams;
+  body(): Promise<Record<string, unknown>>;
+}
+
 /** What a preview shows instead of a message: voice channels that nobody can join. isOpen: the one being edited. */
 export interface ChannelList {
   category: string | null;
@@ -248,6 +257,15 @@ export interface Module<S extends Fields> {
   list?: {
     name: string;
     read(store: Store, guild: Guild, search: string, skip: number): { total: number; entries: { title: string; text: string; name: string; note: string; at: number }[] };
+  };
+  /** A page of its own on the website, at #page/<server>/<module>. It decides for itself who may see what, whether or not they may open the dashboard. */
+  page?: {
+    name: string;
+    mayOpen(context: Context<S> & { guild: Guild }, member: GuildMember): boolean;
+    /** Answers with JSON, or with a Download. */
+    answer(context: Context<S> & { guild: Guild }, request: PageRequest): Promise<unknown>;
+    /** A file for whoever has the secret link that an administrator made. See links in export.ts. */
+    shared?(context: Context<S> & { guild: Guild }, file: string, isFull: boolean): Promise<string | null>;
   };
   /** Numbers and charts that those with dashboard access can read, in a tab of the module's page. */
   report?: { name: string; read(store: Store, guild: Guild, days: number): Promise<Report> };

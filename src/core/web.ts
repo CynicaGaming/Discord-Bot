@@ -17,9 +17,10 @@ import { isAllowedUrl } from './address.ts';
 import { commandsOf, isTaken, syncCommands } from './commands.ts';
 import { dashboard, hasAccess, isAdmin, isShared, theme } from './dashboard.ts';
 import { deliver } from './deliver.ts';
+import { Download, links } from './export.ts';
 import { sendFile } from './files.ts';
 import { FormError, readSettings, spaced } from './form.ts';
-import { headers, HttpError, json, requireWithin } from './http.ts';
+import { headers, HttpError, json, newCounter, requireWithin, type Counter } from './http.ts';
 import { redraw } from './image.ts';
 import { countLog, findInLog, log, logFailure, searchLog } from './log.ts';
 import { createLogin, type Session } from './login.ts';
@@ -34,6 +35,8 @@ import { personOf, type Store } from './store.ts';
 const MAX_BODY = 4 * 1024 * 1024;
 /** Searches of a log per minute, for each person. Each one may have to look at every entry. */
 const MAX_SEARCHES = 20;
+/** Visits of a secret link per minute. A spreadsheet comes once an hour, for each formula. */
+const MAX_SHARED = 30;
 
 export interface WebOptions {
   /** Where people reach the website, without a trailing slash. */
@@ -136,6 +139,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       shieldedFor: module.shieldedFor,
       alwaysOn: isAlwaysOn(module),
       list: module.list?.name,
+      page: module.page?.name,
       report: module.report?.name,
       canPreview: !!module.messages || module === customize,
       canTest: !!module.messages && !module.noTest,
@@ -258,6 +262,47 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     return { server: { id, name, icon }, name: title, ...read(store, member.guild, params.get('q')?.trim().slice(0, 100) ?? '', Math.max(0, Math.trunc(Number(params.get('skip')) || 0))) };
   }
 
+  /** A module's own page, for whoever the module lets in. */
+  async function openPage(guildId: string, moduleId: string, session: Session) {
+    const module = modules.find((m) => m.id === moduleId && m.page);
+    const { enabled, settings } = module ? store.get(guildId, module) : { enabled: false, settings: {} };
+    const member = enabled ? await memberOf(guildId, session.user.id) : null;
+    const context = member && { settings, store, guild: member.guild };
+    return member && context && module!.page!.mayOpen(context, member) ? { module: module!, member, context } : null;
+  }
+
+  async function answerPage(url: URL, req: IncomingMessage, res: ServerResponse, session: Session) {
+    const [, , , guildId, moduleId, ...path] = url.pathname.split('/');
+    const open = await openPage(guildId, moduleId, session);
+    // One answer for every case, as for the dashboard.
+    if (!open) throw new HttpError(404, "The page is turned off, or you don't have access to it.");
+    const { module, member, context } = open;
+    const found = await module.page!.answer(context, { member, method: req.method!, path: path.filter(Boolean), query: url.searchParams, body: () => readJson(req) });
+    if (!(found instanceof Download)) {
+      const { id, name, icon } = member.guild;
+      return json(res, 200, { server: { id, name, icon }, name: module.page!.name, ...(found as object) });
+    }
+    res.writeHead(200, { ...headers, 'Content-Type': found.type, 'Content-Disposition': `attachment; filename="${found.name}"`, 'Cache-Control': 'no-store' }).end(found.body);
+  }
+
+  const visits = new Map<string, Counter>();
+  /** For spreadsheets, which can't log in: /export/<secret>/<file>. */
+  async function sendShared(url: URL, res: ServerResponse) {
+    const [, , token, file = ''] = url.pathname.split('/');
+    const link = links(store).find(token);
+    const module = modules.find((m) => m.id === link?.module_id);
+    const guild = client.guilds.cache.get(link?.guild_id ?? '');
+    const { enabled, settings } = module && guild ? store.get(guild.id, module) : { enabled: false, settings: {} };
+    if (!link || !enabled) throw new HttpError(404, 'Not found.');
+    const key = `${link.guild_id} ${link.module_id}`;
+    const counter = visits.get(key) ?? newCounter();
+    visits.set(key, counter);
+    requireWithin(MAX_SHARED, counter, 'requests');
+    const body = await module!.page?.shared?.({ settings, store, guild: guild! }, file, !!link.is_full);
+    if (body === null || body === undefined) throw new HttpError(404, 'Not found.');
+    res.writeHead(200, { ...headers, 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' }).end(body);
+  }
+
   /** Someone's profile. To the website it looks like one more server, called "me", with a module for each page. */
   async function handlePersonal([pageId, action, key]: string[], req: IncomingMessage, session: Session) {
     const { user } = session;
@@ -307,8 +352,11 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
         }),
       );
       const lists = session.guilds.flatMap(({ id, name }) => listsOf(id).map((m) => ({ server: name, module: m.id, name: m.list!.name, path: `list/${id}/${m.id}` })));
-      return json(res, 200, { user: session.user, guilds: guilds.flat(), lists, pages: profile.map(({ id, name }) => ({ id, name })) });
+      // Pages for some roles, which someone may have without access to the dashboard.
+      const own = await Promise.all(session.guilds.flatMap(({ id, name }) => modules.filter((m) => m.page && client.guilds.cache.has(id)).map(async (m) => ((await openPage(id, m.id, session)) ? [{ server: name, module: m.id, name: m.page!.name, path: `page/${id}/${m.id}` }] : []))));
+      return json(res, 200, { user: session.user, guilds: guilds.flat(), lists, rolePages: own.flat(), pages: profile.map(({ id, name }) => ({ id, name })) });
     }
+    if (root === 'page') return answerPage(url, req, res, session);
     if (route === 'GET list') return json(res, 200, await readList(guildId, what, url.searchParams, session));
     if (root !== 'servers' || !guildId) throw new HttpError(404, 'Not found.');
 
@@ -421,6 +469,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       const url = new URL(req.url ?? '/', publicUrl);
       if (url.pathname.startsWith('/api/')) return await handleApi(url, req, res);
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Not allowed.');
+      if (url.pathname.startsWith('/export/')) return await sendShared(url, res);
       if (url.pathname === '/login') return access.login(url, res);
       if (url.pathname === '/callback') {
         return await access.callback(url, req, res).catch((error) => {

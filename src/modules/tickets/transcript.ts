@@ -10,7 +10,8 @@ const MAX_IMAGE_TOTAL = 8 * 1024 * 1024;
 
 export type File = { attachment: Buffer; name: string };
 
-async function fetchAll(channel: TextChannel) {
+/** What people and bots wrote, the oldest first. */
+export async function fetchAll(channel: TextChannel) {
   const all: Message[] = [];
   let before: string | undefined;
   while (all.length < MAX_MESSAGES) {
@@ -21,7 +22,7 @@ async function fetchAll(channel: TextChannel) {
     if (page.size < 100) break;
   }
   // Discord gives the newest first.
-  return all.reverse();
+  return all.reverse().filter((m) => m.type === MessageType.Default || m.type === MessageType.Reply);
 }
 
 /** Discord's codes for people, roles, channels, emoji and times as words, without the marks for bold and small text. */
@@ -51,8 +52,8 @@ async function download(file: Attachment) {
 }
 
 /** The whole conversation as a text file, which Discord shows right in the chat, followed by its pictures. */
-export async function makeTranscript(guild: Guild, channel: TextChannel, ticket: Ticket, zone: string, images = true): Promise<File[]> {
-  const messages = (await fetchAll(channel)).filter((m) => m.type === MessageType.Default || m.type === MessageType.Reply);
+export async function makeTranscript(guild: Guild, channel: TextChannel, ticket: Ticket, zone: string, images = true, known?: Message[]): Promise<File[]> {
+  const messages = known ?? (await fetchAll(channel));
   const pictures: File[] = [];
   let left = images ? MAX_IMAGE_TOTAL : 0;
   const rows: string[] = [];
