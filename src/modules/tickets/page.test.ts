@@ -83,6 +83,18 @@ test('people go by their usernames, also once they left', async () => {
   assert.match((await t.get(t.admin, '/export?as=csv&table=tickets')).text, /^1,Support,Closed,Normal,mia\.rose,/m);
 });
 
+test('a transcript is for whoever may read the ticket', async () => {
+  const t = await setup();
+  const file = await t.get(t.admin, '/1/transcript');
+  assert.match(file.headers.get('content-disposition')!, /filename="ticket-1\.txt"/);
+  assert.match(file.text, /^Support #1\nServer: Test Server\nOpened by: mia\n[^]+\n\nWhat\?\n    a secret answer\n\nmia, [^\n]+\n    a secret message\n    \[File: x\.png\]\n$/);
+  assert.equal((await t.get(t.admin, '/2/transcript')).status, 404, 'nothing is saved');
+  t.members[MEMBER].roles.cache.set('12', {});
+  assert.equal((await t.get(t.member, '/1/transcript')).status, 404, 'handles another type');
+  t.members[MEMBER].roles.cache.set('11', {});
+  assert.equal((await t.get(t.member, '/1/transcript')).status, 200);
+});
+
 test('what was written is locked in the database, and thrown out in time', async () => {
   const t = await setup();
   const raw = Buffer.concat(Object.values(t.store.db.prepare('SELECT answers, messages FROM ticket_content').get()!).map((x) => Buffer.from(x as Uint8Array)));

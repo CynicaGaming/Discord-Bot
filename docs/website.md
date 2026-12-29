@@ -101,6 +101,8 @@ details, form answers, rating and conversation.
 - **Encryption:** answers and conversations are encrypted with the client secret. A new secret can't open the old ones, so export them
   before you reset it. The search covers details only, not conversations.
 
+**Download Transcript** in a closed ticket saves its form answers and conversation as a text file, for everyone who can open the ticket.
+
 **Export** is for administrators, and is written to the log. CSV and SQL contain the tickets that match the filters.
 
 | Format | For |

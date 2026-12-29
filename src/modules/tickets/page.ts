@@ -11,6 +11,7 @@ import { channelOf, isStaff, type Desk } from './channel.ts';
 import { contents, textOf } from './content.ts';
 import type { Ticket } from './data.ts';
 import { allTypes } from './settings.ts';
+import { savedTranscript } from './transcript.ts';
 
 const TAKE = 50;
 const NAMES = { status: { open: 'Open', closed: 'Closed' }, priority: { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent' }, decision: { approved: 'Approved', denied: 'Rejected' } } as const;
@@ -86,11 +87,17 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
     const ticket = db.prepare(`SELECT * FROM ticket WHERE ${scope.where} AND number = ?`).get(...scope.values, Number(first) || 0) as unknown as Ticket | undefined;
     if (!ticket) throw new HttpError(404, 'Not found.');
     const names = await namesOf(desk, [ticket.opener_id, ticket.claimed_by, ticket.closed_by]);
+    const { answers, messages } = contents(store).get(ticket);
+    if (action === 'transcript') {
+      if (!messages) throw new HttpError(404, 'Not found.');
+      log(store, guild, 'tickets', { title: 'Transcript Downloaded', action: `${ticket.type_name} #${ticket.number}`, who: member });
+      return new Download(`ticket-${ticket.number}.txt`, 'text/plain; charset=utf-8', savedTranscript(guild, ticket, names.get(ticket.opener_id) ?? ticket.opener_name, answers ?? [], messages, zoneOf(store, guild.id)));
+    }
     const channel = channelOf(guild, ticket);
     return {
       ...sumUp(ticket, names), firstReplyAt: ticket.first_reply_at, closedBy: nameOf(names, ticket.closed_by), closeReason: ticket.close_reason, comment: ticket.rating_comment,
       channel: channel ? { name: channel.name, url: `https://discord.com/channels/${guild.id}/${channel.id}` } : null,
-      ...contents(store).get(ticket),
+      answers, messages,
     };
   }
 

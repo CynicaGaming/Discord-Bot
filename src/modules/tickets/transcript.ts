@@ -1,5 +1,6 @@
 import { MessageType, type Attachment, type Guild, type Message, type TextChannel } from 'discord.js';
 import { minuteIn, nameOfZone } from '../../core/zone.ts';
+import { textOf, type Answered, type Said } from './content.ts';
 import type { Ticket } from './data.ts';
 
 // shortcut: the newest 5000 messages, raise it if a ticket ever gets longer.
@@ -51,6 +52,23 @@ async function download(file: Attachment) {
   }
 }
 
+// Indented, so nobody can write a message that passes for someone else's.
+const rowOf = (name: string, isBot: boolean, at: string, text: string) => `${name}${isBot ? ' (app)' : ''}, ${at}\n${text.replace(/^/gm, '    ')}`;
+const about = (guild: Guild, ticket: Ticket, openedBy: string, zone: string) => [
+  `${ticket.type_name} #${ticket.number}`, `Server: ${guild.name}`, `Opened by: ${openedBy}`, `Opened: ${minuteIn(zone, ticket.opened_at)}`,
+  ...(ticket.close_reason ? [`Reason for closing: ${ticket.close_reason}`] : []), `Time zone: ${nameOfZone(zone)}`,
+];
+
+/** The same from what is saved, for when the channel is gone. */
+export function savedTranscript(guild: Guild, ticket: Ticket, openedBy: string, answers: Answered[], messages: Said[], zone: string) {
+  const read = (text: string) => readable(text, guild, zone);
+  return `${[
+    about(guild, ticket, openedBy, zone).join('\n'),
+    ...answers.map((a) => `${a.question}\n${a.answer.replace(/^/gm, '    ')}`),
+    ...messages.map((m) => rowOf(m.name, m.by !== 'member', minuteIn(zone, m.at), read(textOf(m)))),
+  ].join('\n\n')}\n`;
+}
+
 /** The whole conversation as a text file, which Discord shows right in the chat, followed by its pictures. */
 export async function makeTranscript(guild: Guild, channel: TextChannel, ticket: Ticket, zone: string, images = true, known?: Message[]): Promise<File[]> {
   const messages = known ?? (await fetchAll(channel));
@@ -82,12 +100,9 @@ export async function makeTranscript(guild: Guild, channel: TextChannel, ticket:
       }
     }
     const name = message.member?.displayName ?? message.author.displayName;
-    // Indented, so nobody can write a message that passes for someone else's.
-    rows.push(`${name}${message.author.bot ? ' (app)' : ''}, ${minuteIn(zone, message.createdTimestamp)}\n${lines.join('\n').replace(/^/gm, '    ')}`);
+    rows.push(rowOf(name, message.author.bot, minuteIn(zone, message.createdTimestamp), lines.join('\n')));
   }
-  const details = [`${ticket.type_name} #${ticket.number}`, `Server: ${guild.name}`, `Opened by: ${ticket.opener_name}`, `Opened: ${minuteIn(zone, ticket.opened_at)}`];
-  if (ticket.close_reason) details.push(`Reason for closing: ${ticket.close_reason}`);
-  details.push(`Time zone: ${nameOfZone(zone)}`);
+  const details = about(guild, ticket, ticket.opener_name, zone);
   if (unreadable) details.push("Some messages have no text because the bot can't read message content.");
   return [{ attachment: Buffer.from(`${[details.join('\n'), ...rows].join('\n\n')}\n`), name: `ticket-${ticket.number}.txt` }, ...pictures];
 }

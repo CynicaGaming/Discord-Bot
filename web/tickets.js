@@ -172,7 +172,7 @@ function ticketPage(home, t, inside) {
         line('Closed', at(t.closedAt)), line('Closed By', t.closedBy), line('Reason', t.closeReason), line('Rating', t.rating && `${t.rating} / 5`), line('Comment', t.comment))),
       h('div', { className: 'ticket-main' },
         t.answers?.length > 0 && h('section', { className: 'panel' }, h('h2', {}, 'Form Answers'), h('dl', { className: 'answers' }, t.answers.map((a) => h('div', {}, h('dt', {}, a.question), h('dd', {}, a.answer))))),
-        h('section', { className: 'panel' }, h('h2', {}, 'Conversation'), talk))));
+        h('section', { className: 'panel' }, h('div', { className: 'talk-title' }, h('h2', {}, 'Conversation'), t.messages?.length > 0 && h('a', { className: 'button plain small', href: `/api/${home}/${t.number}/transcript`, download: '' }, 'Download Transcript')), talk))));
   if (inside) {
     // The way back leads to the list, whichever tab was open before.
     openTabs.set(inside.module, 'Tickets');
