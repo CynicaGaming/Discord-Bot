@@ -3,7 +3,7 @@
 What each module does, its commands and what you can change. All of it is set up on the website, and every module is off until a
 server adds it.
 
-**Community:** [Levels](#levels), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Ticketing](#ticketing), [Temporary Channels](#temporary-channels), [Social Alerts](#social-alerts), [Custom Commands](#custom-commands), [Dice Roller](#dice-roller)
+**Community:** [Levels](#levels), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Ticketing](#ticketing), [Temporary Channels](#temporary-channels), [Social Alerts](#social-alerts), [Custom Commands](#custom-commands), [AFK Status](#afk-status), [Dice Roller](#dice-roller)
 
 **Keep It Safe:** [Moderation](#moderation), [Auto Mod](#auto-mod), [Honeypot](#honeypot), [Auto Purge](#auto-purge), [Activity Logs](#activity-logs)
 
@@ -151,6 +151,21 @@ Up to 90 slash commands of your own.
 - **Inputs:** text, a number, a member, a role, a channel, or a choice from a list.
 - **Actions:** give or remove roles, post in a channel, or send a private message.
 - **Permissions and Cooldown** for each command.
+
+## AFK Status
+
+<img src="images/modules/afk.svg" alt="" width="44">
+
+Tells people that someone they mention is away, why, and for how long.
+
+| Command | What It Does |
+|---|---|
+| `/afk` | Whoever mentions you is told: **Robin is AFK (5 Minutes Ago)** |
+| `/afk` with a reason | The same, with your reason: **Robin is AFK: Walking the dog (5 Minutes Ago)** |
+
+- **Coming back:** use `/afk` again, or write a message in that server. `/afk` with a new reason changes the reason.
+- **Messages:** both can be changed.
+- **Allowed Roles** and **Ignored Roles:** who can use the command.
 
 ## Dice Roller
 
