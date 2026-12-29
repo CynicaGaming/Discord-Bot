@@ -192,9 +192,8 @@ export function serversPage(isKnown) {
     const [here, without] = [found.filter((s) => s.hasBot), found.filter((s) => !s.hasBot)];
     // The one you were in last comes first and says more.
     const recent = !search && here.find((s) => s.id === last);
-    const rest = here.filter((s) => s !== recent);
-    const part = (name, items, isFirst) => items.length > 0 && h('section', {}, h('h2', { className: 'group-name' }, name), h('ul', {}, items.map((s) => card(s, isFirst))));
-    list.replaceChildren(...[part('Where You Left Off', recent ? [recent] : [], true), part(recent ? 'Also Yours' : 'With The Bot', rest), part('Not Here Yet', without)].filter(Boolean), ...(found.length ? [] : [h('div', { className: 'empty' }, face('lost'), h('strong', {}, 'No server matches'), h('button', { type: 'button', className: 'button plain small', onclick: () => ((search = input.value = ''), (kind = 'all'), kinds.set('all'), draw()) }, 'Show All'))]));
+    const sorted = [...(recent ? [recent] : []), ...here.filter((s) => s !== recent), ...without];
+    list.replaceChildren(...(found.length ? [h('section', {}, h('h2', { className: 'group-name' }, 'Select a Server'), h('ul', {}, sorted.map((s) => card(s, s === recent))))] : [h('div', { className: 'empty' }, face('lost'), h('strong', {}, 'No server matches'), h('button', { type: 'button', className: 'button plain small', onclick: () => ((search = input.value = ''), (kind = 'all'), kinds.set('all'), draw()) }, 'Show All'))]));
     if (!isStill) stagger(list.querySelectorAll('.server'), { y: 26 });
   }
   const input = h('input', { type: 'search', placeholder: 'Search servers', 'aria-label': 'Search Servers', oninput: () => ((search = input.value.trim().toLowerCase()), draw()) });
