@@ -6,6 +6,7 @@ import { handleInteraction } from '../../core/interactions.ts';
 import { readLog } from '../../core/log.ts';
 import { modules } from '../../core/modules.ts';
 import { defaults, fakeServer, feature, openStore, staffIs, website, zoneIs } from '../../../test/fake.ts';
+import { quotes } from './data.ts';
 
 const [ADMIN, MEMBER] = ['101', '102'];
 const SENT = Date.UTC(2026, 2, 5, 14, 30);
@@ -215,7 +216,7 @@ test('anyone can go through the quotes, past the deleted ones', async () => {
   for (const answer of [await t.press('quotes:next:3'), await t.show(), await t.random()]) assert.match(answer.content, /No quotes yet/);
 });
 
-test('only staff edit and delete, and a number is never used again', async () => {
+test('only staff edit and delete, and its number goes to the next quote', async () => {
   const t = setup();
   staffIs(t.store, ['12']);
   await t.add('Helo', 'Oscar');
@@ -236,7 +237,16 @@ test('only staff edit and delete, and a number is never used again', async () =>
   assert.match((await t.press('quotes:drop:2')).content, /Quote 2 deleted/);
   assert.partialDeepStrictEqual(t.last(), { title: 'Quote Deleted', text: 'Second' });
   for (const answer of [await t.show(2), await t.edit(2), await t.save(2, 'x'), await t.drop(2), await t.press('quotes:drop:2'), await t.press('quotes:pick:edit', '2')]) assert.match(answer.content, /Quote 2 doesn't exist\./);
-  assert.equal(shown(await t.add('Third', 'Oscar'))[1], 'Quote 3 | Quoted by: user102');
+  assert.equal(shown(await t.add('Third', 'Oscar'))[1], 'Quote 2 | Quoted by: user102');
+});
+
+test('new quotes fill the gaps first, and the list still starts with the newest', async () => {
+  const t = setup();
+  for (const text of ['One', 'Two', 'Three']) await t.add(text, 'Oscar');
+  t.store.db.prepare("INSERT INTO quote VALUES ('2', 1, 'Elsewhere', NULL, 'x', '1', 'x', 1)").run();
+  for (const number of [1, 2]) await t.press(`quotes:drop:${number}`);
+  for (const text of ['Four', 'Five', 'Six']) await t.add(text, 'Oscar');
+  assert.deepEqual(quotes(t.store).find('1', '', 0).quotes.map((q) => [q.number, q.text]), [[4, 'Six'], [2, 'Five'], [1, 'Four'], [3, 'Three']]);
 });
 
 test('without a number, staff pick a quote from a list', async () => {
@@ -314,7 +324,7 @@ test('every member of the server can read the list on the website, and nobody el
   assert.deepEqual((await get('me'))[1].lists, []);
   store.save('1', feature('quotes'), { enabled: true, settings: defaults('quotes') });
   for (let i = 1; i <= 35; i++) store.db.prepare("INSERT INTO quote VALUES ('1', ?, ?, NULL, ?, '102', 'user102', ?)").run(i, i === 7 ? 'A 100% rare one' : `Text ${i}`, i === 9 ? 'Oscar' : 'Robin', i);
-  store.db.prepare("INSERT INTO quote VALUES ('2', 1, 'Elsewhere', NULL, 'x', '1', 'x', 1), ('1', 36, NULL, NULL, '', '102', 'user102', 1)").run();
+  store.db.prepare("INSERT INTO quote VALUES ('2', 1, 'Elsewhere', NULL, 'x', '1', 'x', 1)").run();
 
   assert.deepEqual((await get('me'))[1].lists, [{ server: 'Test Server', module: 'quotes', name: 'All Quotes', path: 'list/1/quotes' }]);
   assert.equal((await get('servers/1'))[0], 404, 'the dashboard stays closed');

@@ -290,7 +290,7 @@ Members earn XP for messages, 20 at a time and once a minute unless you change i
 
 Keeps what people said, with a list on the website for every member.
 
-Every quote gets a number that is never used again.
+Every quote gets the lowest free number, so new quotes take the place of deleted ones.
 
 | Command | What It Does |
 |---|---|
