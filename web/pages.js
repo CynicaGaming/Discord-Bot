@@ -1,6 +1,6 @@
 // The pages of one server: the overview, the list of modules, and the settings of a module.
 import { account, dock, drawNav, moduleActions, ownPages, refresh } from './app.js';
-import { ask, features, groupsOf, iconOf, isAdmin, isProfile, link, moduleOf, nameOf, server, settingsPage, summary } from './data.js';
+import { ask, features, groupsOf, iconOf, isAdmin, isProfile, link, moduleOf, nameOf, server, settingsPage } from './data.js';
 import { clamp, h, mine, own, pickSize, rectOf, sizePicked, words } from './dom.js';
 import { dayChart, reportView } from './chart.js';
 import { drawForm, entryTitle } from './form.js';
@@ -143,12 +143,12 @@ export function libraryPage(only) {
     const buttons = m.enabled
       ? [h('button', { type: 'button', className: 'button plain', onclick: () => (close(), change(m, false)) }, 'Uninstall'), h('a', { className: 'button', href: link(m.id) }, 'Open')]
       : [h('a', { className: 'button plain', href: link(m.id) }, 'Set Up First'), h('button', { type: 'button', className: 'button', onclick: () => (close(), change(m, true)) }, icon('plus'), 'Install')];
-    const box = h('div', { className: 'tell' }, h('p', { className: 'soft' }, words(summary(m))), exampleOf(m), m.missing && h('p', { className: 'server-problem' }, icon('warning'), `Missing permissions: ${m.missing}`));
+    const box = h('div', { className: 'tell' }, h('p', { className: 'soft' }, words(m.description)), exampleOf(m), m.missing && h('p', { className: 'server-problem' }, icon('warning'), `Missing permissions: ${m.missing}`));
     if (colorOf(m.look) && !server.theme) box.style.setProperty('--accent', colorOf(m.look));
     const close = openSheet({ title: m.name, middle: true, className: 'about', content: box, foot: buttons });
   }
   const card = (m) => h('li', { className: `shelf-card${m.enabled ? ' added' : ''}`, 'data-id': m.id, oncontextmenu: (e) => contextMenu(e, m.name, moduleActions(m, () => draw())) },
-    chip(m, '', true), h('div', {}, h('h3', {}, h('button', { type: 'button', 'aria-haspopup': 'dialog', onclick: () => about(m) }, m.name)), h('p', { className: 'soft' }, words(summary(m)))),
+    chip(m, '', true), h('div', {}, h('h3', {}, h('button', { type: 'button', 'aria-haspopup': 'dialog', onclick: () => about(m) }, m.name)), h('p', { className: 'soft' }, words(m.description))),
     h('div', { className: 'shelf-foot' }, m.enabled ? [h('span', { className: 'added-word' }, icon('check'), 'Installed'), h('button', { type: 'button', className: 'button plain small', 'aria-label': `Uninstall ${m.name}`, onclick: () => change(m, false) }, 'Uninstall'), h('a', { className: 'button plain small', href: link(m.id), 'aria-label': `Open ${m.name}` }, 'Open')]
       : [m.missing && h('span', { className: 'soft', 'data-tip': m.missing }, 'Needs a permission'), h('button', { type: 'button', className: 'button small', 'aria-label': `Install ${m.name}`, onclick: () => change(m, true) }, icon('plus'), 'Install')]));
   let was = '';

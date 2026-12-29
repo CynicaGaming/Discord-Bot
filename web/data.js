@@ -48,14 +48,6 @@ export const moduleOf = (id) => byId(id) ?? brand.modules.find((m) => m.id === i
 export const link = (path = '') => `#${server.id}${path && `/${path}`}`;
 export const nameOf = (m) => (m.id === 'dashboard' ? 'Settings' : m.name);
 
-/** What a module is, and which commands it adds, for where people decide about it. Its own page lists them all. */
-export function summary({ description, commands }) {
-  const names = [...new Set(commands.map((c) => c.name.split(' ')[0]).filter((name) => name[0] === '/'))];
-  if (!names.length) return description;
-  const [last, ...rest] = [...(names.length > 3 ? [...names.slice(0, 3), 'more'] : names)].reverse();
-  return `${description} Adds ${rest.length ? `${rest.reverse().join(', ')} and ${last}` : last}.`;
-}
-
 const GROUPS = [
   ['Server Management', ['welcome', 'autorole', 'reactionroles', 'tickets', 'tempvoice', 'stats']],
   ['Moderation and Safety', ['moderation', 'automod', 'protection', 'honeypot', 'autopurge', 'activity']],

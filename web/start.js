@@ -1,6 +1,6 @@
 // What comes before a server: the front page, logging in, the list of servers, and the pages for when something is wrong.
 import { drawCard } from './card.js';
-import { api, brand, iconOf, loadMe, me, summary } from './data.js';
+import { api, brand, iconOf, loadMe, me } from './data.js';
 import { h, mine, words } from './dom.js';
 import { face, icon } from './icons.js';
 import { format, message } from './message.js';
@@ -73,7 +73,7 @@ export function landingPage() {
   function tell(i) {
     const m = features[i];
     scene?.focus(i);
-    const box = h('div', { className: 'tell' }, h('p', { className: 'soft' }, words(summary(m))), exampleOf(m));
+    const box = h('div', { className: 'tell' }, h('p', { className: 'soft' }, words(m.description)), exampleOf(m));
     if (colorOf(m.look)) box.style.setProperty('--accent', colorOf(m.look));
     openSheet({ title: m.name, middle: true, className: 'about', content: box, foot: h('a', { className: 'button', href: '#login' }, 'Set It Up'), onclose: () => scene?.focus(-1) });
   }
