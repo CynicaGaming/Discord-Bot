@@ -20,7 +20,7 @@ export default defineModule({
         .setName('roll')
         .setDescription('Roll a die')
         .addIntegerOption((o) =>
-          o.setName('sides').setDescription('Number of sides').setMinValue(2).setMaxValue(1000),
+          o.setName('sides').setDescription('From 2 to 1000').setMinValue(2).setMaxValue(1000),
         )
         .toJSON(),
       run(interaction, { settings }) {

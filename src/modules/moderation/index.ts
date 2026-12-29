@@ -5,7 +5,7 @@ import { defineModule } from '../../core/module.ts';
 import { inWords, parseLength } from '../../core/time.ts';
 import { act, correct, history, note, requireMay, type Desk } from './act.ts';
 import { bans, liftBans, tables } from './bans.ts';
-import { COMMANDS } from './commands.ts';
+import { COMMANDS, PUNISHMENTS } from './commands.ts';
 import { settings } from './settings.ts';
 
 async function suggestLength(interaction: AutocompleteInteraction<'cached'>) {
@@ -49,10 +49,14 @@ const module = defineModule({
   tables: `${caseTables};${tables}`,
   settings,
   noTest: true,
+  shieldedFor: 'Moderators',
   commands: Object.entries(COMMANDS).map(([name, { data, needs }]) => ({
     data,
-    // Hidden from members who can't use it. Discord only knows its own permissions, so with allowed roles everyone sees it.
-    adapt: ({ allowedRoles }) => ({ default_member_permissions: allowedRoles.length ? null : String(needs) }),
+    adapt: ({ allowedRoles, requireReason }) => ({
+      // Hidden from members who can't use it. Discord only knows its own permissions, so with allowed roles everyone sees it.
+      default_member_permissions: allowedRoles.length ? null : String(needs),
+      options: data.options!.map((o) => (o.name === 'reason' && requireReason && PUNISHMENTS.includes(name) ? { ...o, required: true } : o)).sort((a, b) => Number(!!b.required) - Number(!!a.required)),
+    }),
     run: RUN[name] ?? act,
     autocomplete: suggestLength,
   })),

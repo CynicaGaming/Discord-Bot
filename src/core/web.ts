@@ -132,7 +132,8 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     const missing = guild.members.me!.permissions.missing(module.permissions ?? []);
     return {
       ...introduce(module),
-      commands: commandsOf(module),
+      commands: commandsOf(module, store.get(guild.id, module).settings),
+      shieldedFor: module.shieldedFor,
       alwaysOn: isAlwaysOn(module),
       list: module.list?.name,
       canPreview: !!module.messages || module === customize,

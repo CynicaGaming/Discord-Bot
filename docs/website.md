@@ -33,8 +33,9 @@ something first, such as a channel, it opens there instead of failing.
 
 ### Commands
 
-A module that adds commands has a **Commands** tab, which comes last. It lists each one with what it does and its options, straight from
-what the bot tells Discord.
+A module that adds commands has a **Commands** tab, which comes last. It lists each one with what it does, straight from what the
+bot tells Discord, and in the notation of command-line manuals: `<required>`, `[optional]`, and a shield for administrators only. In
+Moderation, the shield stands for moderators: its **Allowed Roles**, and members with the matching Discord permission.
 
 ### Messages With a Live Preview
 

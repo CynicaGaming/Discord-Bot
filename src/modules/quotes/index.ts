@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, type SlashCommandIntegerOption } from 'discord.js';
 import { lacking } from '../../core/messages.ts';
-import { defineModule } from '../../core/module.ts';
+import { defineModule, SHIELD } from '../../core/module.ts';
 import { addFilledIn, addMessage, addTyped, build, LONGEST, LONGEST_NAME, readRandom, suggestSources, turnTo, view } from './actions.ts';
 import { quotes, tables } from './data.ts';
 import { edited, manage, press } from './manage.ts';
@@ -8,7 +8,7 @@ import { settings, upgrade } from './settings.ts';
 
 const NEEDED = ['ViewChannel', 'SendMessages', 'EmbedLinks'] as const;
 
-const which = (o: SlashCommandIntegerOption) => o.setName('number').setDescription('Quote number (opens a list if empty)').setMinValue(1);
+const which = (o: SlashCommandIntegerOption) => o.setName('number').setDescription('Opens a list if left empty').setMinValue(1);
 
 export default defineModule({
   id: 'quotes',
@@ -36,17 +36,17 @@ export default defineModule({
         .setDescription('View and manage quotes')
         .addSubcommand((s) =>
           s.setName('view').setDescription('Browse quotes')
-            .addIntegerOption((o) => o.setName('number').setDescription('Quote number (the first if empty)').setMinValue(1)),
+            .addIntegerOption((o) => o.setName('number').setDescription('Defaults to the first').setMinValue(1)),
         )
         .addSubcommand((s) => s.setName('random').setDescription('View a random quote'))
         .addSubcommand((s) =>
-          s.setName('add').setDescription('Add a quote, or open a form if left empty')
-            .addStringOption((o) => o.setName('message').setDescription('Quoted text').setMaxLength(LONGEST))
-            .addStringOption((o) => o.setName('source').setDescription('Member or name of the person quoted').setMaxLength(LONGEST_NAME).setAutocomplete(true))
-            .addStringOption((o) => o.setName('date').setDescription('Date of the quote, such as 2026-12-28 (today if empty)').setMaxLength(40)),
+          s.setName('add').setDescription('Add a quote, or leave empty for a form')
+            .addStringOption((o) => o.setName('message').setDescription('Message').setMaxLength(LONGEST))
+            .addStringOption((o) => o.setName('source').setDescription('Member or name').setMaxLength(LONGEST_NAME).setAutocomplete(true))
+            .addStringOption((o) => o.setName('date').setDescription('Such as 2026-12-28. Defaults to today').setMaxLength(40)),
         )
-        .addSubcommand((s) => s.setName('edit').setDescription('Edit a quote').addIntegerOption(which))
-        .addSubcommand((s) => s.setName('delete').setDescription('Delete a quote').addIntegerOption(which))
+        .addSubcommand((s) => s.setName('edit').setDescription(`${SHIELD}Edit a quote`).addIntegerOption(which))
+        .addSubcommand((s) => s.setName('delete').setDescription(`${SHIELD}Delete a quote`).addIntegerOption(which))
         .toJSON(),
       run: async (interaction, desk) => {
         const task = interaction.options.getSubcommand() as 'view' | 'random' | 'add' | 'edit' | 'delete';

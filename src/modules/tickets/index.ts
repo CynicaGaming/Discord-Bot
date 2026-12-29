@@ -18,11 +18,11 @@ let lastLook = 0;
 const module = defineModule({
   id: 'tickets',
   name: 'Ticketing',
-  description: 'Private channels between members and staff.',
+  description: 'Private channels between members and administrators.',
   look: {
     hue: 265,
     icon: ['M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z', 'M13 5v2', 'M13 17v2', 'M13 11v2'],
-    sample: { embed: { title: 'Need Help?', description: 'Pick what it is about. Only you and the staff can see the conversation.', color: 0xf2b84b }, buttons: [{ label: 'Support', style: 1 }, { label: 'Report a Member', style: 2 }] },
+    sample: { embed: { title: 'Need Help?', description: 'Pick what it is about. Only you and the administrators can see the conversation.', color: 0xf2b84b }, buttons: [{ label: 'Support', style: 1 }, { label: 'Report a Member', style: 2 }] },
   },
   intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
   permissions: [

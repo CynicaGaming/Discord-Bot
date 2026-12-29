@@ -25,14 +25,14 @@ import { makeTranscript, type File } from './transcript.ts';
 
 export function requireStaff(desk: Desk, ticket: Ticket, member: GuildMember): TicketType {
   const type = typeOf(desk.settings, ticket);
-  if (!isStaff(member, type)) throw new FormError('Only staff for this ticket can do that.');
+  if (!isStaff(member, type)) throw new FormError('Only administrators for this ticket can do that.');
   return type;
 }
 
 export function requireCloser(desk: Desk, ticket: Ticket, member: GuildMember) {
   const type = typeOf(desk.settings, ticket);
   if (member.id === ticket.opener_id && desk.settings.memberCloses) return;
-  if (!isStaff(member, type)) throw new FormError('Only staff can close this ticket.');
+  if (!isStaff(member, type)) throw new FormError('Only administrators can close this ticket.');
 }
 
 /** Whether the member is told about a decision. */
@@ -45,7 +45,7 @@ export const reasonForm = (action: 'close' | 'approve' | 'deny', ticket: Ticket,
     .addLabelComponents(
       new LabelBuilder()
         .setLabel('Reason')
-        .setDescription(isSeen ? 'Optional. The member can see it.' : 'Optional. Only staff can see it.')
+        .setDescription(isSeen ? 'Optional. The member can see it.' : 'Optional. Only administrators can see it.')
         .setTextInputComponent(
           new TextInputBuilder().setCustomId('reason').setStyle(TextInputStyle.Paragraph).setMaxLength(500).setRequired(false),
         ),

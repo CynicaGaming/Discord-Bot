@@ -119,7 +119,7 @@ const type = {
   ownStaff: { type: 'toggle', header: true, label: 'Custom Roles', help: 'Replaces the Administrator Roles for this type.', section: 'Custom Roles', default: false },
   ...only('ownStaff', staff),
   // Without it, the usual staff could read these tickets' transcripts in the shared channel.
-  ownTranscripts: { type: 'channel', optional: true, label: 'Transcript Channel', help: 'Uses the main transcript channel if empty, where other staff may have access.', showIf: 'ownStaff' },
+  ownTranscripts: { type: 'channel', optional: true, label: 'Transcript Channel', help: 'Uses the main transcript channel if empty, where other administrators may have access.', showIf: 'ownStaff' },
 
   ownChannel: { type: 'toggle', header: true, label: 'Custom Message', help: 'Replaces the opening message, category and channel name.', section: 'Custom Message', default: false },
   ...only('ownChannel', channel),
@@ -163,7 +163,7 @@ export const settings = {
   memberAge: { type: 'number', label: 'Minimum Time in Server', help: '0 for no minimum.', unit: 'days', default: 0, min: 0, max: 3650, showIf: 'spam' },
 
   ping: { ...staff.ping, help: 'Mentions the Administrator Roles chosen in Settings.', section: 'Staff Reminders' },
-  reminders: { type: 'toggle', label: 'Reminder of Unanswered Tickets', help: 'Mentions staff when a member is still waiting for a reply.', default: false },
+  reminders: { type: 'toggle', label: 'Reminder of Unanswered Tickets', help: 'Mentions administrators when a member is still waiting for a reply.', default: false },
   replyTarget: { type: 'number', label: 'Remind When Unanswered For', unit: 'minutes', default: 30, min: 1, max: 10080, showIf: 'reminders' },
   escalate: { type: 'roles', label: 'Also Notify These Roles', help: 'Only for unanswered tickets.', showIf: 'reminders' },
 
@@ -174,7 +174,7 @@ export const settings = {
 
   panels: { type: 'list', item: 'Panel', titleKey: 'title', label: 'Panels', help: 'Messages where members open tickets.', tab: 'Panels', section: 'Panels', max: 100, fields: panel },
 
-  memberCloses: { type: 'toggle', tab: 'Closing', label: 'Member Can Close Their Ticket', help: 'When off, only staff can close tickets.', section: 'Closing', default: true },
+  memberCloses: { type: 'toggle', tab: 'Closing', label: 'Member Can Close Their Ticket', help: 'When off, only administrators can close tickets.', section: 'Closing', default: true },
   rating: { type: 'toggle', label: 'Ask for Rating', help: 'Up to five stars, after closing.', default: true },
   deleteAfter: { type: 'number', label: 'Delete Channel After', help: 'Time after closing. 0 to delete immediately.', unit: 'hours', default: 24, min: 0, max: 720 },
 

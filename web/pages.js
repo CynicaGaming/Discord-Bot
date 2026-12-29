@@ -229,9 +229,16 @@ export function libraryPage(only) {
 
 // ---------- One module ----------
 
-const commandList = (commands) => h('section', { className: 'group' }, h('div', { className: 'section-head' }, h('h2', {}, 'Commands')),
-  h('ul', { className: 'commands' }, commands.map(({ name, description, options }) => h('li', {}, h('code', { className: 'command' }, name), h('p', {}, description),
-    options.length > 0 && h('dl', {}, options.map((o) => h('div', {}, h('dt', {}, o.name, !o.required && h('small', {}, 'optional')), h('dd', {}, o.description))))))));
+const shield = (who) => h('span', { className: 'shield', role: 'img', 'aria-label': `${who} Only`, 'data-tip': `${who} Only` }, icon('role'));
+const optionMark = ({ name, required }) => h('span', { className: required ? 'argument required' : 'argument' }, required ? `<${name}>` : `[${name}]`);
+/** Written like command-line manuals do: <required> and [optional]. */
+const commandList = (commands, who = 'Administrators') => h('section', { className: 'group' },
+  h('div', { className: 'section-head' }, h('h2', {}, 'Commands'), h('p', { className: 'syntax' }, optionMark({ name: 'required', required: true }), optionMark({ name: 'optional' }),
+    commands.some((c) => c.isShielded || c.options.some((o) => o.isShielded)) && h('span', {}, icon('role'), who))),
+  h('ul', { className: 'commands' }, commands.map(({ name, description, options, isShielded }) => h('li', {},
+    h('div', { className: 'usage' }, h('code', { className: 'command' }, name), ...options.map(optionMark)),
+    h('p', {}, description, isShielded && shield(who)),
+    options.some((o) => o.description) && h('dl', {}, options.filter((o) => o.description).map((o) => h('div', {}, h('dt', {}, o.name), h('dd', {}, o.description, o.isShielded && shield(who)))))))));
 
 export function modulePage(module, path, base) {
   const draft = draftOf(module);
@@ -329,7 +336,7 @@ export function modulePage(module, path, base) {
 
   let sections = drawForm(fields, values, { path: isEntry ? crumbs.at(-1).href : base, changed, module, isDirty: () => isDirty(module) }, parent);
   // Something to look up, not to set, so it comes last. Settings without a tab get one to come back to.
-  if (!isEntry && module.commands?.length) sections = [...sections.map((s) => ({ ...s, tab: s.tab ?? 'General' })), { tab: 'Commands', element: commandList(module.commands) }];
+  if (!isEntry && module.commands?.length) sections = [...sections.map((s) => ({ ...s, tab: s.tab ?? 'General' })), { tab: 'Commands', element: commandList(module.commands, module.shieldedFor) }];
   const names = isEntry ? [] : [...new Set(sections.map((s) => s.tab).filter(Boolean))];
   if (!names.includes(tab)) tab = names[0];
   const form = h('div', { className: 'form', 'data-in': '' });

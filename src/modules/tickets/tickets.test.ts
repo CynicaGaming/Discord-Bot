@@ -126,11 +126,11 @@ test('buttons only work for the people they are meant for', async () => {
   for (const who of [MEMBER, OUTSIDER]) {
     for (const action of ['claim', 'unclaim', 'approve', 'deny', 'reopen', 'delete']) {
       const [answer] = await t.press(who, `tickets:${action}:1`);
-      assert.match(answer.content, /Only staff/, `${who} ${action}`);
+      assert.match(answer.content, /Only administrators/, `${who} ${action}`);
     }
     // Sent by hand, without ever seeing the form.
-    for (const action of ['closed', 'approved', 'denyd']) assert.match((await t.press(who, `tickets:${action}:1`, { reason: '' }))[0].content, /Only staff/);
-    assert.match((await t.press(who, 'tickets:close:1'))[0].content, /Only staff/);
+    for (const action of ['closed', 'approved', 'denyd']) assert.match((await t.press(who, `tickets:${action}:1`, { reason: '' }))[0].content, /Only administrators/);
+    assert.match((await t.press(who, 'tickets:close:1'))[0].content, /Only administrators/);
   }
   assert.equal(t.latest().status, 'open');
   assert.equal(t.latest().claimed_by, null);
@@ -140,7 +140,7 @@ test('buttons only work for the people they are meant for', async () => {
   const allowed = setup();
   await allowed.open();
   assert.ok((await allowed.press(MEMBER, 'tickets:close:1'))[0].form, 'the member may close when the setting is on');
-  assert.match((await allowed.press(OUTSIDER, 'tickets:close:1'))[0].content, /Only staff/);
+  assert.match((await allowed.press(OUTSIDER, 'tickets:close:1'))[0].content, /Only administrators/);
 });
 
 test('/ticket assign without a name takes the ticket, and closing puts Reopen and Delete within reach', async () => {
@@ -158,11 +158,11 @@ test('/ticket assign without a name takes the ticket, and closing puts Reopen an
     } as any, modules, t.store);
     return said[0];
   };
-  assert.match(await assign(MEMBER), /Only staff/);
+  assert.match(await assign(MEMBER), /Only administrators/);
   await assign(HELPER);
   assert.equal(t.latest().claimed_by, HELPER);
   assert.match(await assign(HELPER), /has already claimed this ticket/);
-  assert.match(await assign(HELPER, OUTSIDER), /isn't staff/);
+  assert.match(await assign(HELPER, OUTSIDER), /isn't an administrator/);
   const channel = t.room();
   await t.press(HELPER, 'tickets:closed:1', { reason: '' });
   assert.deepEqual(channel.sent.at(-1).components[0].toJSON().components.map((c: any) => c.label), ['Reopen', 'Delete Now']);
@@ -407,7 +407,7 @@ test('the message about a decision can be off, and then nothing gives it away', 
     const t = setup({ application: true, tellDenied: false }, { transcripts: false, ...more });
     await t.open();
     const [{ form }] = await t.press(HELPER, 'tickets:deny:1');
-    assert.match(JSON.stringify(form), /Reject This Request\?.*Only staff can see it/);
+    assert.match(JSON.stringify(form), /Reject This Request\?.*Only administrators can see it/);
     await t.press(HELPER, 'tickets:denyd:1', { reason: 'Too young' });
     assert.match(t.room()?.sent.at(-1).content ?? '', /was rejected by .* Reason: Too young/);
     return t.dms.map((m) => m.content);
@@ -427,7 +427,7 @@ test('types share the server settings, and can have their own staff', async () =
   assert.deepEqual(t.canSee(t.room()), [MEMBER, STAFF]);
   await t.press(MEMBER, 'tickets:open:r');
   assert.deepEqual(t.canSee(t.room()), [MEMBER], 'the usual staff cannot see a type with its own');
-  assert.match((await t.press(HELPER, 'tickets:claim:2'))[0].content, /Only staff/);
+  assert.match((await t.press(HELPER, 'tickets:claim:2'))[0].content, /Only administrators/);
   assert.match((await t.press(MEMBER, 'tickets:open:u'))[0].content, /already have tickets open/, 'limits count every ticket');
 });
 

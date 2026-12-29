@@ -160,7 +160,7 @@ export function form(id: string, title: string, { text, memberId, name, date }: 
   return new ModalBuilder().setCustomId(id).setTitle(title).addLabelComponents(
     new LabelBuilder().setLabel('Quote').setTextInputComponent(input('message', TextInputStyle.Paragraph, LONGEST, text)),
     source,
-    new LabelBuilder().setLabel('Date').setDescription('Such as 2026-12-28 or Dec 28, 2026 (today if empty)').setTextInputComponent(input('date', TextInputStyle.Short, 40, date)),
+    new LabelBuilder().setLabel('Date').setDescription('Such as 2026-12-28 or Dec 28, 2026. Defaults to today').setTextInputComponent(input('date', TextInputStyle.Short, 40, date)),
   );
 }
 /** The form for a new one. sentAt: when the message was sent that it's filled in from. */

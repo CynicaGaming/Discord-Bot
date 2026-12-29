@@ -72,9 +72,9 @@ const module = defineModule({
         .setName('birthday')
         .setDescription('View and manage birthdays')
         .addSubcommand((s) =>
-          s.setName('set').setDescription('Set your birthday, visible to everyone in this server')
-            .addIntegerOption((o) => o.setName('month').setDescription('Birth month').setRequired(true).addChoices(MONTHS.map((name, i) => ({ name, value: i + 1 }))))
-            .addIntegerOption((o) => o.setName('day').setDescription('Day of the month').setMinValue(1).setMaxValue(31).setRequired(true)),
+          s.setName('set').setDescription('Set your birthday, visible to everyone')
+            .addIntegerOption((o) => o.setName('month').setDescription('Month').setRequired(true).addChoices(MONTHS.map((name, i) => ({ name, value: i + 1 }))))
+            .addIntegerOption((o) => o.setName('day').setDescription('Day').setMinValue(1).setMaxValue(31).setRequired(true)),
         )
         .addSubcommand((s) => s.setName('remove').setDescription('Remove your birthday'))
         .addSubcommand((s) => s.setName('view').setDescription("View a member's birthday").addUserOption((o) => o.setName('member').setDescription('Defaults to you')))

@@ -269,5 +269,5 @@ async function create(desk: Desk, type: TicketType, member: GuildMember, answers
 
 /** Staff may open a ticket for someone else. */
 export function requireStaffFor(type: TicketType | undefined, by: GuildMember) {
-  if (!type || !isStaff(by, type)) throw new FormError('Only staff for this ticket type can open one for another member.');
+  if (!type || !isStaff(by, type)) throw new FormError('Only administrators for this ticket type can open one for another member.');
 }

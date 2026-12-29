@@ -264,3 +264,20 @@ test('the website lists every command, with its options', () => {
   assert.deepEqual(of('starboard'), []);
   for (const m of modules) assert.doesNotMatch(m.description, /\/[a-z]/, `${m.id}: its commands are listed already`);
 });
+
+test('commands say who they are for with a shield, and what is optional with brackets, not with words', () => {
+  const shielded = modules.flatMap((m) => commandsOf(m).flatMap((c) => [...(c.isShielded ? [c.name] : []), ...c.options.filter((o) => o.isShielded).map((o) => `${c.name} ${o.name}`)]));
+  assert.deepEqual(shielded.filter((name) => !name.startsWith('/ticket ')), ['/warn', '/timeout', '/untimeout', '/kick', '/ban', '/unban', '/history', '/quote edit', '/quote delete']);
+  assert.deepEqual(commandsOf(feature('tickets')).filter((c) => !c.isShielded).map((c) => c.name), ['/ticket open', '/ticket close']);
+  assert.ok(shielded.includes('/ticket open member'));
+  for (const m of modules) {
+    for (const c of commandsOf(m)) for (const text of [c.description, ...c.options.map((o) => o.description)]) assert.doesNotMatch(text, /staff|optional|required|only|if empty|🛡|[()]|\.$/i, c.name);
+  }
+});
+
+test('a reason is only shown as optional while it is', () => {
+  const module = feature('moderation');
+  const reasons = (requireReason: boolean) => commandsOf(module, { ...withDefaults(module.settings, {}), requireReason }).map((c) => c.options.find((o) => o.name === 'reason')?.required);
+  assert.deepEqual(reasons(false), [false, false, false, false, false, false, undefined]);
+  assert.deepEqual(reasons(true), [true, true, false, true, true, false, undefined]);
+});

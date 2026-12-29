@@ -11,7 +11,7 @@ import type { Context } from '../../core/module.ts';
 import { fail } from '../../core/output.ts';
 import { DAY, inWords, parseLength } from '../../core/time.ts';
 import { bans } from './bans.ts';
-import { COMMANDS } from './commands.ts';
+import { COMMANDS, PUNISHMENTS } from './commands.ts';
 import type { settings } from './settings.ts';
 
 export type Desk = Context<typeof settings>;
@@ -82,7 +82,7 @@ export async function act(interaction: Command, desk: Desk) {
   const reason = options.getString('reason')?.trim() ?? '';
   if (kind !== 'unban') requireTarget(desk, kind, by, user, target);
   if (kind === 'untimeout' && !target!.isCommunicationDisabled()) throw new FormError(`${target!.displayName} isn't timed out.`);
-  if (settings.requireReason && !reason && kind !== 'untimeout' && kind !== 'unban') throw new FormError('This server requires a reason.');
+  if (settings.requireReason && !reason && PUNISHMENTS.includes(kind)) throw new FormError('This server requires a reason.');
   const length = kind === 'timeout' || kind === 'ban' ? lengthOf(options.getString('length'), kind === 'timeout' ? 28 * DAY : 3650 * DAY) : null;
 
   await interaction.deferReply({ flags: settings.hidden ? MessageFlags.Ephemeral : undefined });

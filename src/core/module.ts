@@ -17,6 +17,9 @@ import type {
 import type { Placeholders } from './placeholders.ts';
 import type { Settings, Store } from './store.ts';
 
+/** Starts the description of a command, or of an option, that isn't for every member. */
+export const SHIELD = '🛡️ ';
+
 type Condition = string | { field: string; is: string[] } | { parent: string; is: (string | boolean)[] };
 
 export type Field = {
@@ -157,6 +160,9 @@ export interface Module<S extends Fields> {
   tables?: string;
   /** Turns settings saved by an older version into today's shape. Runs whenever they are read. */
   upgrade?(saved: Settings): Settings;
+  /**
+   * An option whose name says it all has just that as its description, such as Member, and the website leaves it out.
+   */
   commands?: {
     data: RESTPostAPIChatInputApplicationCommandsJSONBody;
     /** What a server's settings change about it, such as who can see it. */
@@ -164,6 +170,8 @@ export interface Module<S extends Fields> {
     run(interaction: ChatInputCommandInteraction<'cached'>, context: Context<S>): Promise<unknown>;
     autocomplete?(interaction: AutocompleteInteraction<'cached'>, context: Context<S>): Promise<unknown>;
   }[];
+  /** Who SHIELD stands for here, if not administrators. */
+  shieldedFor?: string;
   /** Entries in the menu of every message, under Apps. A command can't know which message someone replies to, and these can. */
   messageMenu?: { name: string; run(interaction: MessageContextMenuCommandInteraction<'cached'>, context: Context<S>): Promise<unknown> }[];
   /**

@@ -11,7 +11,7 @@ import {
 import { colorOf } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
-import type { Context } from '../../core/module.ts';
+import { SHIELD, type Context } from '../../core/module.ts';
 import { fail } from '../../core/output.ts';
 import { zoneOf } from '../../core/zone.ts';
 import { claim, close, move, requireCloser, requireStaff, setMember, staffReplied } from './actions.ts';
@@ -29,53 +29,53 @@ export const data = new SlashCommandBuilder()
   .setDescription('Manage tickets')
   .addSubcommand((s) =>
     s.setName('open').setDescription('Open a ticket')
-      .addStringOption((o) => o.setName('type').setDescription('Ticket type').setRequired(true).setAutocomplete(true))
-      .addUserOption((o) => o.setName('member').setDescription('Member to open it for (staff only)')),
+      .addStringOption((o) => o.setName('type').setDescription('Type').setRequired(true).setAutocomplete(true))
+      .addUserOption((o) => o.setName('member').setDescription(`${SHIELD}Opens it for another member`)),
   )
   .addSubcommand((s) =>
     s.setName('close').setDescription('Close this ticket')
       .addStringOption((o) => text(500)(o.setName('reason').setDescription('Shared with the member'))),
   )
   .addSubcommand((s) =>
-    s.setName('assign').setDescription('Assign this ticket to a staff member')
-      .addUserOption((o) => o.setName('member').setDescription('Staff member to assign (you if empty)')),
+    s.setName('assign').setDescription(`${SHIELD}Assign this ticket`)
+      .addUserOption((o) => o.setName('member').setDescription('Defaults to you')),
   )
   .addSubcommand((s) =>
-    s.setName('move').setDescription("Change this ticket's type")
-      .addStringOption((o) => o.setName('type').setDescription('New ticket type').setRequired(true).setAutocomplete(true)),
+    s.setName('move').setDescription(`${SHIELD}Change this ticket's type`)
+      .addStringOption((o) => o.setName('type').setDescription('Type').setRequired(true).setAutocomplete(true)),
   )
   .addSubcommand((s) =>
-    s.setName('add').setDescription('Add a member to this ticket')
-      .addUserOption((o) => o.setName('member').setDescription('Member to add').setRequired(true)),
+    s.setName('add').setDescription(`${SHIELD}Add a member to this ticket`)
+      .addUserOption((o) => o.setName('member').setDescription('Member').setRequired(true)),
   )
   .addSubcommand((s) =>
-    s.setName('remove').setDescription('Remove a member from this ticket')
-      .addUserOption((o) => o.setName('member').setDescription('Member to remove').setRequired(true)),
+    s.setName('remove').setDescription(`${SHIELD}Remove a member from this ticket`)
+      .addUserOption((o) => o.setName('member').setDescription('Member').setRequired(true)),
   )
   .addSubcommand((s) =>
-    s.setName('priority').setDescription("Set this ticket's priority")
+    s.setName('priority').setDescription(`${SHIELD}Set this ticket's priority`)
       .addStringOption((o) =>
-        o.setName('level').setDescription('Priority level').setRequired(true)
+        o.setName('level').setDescription('Level').setRequired(true)
           .addChoices(Object.entries(PRIORITIES).map(([value, name]) => ({ value, name }))),
       ),
   )
   .addSubcommand((s) =>
-    s.setName('rename').setDescription("Rename this ticket's channel")
-      .addStringOption((o) => text(100)(o.setName('name').setDescription('New channel name').setRequired(true))),
+    s.setName('rename').setDescription(`${SHIELD}Rename this ticket`)
+      .addStringOption((o) => text(100)(o.setName('name').setDescription('Name').setRequired(true))),
   )
   .addSubcommand((s) =>
-    s.setName('note').setDescription('Add a staff-only note')
-      .addStringOption((o) => text(1500)(o.setName('text').setDescription('Note text').setRequired(true))),
+    s.setName('note').setDescription(`${SHIELD}Add a note, hidden from the member`)
+      .addStringOption((o) => text(1500)(o.setName('text').setDescription('Text').setRequired(true))),
   )
   .addSubcommand((s) =>
-    s.setName('reply').setDescription('Send a saved reply')
-      .addStringOption((o) => o.setName('name').setDescription('Saved reply to send').setRequired(true).setAutocomplete(true)),
+    s.setName('reply').setDescription(`${SHIELD}Send a saved reply`)
+      .addStringOption((o) => o.setName('name').setDescription('Name').setRequired(true).setAutocomplete(true)),
   )
-  .addSubcommand((s) => s.setName('transcript').setDescription("Download this ticket's transcript"))
-  .addSubcommand((s) => s.setName('list').setDescription('View open tickets'))
+  .addSubcommand((s) => s.setName('transcript').setDescription(`${SHIELD}Download this ticket's transcript`))
+  .addSubcommand((s) => s.setName('list').setDescription(`${SHIELD}View open tickets`))
   .addSubcommand((s) =>
-    s.setName('stats').setDescription('View ticket statistics')
-      .addIntegerOption((o) => o.setName('days').setDescription('Number of days to include (30 if empty)').setMinValue(1).setMaxValue(365)),
+    s.setName('stats').setDescription(`${SHIELD}View ticket statistics`)
+      .addIntegerOption((o) => o.setName('days').setDescription('Defaults to 30').setMinValue(1).setMaxValue(365)),
   )
   .toJSON();
 
@@ -113,7 +113,7 @@ export async function run(interaction: Command, context: Context<typeof settings
   if (command === 'list' || command === 'stats') {
     const mine = new Set(allTypes(desk.settings).filter((type) => isStaff(member, type)).map((type) => type.id));
     const admin = member.permissions.has(PermissionFlagsBits.Administrator);
-    if (!mine.size && !admin) throw new FormError('Only staff can do that.');
+    if (!mine.size && !admin) throw new FormError('Only administrators can do that.');
     const visible = (ticket: Ticket) => admin || mine.has(ticket.type_id);
 
     if (command === 'list') return interaction.editReply({ embeds: [listEmbed(db.open(guild.id).filter(visible), colorOf(desk.store, guild.id))] });
@@ -142,7 +142,7 @@ export async function run(interaction: Command, context: Context<typeof settings
     case 'assign': {
       const to = interaction.options.getUser('member') ? theMember() : member;
       if (ticket.claimed_by === to.id) throw new FormError(`${to} has already claimed this ticket.`);
-      if (!isStaff(to, type)) throw new FormError(`${to} isn't staff for ${type.name} tickets.`);
+      if (!isStaff(to, type)) throw new FormError(`${to} isn't an administrator for ${type.name} tickets.`);
       await claim(desk, ticket, user.id, to.id);
       return answer(`Assigned to ${to}.`);
     }
@@ -196,7 +196,7 @@ async function notesThread(desk: Desk, ticket: Ticket) {
   const channel = channelOf(desk.guild, ticket)!;
   const existing = ticket.notes_id ? await channel.threads.fetch(ticket.notes_id).catch(() => null) : null;
   if (existing) return existing;
-  const thread = await channel.threads.create({ name: 'Staff Notes', type: ChannelType.PrivateThread, invitable: false });
+  const thread = await channel.threads.create({ name: 'Administrator Notes', type: ChannelType.PrivateThread, invitable: false });
   tickets(desk.store).update(ticket, { notes_id: thread.id });
   const { staff } = typeOf(desk.settings, ticket);
   // Mentioning a role is how Discord lets its members into a private thread.

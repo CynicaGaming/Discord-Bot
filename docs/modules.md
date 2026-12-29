@@ -64,23 +64,30 @@ Up to 50 messages, posted by the bot or already there, each with up to 25 choice
 
 <img src="images/modules/tickets.svg" alt="" width="44">
 
-Private channels between a member and your staff, with forms, transcripts, reminders and ratings.
+Private channels between a member and your administrators, with forms, transcripts, reminders and ratings.
 
-Members open a ticket from a panel you design, with buttons or a menu for each type. It becomes a private channel for them and your staff.
+Members open a ticket from a panel you design, with buttons or a menu for each type. It becomes a private channel for them and your administrators.
 
 | Command | What It Does |
 |---|---|
-| `/ticket open`, `close` | Open or close a ticket |
-| `/ticket assign` | Assign the ticket to a staff member, or to yourself if left empty |
-| `/ticket move`, `priority`, `rename` | Give it another type, urgency or name |
-| `/ticket add`, `remove` | Let someone else in, or take them out again |
-| `/ticket note`, `reply` | Write a note only staff can see, or send a saved reply |
-| `/ticket transcript`, `list`, `stats` | The conversation as a file, open tickets, and how support is doing |
+| `/ticket open <type> [member]` | Open a ticket. Doing so for another member is 🛡️ |
+| `/ticket close [reason]` | Close this ticket |
+| `/ticket assign [member]` 🛡️ | Assign this ticket. Defaults to you |
+| `/ticket move <type>` 🛡️ | Change this ticket's type |
+| `/ticket add <member>` 🛡️ | Add a member to this ticket |
+| `/ticket remove <member>` 🛡️ | Remove a member from this ticket |
+| `/ticket priority <level>` 🛡️ | Set this ticket's priority |
+| `/ticket rename <name>` 🛡️ | Rename this ticket |
+| `/ticket note <text>` 🛡️ | Add a note, hidden from the member |
+| `/ticket reply <name>` 🛡️ | Send a saved reply |
+| `/ticket transcript` 🛡️ | Download this ticket's transcript |
+| `/ticket list` 🛡️ | View open tickets |
+| `/ticket stats [days]` 🛡️ | View ticket statistics. Defaults to 30 days |
 
 - **Buttons** in the ticket claim, close, reopen and delete it.
 - **Questions** before a ticket opens: text, a list or files, and some only after a certain answer.
 - **Approve or Reject** for applications, with roles on approval.
-- **Custom Roles** and **Custom Message** for a type that other staff handle, or that needs its own message, category and channel
+- **Custom Roles** and **Custom Message** for a type that other roles handle, or that needs its own message, category and channel
   name.
 - **Staff Reminders** for new tickets and for those nobody answered.
 - **Spam Protection:** a wait between tickets, and a minimum account age or time in the server.
@@ -118,11 +125,13 @@ Warn, time out, kick and ban, with a history for every member.
 
 | Command | What It Does |
 |---|---|
-| `/warn` | Warn a member |
-| `/timeout`, `/untimeout` | Time out a member, or remove their timeout |
-| `/kick` | Kick a member |
-| `/ban`, `/unban` | Ban a user permanently or temporarily, or unban them. User IDs work too |
-| `/history` | View a member's moderation history. Pick an entry to edit its reason or remove it |
+| `/warn <member> [reason]` 🛡️ | Warn a member |
+| `/timeout <member> <length> [reason]` 🛡️ | Time out a member, for up to 28 days |
+| `/untimeout <member> [reason]` 🛡️ | Remove a timeout |
+| `/kick <member> [reason]` 🛡️ | Kick a member |
+| `/ban <member> [reason] [length] [delete]` 🛡️ | Ban a user, also by user ID. Permanent without a length |
+| `/unban <member> [reason]` 🛡️ | Unban a user |
+| `/history <member>` 🛡️ | View a member's moderation history. Pick an entry to edit its reason or remove it |
 
 - **Allowed Roles** can use every command. So can anyone with Discord's own permission for it, such as Ban Members for `/ban`.
 - **Protected Roles** can't be punished. Nobody can act on a member with the same or a higher role.
@@ -230,7 +239,7 @@ Members earn XP for messages, 20 at a time and once a minute unless you change i
 
 | Command | What It Does |
 |---|---|
-| `/rank` | Show your level, or someone else's |
+| `/rank [member]` | Show your level, or someone else's |
 | `/leaderboard` | Show who has the most XP |
 
 - **XP Curve:** Linear, Exponential or Custom, which you draw by dragging points. There is no highest level.
@@ -249,11 +258,11 @@ Every quote gets a number that is never used again.
 
 | Command | What It Does |
 |---|---|
-| `/quote view` | Go through the quotes with **Previous** and **Next**, from the first or from a number |
+| `/quote view [number]` | Go through the quotes with **Previous** and **Next**, from the first or from a number |
 | `/quote random` | Show a random quote |
-| `/quote add` | Add one. Sent empty, it opens a form for the quote, its source and the date |
-| `/quote edit` | Pick a quote from a list and change it. For administrators |
-| `/quote delete` | Pick a quote from a list, look at it, and delete it. For administrators |
+| `/quote add [message] [source] [date]` | Add one. Sent empty, it opens a form for the quote, its source and the date |
+| `/quote edit [number]` 🛡️ | Edit a quote. Opens a list if left empty |
+| `/quote delete [number]` 🛡️ | Delete a quote. Opens a list if left empty |
 | **Apps > Quote** on a message | Opens the same form, filled in from that message |
 
 - **Source:** a member, or any other name.
@@ -299,9 +308,9 @@ Celebrates members' birthdays with a message and a role for the day.
 
 | Command | What It Does |
 |---|---|
-| `/birthday set` | Set your birthday. Only the month and day, never the year |
+| `/birthday set <month> <day>` | Set your birthday. Only the month and day, never the year |
 | `/birthday remove` | Remove it |
-| `/birthday view` | Show your birthday, or another member's |
+| `/birthday view [member]` | Show your birthday, or another member's |
 | `/birthday list` | List the next birthdays |
 
 - **Post Time:** in the server's **Time Zone**, which is picked in its **Settings**. If the bot is off at that hour, it posts later that day.
@@ -366,7 +375,7 @@ Tells people that someone they mention is away, why, and for how long.
 | Command | What It Does |
 |---|---|
 | `/afk` | Whoever mentions you is told: **Robin is AFK (5 Minutes Ago)** |
-| `/afk` with a reason | The same, with your reason: **Robin is AFK: Walking the dog (5 Minutes Ago)** |
+| `/afk <reason>` | The same, with your reason: **Robin is AFK: Walking the dog (5 Minutes Ago)** |
 
 - **Coming back:** use `/afk` again, or write a message in that server. `/afk` with a new reason changes the reason.
 - **Messages:** both can be changed.

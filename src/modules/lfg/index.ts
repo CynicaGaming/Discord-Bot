@@ -24,9 +24,9 @@ const module = defineModule({
     {
       data: new SlashCommandBuilder()
         .setName('lfg')
-        .setDescription('Create a party for others to join')
-        .addStringOption((o) => o.setName('name').setDescription('Party name').setMaxLength(60).setRequired(true))
-        .addIntegerOption((o) => o.setName('size').setDescription('Party size, including you').setMinValue(2).setMaxValue(25).setRequired(true))
+        .setDescription('Create a party')
+        .addStringOption((o) => o.setName('name').setDescription('Name').setMaxLength(60).setRequired(true))
+        .addIntegerOption((o) => o.setName('size').setDescription('From 2 to 25, including you').setMinValue(2).setMaxValue(25).setRequired(true))
         .toJSON(),
       run: (interaction, desk) => start(desk, interaction),
     },
