@@ -19,7 +19,6 @@ const app = document.getElementById('app');
 const SECTIONS = [['', 'Overview', 'overview'], ['modules', 'Modules', 'modules'], ['logs', 'Logs', 'logs'], ['dashboard', 'Settings', 'settings']];
 const sections = () => (isProfile() ? [] : SECTIONS.slice(0, isAdmin() ? 4 : 2));
 let lastModule = null;
-const copyLink = (hash) => navigator.clipboard.writeText(`${location.href.split('#')[0]}${hash}`).then(() => say('Link Copied'));
 
 // ---------- The bar at the side ----------
 
@@ -43,7 +42,6 @@ export const moduleActions = (m, after) => [
   { label: `Open ${m.name}`, icon: 'next', run: () => (location.hash = link(m.id)) },
   !isProfile() && { label: m.enabled ? 'Turn Off' : 'Add And Turn On', icon: m.enabled ? 'power' : 'plus', run: () => flick(m, !m.enabled, after) },
   isAdmin() && { label: 'Show In Logs', icon: 'logs', run: () => (mine.set('logs-once', { modules: [m.id] }), (location.hash = link('logs'))) },
-  { label: 'Copy Link', icon: 'link', run: () => copyLink(link(m.id)) },
   isDirty(m) && { label: 'Drop Unsaved Changes', icon: 'refresh', bad: true, run: () => (forget(m), drawNav(), refresh(), say('Changes Reset')) },
 ];
 
@@ -253,8 +251,7 @@ app.addEventListener('contextmenu', (e) => {
   contextMenu(e, 'Page', [
     here?.rest?.length > 0 && { label: 'Back', icon: 'back', run: () => history.back() },
     shell.isConnected && { label: 'Search', icon: 'search', keys: 'Ctrl K', run: search },
-    { label: 'Copy Link To This Page', icon: 'link', run: () => copyLink(location.hash) },
-    lookOption()]);
+    { label: 'Refresh', icon: 'refresh', run: () => location.reload() }]);
 });
 
 // ---------- Ways ----------
