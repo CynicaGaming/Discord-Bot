@@ -13,7 +13,8 @@ A tour of the bot's website. The servers and people in the pictures are made up.
 
 ### Your Servers
 
-The server you opened last comes first, with its members, its modules, and anything that needs attention.
+The server you opened last comes first, with its members, its modules, and anything that needs attention. After it
+come your other servers with the bot, then those without it.
 
 ![The list of servers](images/servers.webp)
 
