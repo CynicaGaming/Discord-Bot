@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { GuildMember } from 'discord.js';
 import { linkTable } from './export.ts';
+import { peopleTable } from './people.ts';
 import { moveStaff } from './staff.ts';
 import type { AnyModule, Field, Fields } from './module.ts';
 import { filesIn } from './vault.ts';
@@ -116,6 +117,7 @@ export function openStore(path: string, modules: AnyModule[], secret = '') {
   // So that a search can look inside.
   db.function('unseal', (sealed) => lock.unseal(sealed as Uint8Array | null));
   db.exec(linkTable);
+  db.exec(peopleTable);
   for (const module of modules) if (module.tables) db.exec(module.tables);
   moveStaff(db);
   bringUpToDate(db, modules);
@@ -178,6 +180,15 @@ export function openStore(path: string, modules: AnyModule[], secret = '') {
         const { enabled, settings } = store.get(member.guild.id, module);
         return enabled ? module.facts({ settings, store }, member) : {};
       }));
+    },
+
+    /** What they know about how a new member got here. */
+    async joined(member: GuildMember): Promise<Record<string, string>> {
+      const known = await Promise.all(modules.map(async (module) => {
+        const { enabled, settings } = store.get(member.guild.id, module);
+        return enabled ? module.joined?.({ settings, store }, member) : {};
+      }));
+      return Object.assign({}, ...known);
     },
 
     /** Why one of the modules that are on won't have a member's text posted, or null. */

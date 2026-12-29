@@ -7,7 +7,7 @@ modules it installs.
 
 **Moderation and Safety:** [Moderation](#moderation), [Auto Mod](#auto-mod), [Server Protection](#server-protection), [Honeypot](#honeypot), [Auto Purge](#auto-purge), [Activity Logs](#activity-logs)
 
-**Engagement:** [Levels](#levels), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Looking for Group](#looking-for-group), [Birthdays](#birthdays), [Starboard](#starboard)
+**Engagement:** [Levels](#levels), [Invite Tracker](#invite-tracker), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Looking for Group](#looking-for-group), [Birthdays](#birthdays), [Starboard](#starboard)
 
 **Utilities:** [Custom Commands](#custom-commands), [Social Alerts](#social-alerts), [AFK Status](#afk-status), [Dice Roller](#dice-roller)
 
@@ -283,6 +283,29 @@ Members earn XP for messages, 20 at a time and once a minute unless you change i
 - **Level-Up Message:** where they leveled up, in one channel, in private, or not at all.
 - **Role Rewards:** up to 50, all kept or only the highest.
 - **Rank Card:** members design their own in the website's **Account Settings**, in five styles. It is the same in every server.
+
+## Invite Tracker
+
+<img src="images/modules/invites.svg" alt="" width="44">
+
+Tracks who invited each member, with a leaderboard and role rewards.
+
+An invited member counts once they stayed long enough, and only the first time they join. When they leave, they no longer count, and coming back doesn't change that.
+
+| Command | What It Does |
+|---|---|
+| `/invites view [member]` | View how many members you or someone else invited, and how many are waiting or left |
+| `/invites leaderboard [days]` | View who invited the most members, of all time or the last days |
+
+- **Minimum Stay:** 24 hours unless you change it. Until then a member is shown as waiting.
+- **Minimum Account Age:** 7 days unless you change it. Newer accounts never count.
+- **Ignored Roles:** left off the leaderboard, without rewards.
+- **Rewards:** roles for a number of invites, all kept or only the highest. A reward that is no longer earned is removed, unless you turn that off.
+- **Invites**, a tab on the website, has the leaderboard with whom each member invited, and every active invite with its creator, uses and how many who used it are still in the server. Administrators can delete invites there.
+- **Announcements** can name the inviter of a new member, and how many they invited.
+
+The bot needs the **Manage Server** and **View Audit Log** permissions. Members who joined before the module was installed aren't on the leaderboard. When it can't
+be certain which invite was used, the invite is listed as unknown. The server's custom link and invites made by bots count for nobody.
 
 ## Quotes
 

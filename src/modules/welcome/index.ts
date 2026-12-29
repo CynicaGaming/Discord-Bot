@@ -27,13 +27,19 @@ const values = (user: User, guild: Guild) => ({
   count: guild.memberCount.toLocaleString('en-US'),
 });
 
+type Invite = Record<string, string>;
+const UNKNOWN: Invite = { inviter: 'Unknown', invitername: 'Unknown', invites: '0' };
+/** Who invited a new member. Only asked for when a text says so, since it takes a moment. */
+const inviteOf = async ({ settings, store }: Desk, member: GuildMember): Promise<Invite> =>
+  /\{(inviter|invitername|invites)\}/.test(JSON.stringify(settings)) ? { ...UNKNOWN, ...(await store.joined(member)) } : UNKNOWN;
+
 /** The message of an event, as set in its tab. */
-const build = (desk: Desk, event: Event, user: User, guild: Guild, why?: Why) => buildMessage(desk, guild.id, event, { ...values(user, guild), ...why });
+const build = (desk: Desk, event: Event, user: User, guild: Guild, why?: Why | Invite) => buildMessage(desk, guild.id, event, { ...values(user, guild), ...why });
 
 /** The join message, with its card. */
-async function greeting(desk: Desk, { user, guild }: GuildMember) {
+async function greeting(desk: Desk, { user, guild }: GuildMember, invite: Invite) {
   const { settings, store } = desk;
-  const message = build(desk, 'join', user, guild);
+  const message = build(desk, 'join', user, guild, invite);
   message.allowedMentions = { users: [user.id] };
   const embed = message.embeds?.[0] as EmbedBuilder | undefined;
   // A tag inside an embed notifies nobody, so it also goes above it.
@@ -55,7 +61,7 @@ async function greeting(desk: Desk, { user, guild }: GuildMember) {
 }
 
 /** Names the server, so a member always knows who a private message is from. */
-const privately = (settings: AnnouncementSettings, { user, guild }: GuildMember) => ({ content: `${fill(settings.dmMessage, values(user, guild), 1800)}\n-# Sent from ${guild.name}` });
+const privately = (settings: AnnouncementSettings, { user, guild }: GuildMember, invite: Invite) => ({ content: `${fill(settings.dmMessage, { ...values(user, guild), ...invite }, 1800)}\n-# Sent from ${guild.name}` });
 
 export default defineModule({
   // Its name used to be Welcome Messages.
@@ -85,12 +91,13 @@ export default defineModule({
     const { guild, user } = member;
     const channel = settings.channel ?? '';
     const example = { reason: 'Breaking the rules', moderator: 'Moderator' };
+    const invite = { inviter: `${user}`, invitername: user.displayName, invites: '12' };
     // In its own tab a message is shown alone, and also while it is off.
     const isShown = (event: Event) => (Object.values(EVENTS).some((name) => name === tab) ? EVENTS[event] === tab : settings[event]);
     const label = (event: Event) => `${EVENTS[event]} Message${settings[event] ? '' : ' (Off)'}`;
     return [
-      ...(isShown('join') ? [{ label: label('join'), channel, message: await greeting(context, member) }] : []),
-      ...(isShown('join') && settings.dm ? [{ label: 'Private Message', channel: null, message: privately(settings, member) }] : []),
+      ...(isShown('join') ? [{ label: label('join'), channel, message: await greeting(context, member, invite) }] : []),
+      ...(isShown('join') && settings.dm ? [{ label: 'Private Message', channel: null, message: privately(settings, member, invite) }] : []),
       ...(['leave', 'kick', 'ban'] as const).filter(isShown).map((event) => ({ label: label(event), channel, message: build(context, event, user, guild, example) })),
     ];
   },
@@ -99,9 +106,10 @@ export default defineModule({
     async guildMemberAdd(context, member) {
       const { settings } = context;
       if (!settings.join) return;
-      await deliver(member.guild, member.user, settings.channel ?? '', await greeting(context, member));
+      const invite = await inviteOf(context, member);
+      await deliver(member.guild, member.user, settings.channel ?? '', await greeting(context, member, invite));
       // Many people don't accept private messages. That isn't a fault worth logging.
-      if (settings.dm) await deliver(member.guild, member.user, null, privately(settings, member)).catch(() => {});
+      if (settings.dm) await deliver(member.guild, member.user, null, privately(settings, member, invite)).catch(() => {});
     },
 
     async guildMemberRemove(desk, { user, guild }) {

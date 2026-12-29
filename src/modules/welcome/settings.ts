@@ -9,7 +9,15 @@ export const EVENTS = { join: 'Join', leave: 'Leave', kick: 'Kick', ban: 'Ban' }
 export type Event = keyof typeof EVENTS;
 
 const Server = common('server', 'count');
-const joined = { User: { user: { label: 'Mention', help: 'Notifies the new member.' }, ...common('username') }, Server };
+const joined = {
+  User: { user: { label: 'Mention', help: 'Notifies the new member.' }, ...common('username') },
+  Server,
+  Invite: {
+    inviter: { label: 'Inviter', help: "Mentions them without a notification. Requires Invite Tracker." },
+    invitername: { label: "Inviter's Name", help: 'Requires Invite Tracker.' },
+    invites: { label: "Inviter's Invites", help: 'How many members they invited. Requires Invite Tracker.' },
+  },
+};
 // Someone who is gone can't be mentioned: many would see a number instead of the name. Titles and pictures can't hold a mention either.
 const plain = { User: common('username'), Server };
 const punished = {

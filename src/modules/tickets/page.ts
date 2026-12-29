@@ -7,6 +7,7 @@ import { HttpError } from '../../core/http.ts';
 import { log } from '../../core/log.ts';
 import { fail } from '../../core/output.ts';
 import type { PageRequest } from '../../core/module.ts';
+import { nameOf, namesOf, type Names } from '../../core/people.ts';
 import { DAY } from '../../core/time.ts';
 import { dayIn, zoneOf } from '../../core/zone.ts';
 import { claim, close, isTold, move, remove, rename, reopen, setMember, setPriority, unclaim } from './actions.ts';
@@ -47,33 +48,11 @@ function pick(guildId: string, types: string[] | null, query: URLSearchParams) {
   const search = query.get('q')?.trim().slice(0, 100);
   if (search) {
     const number = /^#?(\d{1,9})$/.exec(search)?.[1];
-    parts.push(`(number = ? OR opener_id IN (SELECT id FROM ticket_user WHERE username LIKE ? ESCAPE '\\') OR number IN (SELECT number FROM ticket_channel_name AS c WHERE c.guild_id = ticket.guild_id AND name LIKE ? ESCAPE '\\') OR ${['opener_name', 'type_name', 'close_reason', 'rating_comment'].map((c) => `${c} LIKE ? ESCAPE '\\'`).join(' OR ')})`);
+    parts.push(`(number = ? OR opener_id IN (SELECT id FROM person WHERE username LIKE ? ESCAPE '\\') OR number IN (SELECT number FROM ticket_channel_name AS c WHERE c.guild_id = ticket.guild_id AND name LIKE ? ESCAPE '\\') OR ${['opener_name', 'type_name', 'close_reason', 'rating_comment'].map((c) => `${c} LIKE ? ESCAPE '\\'`).join(' OR ')})`);
     values.push(number ? Number(number) : -1, ...Array(6).fill(`%${search.replace(/[\\%_]/g, '\\$&')}%`));
   }
   return { where: parts.join(' AND '), values };
 }
-
-/** Usernames by id, since the names that members show change often. Those the bot never saw are asked for, but only so many at once. */
-async function namesOf({ guild, store: { db } }: Desk, ids: (string | null)[]) {
-  const known = db.prepare('SELECT username FROM ticket_user WHERE id = ?');
-  const keep = db.prepare('INSERT INTO ticket_user VALUES (?, ?) ON CONFLICT DO UPDATE SET username = excluded.username');
-  const names = new Map<string, string>();
-  const unknown: string[] = [];
-  for (const id of new Set(ids)) {
-    if (!id) continue;
-    const before = known.get(id)?.username as string | undefined;
-    const name = (guild.members.cache.get(id)?.user ?? guild.client.users.cache.get(id))?.username ?? before;
-    if (!name) unknown.push(id);
-    else if (names.set(id, name) && name !== before) keep.run(id, name);
-  }
-  await Promise.all(unknown.slice(0, 50).map(async (id) => {
-    const user = await guild.client.users.fetch(id).catch(() => null);
-    if (user) (names.set(id, user.username), keep.run(id, user.username));
-  }));
-  return names;
-}
-type Names = Awaited<ReturnType<typeof namesOf>>;
-const nameOf = (names: Names, id: string | null) => (id ? (names.get(id) ?? id) : null);
 
 /** As it is now, or as it was before the channel was deleted. */
 const channelName = ({ guild, store }: Desk, ticket: Ticket) => channelOf(guild, ticket)?.name ?? tickets(store).channelName(ticket) ?? null;

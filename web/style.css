@@ -1032,6 +1032,11 @@ a.talk-file:hover { background: var(--hover); } .talk-file span { overflow-wrap:
 .formula { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; } .formula code { grid-row: 2; padding: 10px 14px; border-radius: var(--r-control); background: var(--field); font-size: 0.8125rem; overflow-x: auto; white-space: nowrap; }
 .formula .button { grid-row: 2; }
 .link-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.invite-list .ticket-row { width: 100%; text-align: left; } .invite-list .ticket-row + .ticket-row { border-top: 1px solid var(--line); } button.ticket-row:hover { background: var(--raised); } button.ticket-row:focus-visible { outline-offset: -3px; border-radius: var(--r-control); }
+.invite-top .ticket-row { grid-template-columns: 48px minmax(0, 1fr) repeat(4, 84px); } .invite-links .ticket-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 72px 80px 170px 40px; }
+.i-rank, .i-more { color: var(--soft); } .i-counted { font-weight: 680; } .i-rank, .i-counted, .i-more, .i-uses { font-variant-numeric: tabular-nums; } .i-code { justify-self: start; max-width: 100%; margin-left: -10px; padding: 5px 10px; border-radius: var(--r-control); font-weight: 660; } .i-code:hover { background: var(--hover); }
+.invite-list > .soft { margin-bottom: 18px; } .badge.counted { background: color-mix(in oklab, transparent, #46c97e 24%); color: var(--text); }
+.invited li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 0; } .invited li + li { border-top: 1px solid var(--line); } .invited strong, .invited small { display: block; overflow-wrap: anywhere; } .invited small { color: var(--soft); font-size: 0.875rem; } .invited .badge { flex: none; }
 .server-list { display: grid; gap: 34px; margin-top: 26px; }
 .server-list ul { display: grid; gap: 10px; }
 .server { position: relative; display: flex; align-items: center; gap: 20px; padding: 18px 22px 18px 18px; border-radius: var(--r-card); background: var(--panel); transition: background-color 0.2s, translate 0.3s var(--spring); }
@@ -1087,6 +1092,10 @@ a.talk-file:hover { background: var(--hover); } .talk-file span { overflow-wrap:
 @container tickets (max-width: 760px) {
   .ticket { grid-template-columns: minmax(0, 1fr); }
   .ticket .panel { padding: 18px; }
+}
+@container tickets (max-width: 640px) {
+  .invite-top .ticket-row { grid-template-columns: 30px minmax(0, 1fr) auto; } .invite-links .ticket-row { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto 40px; gap: 10px; }
+  .invite-list .i-more { display: none; }
 }
 @container tickets (max-width: 860px) {
   .ticket-head { display: none; }

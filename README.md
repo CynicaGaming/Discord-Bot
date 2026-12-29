@@ -10,7 +10,7 @@ One bot for many servers, including what other bots charge for. Each server sets
   <a href="docs/development.md"><img src="docs/images/button-development.webp" alt="Development" height="46"></a>
 </p>
 
-- **22 modules, each with its own switch.** Install what a server needs. The rest stays out of the way.
+- **23 modules, each with its own switch.** Install what a server needs. The rest stays out of the way.
 - **Set up on a website.** Every message is previewed while you type it, on phones and computers.
 - **Nothing is tied to one server.** Every choice is saved per server, down to the bot's own name, avatar, banner and bio.
 - **Updates itself.** Every start installs the newest version, tests it, and keeps the last good one if anything fails.
@@ -46,6 +46,7 @@ One bot for many servers, including what other bots charge for. Each server sets
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Module | What It Does |
 |---|---|---|
 | <img src="docs/images/modules/levels.svg" alt="" width="32"> | **[Levels](docs/modules.md#levels)** | Members level up by writing, and by talking in voice if you like. Role rewards, rank cards they design themselves, and an XP curve you can draw.<br>`/rank` `/leaderboard` |
+| <img src="docs/images/modules/invites.svg" alt="" width="32"> | **[Invite&nbsp;Tracker](docs/modules.md#invite-tracker)** | Tracks who invited each member, with a leaderboard and role rewards.<br>`/invites` |
 | <img src="docs/images/modules/quotes.svg" alt="" width="32"> | **[Quotes](docs/modules.md#quotes)** | Keeps what people said, with a list on the website for every member.<br>`/quote`, **Apps > Quote** |
 | <img src="docs/images/modules/suggestions.svg" alt="" width="32"> | **[Suggestion&nbsp;Box](docs/modules.md#suggestion-box)** | Members share ideas and vote on them, and your administrators decide.<br>`/suggest` |
 | <img src="docs/images/modules/lfg.svg" alt="" width="32"> | **[Looking&nbsp;for&nbsp;Group](docs/modules.md#looking-for-group)** | Members start a party, others join with a button, and everyone is told when it is full.<br>`/lfg` |
