@@ -39,7 +39,7 @@ Moderation, the shield stands for moderators: its **Allowed Roles**, and members
 
 ### Messages With a Live Preview
 
-The editor has formatting, Discord's emoji, and a list of every variable with what it stands for. The preview can show a
+The editor has formatting and a list of every variable with what it stands for. The preview can show a
 computer or a phone, in Discord's dark or light look. Drag the bar next to it to make it wider.
 
 ![Editing the message for new members](images/editor.webp)
@@ -69,6 +69,12 @@ columns to resize them, or hide them.
 | **Log Channel** | Where the bot also posts its logs. That includes deleted messages, so pick one that only administrators can see |
 | **Default Embed Color** | For every embed without a color of its own. Messages that stay in a channel, such as ticket panels, change with it |
 | **Custom Colors** | How the website looks for everyone who manages the server |
+
+### Emoji
+
+Click into a text field, and a button with a face appears in the corner. It opens a window with Discord's emoji, which stays open and types
+wherever the cursor is. <kbd>Ctrl</kbd> <kbd>.</kbd> opens it too, and so does the face above a message. The server's own emoji are only
+offered where Discord can show them: in messages and titles, but not in names, buttons and footers.
 
 ### Customize Bot
 

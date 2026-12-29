@@ -34,7 +34,7 @@ export const settings = {
       count: { type: 'choice', label: 'Counts', default: 'members', options: Object.entries(COUNTS).map(([value, { label }]) => ({ value, label })) },
       roles: { type: 'roles', label: 'Roles', help: 'Members with any of these roles.', showIf: { field: 'count', is: ['role'] } },
       name: {
-        type: 'text',
+        type: 'text', emoji: 'standard',
         label: 'Channel Name',
         help: 'Named after what it counts if empty.',
         default: '',

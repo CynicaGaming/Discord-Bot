@@ -30,8 +30,8 @@ export const settings = {
 
   ...messageFields('join', EVENTS.join, { text: 'Welcome to {server}, {user}!', color: '#8fdcb0', thumbnail, placeholders: joined, plain, pictures }),
   card: { type: 'toggle', header: true, label: 'Add an Image Card', help: "Shows the member's name and profile picture.", section: 'Image Card', default: false },
-  cardTitle: { type: 'text', label: 'Title', default: 'Welcome, {username}!', maxLength: 100, placeholders: plain, showIf: 'card' },
-  cardSubtitle: { type: 'text', label: 'Subtitle', default: 'Member {count} of {server}', maxLength: 100, placeholders: plain, optional: true, showIf: 'card' },
+  cardTitle: { type: 'text', emoji: 'standard', label: 'Title', default: 'Welcome, {username}!', maxLength: 100, placeholders: plain, showIf: 'card' },
+  cardSubtitle: { type: 'text', emoji: 'standard', label: 'Subtitle', default: 'Member {count} of {server}', maxLength: 100, placeholders: plain, optional: true, showIf: 'card' },
   cardImage: { type: 'image', label: 'Background Image', ...CARD, showIf: 'card' },
   cardColor: { type: 'color', label: 'Background Color', help: 'Used when there is no image.', default: '#1f3a47', showIf: 'card' },
   cardTextColor: { type: 'color', label: 'Text Color', default: '#ffffff', showIf: 'card' },

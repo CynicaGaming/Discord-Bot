@@ -11,7 +11,7 @@ const ticket = {
 const inTicket = { Ticket: ticket, User: common('user', 'username'), Server: common('server') };
 
 const question = {
-  label: { type: 'text', label: 'Question', default: '', maxLength: 45 },
+  label: { type: 'text', emoji: 'standard', label: 'Question', default: '', maxLength: 45 },
   kind: {
     type: 'choice',
     label: 'Answer Type',
@@ -24,14 +24,14 @@ const question = {
     ],
   },
   options: {
-    type: 'text',
+    type: 'text', emoji: 'standard',
     label: 'Choices, One per Line',
     default: '',
     maxLength: 2000,
     multiline: true,
     showIf: { field: 'kind', is: ['choice'] },
   },
-  hint: { type: 'text', label: 'Hint', help: 'Example shown in the empty field.', default: '', maxLength: 100, optional: true },
+  hint: { type: 'text', emoji: 'standard', label: 'Hint', help: 'Example shown in the empty field.', default: '', maxLength: 100, optional: true },
   required: { type: 'toggle', label: 'Required', default: true },
   conditional: { type: 'toggle', label: 'Only Ask After a Certain Answer', default: false },
   ifQuestion: { type: 'number', label: 'Question Number', help: 'Position in the list. Must be an earlier question.', default: 1, min: 1, max: 25, showIf: 'conditional' },
@@ -47,7 +47,7 @@ const staff = {
 const channel = {
   category: { type: 'channel', category: true, optional: true, label: 'Category', section: 'New Tickets' },
   channelName: {
-    type: 'text',
+    type: 'text', emoji: 'standard',
     label: 'Channel Name',
     default: '{type}-{number}',
     maxLength: 60,
@@ -68,7 +68,7 @@ const only = <F extends Fields>(toggle: string, fields: F) =>
   Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, { ...field, tab: undefined, section: undefined, showIf: toggle }])) as unknown as F;
 
 const type = {
-  name: { type: 'text', label: 'Name', default: '', maxLength: 50 },
+  name: { type: 'text', emoji: 'standard', label: 'Name', default: '', maxLength: 50 },
   buttonColor: {
     type: 'choice',
     label: 'Button Color',
@@ -82,7 +82,7 @@ const type = {
     showIf: { parent: 'style', is: ['buttons'] },
   },
   description: {
-    type: 'text',
+    type: 'text', emoji: 'standard',
     label: 'Description',
     help: 'Only shown in a menu.',
     default: '',
@@ -127,7 +127,7 @@ const type = {
 
 const panel = {
   channel: { type: 'channel', label: 'Channel' },
-  title: { type: 'text', label: 'Title', default: 'Need Help?', maxLength: 200 },
+  title: { type: 'text', emoji: 'any', label: 'Title', default: 'Need Help?', maxLength: 200 },
   message: {
     type: 'text',
     label: 'Message',

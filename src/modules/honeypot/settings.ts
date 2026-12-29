@@ -10,7 +10,7 @@ const punishments = [
 ];
 
 export const settings = {
-  name: { type: 'text', half: true, label: 'Channel Name', help: 'Created by the bot and open to everyone.', default: 'do-not-post', maxLength: 100, tab: 'General', section: 'General' },
+  name: { type: 'text', emoji: 'standard', half: true, label: 'Channel Name', help: 'Created by the bot and open to everyone.', default: 'do-not-post', maxLength: 100, tab: 'General', section: 'General' },
   category: { type: 'channel', category: true, optional: true, half: true, label: 'Category' },
   onPost: { type: 'choice', half: true, label: 'When Someone Posts', section: 'Punishment', default: 'kick', options: punishments },
   onReact: { type: 'choice', half: true, label: 'When Someone Reacts', default: 'warn', options: punishments },

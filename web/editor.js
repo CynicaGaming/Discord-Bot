@@ -5,7 +5,8 @@ import { emojiMark, icon } from './icons.js';
 import { enter } from './motion.js';
 import { sampleOf } from './message.js';
 import { loadEmoji, server } from './data.js';
-import { openMenu, openSheet, segments, toneButton } from './ui.js';
+import { open as openEmoji } from './emoji.js';
+import { openMenu, openSheet, segments } from './ui.js';
 
 const TOKENS = /(```[\s\S]*?```|`[^`\n]+`)|(\{[^{}\n]*\}|<(?:@&?|#)\d+>|@everyone|@here|<a?:\w+:\d+>)|(\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\|\|[^|\n]+\|\||\*[^*\n]+\*)|(^(?:#{1,3}|-#|>|[-*]) )|(\[[^\]\n]+\]\(https?:[^)\s]+\)|https?:\/\/\S+)|((?<![\w/.])\/[a-z][\w-]*)|(\p{Extended_Pictographic}\uFE0F?)/gmu;
 const KINDS = ['code', 'variable', 'mark', 'sign', 'link', 'command', 'emoji'];
@@ -77,7 +78,7 @@ export function editor({ id, field, value, set, values, describe = {} }) {
   /** One with choices of its own, such as {random:1-100}, is known by what comes before them. */
   const isKnown = (token) => token[0] !== '{' || known.has(token) || (token.includes(':') && variables.some((v) => v.token.startsWith(token.slice(0, token.indexOf(':') + 1))));
   const paint = h('div', { className: 'editor-paint', 'aria-hidden': 'true' });
-  const input = h('textarea', { id, value, maxLength: field.maxLength, rows: 1, autocomplete: 'off', spellcheck: true, 'aria-autocomplete': 'list', ...describe, oninput: () => type(), onkeydown: onKey, onfocus: () => (learn(), draw()), onclick: () => suggest(), onblur: () => setTimeout(hide, 120), onkeyup: (e) => /^Arrow(Left|Right)|Home|End/.test(e.key) && suggest() });
+  const input = h('textarea', { id, value, maxLength: field.maxLength, rows: 1, 'data-emoji': field.emoji ?? (field.multiline ? 'any' : null), autocomplete: 'off', spellcheck: true, 'aria-autocomplete': 'list', ...describe, oninput: () => type(), onkeydown: onKey, onfocus: () => (learn(), draw()), onclick: () => suggest(), onblur: () => setTimeout(hide, 120), onkeyup: (e) => /^Arrow(Left|Right)|Home|End/.test(e.key) && suggest() });
   const counter = h('span', { className: 'counter' });
   const hint = h('p', { className: 'editor-hint', hidden: true });
 
@@ -235,7 +236,7 @@ export function editor({ id, field, value, set, values, describe = {} }) {
   }
   const button = ([sign, name, run, key]) => h('button', { type: 'button', className: 'tool', 'aria-label': name, 'data-tip': name, 'data-key': key, onpointerdown: (e) => e.preventDefault(), onclick: run }, icon(sign));
   const library = variables.length > 0 && h('button', { type: 'button', className: 'tool wide', 'aria-label': 'Insert Variable', 'data-tip': 'All Variables', 'data-key': '{', 'aria-haspopup': 'dialog', onclick: () => openLibrary(field, values, insert) }, icon('braces'), field.multiline && h('span', {}, 'Variables'));
-  const smile = field.multiline && h('button', { type: 'button', className: 'tool', 'aria-label': 'Emoji', 'data-tip': 'Emoji', 'data-key': ':', 'aria-haspopup': 'listbox', onclick: () => openMenu({ anchor: smile, title: 'Emoji', options: loadEmoji, tool: toneButton, onpick: insert }) }, icon('smile'));
+  const smile = field.multiline && h('button', { type: 'button', className: 'tool', 'aria-label': 'Emoji', 'data-tip': 'Emoji', 'data-key': ':', 'aria-haspopup': 'dialog', onpointerdown: (e) => e.preventDefault(), onclick: () => openEmoji(smile, input) }, icon('smile'));
   const area = h('div', { className: 'editor-area' }, paint, input);
   const root = h('div', { className: `editor${field.multiline ? ' tall' : ''}`, oncontextmenu: (e) => {
     // Shift opens the browser's own menu, which has the spelling suggestions.

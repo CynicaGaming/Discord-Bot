@@ -35,7 +35,7 @@ export function toggle({ checked, label, id, onchange, disabled }) {
 
 // ---------- What lies over the page ----------
 
-const overlays = new Set();
+export const overlays = new Set();
 /** Closes every menu, dialog and picker, for when the page under them changes. */
 export const closeAll = () => (hideTip(), overlays.forEach((close) => close()));
 /** Runs again whenever there is more or less room, or what is in the box grows. A phone that becomes wide, or the other way, closes it. */

@@ -53,6 +53,8 @@ export type Field = {
       placeholders?: Placeholders;
       /** Also offers the server's roles and channels, where Discord shows those as mentions. */
       mentions?: boolean;
+      /** Which emojis the website offers for a single line. any: the server's own too. standard: where Discord shows those as code, such as in names and footers. */
+      emoji?: 'any' | 'standard';
       /** Key of a list next to this field whose entries' names can be used the same way. */
       placeholdersFrom?: string;
     }

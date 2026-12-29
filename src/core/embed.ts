@@ -49,12 +49,12 @@ export function messageFields<const P extends string>(prefix: P, tab: string, { 
       tab,
       section: tab,
     },
-    title: { type: 'text', label: 'Title', default: title, maxLength: 200, optional: true, placeholders: plain, showIf },
+    title: { type: 'text', label: 'Title', emoji: 'any', default: title, maxLength: 200, optional: true, placeholders: plain, showIf },
     text: { type: 'text', label: 'Message', default: text, maxLength: 1500, multiline: true, placeholders },
     color: { type: 'color', label: 'Color', default: color, embed: true, showIf },
     image: { type: 'text', label: 'Image Link', default: image, maxLength: 500, optional: true, placeholders: pictures, showIf },
     thumbnail: { type: 'text', label: 'Thumbnail Link', default: thumbnail, maxLength: 500, optional: true, placeholders: pictures, showIf },
-    footer: { type: 'text', label: 'Footer', default: footer, maxLength: 500, optional: true, placeholders: plain, showIf },
+    footer: { type: 'text', label: 'Footer', emoji: 'standard', default: footer, maxLength: 500, optional: true, placeholders: plain, showIf },
   } as const satisfies Fields;
   return Object.fromEntries(Object.entries(fields).map(([key, field]) => [prefix + key[0].toUpperCase() + key.slice(1), field])) as Named<P, typeof fields>;
 }

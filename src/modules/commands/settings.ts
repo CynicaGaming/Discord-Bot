@@ -53,7 +53,7 @@ const pictures = {
 
 const input = {
   name: { type: 'text', label: 'Name', default: '', maxLength: 32 },
-  description: { type: 'text', label: 'Description', default: '', maxLength: 100 },
+  description: { type: 'text', emoji: 'standard', label: 'Description', default: '', maxLength: 100 },
   kind: {
     type: 'choice',
     label: 'Input Type',
@@ -67,12 +67,12 @@ const input = {
       { value: 'choice', label: 'Pick From a List' },
     ],
   },
-  choices: { type: 'text', label: 'Choices, One per Line', default: '', maxLength: 2500, multiline: true, showIf: { field: 'kind', is: ['choice'] } },
+  choices: { type: 'text', emoji: 'standard', label: 'Choices, One per Line', default: '', maxLength: 2500, multiline: true, showIf: { field: 'kind', is: ['choice'] } },
   required: { type: 'toggle', label: 'Required', default: true },
 } as const satisfies Fields;
 
 const link = {
-  label: { type: 'text', label: 'Text', default: '', maxLength: 80 },
+  label: { type: 'text', emoji: 'standard', label: 'Text', default: '', maxLength: 80 },
   url: { type: 'text', label: 'Link', default: '', maxLength: 500 },
 } as const satisfies Fields;
 
@@ -106,17 +106,17 @@ const action = {
 
 const command = {
   name: { type: 'text', label: 'Name', default: '', maxLength: 32 },
-  description: { type: 'text', label: 'Description', help: "Shown in Discord's command list.", default: '', maxLength: 100 },
+  description: { type: 'text', emoji: 'standard', label: 'Description', help: "Shown in Discord's command list.", default: '', maxLength: 100 },
   message: { type: 'text', label: 'Reply', default: '', maxLength: 2000, multiline: true, optional: true, ...text },
   hidden: { type: 'toggle', label: 'Ephemeral Reply', help: 'Only visible to the member who used the command.', default: false },
 
   embed: { type: 'toggle', header: true, label: 'Embed', section: 'Embed', default: false },
-  embedTitle: { type: 'text', label: 'Title', default: '', maxLength: 200, optional: true, showIf: 'embed', ...plain },
+  embedTitle: { type: 'text', emoji: 'any', label: 'Title', default: '', maxLength: 200, optional: true, showIf: 'embed', ...plain },
   embedText: { type: 'text', label: 'Text', default: '', maxLength: 3500, multiline: true, optional: true, showIf: 'embed', ...text },
   embedColor: { type: 'color', label: 'Color', default: '', embed: true, showIf: 'embed' },
   embedImage: { type: 'text', label: 'Image Link', default: '', maxLength: 500, optional: true, showIf: 'embed', ...pictures },
   embedThumbnail: { type: 'text', label: 'Thumbnail Link', default: '', maxLength: 500, optional: true, showIf: 'embed', ...pictures },
-  embedFooter: { type: 'text', label: 'Footer', default: '', maxLength: 500, optional: true, showIf: 'embed', ...plain },
+  embedFooter: { type: 'text', emoji: 'standard', label: 'Footer', default: '', maxLength: 500, optional: true, showIf: 'embed', ...plain },
 
   random: { type: 'toggle', header: true, label: 'Random Replies', section: 'Random Replies', default: false },
   replies: {

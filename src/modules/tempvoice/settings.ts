@@ -11,7 +11,7 @@ export type Access = (typeof ACCESS)[number]['value'];
 
 const creator = {
   name: {
-    type: 'text',
+    type: 'text', emoji: 'standard',
     label: 'Creator Channel Name',
     help: 'Created by the bot.',
     default: '➕ Create Channel',
@@ -30,7 +30,7 @@ const creator = {
   prompt: { type: 'text', multiline: true, label: 'Message', default: 'Press the button to get a text channel of your own.', maxLength: 1500, showIf: { field: 'kind', is: ['text'] } },
   category: { type: 'channel', category: true, optional: true, label: 'Category', help: 'Also used for new channels.' },
   channelName: {
-    type: 'text',
+    type: 'text', emoji: 'standard',
     label: 'Channel Name',
     section: 'New Channels',
     default: "{username}'s Channel",

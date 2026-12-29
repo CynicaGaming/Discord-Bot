@@ -9,9 +9,9 @@ const option = {
   // On a message it's a reaction. On a button or in a menu, Discord calls it an emoji.
   emoji: { type: 'emoji', label: 'Reaction', default: '', relabel: { parent: 'style', is: ['buttons', 'menu'], label: 'Emoji' } },
   roles: { type: 'roles', give: true, label: 'Roles' },
-  label: { type: 'text', label: 'Display Name', help: 'Role name if empty.', default: '', maxLength: 80, optional: true },
+  label: { type: 'text', emoji: 'standard', label: 'Display Name', help: 'Role name if empty.', default: '', maxLength: 80, optional: true },
   description: {
-    type: 'text',
+    type: 'text', emoji: 'standard',
     label: 'Description',
     help: 'Shown in the menu and with List Roles.',
     default: '',
@@ -57,7 +57,7 @@ const post = {
     showIf: { field: 'source', is: ['existing'] },
   },
   channel: { type: 'channel', label: 'Channel', showIf: NEW },
-  title: { type: 'text', label: 'Title', default: 'Pick Your Roles', maxLength: 200, optional: true, showIf: { field: 'source', is: ['embed'] } },
+  title: { type: 'text', emoji: 'any', label: 'Title', default: 'Pick Your Roles', maxLength: 200, optional: true, showIf: { field: 'source', is: ['embed'] } },
   message: { type: 'text', label: 'Message', default: 'Choose the roles you want.', maxLength: 1500, multiline: true, optional: true, showIf: NEW },
   embedColor: { type: 'color', label: 'Color', default: '', embed: true, showIf: { field: 'source', is: ['embed'] } },
   list: { type: 'toggle', label: 'List Roles', help: 'Lists each choice with its role and description below the message.', default: true, showIf: NEW },
