@@ -98,9 +98,13 @@ export function message({ content = '', embed, buttons = [], reactions = [], ima
     reactions.length > 0 && h('div', { className: 'fake-buttons reactions' }, reactions.map((r) => h('span', {}, emojiMark(r), '1')))));
 }
 
-/** The side of Discord where the channels are. */
-const channelList = ({ category, channels }) => h('div', { className: 'channel-list' }, category && h('p', {}, icon('down'), h('span', {}, category)),
-  h('ul', {}, channels.map(({ name, isOpen }) => h('li', { className: isOpen ? 'open' : '' }, icon('locked'), h('span', {}, name)))));
+/** The side of Discord where the channels are, with some that most servers have below the module's own. */
+const channelList = ({ category, channels }) => h('div', { className: 'channel-list' }, [
+  [category, 'locked', channels],
+  ['Text Channels', 'hash', ['general', 'introductions', 'media', 'off-topic'].map((name) => ({ name }))],
+  ['Voice Channels', 'volume', ['Lounge', 'Gaming', 'Music'].map((name) => ({ name }))],
+].filter(([group], i) => !i || group.toLowerCase() !== category?.toLowerCase()).map(([group, sign, list]) => [group && h('p', {}, h('span', {}, group), icon('down')),
+  h('ul', {}, list.map(({ name, isOpen }) => h('li', { className: isOpen ? 'open' : '' }, icon(sign), h('span', {}, name))))]));
 
 /** How it will look in Discord, asked from the bot. The frame stays while the settings change, and only what is different moves. */
 export function previewPanel(module, draft) {

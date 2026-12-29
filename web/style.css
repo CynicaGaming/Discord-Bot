@@ -624,7 +624,7 @@ input:focus-visible, .editor:focus-within { background: color-mix(in oklab, var(
 .discord-feed { padding: 14px 16px 18px; min-height: 90px; }
 .discord .nothing { color: var(--d-soft); }
 .channel-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; max-width: 300px; font-weight: 500; color: var(--d-soft); } .channel-list .icon { flex: none; width: 20px; height: 20px; }
-.channel-list p, .channel-list li { display: flex; align-items: center; gap: 8px; min-width: 0; } .channel-list p { gap: 4px; font-size: 0.8125rem; } .channel-list p .icon { width: 12px; height: 12px; }
+.channel-list p, .channel-list li { display: flex; align-items: center; gap: 8px; min-width: 0; } .channel-list p { gap: 4px; font-size: 0.8125rem; } .channel-list ul + p { margin-top: 12px; } .channel-list p .icon { width: 12px; height: 12px; }
 .channel-list li { min-height: 34px; padding: 0 8px; border-radius: 6px; } .channel-list li.open { background: color-mix(in oklab, transparent, var(--d-soft) 22%); color: var(--d-strong); }
 .channel-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .message { display: flex; gap: 12px; overflow-wrap: anywhere; font: 400 0.9375rem/1.4 'gg sans', Mona, Twemoji, sans-serif; color: var(--d-text); }
