@@ -10,7 +10,7 @@ One bot for many servers, including what other bots charge for. Each server sets
   <a href="docs/development.md"><img src="docs/images/button-development.webp" alt="Development" height="46"></a>
 </p>
 
-- **17 modules, each with its own switch.** Turn on what a server needs. The rest stays out of the way.
+- **18 modules, each with its own switch.** Turn on what a server needs. The rest stays out of the way.
 - **Set up on a website.** Every message is previewed while you type it, on phones and computers.
 - **Nothing is tied to one server.** Every choice is saved per server, down to the bot's own name, avatar, banner and bio.
 - **Updates itself.** Every start installs the newest version, tests it, and keeps the last good one if anything fails.
@@ -30,6 +30,7 @@ One bot for many servers, including what other bots charge for. Each server sets
 | <img src="docs/images/modules/tempvoice.svg" alt="" width="32"> | **[Temporary&nbsp;Channels](docs/modules.md#temporary-channels)** | Members get a voice or text channel of their own. It is deleted when nobody uses it anymore.<br>`/channel` |
 | <img src="docs/images/modules/alerts.svg" alt="" width="32"> | **[Social&nbsp;Alerts](docs/modules.md#social-alerts)** | Posts when someone goes live on Twitch, Kick or YouTube, or uploads a video. |
 | <img src="docs/images/modules/commands.svg" alt="" width="32"> | **[Custom&nbsp;Commands](docs/modules.md#custom-commands)** | Slash commands you make yourself, with inputs, buttons, random replies and actions. |
+| <img src="docs/images/modules/lfg.svg" alt="" width="32"> | **[Looking&nbsp;for&nbsp;Group](docs/modules.md#looking-for-group)** | Members start a party, others join with a button, and everyone is told when it is full.<br>`/lfg` |
 | <img src="docs/images/modules/afk.svg" alt="" width="32"> | **[AFK&nbsp;Status](docs/modules.md#afk-status)** | Tells people that someone they mention is away, why, and for how long.<br>`/afk` |
 | <img src="docs/images/modules/roll.svg" alt="" width="32"> | **[Dice&nbsp;Roller](docs/modules.md#dice-roller)** | Rolls a die with up to 1,000 sides.<br>`/roll` |
 

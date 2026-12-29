@@ -3,7 +3,7 @@
 What each module does, its commands and what you can change. All of it is set up on the website, and every module is off until a
 server adds it.
 
-**Community:** [Levels](#levels), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Ticketing](#ticketing), [Temporary Channels](#temporary-channels), [Social Alerts](#social-alerts), [Custom Commands](#custom-commands), [AFK Status](#afk-status), [Dice Roller](#dice-roller)
+**Community:** [Levels](#levels), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Ticketing](#ticketing), [Temporary Channels](#temporary-channels), [Social Alerts](#social-alerts), [Custom Commands](#custom-commands), [Looking for Group](#looking-for-group), [AFK Status](#afk-status), [Dice Roller](#dice-roller)
 
 **Keep It Safe:** [Moderation](#moderation), [Auto Mod](#auto-mod), [Honeypot](#honeypot), [Auto Purge](#auto-purge), [Activity Logs](#activity-logs)
 
@@ -151,6 +151,21 @@ Up to 90 slash commands of your own.
 - **Inputs:** text, a number, a member, a role, a channel, or a choice from a list.
 - **Actions:** give or remove roles, post in a channel, or send a private message.
 - **Permissions and Cooldown** for each command.
+
+## Looking for Group
+
+<img src="images/modules/lfg.svg" alt="" width="44">
+
+Members start a party, others join with a button, and everyone is told when it is full.
+
+`/lfg` takes the name of the party and how many it needs, from 2 to 25, counting whoever starts it. The bot posts a picture of
+who is in and how many places are left.
+
+- **Join Party** and **Leave Party:** the buttons under the picture. If the leader leaves, whoever joined next leads. When the last one leaves, the party is deleted.
+- **Party Ready:** when the last place is taken, everyone in the party is mentioned. You can change the message.
+- **Party Channel:** where parties are posted. Without one, they appear where `/lfg` is used.
+- **Close After:** a party that hasn't filled up by then is deleted, after 24 hours unless you change it.
+- **Allowed Roles** and **Ignored Roles:** who can start and join parties.
 
 ## AFK Status
 

@@ -1,0 +1,122 @@
+import {
+  ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, MessageFlags,
+  type ButtonInteraction, type ChatInputCommandInteraction, type Client, type Guild, type GuildMember,
+} from 'discord.js';
+import { defaultColor } from '../../core/embed.ts';
+import { fill } from '../../core/fill.ts';
+import { FormError } from '../../core/form.ts';
+import { fetchAvatar } from '../../core/image.ts';
+import { log, logFailure, named } from '../../core/log.ts';
+import { erase } from '../../core/messages.ts';
+import type { Context } from '../../core/module.ts';
+import type { Store } from '../../core/store.ts';
+import { inTurn } from '../../core/turns.ts';
+import { drawParty } from './card.ts';
+import { parties, type Party } from './data.ts';
+import type { settings } from './settings.ts';
+
+export type Desk = Context<typeof settings>;
+type Shown = Pick<Party, 'id' | 'name' | 'size' | 'members'>;
+
+const HOUR = 3_600_000;
+const GONE = "That party isn't open anymore.";
+
+function requireMay({ settings }: Desk, member: GuildMember) {
+  const has = (id: string) => member.roles.cache.has(id);
+  if (settings.ignoredRoles.some(has) || (settings.allowedRoles.length && !settings.allowedRoles.some(has))) throw new FormError("You can't start or join parties in this server.");
+}
+
+/** A party as it is posted. Once it's full, there is nothing left to press. */
+export async function build({ store }: Desk, guild: Guild, party: Shown) {
+  const members = await Promise.all(party.members.map(async (id) => {
+    const member = await guild.members.fetch(id).catch(() => null);
+    return { name: member?.displayName ?? 'Left the Server', avatar: member && (await fetchAvatar(member.user)) };
+  }));
+  const png = await drawParty({ name: party.name, size: party.size, accent: defaultColor(store, guild.id), members });
+  // For people who can't see the picture.
+  const description = `Looking for Group: ${party.name}. ${members.length} of ${party.size}: ${members.map((m) => m.name).join(', ')}`.slice(0, 1000);
+  const button = (action: string, label: string, style: ButtonStyle) => new ButtonBuilder().setCustomId(`lfg:${action}:${party.id}`).setLabel(label).setStyle(style);
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(button('join', 'Join Party', ButtonStyle.Success), button('leave', 'Leave Party', ButtonStyle.Secondary));
+  return { files: [new AttachmentBuilder(png, { name: 'party.png', description })], components: members.length < party.size ? [row] : [] };
+}
+
+export const readyMessage = ({ settings }: Desk, guild: Guild, { name, size, members }: Shown) => ({
+  content: fill(settings.readyMessage, { members: members.map((id) => `<@${id}>`).join(' '), party: name, size: String(size), server: guild.name }),
+  allowedMentions: { users: members },
+});
+
+export async function start(desk: Desk, interaction: ChatInputCommandInteraction<'cached'>) {
+  const { settings, store } = desk;
+  const { guild, member, options } = interaction;
+  requireMay(desk, member);
+  const typed = options.getString('name', true);
+  // A picture can't show mentions or a server's own emoji.
+  const name = named(guild, typed).replace(/<a?(:\w+:)\d+>/g, '$1').trim();
+  if (!name) throw new FormError('Give the party a name.');
+  const channelId = settings.channel ?? interaction.channelId;
+  const refused = store.refusal(member, channelId, typed);
+  if (refused) throw new FormError(refused);
+  const channel = channelId === interaction.channelId ? null : guild.channels.cache.get(channelId);
+  if (channel !== null && !channel?.isSendable()) throw new FormError('The channel for parties no longer exists. Please tell the staff.');
+
+  await interaction.deferReply(channel ? { flags: MessageFlags.Ephemeral } : {});
+  const data = parties(store);
+  const party = data.add(guild.id, name, options.getInteger('size', true), member.id);
+  try {
+    const message = await build(desk, guild, party);
+    const sent = await (channel ? channel.send(message) : interaction.editReply(message));
+    data.posted(party.id, channelId, sent.id);
+    log(store, guild, 'lfg', { title: 'Party Started', action: `${name}, for ${party.size}`, who: member, channelId });
+    if (channel) await interaction.editReply(`Your party was posted: ${sent.url}`);
+  } catch (error) {
+    data.drop(party.id);
+    logFailure(store, guild, 'lfg', error, { channelId });
+    throw new FormError("The bot couldn't post your party. Please tell the staff.");
+  }
+}
+
+export async function press(desk: Desk, interaction: ButtonInteraction<'cached'>, action: string, id: number) {
+  const { store } = desk;
+  const { guild, member } = interaction;
+  const data = parties(store);
+  if (action === 'join') requireMay(desk, member);
+  // Nothing may be awaited until the change is saved, or two people could take the same place.
+  const party = data.get(guild.id, id);
+  if (!party) throw new FormError(GONE);
+  const isIn = party.members.includes(member.id);
+  if (action === 'join' ? isIn : !isIn) throw new FormError(isIn ? "You're already in this party." : "You aren't in this party.");
+  party.members = isIn ? party.members.filter((m) => m !== member.id) : [...party.members, member.id];
+  const isReady = party.members.length >= party.size;
+  if (isReady || !party.members.length) data.drop(id);
+  else data.fill(id, party.members);
+
+  const known = interaction.deferUpdate();
+  known.catch(() => {});
+  // One at a time, so that an older picture never replaces a newer one.
+  await inTurn(`lfg ${id}`, async () => {
+    await known;
+    if (!party.members.length) {
+      await erase(guild, interaction.channelId, [interaction.message.id]);
+      await interaction.followUp({ content: 'You were the last one, so the party was closed.', flags: MessageFlags.Ephemeral });
+      return;
+    }
+    if (isReady) {
+      await interaction.followUp(readyMessage(desk, guild, party));
+      log(store, guild, 'lfg', { title: 'Party Ready', action: `${party.name}, with ${party.size}`, who: member, channelId: interaction.channelId });
+    }
+    const now = isReady ? party : data.get(guild.id, id);
+    if (now) await interaction.editReply({ ...(await build(desk, guild, now)), attachments: [] });
+  });
+}
+
+/** Deletes parties that didn't fill up in time. Also while the module is off, or its last ones would stay forever. */
+export async function closeOld(client: Client<true>, store: Store, hoursIn: (guildId: string) => number, now = Date.now()) {
+  const data = parties(store);
+  for (const { id, guild_id, channel_id, message_id, created_at } of data.all()) {
+    const guild = client.guilds.cache.get(guild_id);
+    // An outage hides the server for a while.
+    if (!guild?.available || now - created_at < hoursIn(guild_id) * HOUR) continue;
+    data.drop(id);
+    if (channel_id && message_id) await erase(guild, channel_id, [message_id], { now }).catch((error) => logFailure(store, guild, 'lfg', error, { channelId: channel_id }));
+  }
+}
