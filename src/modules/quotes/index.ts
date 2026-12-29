@@ -1,7 +1,7 @@
 import { SlashCommandBuilder, type SlashCommandIntegerOption } from 'discord.js';
 import { lacking } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
-import { addFilledIn, addMessage, addTyped, build, LONGEST, LONGEST_NAME, read, suggestSources } from './actions.ts';
+import { addFilledIn, addMessage, addTyped, build, LONGEST, LONGEST_NAME, readRandom, suggestSources, turnTo, view } from './actions.ts';
 import { quotes, tables } from './data.ts';
 import { edited, manage, press } from './manage.ts';
 import { settings, upgrade } from './settings.ts';
@@ -13,7 +13,7 @@ const which = (o: SlashCommandIntegerOption) => o.setName('number').setDescripti
 export default defineModule({
   id: 'quotes',
   name: 'Quotes',
-  description: 'Saves quotes from members. Adds /quote, /quotes and a searchable list on this website.',
+  description: 'Saves quotes from members. Adds /quote and a searchable list on this website.',
   look: {
     hue: 245,
     icon: [
@@ -29,20 +29,16 @@ export default defineModule({
   // Without a channel there is nowhere to send one.
   noTest: true,
 
-  // Two commands, because one with subcommands can't be used by itself.
   commands: [
     {
       data: new SlashCommandBuilder()
         .setName('quote')
-        .setDescription('View a random or specific quote')
-        .addIntegerOption((o) => o.setName('number').setDescription('Quote number (random if empty)').setMinValue(1))
-        .toJSON(),
-      run: (interaction, desk) => read(desk, interaction),
-    },
-    {
-      data: new SlashCommandBuilder()
-        .setName('quotes')
-        .setDescription('Manage quotes')
+        .setDescription('View and manage quotes')
+        .addSubcommand((s) =>
+          s.setName('view').setDescription('Browse quotes')
+            .addIntegerOption((o) => o.setName('number').setDescription('Quote number (the first if empty)').setMinValue(1)),
+        )
+        .addSubcommand((s) => s.setName('random').setDescription('View a random quote'))
         .addSubcommand((s) =>
           s.setName('add').setDescription('Add a quote, or open a form if left empty')
             .addStringOption((o) => o.setName('message').setDescription('Quoted text').setMaxLength(LONGEST))
@@ -53,8 +49,9 @@ export default defineModule({
         .addSubcommand((s) => s.setName('delete').setDescription('Delete a quote').addIntegerOption(which))
         .toJSON(),
       run: async (interaction, desk) => {
-        const task = interaction.options.getSubcommand() as 'add' | 'edit' | 'delete';
-        await (task === 'add' ? addTyped(desk, interaction) : manage(desk, interaction, task));
+        const task = interaction.options.getSubcommand() as 'view' | 'random' | 'add' | 'edit' | 'delete';
+        if (task === 'edit' || task === 'delete') await manage(desk, interaction, task);
+        else await { view, random: readRandom, add: addTyped }[task](desk, interaction);
       },
       autocomplete: suggestSources,
     },
@@ -62,7 +59,9 @@ export default defineModule({
   messageMenu: [{ name: 'Quote', run: async (interaction, desk) => addMessage(desk, interaction) }],
   async component(interaction, desk, action, id, ...name) {
     if (!interaction.inCachedGuild()) return;
-    if (!interaction.isModalSubmit()) await press(desk, interaction, action, id, name[0]);
+    if (action === 'previous' || action === 'next') {
+      if (interaction.isMessageComponent()) await turnTo(desk, interaction, Number(id), action === 'previous');
+    } else if (!interaction.isModalSubmit()) await press(desk, interaction, action, id, name[0]);
     else if (action === 'add') await addFilledIn(desk, interaction, id ? Number(id) : undefined, name.join(':'));
     else if (action === 'edit') await edited(desk, interaction, Number(id));
   },

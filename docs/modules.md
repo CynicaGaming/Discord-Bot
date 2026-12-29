@@ -217,10 +217,11 @@ Every quote gets a number that is never used again.
 
 | Command | What It Does |
 |---|---|
-| `/quote` | Show a random quote, or one by its number |
-| `/quotes add` | Add one. Sent empty, it opens a form for the quote, its source and the date |
-| `/quotes edit` | Pick a quote from a list and change it. For administrators |
-| `/quotes delete` | Pick a quote from a list, look at it, and delete it. For administrators |
+| `/quote view` | Go through the quotes with **Previous** and **Next**, from the first or from a number |
+| `/quote random` | Show a random quote |
+| `/quote add` | Add one. Sent empty, it opens a form for the quote, its source and the date |
+| `/quote edit` | Pick a quote from a list and change it. For administrators |
+| `/quote delete` | Pick a quote from a list, look at it, and delete it. For administrators |
 | **Apps > Quote** on a message | Opens the same form, filled in from that message |
 
 - **Source:** a member, or any other name.

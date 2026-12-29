@@ -12,6 +12,7 @@ import {
   type ChatInputCommandInteraction,
   type Guild,
   type GuildMember,
+  type MessageComponentInteraction,
   type MessageContextMenuCommandInteraction,
   type ModalSubmitInteraction,
   type User,
@@ -209,13 +210,33 @@ export function find(desk: Desk, guild: Guild, number: number) {
   return quote;
 }
 
-/** One by its number, or any. */
-export async function read(desk: Desk, interaction: Command) {
-  const { guild } = interaction;
-  const number = interaction.options.getInteger('number');
-  const quote = number ? find(desk, guild, number) : quotes(desk.store).random(guild.id);
-  if (!quote) throw new FormError('No quotes yet. Add one with /quotes add, or right-click a message and select Apps > Quote.');
+/** A quote with a link to all of them, after any other buttons. */
+async function reading(desk: Desk, guild: Guild, quote: Quote | undefined, turns: (quote: Quote) => ButtonBuilder[] = () => []) {
+  if (!quote) throw new FormError('No quotes yet. Add one with /quote add, or right-click a message and select Apps > Quote.');
   const page = linkTo(`list/${guild.id}/quotes`);
-  const all = page && new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('All Quotes').setURL(page));
-  return interaction.reply({ ...(await show(desk, guild, quote)), components: all ? [all] : [] });
+  const buttons = [...turns(quote), ...(page ? [new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('All Quotes').setURL(page)] : [])];
+  return { ...(await show(desk, guild, quote)), components: buttons.length ? [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)] : [] };
+}
+
+export const readRandom = async (desk: Desk, interaction: Command) => interaction.reply(await reading(desk, interaction.guild, quotes(desk.store).random(interaction.guildId)));
+
+/** A quote with buttons to the ones before and after it. */
+function paged(desk: Desk, guild: Guild, quote: Quote | undefined) {
+  const turn = (label: string, to: number, back: boolean) =>
+    new ButtonBuilder().setCustomId(`quotes:${back ? 'previous' : 'next'}:${to}`).setLabel(label).setStyle(ButtonStyle.Secondary).setDisabled(!quotes(desk.store).near(guild.id, to, back));
+  return reading(desk, guild, quote, ({ number }) => [turn('Previous', number - 1, true), turn('Next', number + 1, false)]);
+}
+/** The one with this number, or the first. */
+export async function view(desk: Desk, interaction: Command) {
+  const { guild, options } = interaction;
+  const number = options.getInteger('number');
+  await interaction.reply(await paged(desk, guild, number ? find(desk, guild, number) : quotes(desk.store).near(guild.id, 1, false)));
+}
+export async function turnTo(desk: Desk, interaction: MessageComponentInteraction<'cached'>, number: number, back: boolean) {
+  const { near } = quotes(desk.store);
+  const { guild } = interaction;
+  // Everything on that side may have been deleted since.
+  const quote = near(guild.id, number, back) ?? near(guild.id, number, !back);
+  // Quotes may have changed between an embed and plain text since, and an update keeps what it doesn't mention.
+  await interaction.update({ content: '', embeds: [], ...(await paged(desk, guild, quote)) });
 }

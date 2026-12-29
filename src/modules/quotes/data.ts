@@ -33,6 +33,9 @@ export const quotes = ({ db }: Store) => ({
   count: (guildId: string) => db.prepare('SELECT COUNT(*) AS n FROM quote WHERE guild_id = ? AND text IS NOT NULL').get(guildId)!.n as number,
   get: (guildId: string, number: number) => db.prepare('SELECT * FROM quote WHERE guild_id = ? AND number = ? AND text IS NOT NULL').get(guildId, number) as unknown as Quote | undefined,
   random: (guildId: string) => db.prepare('SELECT * FROM quote WHERE guild_id = ? AND text IS NOT NULL ORDER BY RANDOM() LIMIT 1').get(guildId) as unknown as Quote | undefined,
+  /** The closest one from this number on, or back. */
+  near: (guildId: string, number: number, back: boolean) =>
+    db.prepare(`SELECT * FROM quote WHERE guild_id = ? AND number ${back ? '<=' : '>='} ? AND text IS NOT NULL ORDER BY number ${back ? 'DESC' : ''} LIMIT 1`).get(guildId, number) as unknown as Quote | undefined,
   edit: (guildId: string, number: number, text: string, { author_id, author_name }: Author, at: number) =>
     void db.prepare('UPDATE quote SET text = ?, author_id = ?, author_name = ?, at = ? WHERE guild_id = ? AND number = ? AND text IS NOT NULL').run(text, author_id, author_name, at, guildId, number),
   drop: (guildId: string, number: number) => void db.prepare("UPDATE quote SET text = NULL, author_id = NULL, author_name = '' WHERE guild_id = ? AND number = ?").run(guildId, number),
