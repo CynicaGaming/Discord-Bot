@@ -131,20 +131,23 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
 
   const isAlwaysOn = (module: AnyModule) => module === dashboard || module === customize;
 
-  function describeModule(module: AnyModule, { guild }: GuildMember) {
+  function describeModule(module: AnyModule, member: GuildMember) {
+    const { guild } = member;
+    const now = store.get(guild.id, module);
     const missing = guild.members.me!.permissions.missing(module.permissions ?? []);
     return {
       ...introduce(module),
-      commands: commandsOf(module, store.get(guild.id, module).settings),
+      commands: commandsOf(module, now.settings),
       shieldedFor: module.shieldedFor,
       alwaysOn: isAlwaysOn(module),
       list: module.list?.name,
-      page: module.page?.name,
+      // Access to the dashboard doesn't open it.
+      page: module.page?.mayOpen({ settings: now.settings, store, guild }, member) ? module.page.name : undefined,
       report: module.report?.name,
       canPreview: !!module.messages || module === customize,
       canTest: !!module.messages && !module.noTest,
       missing: missing.length ? spaced(missing) : null,
-      ...store.get(guild.id, module),
+      ...now,
     };
   }
 

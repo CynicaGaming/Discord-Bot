@@ -36,6 +36,8 @@ const numbers = (r: any) => r.body.entries.map((e: any) => e.number);
 test('administrators see every ticket, others only those of the types they handle', async () => {
   const t = await setup();
   assert.deepEqual(numbers(await t.get(t.admin, '')), [4, 3, 2, 1]);
+  const tab = async (who: string) => ((await (await t.call(who, 'GET', 'servers/1')).json()) as any).modules.find((m: any) => m.id === 'tickets').page;
+  assert.equal(await tab(t.admin), 'Tickets');
   assert.equal((await t.get(t.member, '')).status, 404, 'handles nothing');
   assert.equal((await t.get(t.member, '/1')).status, 404, 'not even their own');
   assert.deepEqual((await (await t.call(t.member, 'GET', 'me')).json() as any).rolePages, []);

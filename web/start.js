@@ -1,6 +1,6 @@
 // What comes before a server: the front page, logging in, the list of servers, and the pages for when something is wrong.
 import { drawCard } from './card.js';
-import { api, brand, iconOf, loadMe, me } from './data.js';
+import { api, brand, iconOf, loadMe, me, server } from './data.js';
 import { h, mine, words } from './dom.js';
 import { face, icon } from './icons.js';
 import { format, message } from './message.js';
@@ -216,6 +216,15 @@ export function serversPage(isKnown) {
 
 /** path: what to ask the bot for. first: what it said to that. */
 export function listPage(path, first) {
+  const { status, body } = listOf(path, first);
+  return outside(first.name, h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, title(first.name), status)), h('div', { 'data-in': '' }, body));
+}
+/** The same list, as the parts of a tab of the module. */
+export async function listTab(module) {
+  const path = `list/${server.id}/${module.id}`;
+  return listOf(path, await api(path));
+}
+function listOf(path, first) {
   const { server, name } = first;
   let [search, shown, run, timer] = ['', 0, 0, 0];
   const status = h('p', { className: 'soft', role: 'status' });
@@ -243,9 +252,7 @@ export function listPage(path, first) {
   }
   const input = h('input', { type: 'search', placeholder: 'Search text and names', 'aria-label': `Search ${name}`, oninput: () => ((search = input.value.trim()), clearTimeout(timer), (timer = setTimeout(load, 300, 0))) });
   draw(first, 0);
-  return outside(name,
-    h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, title(name), status)),
-    h('div', { className: 'tools', 'data-in': '' }, h('span', { className: 'search-box' }, icon('search'), input)), h('div', { 'data-in': '' }, box), more);
+  return { status, body: h('div', {}, h('div', { className: 'tools' }, h('span', { className: 'search-box' }, icon('search'), input)), box, more) };
 }
 
 // ---------- When something is wrong ----------

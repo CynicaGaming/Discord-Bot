@@ -85,7 +85,7 @@ because Discord has only one for each bot.
 
 ## Tickets
 
-The **Tickets** button on the **Ticketing** page opens every ticket of the server, with a search and filters. A ticket shows its
+The **Tickets** tab of **Ticketing** lists every ticket of the server, with a search and filters. A ticket shows its
 details, form answers, rating and conversation.
 
 ![Every ticket of a server](images/tickets.webp)
@@ -125,7 +125,7 @@ Anyone can log in. Nobody needs to manage a server for these.
 
 ### All Quotes
 
-Every quote of a server, with a search. It is there for each server you are in that has **Quotes** installed.
+Every quote of a server, with a search. It is also a tab of **Quotes**. It is there for each server you are in that has **Quotes** installed.
 
 ![The quotes of a server](images/quotes.webp)
 

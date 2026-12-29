@@ -5,9 +5,8 @@ import { entryTitle } from './form.js';
 import { face, icon, MODULE_ICONS } from './icons.js';
 import { logsPage } from './logs.js';
 import { enter, exit, glide, isQuiet, springs, stagger } from './motion.js';
-import { accountPage, flick, libraryPage, modulePage, modulesPage, overviewPage } from './pages.js';
+import { OWN, accountPage, flick, libraryPage, modulePage, modulesPage, overviewPage } from './pages.js';
 import { round, skin } from './shape.js';
-import { ticketsPage } from './tickets.js';
 import { landingPage, listPage, loginPage, problemPage, serversPage } from './start.js';
 import { draftOf, forget, forgetAll, isDirty, refreshDrafts, unsaved } from './state.js';
 import { applyTheme, isLightNow, isOwn, switchLook } from './theme.js';
@@ -287,9 +286,6 @@ function way(from, to) {
 const waiting = h('i', { className: 'waiting-line', role: 'progressbar', 'aria-label': 'Loading', hidden: true });
 document.body.append(waiting);
 
-/** Pages that modules have of their own, by module: they ask the bot, and return what draws them. */
-const OWN = { tickets: ticketsPage };
-
 let run = 0;
 /** Gets what the page needs, then shows it. Only the newest way counts. */
 async function route({ isStill = false, isFresh = false } = {}) {
@@ -310,12 +306,21 @@ async function route({ isStill = false, isFresh = false } = {}) {
         dressFrame();
       }
       make = () => insidePage(to);
+      // One entry of a module's own page: #<server>/tickets/entry/12.
+      if (to.rest[0] === 'entry' && /^\d+$/.test(to.rest[1]) && OWN[to.page]) {
+        const own = await OWN[to.page].openPage(`page/${to.serverId}/${to.page}/${to.rest[1]}`, true).catch((error) => {
+          if (error.status !== 404) throw error;
+          return () => problemPage('missing', { home: link(to.page) });
+        });
+        if (id !== run) return;
+        make = own;
+      }
     } else if (/^list\/\d+\/[a-z]+$/.test(to.path)) {
       const found = await api(to.path);
       if (id !== run) return;
       make = () => listPage(to.path, found);
     } else if (/^page\/\d+\/[a-z]+(\/\d+)?$/.test(to.path) && OWN[to.path.split('/')[2]]) {
-      const own = await OWN[to.path.split('/')[2]](to.path);
+      const own = await OWN[to.path.split('/')[2]].openPage(to.path);
       if (id !== run) return;
       make = own;
     } else {

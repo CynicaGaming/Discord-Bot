@@ -7,7 +7,8 @@ import { drawForm, entryTitle } from './form.js';
 import { icon } from './icons.js';
 import { previewPanel } from './message.js';
 import { enter, exit, flip, isQuiet, stagger } from './motion.js';
-import { exampleOf, problemPage } from './start.js';
+import { exampleOf, listTab, problemPage } from './start.js';
+import * as tickets from './tickets.js';
 import { draftOf, forget, isDirty, keep, keepSwitch, openTabs } from './state.js';
 import { applyTheme, switchMotion, themeOf } from './theme.js';
 import { since } from './time.js';
@@ -177,6 +178,31 @@ export function libraryPage(only) {
 
 // ---------- One module ----------
 
+/** Modules with a page of their own. openPage(path, isInside) asks the bot and returns what draws the page, tab(module) promises the parts of its tab. */
+export const OWN = { tickets };
+
+/** What a module keeps, as a tab: its own page, or the list for every member. Asked for once it is looked at. */
+function keptView(module) {
+  const box = h('div', {}, h('p', { className: 'nothing' }, 'Loading…'));
+  let isThere = false;
+  async function load() {
+    if (isThere) return;
+    if (!module.enabled) return box.replaceChildren(h('p', { className: 'nothing' }, `Install ${module.name} first.`));
+    isThere = true;
+    try {
+      const { status, tools, body } = await (module.page ? OWN[module.id].tab : listTab)(module);
+      box.replaceChildren(h('div', { className: 'kept-head' }, status, tools), body);
+      enter(box, { y: 0 });
+    } catch (error) {
+      isThere = false;
+      box.replaceChildren(h('p', { className: 'nothing' }, error.message));
+    }
+  }
+  // Every time, so that it is there after installing the module or a failed try.
+  new IntersectionObserver(([{ isIntersecting }]) => isIntersecting && load()).observe(box);
+  return box;
+}
+
 const shield = (who) => h('span', { className: 'shield', role: 'img', 'aria-label': `${who} Only`, 'data-tip': `${who} Only` }, icon('role'));
 const optionMark = ({ name, required }) => h('span', { className: required ? 'argument required' : 'argument' }, required ? `<${name}>` : `[${name}]`);
 /** Written like command-line manuals do: <required> and [optional]. */
@@ -282,18 +308,22 @@ export function modulePage(module, path, base) {
   }
 
   let sections = drawForm(fields, values, { path: isEntry ? crumbs.at(-1).href : base, changed, module, isDirty: () => isDirty(module) }, parent);
+  const keeps = module.page ?? module.list;
   // Something to look up, not to set, so it comes last. Settings without a tab get one to come back to.
-  const more = isEntry ? [] : [module.report && { tab: module.report, element: reportView(module) }, module.commands?.length && { tab: 'Commands', element: commandList(module.commands, module.shieldedFor) }].filter(Boolean);
+  const more = isEntry ? [] : [keeps && { tab: keeps, element: keptView(module) }, module.report && { tab: module.report, element: reportView(module) }, module.commands?.length && { tab: 'Commands', element: commandList(module.commands, module.shieldedFor) }].filter(Boolean);
   if (more.length) sections = [...sections.map((s) => ({ ...s, tab: s.tab ?? 'General' })), ...more];
   const names = isEntry ? [] : [...new Set(sections.map((s) => s.tab).filter(Boolean))];
   if (!names.includes(tab)) tab = names[0];
   const form = h('div', { className: 'form', 'data-in': '' });
   const fill = () => form.replaceChildren(...sections.filter((s) => !names.length || s.tab === tab).map((s) => s.element));
   fill();
+  // It needs the room, and there is nothing to preview.
+  const makeRoom = () => box.classList.toggle('whole', !!keeps && tab === keeps);
   const tabBar = names.length > 1 && tabs(names, tab, (name, by) => {
     tab = name;
     openTabs.set(module.id, name);
     fill();
+    makeRoom();
     stagger(form.children, { x: by * 48 });
     preview();
   });
@@ -336,10 +366,11 @@ export function modulePage(module, path, base) {
   widen(wide);
 
   const box = page(crumbs.map((c) => c.name).toReversed().join(', '), `module${module.canPreview ? ' with-preview' : ''}`, grid);
+  makeRoom();
   grid.append(...[
     h('div', { className: 'column' },
       back && h('nav', { className: `crumbs${isEntry ? '' : ' only-phone'}`, 'aria-label': 'Breadcrumb' }, isEntry && crumbs.length > 2 && h('ol', {}, crumbs.slice(0, -2).map((c) => h('li', {}, h('a', { href: c.href }, c.name)))), h('a', { className: 'back', href: back.href }, icon('back'), h('span', {}, back.name))),
-      h('header', { className: 'head', 'data-in': '' }, !isEntry && !isProfile() && sign, h('div', {}, heading, !isEntry && h('p', { className: 'soft' }, words(module.description))), h('div', { className: 'head-tools' }, module.list && module.enabled && !isEntry && h('a', { className: 'button plain small', href: `#list/${server.id}/${module.id}` }, icon('rows'), module.list), module.page && module.enabled && !isEntry && h('a', { className: 'button plain small', href: `#page/${server.id}/${module.id}` }, icon('rows'), module.page), ownPage && h('a', { className: 'button plain small', href: `#${ownPage[2]}` }, icon(ownPage[1]), ownPage[0]), isSettings && h('a', { className: 'button plain small only-phone', href: link('bot') }, icon('bot'), 'Customize Bot'), module.canPreview && h('button', { type: 'button', className: 'button plain small preview-button', onclick: showPreview }, icon('eye'), 'Preview'), power && h('label', { className: 'power' }, word, power))),
+      h('header', { className: 'head', 'data-in': '' }, !isEntry && !isProfile() && sign, h('div', {}, heading, !isEntry && h('p', { className: 'soft' }, words(module.description))), h('div', { className: 'head-tools' }, ownPage && h('a', { className: 'button plain small', href: `#${ownPage[2]}` }, icon(ownPage[1]), ownPage[0]), isSettings && h('a', { className: 'button plain small only-phone', href: link('bot') }, icon('bot'), 'Customize Bot'), module.canPreview && h('button', { type: 'button', className: 'button plain small preview-button', onclick: showPreview }, icon('eye'), 'Preview'), power && h('label', { className: 'power' }, word, power))),
       module.missing && !isEntry && h('div', { className: 'alert', 'data-in': '' }, icon('warning'), h('div', {}, h('strong', {}, 'Missing permissions'), h('p', {}, module.missing)), grant('Grant Permissions')),
       isProfile() && !isEntry && accountTabs(module.name),
       tabBar && h('div', { className: 'tabs-row', 'data-in': '' }, tabBar),

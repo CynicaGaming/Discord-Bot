@@ -81,7 +81,7 @@ and says so in the log.
 | `messageMenu` | Entries under **Apps** in the menu of a message |
 | `personal` | Something people set for themselves, such as their rank card. It has nothing to do with any server |
 | `list` | Something every member of a server may read on the website, such as its quotes. Whether they are in the server is checked every time |
-| `page` | A page of its own, such as Tickets. It decides who may open it and what they see. `web/app.js` lists what draws it |
+| `page` | A page of its own, such as Tickets. It decides who may open it and what they see. `OWN` in `web/pages.js` lists what draws it |
 | `report` | Numbers and charts in a tab of the module's page. The website draws them without knowing what they are about |
 | `upgrade` | Changes settings that an older version saved |
 

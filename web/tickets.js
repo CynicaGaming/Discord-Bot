@@ -1,10 +1,12 @@
 // The Tickets page: every ticket of a server, what was written in it, and everything as files.
-import { api } from './data.js';
+import { api, link, server } from './data.js';
 import { h, isPhone } from './dom.js';
 import { icon } from './icons.js';
 import { message } from './message.js';
 import { stagger } from './motion.js';
+import { page } from './pages.js';
 import { outside, title } from './start.js';
+import { openTabs } from './state.js';
 import { ask, openMenu, openSheet, say, toggle } from './ui.js';
 
 const STATUS = [['open', 'Open'], ['closed', 'Closed']];
@@ -25,29 +27,41 @@ const usual = () => ({ q: '', status: [], type: [], assigned: [], days: 0, order
 const kept = new Map();
 const paramsOf = (query) => new URLSearchParams(Object.entries(query).filter(([, v]) => v !== 0 && String(v)));
 
-/** Asks the bot, and returns what draws the page. */
-export async function ticketsPage(path) {
+/** Asks the bot, and returns what draws the page. isInside: a ticket within the dashboard. */
+export async function openPage(path, isInside) {
   const [, server, module, number] = path.split('/');
   const home = `page/${server}/${module}`;
   if (number) {
     const ticket = await api(path);
-    return () => ticketPage(home, ticket);
+    return () => ticketPage(home, ticket, isInside && { server, module });
   }
-  const query = kept.get(home) ?? usual();
-  kept.set(home, query);
-  const first = await api(`${home}?${paramsOf(query)}`);
-  return () => listOf(home, query, first);
+  const list = await listFor(home, `#${home}`);
+  return () => {
+    const { status, tools, body } = list();
+    return outside('Tickets', h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, title('Tickets'), status), tools), h('div', { 'data-in': '' }, body));
+  };
 }
+
+/** The same list, as the parts of a tab of the module. */
+export const tab = async (module) => (await listFor(`page/${server.id}/${module.id}`, `${link(module.id)}/entry`))();
 
 // ---------- The list ----------
 
-function listOf(home, query, first) {
+/** entries: the address that the number of a ticket comes after. */
+async function listFor(home, entries) {
+  const query = kept.get(home) ?? usual();
+  kept.set(home, query);
+  const first = await api(`${home}?${paramsOf(query)}`);
+  return () => listOf(home, entries, query, first);
+}
+
+function listOf(home, address, query, first) {
   let [shown, run, timer] = [0, 0, 0];
   const status = h('p', { className: 'soft', role: 'status' });
   const rows = h('div', { className: 'ticket-rows' });
   const more = h('button', { type: 'button', className: 'button plain', onclick: () => load(shown) }, 'Show More');
   const cell = (name, label, value) => h('span', { className: `t-${name}` }, value && h('span', { className: 'unseen' }, `${label}: `), value);
-  const row = (t) => h('a', { className: 'ticket-row', href: `#${home}/${t.number}` },
+  const row = (t) => h('a', { className: 'ticket-row', href: `${address}/${t.number}` },
     h('span', { className: 't-name' }, h('strong', {}, `#${t.number} ${t.type}`), h('small', {}, t.member)), badge(t),
     cell('priority', 'Priority', PRIORITY[t.priority] ?? t.priority), cell('assigned', 'Assigned To', t.assigned), cell('rating', 'Rating', t.rating && `${t.rating} / 5`),
     h('time', { className: 't-opened', dateTime: new Date(t.openedAt).toISOString() }, day.format(t.openedAt)));
@@ -103,10 +117,10 @@ function listOf(home, query, first) {
     h('a', { href: `/api/${home}/export?${v}&${wanted}`, download: '' }).click();
   } }) }, 'Export', icon('down'));
   draw(first, 0);
-  return outside('Tickets', h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, title('Tickets'), status), exporting),
-    h('div', { className: 'tools ticket-tools', 'data-in': '' }, h('span', { className: 'search-box' }, icon('search'), input), filters),
-    h('div', { className: 'tickets', 'data-in': '' },
-      h('div', { className: 'ticket-row ticket-head', 'aria-hidden': 'true' }, ['Ticket', 'Status', 'Priority', 'Assigned To', 'Rating', 'Opened'].map((name) => h('span', {}, name))), rows), more);
+  return { status, tools: exporting, body: h('div', { className: 'tickets-view' },
+    h('div', { className: 'tools ticket-tools' }, h('span', { className: 'search-box' }, icon('search'), input), filters),
+    h('div', { className: 'tickets' },
+      h('div', { className: 'ticket-row ticket-head', 'aria-hidden': 'true' }, ['Ticket', 'Status', 'Priority', 'Assigned To', 'Rating', 'Opened'].map((name) => h('span', {}, name))), rows), more) };
 }
 
 // ---------- The link for Google Sheets ----------
@@ -139,19 +153,27 @@ async function openLink(home) {
 
 // ---------- A ticket ----------
 
-function ticketPage(home, t) {
+/** inside: the server and the module, when it is open in the dashboard. */
+function ticketPage(home, t, inside) {
   const line = (name, value) => value && h('div', {}, h('dt', {}, name), h('dd', {}, value));
   const at = (time) => time && when.format(time);
   const said = (m) => message({ content: m.text, embeds: m.embeds, files: m.files, author: m.by === 'bot' ? undefined : m.name, isApp: m.by !== 'member', time: when.format(m.at) }, {});
   const talk = t.messages?.length ? h('div', { className: 'discord' }, h('div', { className: 'discord-feed' }, t.messages.map(said)))
     : h('p', { className: 'soft' }, t.messages ? 'Nothing was written in this ticket.' : t.status === 'open' ? 'The conversation is saved when the ticket closes.' : 'No conversation is saved for this ticket.');
-  return outside(`Ticket #${t.number}`,
-    h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, h('a', { className: 'text-button', href: `#${home}` }, icon('back'), 'Tickets'), title(`#${t.number} ${t.type}`), h('p', { className: 'soft' }, t.server.name)),
-      t.channel && h('a', { className: 'button', href: t.channel.url, target: '_blank', rel: 'noopener' }, 'Open in Discord')),
-    h('div', { className: 'ticket', 'data-in': '' },
+  const name = `Ticket #${t.number}`;
+  const heading = title(`#${t.number} ${t.type}`);
+  const open = t.channel && h('a', { className: 'button', href: t.channel.url, target: '_blank', rel: 'noopener' }, 'Open in Discord');
+  const body = h('div', { className: 'tickets-view', 'data-in': '' }, h('div', { className: 'ticket' },
       h('aside', { className: 'panel' }, h('h2', {}, 'Details'), h('dl', {}, line('Status', badge(t)), line('Priority', PRIORITY[t.priority] ?? t.priority), line('Member', t.member), line('Assigned To', t.assigned), line('Opened', at(t.openedAt)), line('First Reply', at(t.firstReplyAt)),
         line('Closed', at(t.closedAt)), line('Closed By', t.closedBy), line('Reason', t.closeReason), line('Rating', t.rating && `${t.rating} / 5`), line('Comment', t.comment))),
       h('div', { className: 'ticket-main' },
         t.answers?.length > 0 && h('section', { className: 'panel' }, h('h2', {}, 'Form Answers'), h('dl', { className: 'answers' }, t.answers.map((a) => h('div', {}, h('dt', {}, a.question), h('dd', {}, a.answer))))),
         h('section', { className: 'panel' }, h('h2', {}, 'Conversation'), talk))));
+  if (inside) {
+    // The way back leads to the list, whichever tab was open before.
+    openTabs.set(inside.module, 'Tickets');
+    return page(name, 'module', h('nav', { className: 'crumbs', 'aria-label': 'Breadcrumb' }, h('a', { className: 'back', href: `#${inside.server}/${inside.module}` }, icon('back'), h('span', {}, 'Tickets'))),
+      h('header', { className: 'head', 'data-in': '' }, h('div', {}, heading), open), body);
+  }
+  return outside(name, h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, h('a', { className: 'text-button', href: `#${home}` }, icon('back'), 'Tickets'), heading, h('p', { className: 'soft' }, t.server.name)), open), body);
 }
