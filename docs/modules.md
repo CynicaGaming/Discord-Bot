@@ -47,6 +47,13 @@ Gives roles to everyone who joins, and to those who are already here.
 
 Separate roles for people and for bots, given as they join. A button gives the same roles to everyone who joined earlier.
 
+**Invites** gives extra roles to those who join with a certain invite, such as a link for a partner or an event. The server's custom link works too.
+
+Discord doesn't tell bots which invite someone used, so the bot compares how often each was used before and after. It needs the
+**Manage Server** and **View Audit Log** permissions for that. When it can't be certain, because two people joined with different invites
+at the same moment or someone came through Server Discovery, it gives only the usual roles and writes **Invite Unknown** in the logs. To
+keep the roles of an invite, use one that doesn't expire: a new link is a new invite.
+
 ## Reaction Roles
 
 <img src="images/modules/reactionroles.svg" alt="" width="44">

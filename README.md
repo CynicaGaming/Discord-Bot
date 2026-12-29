@@ -24,7 +24,7 @@ One bot for many servers, including what other bots charge for. Each server sets
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Module | What It Does |
 |---|---|---|
 | <img src="docs/images/modules/welcome.svg" alt="" width="32"> | **[Announcements](docs/modules.md#announcements)** | Posts a message when someone joins, leaves, or is kicked or banned. |
-| <img src="docs/images/modules/autorole.svg" alt="" width="32"> | **[Auto&nbsp;Roles](docs/modules.md#auto-roles)** | Gives roles to everyone who joins, and to those who are already here. |
+| <img src="docs/images/modules/autorole.svg" alt="" width="32"> | **[Auto&nbsp;Roles](docs/modules.md#auto-roles)** | Gives roles to everyone who joins, or by the invite they used, and to those who are already here. |
 | <img src="docs/images/modules/reactionroles.svg" alt="" width="32"> | **[Reaction&nbsp;Roles](docs/modules.md#reaction-roles)** | Members pick their own roles with reactions, buttons or a menu. |
 | <img src="docs/images/modules/tickets.svg" alt="" width="32"> | **[Ticketing](docs/modules.md#ticketing)** | Private channels between a member and your administrators, with forms, transcripts, reminders and ratings.<br>`/ticket` |
 | <img src="docs/images/modules/tempvoice.svg" alt="" width="32"> | **[Temporary&nbsp;Channels](docs/modules.md#temporary-channels)** | Members get a voice or text channel of their own. It is deleted when nobody uses it anymore.<br>`/channel` |

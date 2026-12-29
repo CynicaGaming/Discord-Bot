@@ -1,11 +1,11 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { AuditLogEvent, GatewayIntentBits, type Guild, type GuildMember, type Message, type PartialGuildMember, type PartialMessage, type User, type VoiceState } from 'discord.js';
+import { inviteChanged, inviteLine, track, usedInvite } from '../../core/invites.ts';
 import { log, type Entry } from '../../core/log.ts';
 import { lacking, ours, placeOf, recordOf, textOf } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
 import { DAY, inWords } from '../../core/time.ts';
 import { describe } from './audit.ts';
-import { forget, remember, usedInvite } from './invites.ts';
 import { settings, upgrade, type EventKey } from './settings.ts';
 
 type Desk = Context<typeof settings>;
@@ -78,9 +78,8 @@ const module = defineModule({
   noTest: true,
 
   async saved({ settings, enabled }, guild) {
-    if (!enabled || !settings.invited) forget(guild.id);
+    await track(guild, 'activity', enabled && settings.invited, true);
     if (!enabled) return;
-    if (settings.invited) await remember(guild);
     return lacking(guild, ['ViewAuditLog', ...(settings.invited ? (['ManageGuild'] as const) : [])]);
   },
 
@@ -126,7 +125,7 @@ const module = defineModule({
     async guildMemberAdd(desk, member) {
       const { settings } = desk;
       const { guild, user } = member;
-      const invite = settings.invited ? await usedInvite(guild) : null;
+      const invite = settings.invited ? inviteLine(await usedInvite(member)) : null;
       if (!settings.joins || isIgnored(desk, null, user)) return;
       const age = Date.now() - user.createdTimestamp;
       const isNew = settings.flagNew && age < settings.newDays * DAY;
@@ -182,7 +181,7 @@ const module = defineModule({
         if (isLogged || executorId === guild.client.user.id) lately.set(`gone ${guild.id} ${targetId}`, { by: executorId, at: now });
       }
       if (action === AuditLogEvent.MessageDelete) lately.set(`delete ${guild.id} ${(audit.extra as any).channel.id} ${targetId}`, { by: executorId, at: now });
-      if (action === AuditLogEvent.InviteCreate && desk.settings.invited) await remember(guild);
+      if (desk.settings.invited) await inviteChanged(audit, guild);
       if (executorId === guild.client.user.id) return;
 
       for (const { key, entry, about, tab } of describe(audit, guild)) {
@@ -204,7 +203,7 @@ const module = defineModule({
   async tick(client, store) {
     for (const guild of client.guilds.cache.values()) {
       const { enabled, settings } = store.get(guild.id, module);
-      if (guild.available && enabled && settings.invited) await remember(guild, true);
+      if (guild.available) await track(guild, 'activity', enabled && !!settings.invited);
     }
   },
 });

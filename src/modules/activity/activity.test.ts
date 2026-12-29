@@ -96,7 +96,7 @@ test('the invite someone used is found by counting', async () => {
   t.guild.id = '77';
   let uses = [1, 5];
   t.guild.members.me.permissions.has = () => true;
-  t.guild.invites = { fetch: async () => new Collection(uses.map((n, i) => [`code${i}`, { code: `code${i}`, uses: n, inviterId: '101' }])) };
+  t.guild.invites = { fetch: async () => new Collection(uses.map((n, i) => [`code${i}`, { code: `code${i}`, uses: n, maxUses: i && 8, inviterId: '101' }])) };
   const join = () => t.fire('guildMemberAdd', { guild: t.guild, id: '102', displayName: 'x', user: { bot: false, createdTimestamp: 0 } });
   const said = () => (readLog(t.store, '77', {}).entries[0] as any).action.split('\n')[1];
   await join();
