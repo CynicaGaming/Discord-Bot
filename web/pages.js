@@ -277,7 +277,7 @@ export function modulePage(module, path, base) {
       keep(module, sent, updated);
       if (isSettings) Object.assign(server, { theme: themeOf(module.settings), embedColor: module.settings.embedColor });
       drawNav();
-      say(warning ? 'Saved, But' : 'Changes Saved', { detail: warning ?? (isProfile() ? `${module.name}, in every server` : `${nameOf(module)}, for everyone in ${server.name}`), bad: !!warning });
+      say(warning ? 'Saved, But' : 'Changes Saved', { detail: warning ?? (isProfile() ? `${module.name}, in every server` : `${nameOf(module)} in ${server.name}`), bad: !!warning });
     } catch (error) {
       if (error.status !== 401) say('Not Saved Yet', { detail: error.message, bad: true });
     }
