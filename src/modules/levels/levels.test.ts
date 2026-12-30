@@ -160,15 +160,26 @@ test('voice pays people who are there together', async () => {
 test('the leaderboard ranks, turns pages and survives people leaving', async () => {
   const t = setup();
   for (let i = 1; i <= 12; i++) levels(t.store).add(t.guild.id, String(i), i * 100);
-  t.guild.members.fetch = async ({ user }: any) => new Map(user.filter((id: string) => id !== '11').map((id: string) => [id, {}]));
+  t.guild.members.cache = new Map();
+  t.guild.client = { users: { cache: new Map(), fetch: async () => ({ username: 'gone' }) } };
+  t.guild.members.fetch = async ({ user }: any) => new Map(user.filter((id: string) => id !== '11').map((id: string) => [id, { displayName: `user${id}`, user: { displayAvatarURL: () => 'http://127.0.0.1:1/none.png' } }]));
   const desk: any = { settings: t.settings, store: t.store };
-  const first = (await leaderboard(desk, t.guild, 0)).embeds[0].data.description!.split('\n');
-  assert.equal(first.length, 10);
-  assert.match(first[0], /🥇 <@12>, level 12 \(1,200 XP\)/);
-  assert.match(first[1], /Left the server/);
-  const last = await leaderboard(desk, t.guild, 99);
-  assert.match(last.embeds[0].data.description!, /^\*\*11\.\*\* <@2>.*\n\*\*12\.\*\* <@1>/);
-  assert.deepEqual(last.components[0].components.map((b) => b.data.disabled), [false, true]);
+  const turn = async (page: number) => (await leaderboard(desk, t.guild, page)) as any;
+  const first = await turn(0);
+  // What the picture shows, for people who can't see it.
+  const { description } = first.files[0];
+  assert.match(description, /^Leaderboard\. 1\. user12, Level 12, 1,200 XP\. 2\. gone, Level 11, 1,100 XP\. 3\. user10/);
+  const { width, height } = await loadImage(first.files[0].attachment);
+  assert.ok(width / height > 1.55, 'any taller and Discord shows it too small to read');
+  const last = await turn(99);
+  assert.match(last.files[0].description, /11\. user2, .* 12\. user1, /);
+  assert.deepEqual(last.components[0].components.map((b: any) => b.data.disabled), [false, true]);
+  // With a website there is a way to all of it.
+  Object.assign(process.env, { PUBLIC_URL: 'https://bot.example.com', DISCORD_CLIENT_SECRET: 'x' });
+  assert.equal((await turn(0)).components[0].components[2].data.url, `https://bot.example.com/#page/${t.guild.id}/levels`);
+  delete process.env.PUBLIC_URL;
+  delete process.env.DISCORD_CLIENT_SECRET;
+  assert.deepEqual(await leaderboard({ ...desk, store: openStore() }, t.guild, 0), { content: 'No XP has been earned yet.' });
   assert.equal(levels(t.store).rank(t.guild.id, 1100), 2);
 });
 

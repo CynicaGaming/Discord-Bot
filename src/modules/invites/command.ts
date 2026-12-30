@@ -1,4 +1,5 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, SlashCommandBuilder, type ChatInputCommandInteraction, type Guild } from 'discord.js';
+import { EmbedBuilder, SlashCommandBuilder, type ChatInputCommandInteraction, type Guild } from 'discord.js';
+import { boardMessage } from '../../core/board.ts';
 import { colorOf } from '../../core/embed.ts';
 import { FormError } from '../../core/form.ts';
 import { ranking, type Desk } from './count.ts';
@@ -16,24 +17,22 @@ export const data = new SlashCommandBuilder()
 const PAGE = 10;
 const count = (n: number, what = 'invite') => `${n.toLocaleString('en-US')} ${what}${n === 1 ? '' : 's'}`;
 
+/** The pictures can take longer than the 3 seconds that Discord waits, so whoever calls this has to defer first. */
 export async function leaderboard(desk: Desk, guild: Guild, wanted = 0, days = 0, scores?: Score[]) {
   const all = (scores ?? (await ranking(desk, guild, days))).filter((s) => s.counted);
-  const pages = Math.max(1, Math.ceil(all.length / PAGE));
+  if (!all.length) return { content: 'No invites have been counted yet.' };
+  const pages = Math.ceil(all.length / PAGE);
   const page = Math.min(Math.max(0, wanted || 0), pages - 1);
-  const lines = all.slice(page * PAGE, (page + 1) * PAGE).map(({ id, counted }, i) => {
-    const place = page * PAGE + i + 1;
-    return `${['🥇', '🥈', '🥉'][place - 1] ?? `**${place}.**`} <@${id}>, ${count(counted)}`;
-  });
-  const embed = new EmbedBuilder().setTitle(days ? `Invites, Last ${count(days, 'Day')}` : 'Invites').setColor(colorOf(desk.store, guild.id)).setDescription(lines.join('\n') || 'No invites have been counted yet.');
-  if (pages === 1) return { embeds: [embed], components: [] };
-  embed.setFooter({ text: `Page ${page + 1} of ${pages}` });
-  const button = (label: string, to: number) => new ButtonBuilder().setCustomId(`invites:top:${to}:${days}`).setLabel(label).setStyle(ButtonStyle.Secondary).setDisabled(to < 0 || to >= pages);
-  return { embeds: [embed], components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button('Previous', page - 1), button('Next', page + 1))] };
+  const rows = all.slice(page * PAGE, (page + 1) * PAGE).map(({ id, counted }) => ({ id, text: count(counted), share: counted / all[0].counted }));
+  return boardMessage({ guild, store: desk.store, title: days ? `Invites, Last ${count(days, 'Day')}` : 'Invite Leaderboard', rows, page, perPage: PAGE, pages, turn: (to) => `invites:top:${to}:${days}`, module: 'invites' });
 }
 
 export async function run(interaction: ChatInputCommandInteraction<'cached'>, desk: Desk) {
   const { guild, options, user } = interaction;
-  if (options.getSubcommand() === 'leaderboard') return interaction.reply(await leaderboard(desk, guild, 0, options.getInteger('days') ?? 0));
+  if (options.getSubcommand() === 'leaderboard') {
+    await interaction.deferReply();
+    return interaction.editReply(await leaderboard(desk, guild, 0, options.getInteger('days') ?? 0));
+  }
   const who = options.getUser('member') ?? user;
   if (who.bot) throw new FormError("Bots don't earn invites.");
   const scores = await ranking(desk, guild);

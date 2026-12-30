@@ -2,14 +2,13 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  EmbedBuilder,
   SlashCommandBuilder,
   type ChatInputCommandInteraction,
   type Guild,
   type GuildMember,
 } from 'discord.js';
 import { linkTo } from '../../core/address.ts';
-import { colorOf } from '../../core/embed.ts';
+import { boardMessage } from '../../core/board.ts';
 import { FormError } from '../../core/form.ts';
 import type { Context } from '../../core/module.ts';
 import { levelAt, xpFor } from './curve.ts';
@@ -49,26 +48,14 @@ export async function showRank(interaction: ChatInputCommandInteraction<'cached'
 
 const PAGE = 10;
 
+/** Discord waits 3 seconds for an answer, and the pictures can take longer, so whoever calls this has to defer first. */
 export async function leaderboard({ settings, store }: Desk, guild: Guild, wanted: number) {
   const data = levels(store);
   const pages = Math.max(1, Math.ceil(data.count(guild.id) / PAGE));
   const page = Math.min(Math.max(0, wanted || 0), pages - 1);
-  const rows = data.top(guild.id, PAGE, page * PAGE);
-  // Discord wants a reply within 3 seconds. If the lookup is slow, everyone counts as still here.
-  const members = rows.length ? await guild.members.fetch({ user: rows.map((r) => r.userId), time: 1500 }).catch(() => null) : null;
-  const lines = rows.map(({ userId, xp }, i) => {
-    const place = page * PAGE + i + 1;
-    // A mention of someone who left can show as a number.
-    const name = !members || members.has(userId) ? `<@${userId}>` : '*Left the server*';
-    return `${['🥇', '🥈', '🥉'][place - 1] ?? `**${place}.**`} ${name}, level ${levelAt(settings, xp)} (${xp.toLocaleString('en-US')} XP)`;
-  });
-  const embed = new EmbedBuilder()
-    .setTitle('Leaderboard')
-    .setColor(colorOf(store, guild.id))
-    .setDescription(lines.join('\n') || 'No XP has been earned yet.');
-  if (pages === 1) return { embeds: [embed], components: [] };
-  embed.setFooter({ text: `Page ${page + 1} of ${pages}` });
-  const button = (label: string, to: number) =>
-    new ButtonBuilder().setCustomId(`levels:top:${to}`).setLabel(label).setStyle(ButtonStyle.Secondary).setDisabled(to < 0 || to >= pages);
-  return { embeds: [embed], components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button('Previous', page - 1), button('Next', page + 1))] };
+  const found = data.top(guild.id, PAGE, page * PAGE);
+  if (!found.length) return { content: 'No XP has been earned yet.' };
+  const [{ xp: most }] = data.top(guild.id, 1, 0);
+  const rows = found.map(({ userId, xp }) => ({ id: userId, text: `Level ${levelAt(settings, xp).toLocaleString('en-US')}`, note: `${xp.toLocaleString('en-US')} XP`, share: xp / most }));
+  return boardMessage({ guild, store, title: 'Leaderboard', rows, page, perPage: PAGE, pages, turn: (to) => `levels:top:${to}`, module: 'levels' });
 }

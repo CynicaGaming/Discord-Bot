@@ -1,10 +1,9 @@
-import { GatewayIntentBits, type EmbedBuilder } from 'discord.js';
+import { GatewayIntentBits } from 'discord.js';
 import { FormError } from '../../core/form.ts';
 import { inviteChanged, track } from '../../core/invites.ts';
 import { logFailure } from '../../core/log.ts';
 import { lacking } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
-import { nameOf, namesOf } from '../../core/people.ts';
 import { DAY, MINUTE } from '../../core/time.ts';
 import { data, leaderboard, run } from './command.ts';
 import { findGone, joined, record, syncRewards, type Desk } from './count.ts';
@@ -31,7 +30,9 @@ const module = defineModule({
   settings,
   commands: [{ data, run }],
   async component(interaction, { guild, ...desk }, _action, page, days) {
-    if (interaction.isButton()) await interaction.update(await leaderboard(desk, guild, Number(page), Number(days)));
+    if (!interaction.isButton()) return;
+    await interaction.deferUpdate();
+    await interaction.editReply(await leaderboard(desk, guild, Number(page), Number(days)));
   },
   check({ rewards }) {
     rewards.forEach(({ roles }, i) => {
@@ -86,15 +87,9 @@ const module = defineModule({
 
   noTest: true,
   async messages(desk, { guild, id }) {
-    const { embeds, components } = await leaderboard(desk, guild);
-    const [embed] = embeds as EmbedBuilder[];
-    const isEmpty = !embed.data.footer && !embed.data.description?.includes('<@');
-    const message = isEmpty ? await leaderboard(desk, guild, 0, 0, [{ id, counted: 24, waiting: 0, left: 0, young: 0 }]) : { embeds, components };
-    // With names, since the website only knows those of the server's channels and roles.
-    const [shown] = message.embeds as EmbedBuilder[];
-    const text = shown.data.description!;
-    const names = await namesOf({ guild, store: desk.store }, [...text.matchAll(/<@(\d+)>/g)].map(([, who]) => who));
-    shown.setDescription(text.replace(/<@(\d+)>/g, (_all, who) => `@${guild.members.cache.get(who)?.displayName ?? nameOf(names, who)}`));
+    const found = await leaderboard(desk, guild);
+    // Before anyone counted, with whoever is looking.
+    const message = 'files' in found ? found : await leaderboard(desk, guild, 0, 0, [{ id, counted: 24, waiting: 0, left: 0, young: 0 }]);
     return [{ label: 'Leaderboard', channel: '', message }];
   },
 });

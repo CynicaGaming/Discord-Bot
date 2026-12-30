@@ -129,10 +129,11 @@ test('those who left while the bot was off are found, but not when Discord gives
 test('the commands show the count, and pages of the best', async () => {
   const t = await setUp('605');
   for (let i = 0; i < 12; i++) for (let n = 0; n <= i; n++) t.data.join('605', `8${i}${n}x`, { by: `9${i}`, code: 'c' }, 0);
-  const { embeds, components } = await leaderboard(t.desk, t.guild, 0);
-  assert.match(embeds[0].data.description!, /^🥇 <@911>, 12 invites\n🥈 /);
-  assert.deepEqual([embeds[0].data.footer!.text, components.length], ['Page 1 of 2', 1]);
-  assert.match((await leaderboard(t.desk, t.guild, 99)).embeds[0].data.description!, /<@90>, 1 invite$/);
+  const turn = async (page: number, days = 0) => (await leaderboard(t.desk, t.guild, page, days)) as any;
+  const { files, components } = await turn(0);
+  assert.match(files[0].description, /^Invite Leaderboard\. 1\. .*, 12 invites\. 2\. .*, 11 invites\. /);
+  assert.deepEqual(components[0].components.map((b: any) => b.data.custom_id), ['invites:top:-1:0', 'invites:top:1:0']);
+  assert.match((await turn(99, 7)).files[0].description, /^Invites, Last 7 Days\. 11\. .* 12\. .*, 1 invite$/);
   const said: any[] = [];
   const ask = (user: any) => run({ guild: t.guild, user: { id: '911', bot: false }, reply: async (m: any) => said.push(m), options: { getSubcommand: () => 'view', getUser: () => user } } as any, t.desk);
   await ask(null);

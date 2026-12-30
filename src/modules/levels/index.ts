@@ -47,10 +47,12 @@ const module = defineModule({
   facts: factsOf,
   commands: [
     { data: rankData, run: showRank },
-    { data: leaderboardData, run: async (interaction, desk) => interaction.reply(await leaderboard(desk, interaction.guild, 0)) },
+    { data: leaderboardData, run: async (interaction, desk) => { await interaction.deferReply(); await interaction.editReply(await leaderboard(desk, interaction.guild, 0)); } },
   ],
   async component(interaction, { guild, ...desk }, _action, page) {
-    if (interaction.isButton()) await interaction.update(await leaderboard(desk, guild, Number(page)));
+    if (!interaction.isButton()) return;
+    await interaction.deferUpdate();
+    await interaction.editReply(await leaderboard(desk, guild, Number(page)));
   },
 
   events: {

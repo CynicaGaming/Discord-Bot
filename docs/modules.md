@@ -276,7 +276,7 @@ Members earn XP for messages, 20 at a time and once a minute unless you change i
 | Command | What It Does |
 |---|---|
 | `/rank [member]` | Show your level, or someone else's |
-| `/leaderboard` | Show who has the most XP |
+| `/leaderboard` | Show who has the most XP, as a picture |
 
 - **Leaderboard**, a tab on the website, has every member with their level and XP, and how much they need for the next level. Every member can read it.
 - **XP Curve:** Linear, Exponential with a growth of 1% to 20% per level, or Custom, which you draw by dragging points. There is no highest level.
@@ -296,7 +296,7 @@ An invited member counts once they stayed long enough, and only the first time t
 | Command | What It Does |
 |---|---|
 | `/invites view [member]` | View how many members you or someone else invited, and how many are waiting or left |
-| `/invites leaderboard [days]` | View who invited the most members, of all time or the last days |
+| `/invites leaderboard [days]` | View who invited the most members, of all time or the last days, as a picture |
 
 - **Minimum Stay:** 24 hours unless you change it. Until then a member is shown as waiting.
 - **Minimum Account Age:** 7 days unless you change it. Newer accounts never count.
