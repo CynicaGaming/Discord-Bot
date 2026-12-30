@@ -2,7 +2,7 @@ import type { Fields } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
 
 export const settings = {
-  requireReason: { type: 'toggle', label: 'Require Reason', tab: 'General', section: 'General', default: false },
+  requireReason: { type: 'toggle', label: 'Require Reason', section: 'General', default: false },
   hidden: { type: 'toggle', label: 'Ephemeral Replies', help: 'Replies are only visible to the moderator.', default: true },
   banDeletes: {
     type: 'choice',
@@ -26,7 +26,7 @@ export const settings = {
   },
   protectedRoles: { type: 'roles', half: true, label: 'Protected Roles', help: "Can't be punished with these commands." },
 
-  tell: { type: 'toggle', header: true, label: 'Private Message', help: 'Notifies members of the punishment and the reason.', tab: 'Private Message', section: 'Private Message', default: true },
+  tell: { type: 'toggle', header: true, label: 'Private Message', help: 'Notifies members of the punishment and the reason.', section: 'Private Message', default: true },
   message: {
     type: 'text',
     label: 'Message',

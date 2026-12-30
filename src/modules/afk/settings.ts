@@ -6,10 +6,10 @@ const Member = { ...common('user', 'username'), time };
 const Server = common('server');
 
 export const settings = {
-  allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Who can use /afk. Everyone if empty.', tab: 'General', section: 'Permissions' },
+  allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Who can use /afk. Everyone if empty.', section: 'Permissions' },
   ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: 'Overrides Allowed Roles.' },
 
-  message: { type: 'text', label: 'Without a Reason', default: '{user} is AFK ({time})', maxLength: 500, multiline: true, placeholders: { Member, Server }, tab: 'Messages', section: 'Messages' },
+  message: { type: 'text', label: 'Without a Reason', default: '{user} is AFK ({time})', maxLength: 500, multiline: true, placeholders: { Member, Server }, section: 'Messages' },
   reasonMessage: {
     type: 'text',
     label: 'With a Reason',

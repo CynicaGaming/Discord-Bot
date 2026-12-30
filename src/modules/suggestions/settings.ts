@@ -26,17 +26,17 @@ export const settings = {
   wait: { type: 'number', label: 'Suggestion Cooldown', unit: 'minutes', help: '0 for no cooldown.', default: 5, min: 0, max: 10_080 },
   maxOpen: { type: 'number', label: 'Suggestions per Person', help: 'Open at the same time. 0 for no limit.', default: 0, min: 0, max: 100 },
 
+  tellApproved: { type: 'toggle', header: true, label: 'Private Message on Approval', section: 'Private Message on Approval', default: true },
+  approvedMessage: { ...told, label: 'Approval Message', default: 'Good news, {user}: your suggestion "{title}" in {server} was approved.', showIf: 'tellApproved' },
+  tellDenied: { type: 'toggle', header: true, label: 'Private Message on Rejection', section: 'Private Message on Rejection', default: true },
+  deniedMessage: { ...told, label: 'Rejection Message', default: 'Your suggestion "{title}" in {server} was not approved this time.', showIf: 'tellDenied' },
+
   ...messageFields('box', 'Message', {
     type: 'embed',
     title: 'Suggestion Box',
     text: 'Have an idea for {server}? Share it with the button below, and vote on what others came up with.',
     placeholders: { Server: common('server', 'count') },
   }),
-
-  tellApproved: { type: 'toggle', header: true, label: 'Private Message on Approval', tab: 'Private Messages', section: 'Private Message on Approval', default: true },
-  approvedMessage: { ...told, label: 'Approval Message', default: 'Good news, {user}: your suggestion "{title}" in {server} was approved.', showIf: 'tellApproved' },
-  tellDenied: { type: 'toggle', header: true, label: 'Private Message on Rejection', section: 'Private Message on Rejection', default: true },
-  deniedMessage: { ...told, label: 'Rejection Message', default: 'Your suggestion "{title}" in {server} was not approved this time.', showIf: 'tellDenied' },
 } as const satisfies Fields;
 
 export type SuggestionSettings = Values<typeof settings>;

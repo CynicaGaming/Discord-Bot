@@ -27,22 +27,7 @@ export const settings = {
     ],
     showIf: [{ field: 'onPost', is: ['kick', 'ban'] }, { field: 'onReact', is: ['kick', 'ban'] }],
   },
-  ignoredRoles: { type: 'roles', label: 'Ignored Roles', help: 'Never punished.', section: 'Ignored' },
-
-  ...messageFields('message', 'Message', {
-    type: 'embed',
-    title: "Don't Post or React Here",
-    text: 'This channel catches spam bots. Anyone who posts here is {posting}, and anyone who reacts is {reacting}.',
-    color: '#b3261e',
-    placeholders: {
-      Punishment: { posting: { label: 'For Posting', help: 'Such as banned.' }, reacting: { label: 'For Reacting', help: 'Such as warned.' } },
-      Server: common('server'),
-    },
-  }),
-
-  reaction: { type: 'emoji', label: 'Reaction', help: 'Added to the message as bait for spam bots.', default: '🍯', showIf: { field: 'onReact', is: ['warn', 'kick', 'ban'] } },
-
-  dm: { type: 'toggle', header: true, label: 'Private Message', help: 'Explains the punishment, in case the account was compromised.', tab: 'Private Message', section: 'Private Message', default: true },
+  dm: { type: 'toggle', header: true, label: 'Private Message', help: 'Explains the punishment, in case the account was compromised.', section: 'Private Message', default: true },
   dmMessage: {
     type: 'text',
     label: 'Message',
@@ -57,6 +42,20 @@ export const settings = {
     },
     showIf: 'dm',
   },
+  ignoredRoles: { type: 'roles', label: 'Ignored Roles', help: 'Never punished.', section: 'Ignored' },
+
+  ...messageFields('message', 'Message', {
+    type: 'embed',
+    title: "Don't Post or React Here",
+    text: 'This channel catches spam bots. Anyone who posts here is {posting}, and anyone who reacts is {reacting}.',
+    color: '#b3261e',
+    placeholders: {
+      Punishment: { posting: { label: 'For Posting', help: 'Such as banned.' }, reacting: { label: 'For Reacting', help: 'Such as warned.' } },
+      Server: common('server'),
+    },
+  }),
+
+  reaction: { type: 'emoji', label: 'Reaction', help: 'Added to the message as bait for spam bots.', default: '🍯', showIf: { field: 'onReact', is: ['warn', 'kick', 'ban'] } },
 } as const satisfies Fields;
 
 export type HoneypotSettings = Values<typeof settings>;

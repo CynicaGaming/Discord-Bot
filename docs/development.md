@@ -28,7 +28,7 @@ it is, and the website is plain JavaScript.
 
 - Slash commands, and entries in the menu of a message where a command can't know which one is meant.
 - Match or beat what other bots charge for.
-- Permissions and exclusions (ignored roles and channels) go in a tab called General, the first one with settings.
+- Permissions and exclusions (ignored roles and channels) go in a tab called General, the first one with settings. Another tab is only for a list, for the design of a message, or for a feature with many settings of its own. Anything small goes in General.
 - Allowed Roles and Ignored Roles are checked with `isAllowed` in `src/core/roles.ts`, and every role is passed through `givable` right before the bot gives it out.
 - Administrator Roles are set once, in the dashboard's settings. Modules ask `src/core/staff.ts` and have no such setting of their own.
 - What the container's log shows goes through `src/core/output.ts`, never `console`: one line per event, with names instead of ids.

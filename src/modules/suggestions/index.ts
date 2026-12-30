@@ -37,17 +37,15 @@ export default defineModule({
     return enabled ? lacking(guild, [...NEEDED, ...(settings.threads ? FOR_THREADS : [])]) : undefined;
   },
 
-  async messages({ settings, store }, member, _focus, tab) {
+  async messages({ settings, store }, member) {
     const title = 'Movie Night on Fridays';
-    if (tab === 'Private Messages') {
-      return ([['approved', 'On Approval'], ['denied', 'On Rejection']] as const).flatMap(([status, label]) => {
-        const message = verdict(settings, member.guild, status, member.user, 1, title);
-        return message ? [{ label, channel: null, message }] : [];
-      });
-    }
     return [
       { label: 'Suggestion Box', channel: '', message: boxMessage({ settings, store, guild: member.guild }) },
       { label: 'A Suggestion', channel: '', message: buildSuggestion({ settings, store }, member, 1, title, 'We could vote on the movie each week.', { up: 12, down: 3 }) },
+      ...([['approved', 'On Approval'], ['denied', 'On Rejection']] as const).flatMap(([status, label]) => {
+        const message = verdict(settings, member.guild, status, member.user, 1, title);
+        return message ? [{ label, channel: null, message }] : [];
+      }),
     ];
   },
 

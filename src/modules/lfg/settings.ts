@@ -2,7 +2,7 @@ import type { Fields } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
 
 export const settings = {
-  channel: { type: 'channel', optional: true, label: 'Party Channel', help: 'Posts where /lfg is used if empty.', tab: 'General', section: 'General' },
+  channel: { type: 'channel', optional: true, label: 'Party Channel', help: 'Posts where /lfg is used if empty.', section: 'General' },
   hours: { type: 'number', label: 'Close After', help: "Deletes parties that haven't filled up.", unit: 'hours', default: 24, min: 1, max: 720 },
 
   allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Who can start and join parties. Everyone if empty.', section: 'Permissions' },
@@ -22,7 +22,6 @@ export const settings = {
       },
       Server: common('server'),
     },
-    tab: 'Messages',
     section: 'Messages',
   },
 } as const satisfies Fields;

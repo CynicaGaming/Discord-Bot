@@ -167,6 +167,10 @@ export const settings = {
   replyTarget: { type: 'number', label: 'Remind When Unanswered For', unit: 'minutes', default: 30, min: 1, max: 10080, showIf: 'reminders' },
   escalate: { type: 'roles', label: 'Also Notify These Roles', help: 'Only for unanswered tickets.', showIf: 'reminders' },
 
+  memberCloses: { type: 'toggle', label: 'Member Can Close Their Ticket', help: 'When off, only administrators can close tickets.', section: 'Closing', default: true },
+  rating: { type: 'toggle', label: 'Ask for Rating', help: 'Up to five stars, after closing.', default: true },
+  deleteAfter: { type: 'number', label: 'Delete Channel After', help: 'Time after closing. 0 to delete immediately.', unit: 'hours', default: 24, min: 0, max: 720 },
+
   transcripts: { type: 'toggle', header: true, label: 'Transcripts', help: 'Saves the conversation when a ticket closes.', section: 'Transcripts', default: true },
   transcriptChannel: { type: 'channel', optional: true, label: 'Transcript Channel', help: 'Anyone with access to this channel can read them.', showIf: 'transcripts' },
   sendTranscript: { type: 'toggle', label: 'Send Transcript to Member', help: 'Sent as a private message.', default: true, showIf: 'transcripts' },
@@ -177,10 +181,6 @@ export const settings = {
   contentFiles: { type: 'toggle', label: 'Save Files', help: 'Images, videos and other files of any size, on the computer that runs the bot. Not part of its backups.', default: true, showIf: 'content' },
 
   panels: { type: 'list', item: 'Panel', titleKey: 'title', label: 'Panels', help: 'Messages where members open tickets.', tab: 'Panels', section: 'Panels', max: 100, fields: panel },
-
-  memberCloses: { type: 'toggle', tab: 'Closing', label: 'Member Can Close Their Ticket', help: 'When off, only administrators can close tickets.', section: 'Closing', default: true },
-  rating: { type: 'toggle', label: 'Ask for Rating', help: 'Up to five stars, after closing.', default: true },
-  deleteAfter: { type: 'number', label: 'Delete Channel After', help: 'Time after closing. 0 to delete immediately.', unit: 'hours', default: 24, min: 0, max: 720 },
 
   replies: {
     type: 'list',
