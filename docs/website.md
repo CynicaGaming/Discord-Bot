@@ -51,6 +51,11 @@ and time.
 
 ![The editor for the XP curve](images/xp-curve.webp)
 
+### View as Role
+
+Administrators can see the website as someone with a single role would, or as a member without one: press **View as Role** in **Settings**, or in the menu of
+the server. It shows what that role can open. Nothing can be changed until you press **Exit** at the top.
+
 ### Logs
 
 Everything the bot did, and every change on the website. Filter by level, module, member and time, and sort by any column. Drag
@@ -136,6 +141,10 @@ Anyone can log in. Nobody needs to manage a server for these.
   server. The button under `/rank` leads here, and a server can still turn background images off under **Levels**.
 
 ![Picking a style for a rank card](images/rank-card.webp)
+
+### Leaderboards
+
+The levels of a server, and who invited the most members. They are there for each server you are in that has **Levels** or **Invite Tracker** installed.
 
 ### All Quotes
 

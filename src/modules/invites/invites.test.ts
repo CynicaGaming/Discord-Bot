@@ -162,13 +162,15 @@ test('a welcome message can name the inviter, and only then asks', async () => {
   assert.match(await greet('Hi, by {inviter} {invitername} ({invites})'), /by <@101> user101 \(2\)/, 'whoever just joined is in it');
 });
 
-test('the page is for those with dashboard access, and only administrators delete invites', async () => {
+test('members read the leaderboard, those with dashboard access the rest, and only administrators delete invites', async () => {
   const site = await website();
   const t = await setUp('1', {}, site, site.store);
   await t.join('help');
   const [admin, member] = [await site.logIn(ADMIN), await site.logIn(MEMBER)];
   const get = async (who: string, path = '', method = 'GET') => { const r = await site.call(who, method, `page/1/invites${path}`); return [r.status, (await r.json()) as any]; };
-  assert.equal((await get(member))[0], 404);
+  const [status, seen] = await get(member);
+  assert.deepEqual([status, seen.isManager, seen.total], [200, false, 1]);
+  assert.deepEqual([(await get(member, '/links'))[0], (await get(member, `/by/${HELPER}`))[0]], [404, 404], 'only the leaderboard');
   const [, top] = await get(admin);
   assert.deepEqual([top.total, top.entries], [1, [{ id: HELPER, counted: 1, waiting: 0, left: 0, young: 0, name: 'name101' }]]);
   assert.partialDeepStrictEqual((await get(admin, `/by/${HELPER}`))[1].people, [{ code: 'help', status: 'counted' }]);

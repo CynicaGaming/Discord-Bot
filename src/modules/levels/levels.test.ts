@@ -291,7 +291,7 @@ test('/rank leads to the profile only for your own card, and only while there is
   }
 });
 
-test('the leaderboard on the website goes on after a page, and is for those with access', async () => {
+test('the leaderboard on the website goes on after a page, and is for every member', async () => {
   const { store, guild, call, logIn } = await website();
   store.save('1', feature('levels'), { enabled: true, settings: withDefaults(fields, { curve: 'linear', levelXp: 100, growth: 5 }) });
   for (let i = 0; i < 60; i++) levels(store).add('1', `9${i}`, 1000 - i);
@@ -308,5 +308,7 @@ test('the leaderboard on the website goes on after a page, and is for those with
   assert.equal(first.entries[1].hasLeft, true);
   const rest = await get('?skip=50');
   assert.deepEqual([rest.entries.length, rest.entries[0].rank], [10, 51]);
-  assert.equal((await call(member, 'GET', 'page/1/levels')).status, 404);
+  assert.equal((await call(member, 'GET', 'page/1/levels')).status, 200);
+  const me = (await (await call(member, 'GET', 'me')).json()) as any;
+  assert.deepEqual([me.rolePages, me.lists], [[], [{ server: 'Test Server', module: 'levels', name: 'Leaderboard', path: 'page/1/levels' }]]);
 });

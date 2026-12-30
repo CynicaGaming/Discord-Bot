@@ -1,5 +1,4 @@
 import { GatewayIntentBits, type EmbedBuilder } from 'discord.js';
-import { hasAccess } from '../../core/dashboard.ts';
 import { FormError } from '../../core/form.ts';
 import { inviteChanged, track } from '../../core/invites.ts';
 import { logFailure } from '../../core/log.ts';
@@ -48,8 +47,10 @@ const module = defineModule({
   joined,
   page: {
     name: 'Invites',
+    forAll: 'Invite Leaderboard',
     before: 'Rewards',
-    mayOpen: ({ store }, member) => hasAccess(store, member),
+    // Everyone can read the leaderboard, like /invites leaderboard. The page itself guards the rest.
+    mayOpen: () => true,
     answer,
   },
 

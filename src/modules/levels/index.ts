@@ -1,5 +1,4 @@
 import { GatewayIntentBits, type GuildMember } from 'discord.js';
-import { hasAccess } from '../../core/dashboard.ts';
 import { FormError } from '../../core/form.ts';
 import { placeOf } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
@@ -39,8 +38,10 @@ const module = defineModule({
   personal,
   page: {
     name: 'Leaderboard',
+    forAll: 'Leaderboard',
     before: 'Rewards',
-    mayOpen: ({ store }, member) => hasAccess(store, member),
+    // Like /leaderboard.
+    mayOpen: () => true,
     answer,
   },
   noTest: true,

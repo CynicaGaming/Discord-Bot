@@ -1,5 +1,5 @@
 import type { Guild, GuildMember } from 'discord.js';
-import { isAdmin } from '../../core/dashboard.ts';
+import { hasAccess, isAdmin } from '../../core/dashboard.ts';
 import { HttpError } from '../../core/http.ts';
 import { log } from '../../core/log.ts';
 import type { PageRequest } from '../../core/module.ts';
@@ -47,6 +47,8 @@ async function create({ guild, store }: Desk & { guild: Guild }, member: GuildMe
 export async function answer(desk: Desk & { guild: Guild }, { member, method, path: [what, id = ''], query, body }: PageRequest) {
   const { guild, store, settings } = desk;
   const data = invites(store);
+  const isManager = hasAccess(store, member);
+  if (what && !isManager) throw new HttpError(404, 'Not found.');
   if (method === 'POST' && what === 'links') {
     if (!isAdmin(member)) throw new HttpError(403, 'Only administrators can create invites.');
     return create(desk, member, await body());
@@ -72,5 +74,5 @@ export async function answer(desk: Desk & { guild: Guild }, { member, method, pa
   const days = Math.min(365, Math.max(0, Math.trunc(Number(query.get('days'))) || 0));
   const all = await ranking(desk, guild, days);
   const names = await namesOf(desk, all.slice(0, MOST).map((s) => s.id));
-  return { total: all.length, entries: all.slice(0, MOST).map((s) => ({ ...s, name: nameOf(names, s.id) })), unknown: data.unknown(guild.id, days ? Date.now() - days * DAY : 0) };
+  return { isManager, total: all.length, entries: all.slice(0, MOST).map((s) => ({ ...s, name: nameOf(names, s.id) })), unknown: isManager ? data.unknown(guild.id, days ? Date.now() - days * DAY : 0) : 0 };
 }

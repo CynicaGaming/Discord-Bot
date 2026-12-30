@@ -1,4 +1,4 @@
-import { PermissionsBitField, type Guild, type GuildMember, type Role } from 'discord.js';
+import { Collection, PermissionsBitField, type Guild, type GuildMember, type Role } from 'discord.js';
 
 /** Handing one of these to everyone who joins would hand over the server. */
 const POWERS = new PermissionsBitField([
@@ -12,6 +12,17 @@ const POWERS = new PermissionsBitField([
   'KickMembers',
   'ModerateMembers',
 ]);
+
+/** The same member, as if this were their only role. Nothing is changed in Discord. */
+export function withOnly(member: GuildMember, role: Role): GuildMember {
+  const everyone = member.guild.roles.cache.get(member.guild.id);
+  const roles = [role, ...(everyone ? [everyone] : [])];
+  return Object.create(member, {
+    // Set here, because Discord gives the owner every permission whatever their roles are.
+    permissions: { value: new PermissionsBitField(roles.map((r) => r.permissions.bitfield)).freeze() },
+    roles: { value: { cache: new Collection(roles.map((r) => [r.id, r])), highest: role } },
+  });
+}
 
 /** The ones among these permissions that only moderators have. */
 export const powersIn = (permissions: bigint) => new PermissionsBitField(permissions & POWERS.bitfield).toArray();

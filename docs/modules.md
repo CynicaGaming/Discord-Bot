@@ -278,7 +278,7 @@ Members earn XP for messages, 20 at a time and once a minute unless you change i
 | `/rank [member]` | Show your level, or someone else's |
 | `/leaderboard` | Show who has the most XP |
 
-- **Leaderboard**, a tab on the website, has every member with their level and XP, and how much they need for the next level.
+- **Leaderboard**, a tab on the website, has every member with their level and XP, and how much they need for the next level. Every member can read it.
 - **XP Curve:** Linear, Exponential with a growth of 1% to 20% per level, or Custom, which you draw by dragging points. There is no highest level.
 - **Voice XP:** counts with someone else in the channel. Deafened members and the server's AFK channel don't count.
 - **Level-Up Message:** where they leveled up, in one channel, in private, or not at all.
@@ -302,7 +302,7 @@ An invited member counts once they stayed long enough, and only the first time t
 - **Minimum Account Age:** 7 days unless you change it. Newer accounts never count.
 - **Ignored Roles:** left off the leaderboard, without rewards.
 - **Rewards:** roles for a number of invites, all kept or only the highest. A reward that is no longer earned is removed, unless you turn that off.
-- **Invites**, a tab on the website, has every active invite with its creator, uses and how many who used it are still in the server, and the leaderboard with whom each member invited. Administrators can create and delete invites there. One they create counts for them.
+- **Invites**, a tab on the website, has every active invite with its creator, uses and how many who used it are still in the server, and the leaderboard with whom each member invited. Administrators can create and delete invites there. One they create counts for them. Other members can only read the leaderboard.
 - **Announcements** can name the inviter of a new member, and how many they invited.
 
 The bot needs the **Manage Server** and **View Audit Log** permissions, and **Create Invite** to create invites from the website. Members who joined before the module was installed aren't on the leaderboard. When it can't

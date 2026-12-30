@@ -15,10 +15,13 @@ const until = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyl
 
 /** Asks the bot, and returns what draws the page. */
 export async function openPage(path) {
-  const first = await api(`${path}/links`);
+  const top = await api(path);
+  // Members only read the leaderboard.
+  const first = top.isManager ? await api(`${path}/links`) : top;
+  const name = top.isManager ? 'Invites' : 'Invite Leaderboard';
   return () => {
-    const { status, tools, body } = view(path, first);
-    return outside('Invites', h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, title('Invites'), status), tools), h('div', { 'data-in': '' }, body));
+    const { status, tools, body } = view(path, first, top.isManager);
+    return outside(name, h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, title(name), status), tools), h('div', { 'data-in': '' }, body));
   };
 }
 /** The same, as the parts of a tab of the module. */
@@ -27,8 +30,8 @@ export async function tab(module) {
   return view(path, await api(`${path}/links`));
 }
 
-function view(path, first) {
-  let [days, isLinks, run] = [0, true, 0];
+function view(path, first, isManager = true) {
+  let [days, isLinks, run] = [0, isManager, 0];
   const status = h('p', { className: 'soft', role: 'status' });
   const box = h('div', { className: 'invite-list' });
   const period = h('button', { type: 'button', className: 'filter', 'aria-haspopup': 'listbox', onclick: () => openMenu({ anchor: period, title: 'Period', options: DAYS.map(([value, label]) => ({ value, label })), selected: [days], onpick: (v) => ((days = v), load()) }) }, h('span', {}, DAYS[0][1]), icon('down'));
@@ -40,7 +43,7 @@ function view(path, first) {
   function drawTop({ total, entries, unknown }) {
     status.textContent = `${total.toLocaleString()} ${total === 1 ? 'member' : 'members'} invited others${unknown ? `. ${unknown.toLocaleString()} joined with an unknown invite` : ''}`;
     if (!total) return box.replaceChildren(nothing('user', 'No invites yet', 'Members who join from now on appear here.'));
-    box.replaceChildren(table('invite-top', ['Rank', 'Username', 'Counted', 'Waiting', 'Left', 'Too New'], entries.map((e, i) => h('button', { type: 'button', className: 'ticket-row', 'aria-haspopup': 'dialog', onclick: () => showPeople(e) },
+    box.replaceChildren(table('invite-top', ['Rank', 'Username', 'Counted', 'Waiting', 'Left', 'Too New'], entries.map((e, i) => h(isManager ? 'button' : 'div', { className: 'ticket-row', ...(isManager && { type: 'button', 'aria-haspopup': 'dialog', onclick: () => showPeople(e) }) },
       h('span', { className: 'i-rank' }, i + 1), h('strong', { className: 'i-name' }, e.name), cell('i-counted', 'Counted', e.counted.toLocaleString()), cell('i-more', 'Waiting', e.waiting.toLocaleString()), cell('i-more', 'Left', e.left.toLocaleString()), cell('i-more', 'Account Too New', e.young.toLocaleString())))));
     if (total > entries.length) box.append(h('p', { className: 'soft' }, `The first ${entries.length} are shown.`));
   }
@@ -102,7 +105,7 @@ function view(path, first) {
   }
   // The form offers the server's channels, which are only known inside its dashboard.
   const adding = h('span', {}, first.canManage && server?.id === path.split('/')[1] && h('button', { type: 'button', className: 'button', 'aria-haspopup': 'dialog', onclick: openNew }, icon('plus'), 'New Invite'));
-  period.hidden = true;
-  drawLinks(first);
-  return { status, tools: adding, body: h('div', { className: 'tickets-view' }, h('div', { className: 'tools' }, which, period), box) };
+  period.hidden = isManager;
+  (isManager ? drawLinks : drawTop)(first);
+  return { status, tools: adding, body: h('div', { className: 'tickets-view' }, h('div', { className: 'tools' }, isManager && which, period), box) };
 }

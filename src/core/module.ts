@@ -265,6 +265,8 @@ export interface Module<S extends Fields> {
   /** A page of its own on the website, at #page/<server>/<module>. It decides for itself who may see what, whether or not they may open the dashboard. */
   page?: {
     name: string;
+    /** What it is called where every member finds it, if it is for all of them. */
+    forAll?: string;
     /** The tab of settings it comes before. Otherwise it follows them all. */
     before?: string;
     mayOpen(context: Context<S> & { guild: Guild }, member: GuildMember): boolean;

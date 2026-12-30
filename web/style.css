@@ -209,6 +209,9 @@ code { font: 600 0.92em/1.4 ui-monospace, 'Cascadia Code', Consolas, monospace; 
 /* ---------- Frame: a bar below on phones, a bar at the side on anything larger ---------- */
 
 .shell { position: relative; height: calc(100 * var(--dvh)); }
+.view-bar { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 14px 0 18px; background: var(--accent); color: var(--on-accent); } .view-bar p { flex: 1; min-width: 0; display: flex; gap: 2px 12px; overflow: hidden; white-space: nowrap; } .view-bar strong { overflow: hidden; text-overflow: ellipsis; } .view-bar .button { background: var(--on-accent); color: var(--accent); }
+.viewing .shell, .viewing #app > .page { height: calc(100 * var(--dvh) - 52px); }
+@media (max-width: 700px) { .view-bar span { display: none; } }
 main { position: relative; height: 100%; min-width: 0; overflow: hidden; }
 #app > .page { position: relative; height: calc(100 * var(--dvh)); }
 .page { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 20px 16px 130px; scroll-padding-bottom: 130px; }
