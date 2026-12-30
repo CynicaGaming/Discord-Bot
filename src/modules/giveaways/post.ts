@@ -16,6 +16,14 @@ export const mentions = (ids: string[]) => ids.map((id) => `<@${id}>`).join(' ')
 export const button = (id: string, label: string, style: ButtonStyle) => new ButtonBuilder().setCustomId(`giveaways:${id}`).setLabel(label).setStyle(style);
 export const row = (...buttons: ButtonBuilder[]) => new ActionRowBuilder<ButtonBuilder>().addComponents(buttons);
 
+/** What members need to join, apart from what Discord itself knows. key: what the module calls it in its facts. */
+export const requirements = ({ level, messages, voice }: GiveawaySettings) =>
+  [
+    { key: 'level', least: level, module: 'Levels', what: `level ${level}` },
+    { key: 'messages', least: messages, module: 'Server Stats', what: `${messages.toLocaleString('en-US')} ${messages === 1 ? 'message' : 'messages'} in the last 30 days` },
+    { key: 'voicehours', least: voice, module: 'Server Stats', what: `${voice} ${voice === 1 ? 'hour' : 'hours'} in voice in the last 30 days` },
+  ].filter(({ least }) => least > 0);
+
 /** A giveaway as it is posted, and as it looks later on. */
 export function announcement({ settings, store, guild }: Desk, g: Shown, entries: number, winners: string[] = []) {
   const { content, embeds = [] } = buildMessage({ settings, store }, guild.id, 'post', {
@@ -26,8 +34,15 @@ export function announcement({ settings, store, guild }: Desk, g: Shown, entries
   const embed = embeds[0] as EmbedBuilder | undefined;
   // Without a description there would be a gap at the top.
   embed?.setDescription(embed.data.description?.trim() || '\u200b');
-  if (news) embed?.addFields(news);
-  const text = [content?.trim(), news && !embed && `**${news.name}:** ${news.value}`].filter(Boolean).join('\n\n');
+  const needs = requirements(settings).map(({ what }) => what[0].toUpperCase() + what.slice(1));
+  const bonus = settings.bonus.filter((b) => b.roles.length).map((b) => `${b.roles.map((id) => `<@&${id}>`).join(' ')} +${b.extra}`);
+  const more = [
+    ...(news ? [news] : []),
+    ...(g.status === 'open' && needs.length ? [{ name: 'Requirements', value: needs.join('\n') }] : []),
+    ...(g.status === 'open' && bonus.length ? [{ name: 'Bonus Entries', value: bonus.join('\n').slice(0, 1024) }] : []),
+  ];
+  if (more.length) embed?.addFields(more);
+  const text = [content?.trim(), ...(embed ? [] : more.map(({ name, value }) => `**${name}:** ${value.replaceAll('\n', ', ')}`))].filter(Boolean).join('\n\n');
   const whole = [settings.notify.map((id) => `<@&${id}>`).join(' '), text].filter(Boolean).join('\n').slice(0, 2000);
   const buttons = [
     ...(g.status === 'open' ? [button(`join:${g.number}`, 'Join', ButtonStyle.Success)] : []),

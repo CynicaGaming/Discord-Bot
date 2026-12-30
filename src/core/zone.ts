@@ -19,7 +19,7 @@ export const zoneSettings = {
     type: 'choice',
     label: 'Time Zone',
     section: 'General',
-    help: 'Used for typed dates, ticket transcripts, support hours, birthdays and statistics.',
+    help: 'Used for typed dates, ticket transcripts, support hours, birthdays, XP boosts and statistics.',
     default: 'UTC',
     options: [{ value: 'UTC', label: 'UTC' }, ...zones],
   },
@@ -30,6 +30,20 @@ const keeper = { id: 'dashboard', settings: zoneSettings } as unknown as AnyModu
 
 export const zoneOf = (store: Store, guildId: string) => store.get(guildId, keeper).settings.timeZone as string;
 export const nameOfZone = (zone: string) => zoneSettings.timeZone.options.find((o) => o.value === zone)?.label ?? zone;
+
+const WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const SPANS: Record<string, number[]> = { every: [0, 1, 2, 3, 4, 5, 6], weekdays: [1, 2, 3, 4, 5], weekends: [0, 6] };
+/** A choice of days of the week. */
+export const dayOptions = [
+  { value: 'every', label: 'Every Day' },
+  { value: 'weekdays', label: 'Monday to Friday' },
+  { value: 'weekends', label: 'Saturday and Sunday' },
+  ...[1, 2, 3, 4, 5, 6, 0].map((day) => ({ value: String(day), label: WEEK[day] })),
+];
+/** Whether one of dayOptions includes a day, counted from Sunday. */
+export const includesDay = (days: string, day: number) => (SPANS[days] ?? [Number(days)]).includes(day);
+/** What the clocks there show, as if it were UTC. */
+export const clockIn = (zone: string, at: number) => new Date(`${new Date(at).toLocaleString('sv', { timeZone: zone })}Z`);
 
 // Swedish writes dates as 2026-12-28.
 export const dayIn = (zone: string, at: number) => new Date(at).toLocaleDateString('sv', { timeZone: zone });

@@ -1,5 +1,6 @@
 import type { Fields, Values } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
+import { dayOptions } from '../../core/zone.ts';
 
 const placeholders = {
   User: {
@@ -14,6 +15,14 @@ const placeholders = {
 const reward = {
   level: { type: 'number', label: 'Level', default: 5, min: 1, max: 1000 },
   roles: { type: 'roles', give: true, label: 'Roles' },
+} as const satisfies Fields;
+
+const boost = {
+  name: { type: 'text', label: 'Name', default: 'Double XP', maxLength: 50 },
+  percent: { type: 'number', label: 'Extra XP', help: '100% is double.', unit: '%', default: 100, min: 1, max: 900 },
+  days: { type: 'choice', label: 'Days', help: "Uses the server's Time Zone in Settings.", default: 'every', options: dayOptions },
+  roles: { type: 'roles', half: true, label: 'Roles', help: 'Everyone if empty.' },
+  channels: { type: 'channels', voice: true, narrows: true, half: true, label: 'Channels', help: 'Every channel if empty.' },
 } as const satisfies Fields;
 
 export const settings = {
@@ -96,6 +105,8 @@ export const settings = {
     section: 'Rank Cards',
     default: true,
   },
+
+  boosts: { type: 'list', item: 'Boost', titleKey: 'name', label: 'XP Boosts', help: 'Extra XP for messages and voice. If several apply, the highest counts.', tab: 'XP Boosts', section: 'XP Boosts', max: 25, fields: boost },
 
   rewards: { type: 'list', item: 'Reward', titleKey: 'level', prefix: 'Level ', label: 'Role Rewards', tab: 'Rewards', section: 'Role Rewards', max: 50, fields: reward },
   replace: { type: 'toggle', label: 'Only Keep Highest Reward', help: 'Removes the roles of lower rewards.', default: false },

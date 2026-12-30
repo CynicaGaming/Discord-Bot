@@ -25,6 +25,10 @@ export const settings = {
   age: { type: 'number', label: 'Minimum Account Age', help: '0 for no minimum.', unit: 'days', default: 7, min: 0, max: 365 },
   stay: { type: 'number', label: 'Minimum Time in Server', help: '0 for no minimum.', unit: 'days', default: 0, min: 0, max: 365 },
 
+  level: { type: 'number', label: 'Minimum Level', help: 'Requires Levels. 0 for no minimum.', default: 0, min: 0, max: 1000, section: 'Requirements' },
+  messages: { type: 'number', label: 'Minimum Messages', help: 'In the last 30 days. Requires Server Stats. 0 for no minimum.', default: 0, min: 0, max: 100_000 },
+  voice: { type: 'number', label: 'Minimum Time in Voice', help: 'In the last 30 days. Requires Server Stats. 0 for no minimum.', unit: 'hours', default: 0, min: 0, max: 720 },
+
   ...messageFields('post', 'Announcement', {
     type: 'embed',
     title: '{prize}',
@@ -40,6 +44,14 @@ export const settings = {
   tellMessage: {
     type: 'text', label: 'Message', help: 'A link to the giveaway is added automatically. Not delivered to members who block private messages.', default: 'Congratulations {user}! You won **{prize}** in {server}.',
     maxLength: 1000, multiline: true, placeholders: { Giveaway: { prize: won.prize }, User: common('user', 'username'), Server }, showIf: 'tell',
+  },
+
+  bonus: {
+    type: 'list', item: 'Bonus', titleKey: 'roles', label: 'Bonus Entries', help: 'More entries mean a higher chance to win. Members with several of these get all of them.', tab: 'Bonus Entries', section: 'Bonus Entries', max: 25,
+    fields: {
+      roles: { type: 'roles', label: 'Roles', help: 'Members with any of these roles.' },
+      extra: { type: 'number', label: 'Extra Entries', default: 1, min: 1, max: 50 },
+    },
   },
 } as const satisfies Fields;
 export type GiveawaySettings = Values<typeof settings>;

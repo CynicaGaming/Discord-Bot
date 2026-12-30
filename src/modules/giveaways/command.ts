@@ -7,7 +7,7 @@ import { SHIELD } from '../../core/module.ts';
 import { nameOf, namesOf } from '../../core/people.ts';
 import { isStaff } from '../../core/staff.ts';
 import { inWords, MINUTE, parseLength } from '../../core/time.ts';
-import { cancel, end, find, join, leave, pick, start, urlOf } from './actions.ts';
+import { cancel, end, entriesOf, find, join, leave, pick, start, urlOf } from './actions.ts';
 import { giveaways } from './data.ts';
 import { button, mentions, row, type Desk } from './post.ts';
 import { newFields } from './settings.ts';
@@ -79,7 +79,8 @@ export async function press(desk: Desk, interaction: MessageComponentInteraction
   const number = Number(id);
   if (action === 'join') {
     const isNew = join(desk, member, number);
-    return interaction.reply({ content: isNew ? `You joined the giveaway for **${find(desk, number).prize}**. Good luck!` : "You've already joined this giveaway.", components: [row(button(`leave:${number}`, 'Leave', ButtonStyle.Secondary))], ...quietly });
+    const entries = entriesOf(desk, member);
+    return interaction.reply({ content: isNew ? `You joined the giveaway for **${find(desk, number).prize}**. ${entries > 1 ? `You have ${entries} entries. ` : ''}Good luck!` : "You've already joined this giveaway.", components: [row(button(`leave:${number}`, 'Leave', ButtonStyle.Secondary))], ...quietly });
   }
   if (action === 'leave') {
     leave(desk, member.id, number);

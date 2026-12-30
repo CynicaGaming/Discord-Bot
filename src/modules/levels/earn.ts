@@ -7,6 +7,7 @@ import { fail } from '../../core/output.ts';
 import { givable } from '../../core/roles.ts';
 import type { Store } from '../../core/store.ts';
 import { MINUTE } from '../../core/time.ts';
+import { clockIn, includesDay, zoneOf } from '../../core/zone.ts';
 import { levelAt } from './curve.ts';
 import { levels } from './data.ts';
 import type { LevelSettings, settings } from './settings.ts';
@@ -36,6 +37,14 @@ export async function giveRewards({ rewards, replace }: LevelSettings, member: G
   if (remove.length) await member.roles.remove(remove, `Level ${level}`);
   const list = (ids: string[]) => ids.map((id) => `<@&${id}>`).join(' ');
   return [add.length && `Added ${list(add)}`, remove.length && `Removed ${list(remove)}`].filter((s) => !!s);
+}
+
+/** What an amount of XP becomes with the highest boost that applies. place: the channel, or the one a thread is in. */
+export function boosted({ settings, store }: Desk, { guild, roles }: GuildMember, place: string, amount: number, now = Date.now()) {
+  if (!settings.boosts.length) return amount;
+  const day = clockIn(zoneOf(store, guild.id), now).getUTCDay();
+  const fits = settings.boosts.filter((b) => includesDay(b.days, day) && (!b.roles.length || b.roles.some((id) => roles.cache.has(id))) && (!b.channels.length || b.channels.includes(place)));
+  return Math.round((amount * (100 + Math.max(0, ...fits.map((b) => b.percent)))) / 100);
 }
 
 export async function earn(desk: Desk, member: GuildMember, channelId: string, amount: number) {
@@ -84,7 +93,8 @@ export async function payVoice(client: Client<true>, store: Store, stateOf: (gui
     );
     for (const { member, channelId } of listening.values()) {
       if (listening.filter((v) => v.channelId === channelId).size < 2) continue;
-      await earn({ settings, store }, member!, channelId!, settings.voiceXp).catch((error) => fail('levels', `Couldn't give voice XP in ${guild.name}`, error));
+      const desk = { settings, store };
+      await earn(desk, member!, channelId!, boosted(desk, member!, channelId!, settings.voiceXp, now)).catch((error) => fail('levels', `Couldn't give voice XP in ${guild.name}`, error));
     }
   }
 }

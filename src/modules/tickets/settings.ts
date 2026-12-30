@@ -3,6 +3,7 @@ import type { Fields, Item, Values } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
 import { staffOf } from '../../core/staff.ts';
 import type { Settings, Store } from '../../core/store.ts';
+import { dayOptions } from '../../core/zone.ts';
 
 const ticket = {
   type: { label: 'Ticket Type', help: '' },
@@ -156,12 +157,7 @@ const hours = {
     type: 'choice',
     label: 'Days',
     default: 'weekdays',
-    options: [
-      { value: 'every', label: 'Every Day' },
-      { value: 'weekdays', label: 'Monday to Friday' },
-      { value: 'weekends', label: 'Saturday and Sunday' },
-      ...['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((label, i) => ({ value: String((i + 1) % 7), label })),
-    ],
+    options: dayOptions,
   },
   opens: { type: 'choice', half: true, label: 'From', default: '540', options: times },
   closes: { type: 'choice', half: true, label: 'To', default: '1020', options: times },

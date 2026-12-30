@@ -11,7 +11,7 @@ import { leaderboard, rankCard, showRank } from './command.ts';
 import { drawRank, STYLES } from './card.ts';
 import { levelAt, xpFor } from './curve.ts';
 import { levels } from './data.ts';
-import { giveRewards, isDue, payVoice } from './earn.ts';
+import { boosted, giveRewards, isDue, payVoice } from './earn.ts';
 import { settings as fields } from './settings.ts';
 
 const ID = '102';
@@ -322,4 +322,20 @@ test('the leaderboard on the website goes on after a page, and is for every memb
   assert.equal((await call(member, 'GET', 'page/1/levels')).status, 200);
   const me = (await (await call(member, 'GET', 'me')).json()) as any;
   assert.deepEqual([me.rolePages, me.lists], [[], [{ server: 'Test Server', module: 'levels', name: 'Leaderboard', path: 'page/1/levels' }]]);
+});
+
+test('the highest boost that applies counts, by role, channel and day', async () => {
+  const boost = (id: string, percent: number, more: any = {}) => ({ id, name: id, percent, days: 'every', roles: [], channels: [], ...more });
+  const t = setup({ boosts: [boost('a', 50, { roles: ['7'] }), boost('b', 100, { channels: ['21'] }), boost('c', 200, { days: 'weekends' })] });
+  t.store.save(t.guild.id, { id: 'dashboard' } as any, { enabled: true, settings: { timeZone: 'America/New_York' } });
+  const desk = { settings: t.settings, store: t.store };
+  // Monday, 3:00 in UTC, is still Sunday in New York.
+  const [sunday, monday] = ['2026-01-05T03:00Z', '2026-01-05T08:00Z'].map((d) => Date.parse(d));
+  const at = (place: string, when: number) => boosted(desk, t.member, place, 20, when);
+  assert.deepEqual([at('22', monday), at('21', monday), at('22', sunday), at('21', sunday)], [20, 40, 60, 60]);
+  t.roles.set('7', {});
+  assert.deepEqual([at('22', monday), at('21', monday)], [30, 40]);
+  t.settings.boosts = [boost('b', 100, { channels: ['21'] })];
+  await t.say();
+  assert.equal(t.xp(), 120);
 });

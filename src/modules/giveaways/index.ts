@@ -7,7 +7,7 @@ import { endDue } from './actions.ts';
 import { autocomplete, data, press, run } from './command.ts';
 import { tables } from './data.ts';
 import { answer } from './page.ts';
-import { announcement, congratulations, privately } from './post.ts';
+import { announcement, congratulations, privately, requirements } from './post.ts';
 import { settings, type GiveawaySettings } from './settings.ts';
 
 const NEEDED = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'ReadMessageHistory'] as const;
@@ -28,8 +28,11 @@ const module = defineModule({
   async component(interaction, desk, action, id) {
     if (interaction.inCachedGuild()) await press(desk, interaction, action, id);
   },
-  async saved({ settings, enabled }, guild) {
+  async saved({ settings, store, enabled }, guild) {
     if (!enabled) return;
+    const known = store.facts(guild.members.me!);
+    const unmet = requirements(settings).find(({ key }) => !(key in known));
+    if (unmet) return `Saved, but nobody can join until ${unmet.module} is installed: a requirement needs it.`;
     const needsMore = settings.notify.some((id) => !guild.roles.cache.get(id)?.mentionable);
     return lacking(guild, [...NEEDED, ...(needsMore ? (['MentionEveryone'] as const) : [])]);
   },

@@ -7,7 +7,8 @@ import type { Store } from '../../core/store.ts';
 import { DAY, HOUR, MINUTE } from '../../core/time.ts';
 import { dayIn, zoneOf } from '../../core/zone.ts';
 import { nameOf, syncCounters, type Desk } from './counters.ts';
-import { stats, tables } from './data.ts';
+import { daysUntil, stats, tables } from './data.ts';
+import { syncActivityRoles } from './roles.ts';
 import { settings } from './settings.ts';
 import { ofServer, report, showStats } from './show.ts';
 
@@ -34,7 +35,10 @@ export async function look(client: Client<true>, store: Store, now = Date.now())
     for (const { id, channelId, member } of guild.voiceStates.cache.values()) {
       if (channelId && channelId !== guild.afkChannelId && !member?.user.bot && !settings.ignoredChannels.includes(channelId)) data.add(guild.id, day, 'voice', channelId, id);
     }
-    if (isPruning) data.prune(guild.id, today(store, guild.id, now - settings.keepDays * DAY));
+    if (isPruning) {
+      data.prune(guild.id, today(store, guild.id, now - settings.keepDays * DAY));
+      void syncActivityRoles({ settings, store }, guild, now).catch((error) => logFailure(store, guild, 'stats', error));
+    }
     // Not awaited: Discord may take its time, and the other modules wait for this.
     if (isNaming && settings.counters.length) void syncCounters({ settings, store }, guild).catch((error) => logFailure(store, guild, 'stats', error));
   }
@@ -49,7 +53,7 @@ const module = defineModule({
     sample: { embed: { title: 'Last 30 Days', description: '12,480 messages, 312 h in voice and 86 new members', color: 0xf2b84b } },
   },
   intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates],
-  permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ManageChannels', 'Connect'],
+  permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ManageChannels', 'Connect', 'ManageRoles'],
   tables,
   settings,
 
@@ -77,14 +81,23 @@ const module = defineModule({
     },
   ],
 
-  check({ counters }) {
+  check({ counters, activity, keepDays }) {
+    activity.forEach(({ messages, voice, days, roles }, i) => {
+      const invalid = (text: string) => new FormError(`Activity Role ${i + 1}: ${text}`);
+      if (!roles.length) throw invalid('Select at least one role.');
+      if (!messages && !voice) throw invalid('Enter a number of messages or hours in voice.');
+      if (days > keepDays) throw invalid(`Statistics are only kept for ${keepDays} days.`);
+    });
     counters.forEach(({ count, roles, name }, i) => {
       if (count === 'role' && !roles.length) throw new FormError(`Counter ${i + 1}: Select at least one role.`);
       if (name && !name.includes('{count}')) throw new FormError(`Counter ${i + 1}: Channel Name must include {count}.`);
     });
   },
   saved: async ({ settings, store, enabled }, guild) => {
-    if (enabled) stats(store).members(guild.id, today(store, guild.id), guild.memberCount);
+    if (enabled) {
+      stats(store).members(guild.id, today(store, guild.id), guild.memberCount);
+      void syncActivityRoles({ settings, store }, guild).catch((error) => logFailure(store, guild, 'stats', error));
+    }
     return syncCounters({ settings, store }, guild, { enabled, isSave: true });
   },
 
@@ -103,6 +116,10 @@ const module = defineModule({
   },
   tick: look,
 
+  facts({ store }, { guild, id }) {
+    const { messages, voice } = stats(store).of(guild.id, id, daysUntil(today(store, guild.id), 30)[0]);
+    return { messages: messages.toLocaleString('en-US'), voicehours: Math.floor(voice / 60).toLocaleString('en-US') };
+  },
   report: { name: 'Statistics', read: report },
 
   noTest: true,
@@ -114,6 +131,7 @@ const module = defineModule({
       for (const field of (message.embeds![0] as EmbedBuilder).data.fields!) field.value = named(guild, field.value);
       return [{ label: 'Server Statistics', channel: '', message }];
     }
+    if (tab === 'Activity Roles') return [];
     const names = await Promise.all(settings.counters.map((counter) => nameOf(guild, counter, store)));
     // The tab is only unknown while a single counter is open.
     const channels = names.flatMap((name, i) => (name === null ? [] : [{ name, isOpen: !tab && i === focus }]));

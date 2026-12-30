@@ -5,7 +5,7 @@ import { defineModule, type Context } from '../../core/module.ts';
 import { leaderboard, leaderboardData, rankCard, rankData, showRank } from './command.ts';
 import { levelAt, xpFor } from './curve.ts';
 import { levels, tables } from './data.ts';
-import { earn, factsOf, giveRewards, isDue, levelUpMessage, payVoice } from './earn.ts';
+import { boosted, earn, factsOf, giveRewards, isDue, levelUpMessage, payVoice } from './earn.ts';
 import { answer } from './page.ts';
 import { personal } from './personal.ts';
 import { settings } from './settings.ts';
@@ -61,7 +61,7 @@ const module = defineModule({
       if (!member || message.author.bot || message.webhookId || message.system) return;
       const { ignoredChannels, xp, cooldown } = desk.settings;
       if (ignoredChannels.includes(placeOf(channel))) return;
-      if (isDue(`${member.guild.id}:${member.id}`, cooldown)) await earn(desk, member, channel.id, xp);
+      if (isDue(`${member.guild.id}:${member.id}`, cooldown)) await earn(desk, member, channel.id, boosted(desk, member, placeOf(channel), xp));
     },
     /** XP outlasts leaving the server, so the roles come back too. */
     async guildMemberAdd(desk, member) {

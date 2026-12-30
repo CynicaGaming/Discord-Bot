@@ -5,6 +5,7 @@ import { dayIn } from '../../core/zone.ts';
 import { defaults, fakeServer, feature, openStore, run, website, zoneIs } from '../../../test/fake.ts';
 import { nameOf, syncCounters } from './counters.ts';
 import { daysUntil, hours, stats } from './data.ts';
+import { syncActivityRoles } from './roles.ts';
 import { look } from './index.ts';
 import { ofServer, report } from './show.ts';
 
@@ -149,7 +150,7 @@ test('members are only told apart when Discord says who they are', async () => {
 });
 
 test('a counter needs its number, and roles if it counts them', () => {
-  const check = (entry: any) => () => feature('stats').check!({ counters: [entry] }, () => false, {} as any);
+  const check = (entry: any) => () => feature('stats').check!({ ...defaults('stats'), counters: [entry] }, () => false, {} as any);
   assert.throws(check(counter('a', 'role')), /Counter 1: Select at least one role/);
   assert.throws(check(counter('a', 'members', { name: 'Members' })), /must include \{count\}/);
   check(counter('a', 'members', { name: '{count} here' }))();
@@ -181,4 +182,45 @@ test('the preview shows counters as channels, with the open one lit up', async (
   const shown = async (...where: any[]) => (await feature('stats').messages!(t.desk, { guild: t.guild } as any, ...where))[0].channels;
   assert.deepEqual(await shown(1), { category: 'Stats', channels: [{ name: 'Members: 1,204', isOpen: false }, { name: '🚀 14', isOpen: true }] });
   assert.ok((await shown(0, 'Counters'))!.channels.every((c) => !c.isOpen));
+});
+
+test('activity roles come and go, and only those the bot gave', async () => {
+  const rule = (kind: string, role: string, more: any = {}) => ({ id: role, name: role, kind, roles: [role], messages: 3, voice: 1, days: 7, ...more });
+  const t = setUp({ activity: [rule('active', '12'), rule('inactive', '13')], activityIgnored: ['99'] });
+  const now = Date.now();
+  const day = (ago: number) => dayIn('UTC', now - ago * 86_400_000);
+  const has: Record<string, Map<string, any>> = {};
+  const person = (id: string, joined = 0, bot = false) => {
+    const cache = (has[id] = new Map());
+    t.guild.members.cache.set(id, { ...t.members['102'], id, guild: t.guild, joinedTimestamp: joined, user: { id, bot }, roles: { cache, add: async (ids: string[]) => ids.forEach((r) => cache.set(r, {})), remove: async (ids: string[]) => ids.forEach((r) => cache.delete(r)) } });
+  };
+  t.guild.roles.cache.set('13', { ...t.guild.roles.cache.get('12'), id: '13' });
+  t.guild.members.cache.clear();
+  person('201');
+  person('202');
+  person('203', now - 86_400_000);
+  person('204', 0, true);
+  person('205');
+  person('206');
+  has['205'].set('99', {});
+  t.guild.members.fetch = async () => t.guild.members.cache;
+  const roles = () => Object.fromEntries(Object.entries(has).map(([id, r]) => [id, [...r.keys()].join()]));
+  for (let i = 0; i < 3; i++) t.data.add('1', day(2), 'messages', '21', '201');
+  for (let i = 0; i < 60; i++) t.data.add('1', day(6), 'voice', '21', '206');
+  t.data.add('1', day(8), 'messages', '21', '202');
+  t.data.members('1', day(1), 5);
+  await syncActivityRoles(t.desk, t.guild, now);
+  assert.deepEqual(roles(), { 201: '12', 202: '', 203: '', 204: '', 205: '99', 206: '12' }, 'nobody is inactive before a week was counted');
+  t.data.members('1', day(6), 5);
+  await syncActivityRoles(t.desk, t.guild, now);
+  assert.deepEqual(roles(), { 201: '12', 202: '13', 203: '', 204: '', 205: '99', 206: '12' });
+
+  // Given by hand, so it stays.
+  has['202'].set('12', {});
+  const later = now + 5.5 * 86_400_000;
+  await syncActivityRoles(t.desk, t.guild, later);
+  assert.deepEqual(roles(), { 201: '13', 202: '13,12', 203: '', 204: '', 205: '99', 206: '13' });
+  t.desk.settings.activity = [];
+  await syncActivityRoles(t.desk, t.guild, later);
+  assert.deepEqual(roles(), { 201: '', 202: '12', 203: '', 204: '', 205: '99', 206: '' }, 'a rule that is gone takes its roles along');
 });

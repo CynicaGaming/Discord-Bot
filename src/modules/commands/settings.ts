@@ -12,6 +12,8 @@ const user = {
 const activity = {
   'user.level': { label: 'Level', help: 'Requires Levels.' },
   'user.xp': { label: 'Total XP', help: 'Requires Levels.' },
+  'user.messages': { label: 'Messages', help: 'In the last 30 days. Requires Server Stats.' },
+  'user.voicehours': { label: 'Hours in Voice', help: 'In the last 30 days. Requires Server Stats.' },
   'user.rank': { label: 'Rank', help: 'Leaderboard position. Requires Levels.' },
 };
 const server = {

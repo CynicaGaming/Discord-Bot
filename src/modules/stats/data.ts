@@ -23,6 +23,13 @@ export const tables = `
     gone     INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (guild_id, day)
   ) WITHOUT ROWID;
+  -- Activity roles that the bot gave, so that it takes back no others.
+  CREATE TABLE IF NOT EXISTS stat_role (
+    guild_id TEXT NOT NULL,
+    user_id  TEXT NOT NULL,
+    role_id  TEXT NOT NULL,
+    PRIMARY KEY (guild_id, user_id, role_id)
+  ) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS stat_counter (
     guild_id   TEXT NOT NULL,
     id         TEXT NOT NULL,
@@ -81,6 +88,20 @@ export const stats = ({ db }: Store) => ({
     messages: Number(db.prepare("SELECT SUM(messages) AS n FROM stat_use WHERE guild_id = ? AND kind = 'channel' AND day = ?").get(guildId, day)!.n ?? 0),
     joined: Number(db.prepare('SELECT joined AS n FROM stat_day WHERE guild_id = ? AND day = ?').get(guildId, day)?.n ?? 0),
   }),
+
+  /** What a member did since that day. */
+  of: (guildId: string, userId: string, from: string) =>
+    db.prepare("SELECT COALESCE(SUM(messages), 0) AS messages, COALESCE(SUM(voice), 0) AS voice FROM stat_use WHERE guild_id = ? AND kind = 'member' AND day >= ? AND id = ?").get(guildId, from, userId) as { messages: number; voice: number },
+
+  givenRoles(guildId: string) {
+    const given = new Map<string, Set<string>>();
+    for (const { user_id, role_id } of db.prepare('SELECT user_id, role_id FROM stat_role WHERE guild_id = ?').all(guildId) as { user_id: string; role_id: string }[]) {
+      given.set(user_id, (given.get(user_id) ?? new Set()).add(role_id));
+    }
+    return given;
+  },
+  setGiven: (guildId: string, userId: string, roleId: string) => void db.prepare('INSERT OR IGNORE INTO stat_role VALUES (?, ?, ?)').run(guildId, userId, roleId),
+  dropGiven: (guildId: string, userId: string, roleId: string) => void db.prepare('DELETE FROM stat_role WHERE guild_id = ? AND user_id = ? AND role_id = ?').run(guildId, userId, roleId),
 
   /** Which channel shows which counter. */
   counters: (guildId: string) => new Map((db.prepare('SELECT id, channel_id FROM stat_counter WHERE guild_id = ?').all(guildId) as { id: string; channel_id: string }[]).map((row) => [row.id, row.channel_id])),

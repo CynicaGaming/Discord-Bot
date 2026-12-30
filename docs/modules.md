@@ -143,6 +143,8 @@ Without **days**, the commands show the last 30. Only channels that the person a
   members with a role, boosts, channels, roles, and today's messages or new members. Up to 25, each with a name of its own, updated every
   six minutes because Discord allows no more. Removing a counter or uninstalling the module deletes its channel. After deleting one in
   Discord, remove it here too, or the next save brings it back.
+- **Activity Roles** go to members who reach a number of messages or hours in voice in a time you pick, or to those who don't. Updated every hour.
+  Members who no longer qualify lose the role again. Roles for inactive members start once that much time was counted.
 - **Ignored Channels** aren't counted. Neither are bots and the server's AFK channel.
 - **Keep Statistics For** a year, unless you pick something else.
 
@@ -286,6 +288,7 @@ Members earn XP for messages, 20 at a time and once a minute unless you change i
 - **Leaderboard**, a tab on the website, has every member with their level and XP, and how much they need for the next level. Every member can read it.
 - **XP Curve:** Linear, Exponential with a growth of 1% to 20% per level, or Custom, which you draw by dragging points. There is no highest level.
 - **Voice XP:** counts with someone else in the channel. Deafened members and the server's AFK channel don't count.
+- **XP Boosts:** extra XP for roles, in channels or on days of the week, such as double XP on weekends. If several apply, the highest counts.
 - **Level-Up Message:** where they leveled up, in one channel, in private, or not at all.
 - **Role Rewards:** up to 50, all kept or only the highest.
 - **Rank Card:** members design their own in the website's **Account Settings**, in five styles. It is the same in every server.
@@ -319,7 +322,7 @@ be certain which invite was used, the invite is listed as unknown. The server's 
 
 Members join with a button, and winners are picked at random.
 
-Administrators start a giveaway with `/giveaway start` or on the website, which shows a preview. Everyone has one entry. When the winner is picked, those who left the server or are no longer allowed to join are skipped.
+Administrators start a giveaway with `/giveaway start` or on the website, which shows a preview. Everyone has one entry, unless their roles give them more. When the winner is picked, those who left the server or are no longer allowed to join are skipped.
 
 | Command | What It Does |
 |---|---|
@@ -331,6 +334,9 @@ Administrators start a giveaway with `/giveaway start` or on the website, which 
 - **End time:** closes entries. An administrator then picks the winners, unless **Pick Winners Automatically** is on.
 - **Pick Again:** replaces a winner with someone else. Nobody is picked twice in the same giveaway.
 - **Permissions:** Allowed Roles, Ignored Roles, a minimum account age of 7 days unless you change it, and a minimum time in the server.
+- **Requirements:** a minimum level, and messages or hours in voice in the last 30 days. They are checked when someone joins, and need [Levels](#levels) or
+  [Server Stats](#server-stats).
+- **Bonus Entries:** more entries for members with certain roles.
 - **Messages:** the announcement, the winners and a private message to each winner can all be changed.
 - **Giveaways**, a tab on the website, has every giveaway with its entries and winners, and the same actions as in Discord.
 

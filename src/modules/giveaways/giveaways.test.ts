@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { readLog } from '../../core/log.ts';
 import { defaults, fakeServer, feature, openStore, staffIs, website } from '../../../test/fake.ts';
-import { cancel, end, endDue, find, join, leave, patience, pick, start } from './actions.ts';
+import { cancel, end, endDue, entriesOf, find, join, leave, patience, pick, start } from './actions.ts';
 import { autocomplete, press, run } from './command.ts';
 import { giveaways } from './data.ts';
 import { announcement } from './post.ts';
@@ -181,4 +181,35 @@ test('the website starts and manages giveaways, for those with access', async ()
   assert.partialDeepStrictEqual((await get(admin, 'GET', '/1'))[1], { status: 'done', host: 'name100', winners: [{ id: '201', name: 'name201' }], entrants: ['name201'] });
   assert.equal((await get(admin, 'POST', '/1/cancel', {}))[0], 400);
   assert.equal((await get(admin, 'GET', '/9'))[0], 400);
+});
+
+test('joining can need a level and activity, which other modules know', async () => {
+  const t = setUp({ level: 5, messages: 100 });
+  const { number } = await start(t.desk, t.host, NEW);
+  assert.deepEqual(t.channel.sent[0].embeds[0].data.fields, [{ name: 'Requirements', value: 'Level 5\n100 messages in the last 30 days' }]);
+  const a = t.person('201');
+  assert.throws(() => join(t.desk, a, number), /needs Levels, which isn't installed/);
+  let facts: any = { level: '4', messages: '1,204' };
+  t.desk.store = { ...t.store, facts: () => facts } as any;
+  assert.throws(() => join(t.desk, a, number), /you need level 5\. You have 4\./);
+  facts = { level: '5', messages: '99' };
+  assert.throws(() => join(t.desk, a, number), /100 messages/);
+  facts = { level: '5', messages: '1,204' };
+  assert.ok(join(t.desk, a, number));
+});
+
+test('bonus entries raise the chance to win, by as much as they say', async () => {
+  const t = setUp({ bonus: [{ id: 'a', roles: ['12'], extra: 2 }, { id: 'b', roles: ['13', '14'], extra: 1 }] });
+  const wins: Record<string, number> = { 201: 0, 202: 0 };
+  t.person('201');
+  t.person('202', { roles: { cache: new Map([['12', {}], ['13', {}], ['14', {}]]) } });
+  assert.deepEqual(['201', '202'].map((id) => entriesOf(t.desk, t.members[id])), [1, 4]);
+  for (let i = 0; i < 600; i++) {
+    const { number } = await start(t.desk, t.host, NEW);
+    for (const id of ['201', '202']) join(t.desk, t.members[id], number);
+    wins[(await pick(t.desk, number, t.host))[0].id]++;
+  }
+  // 120 expected. Missing this by chance is less likely than one in a billion.
+  assert.ok(wins[201] > 55 && wins[201] < 185, `${wins[201]} of 600`);
+  assert.match(t.channel.sent[0].embeds[0].data.fields[0].value, /^<@&12> \+2\n<@&13> <@&14> \+1$/);
 });

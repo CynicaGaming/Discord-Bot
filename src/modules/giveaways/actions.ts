@@ -10,7 +10,7 @@ import { isAllowed } from '../../core/roles.ts';
 import { DAY, inWords } from '../../core/time.ts';
 import { inTurn } from '../../core/turns.ts';
 import { giveaways, type Giveaway, type Status } from './data.ts';
-import { announcement, congratulations, mentions, privately, textChannel, unlessGone, type Desk } from './post.ts';
+import { announcement, congratulations, mentions, privately, requirements, textChannel, unlessGone, type Desk } from './post.ts';
 import { newFields, type NewGiveaway } from './settings.ts';
 
 /** How long new entries are collected before the message is edited, or a rush would hit Discord's limit. Shorter in tests. */
@@ -85,6 +85,13 @@ export function join(desk: Desk, member: GuildMember, number: number) {
   if (!isAllowed(settings, member)) throw new FormError("You don't have permission to join giveaways.");
   if (Date.now() - member.user.createdTimestamp < settings.age * DAY) throw new FormError(`Your account must be at least ${inWords(settings.age * DAY)} old to join.`);
   if (settings.stay && Date.now() - (member.joinedTimestamp ?? Date.now()) < settings.stay * DAY) throw new FormError(`You must have been in this server for at least ${inWords(settings.stay * DAY)} to join.`);
+  const facts = store.facts(member);
+  for (const { key, least, module, what } of requirements(settings)) {
+    // Shown rather than ignored, or a prize could go to someone who was never meant to get it.
+    if (!(key in facts)) throw new FormError(`Joining needs ${module}, which isn't installed. Tell an administrator.`);
+    const has = Number(facts[key].replaceAll(',', ''));
+    if (has < least) throw new FormError(`To join, you need ${what}. You have ${has.toLocaleString('en-US')}.`);
+  }
   const isNew = giveaways(store).join(guild.id, number, member.id);
   if (isNew) showSoon(desk, g);
   return isNew;
@@ -97,24 +104,34 @@ export function leave(desk: Desk, userId: string, number: number) {
   showSoon(desk, g);
 }
 
+/** How many entries a member has. */
+export const entriesOf = ({ settings }: Pick<Desk, 'settings'>, { roles }: GuildMember) => settings.bonus.reduce((sum, b) => sum + (b.roles.some((id) => roles.cache.has(id)) ? b.extra : 0), 1);
+
 const WAITING: Status[] = ['open', 'closed'];
 const byWhom = (by: GuildMember | null) => by && `By <@${by.id}>`;
 
 /** Whoever is still here and still allowed, drawn at random. */
-async function draw({ settings, store, guild }: Desk, number: number, wanted: number) {
+async function draw(desk: Desk, number: number, wanted: number) {
+  const { settings, store, guild } = desk;
+  const most = settings.bonus.reduce((sum, b) => sum + b.extra, 1);
+  const seen = new Map<string, GuildMember | null>();
   const left = giveaways(store).candidates(guild.id, number);
   const picked: GuildMember[] = [];
   while (left.length && picked.length < wanted) {
     const at = randomInt(left.length);
     const id = left[at];
-    left[at] = left.at(-1)!;
-    left.pop();
-    const member = await guild.members.fetch({ user: id, force: true }).catch((error) => {
+    const member = seen.get(id) ?? await guild.members.fetch({ user: id, force: true }).catch((error) => {
       // They left. Anything else is Discord's fault, and must cost nobody the prize.
       if (error?.code === 10007 || error?.code === 10013) return null;
       throw error;
     });
-    if (member && isAllowed(settings, member)) picked.push(member);
+    const isIn = !!member && isAllowed(settings, member);
+    seen.set(id, member);
+    // Someone with the most entries always counts, and with half of them every other time. Fair, without asking Discord about everyone.
+    if (isIn && randomInt(most) >= entriesOf(desk, member)) continue;
+    left[at] = left.at(-1)!;
+    left.pop();
+    if (isIn) picked.push(member);
   }
   return picked;
 }
