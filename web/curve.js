@@ -26,12 +26,19 @@ export function curveEditor(settings, changed) {
   const [H, L, R, T, B] = isPhone() ? [230, 46, 12, 16, 30] : [300, 52, 16, 18, 34];
   let W = least;
   let top = 0;
+  /** How the height follows the XP: 1 is evenly. Less gives the low levels more room, or a steep curve would hide them all at the bottom. */
+  let bend = 1;
   const lastPoint = () => (settings.curve === 'custom' ? settings.curvePoints.at(-1)[0] : 0);
   let LAST = REACH.find((r) => r >= lastPoint()) ?? lastPoint();
   let level = 20;
   let held = -1;
+  let pressed = { i: -1, at: 0 };
+  /** The point whose XP can be typed. */
+  let picked = 0;
   const x = (l) => L + ((l - 1) / (LAST - 1)) * (W - L - R);
-  const y = (v) => H - B - (v / top) * (H - T - B);
+  const y = (v) => H - B - (Math.max(0, v) / top) ** bend * (H - T - B);
+  /** The XP at a height, from 0 at the bottom to 1. */
+  const xpAt = (height) => top * clamp(height, 0, 1) ** (1 / bend);
   const levelAt = (px) => clamp(1 + ((px - L) / (W - L - R)) * (LAST - 1), 1, LAST);
 
   const grid = s('g', { class: 'curve-grid' });
@@ -50,18 +57,18 @@ export function curveEditor(settings, changed) {
     changed();
   } });
   const reach = segments({ label: 'Show Levels Up To', value: LAST, options: REACH.map((r) => ({ value: r, label: String(r) })), onchange: (v) => {
-    // Never so short that a point is outside.
-    LAST = REACH.find((r) => r >= Math.max(v, lastPoint())) ?? lastPoint();
-    if (LAST !== v) reach.set(LAST);
+    LAST = v;
     level = Math.min(level, LAST);
     fly();
   } });
   const after = h('p', { className: 'help curve-after' });
+  const hint = h('p', { className: 'help' });
+  const which = h('span', {});
+  const unit = h('span', { className: 'soft' });
   const first = h('input', { type: 'text', inputMode: 'numeric', 'aria-label': 'XP for Level 1', oninput: () => {
-    const v = clamp(Number(first.value.replace(/\D/g, '')) || 0, 10, 100000);
-    const by = v / cost(settings)(1);
-    settings.levelXp = v;
-    if (settings.curve === 'custom') settings.curvePoints = settings.curvePoints.map(([l, c]) => [l, clamp(Math.round(c * by), 1, MOST)]);
+    const typed = Number(first.value.replace(/\D/g, '')) || 0;
+    if (settings.curve === 'custom') settings.curvePoints[picked][1] = clamp(typed, 1, MOST);
+    if (settings.curve !== 'custom' || !picked) settings.levelXp = clamp(typed, 10, 100000);
     fly(true);
     changed();
   } });
@@ -74,16 +81,18 @@ export function curveEditor(settings, changed) {
   /** Turns the curve that is shown into points that can be moved. */
   function own() {
     const now = cost(settings);
-    if (settings.curve !== 'custom') settings.curvePoints = [1, LAST * 0.3, LAST * 0.6, LAST * 0.8].map(Math.round).map((l) => [l, Math.min(MOST, now(l))]);
+    // A steep one takes more points to follow.
+    if (settings.curve !== 'custom') settings.curvePoints = (bend < 1 ? [1, LAST * 0.17, LAST * 0.33, LAST * 0.5, LAST * 0.67, LAST * 0.83, LAST] : [1, LAST * 0.3, LAST * 0.6, LAST * 0.8]).map(Math.round).map((l) => [l, Math.min(MOST, now(l))]);
   }
   const point = (e) => {
     const at = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
-    return [levelAt(at.x), ((H - B - at.y) / (H - T - B)) * top];
+    return [levelAt(at.x), xpAt((H - B - at.y) / (H - T - B))];
   };
   function setPoint(i, l, v) {
     const p = settings.curvePoints;
+    picked = i;
     const lowest = i ? p[i - 1][0] + 1 : 1;
-    const highest = i < p.length - 1 ? p[i + 1][0] - 1 : LAST;
+    const highest = Math.min(LAST, i < p.length - 1 ? p[i + 1][0] - 1 : LAST);
     p[i] = [i === 0 ? 1 : Math.round(clamp(l, lowest, highest)), Math.round(clamp(v, 1, Math.min(top, MOST)))];
     if (i === 0) settings.levelXp = clamp(p[0][1], 10, 100000);
     kinds.set('custom');
@@ -95,20 +104,46 @@ export function curveEditor(settings, changed) {
   function knob(i) {
     const [l, v] = settings.curvePoints[i];
     const isEnd = i === 0 || i === settings.curvePoints.length - 1;
-    const g = s('g', { class: `curve-knob${held === i ? ' held' : ''}`, tabindex: 0, role: 'slider', 'aria-label': `Level ${l}${isEnd ? '' : ', Delete removes it'}`, 'aria-valuenow': v, 'aria-valuetext': `${v} XP`, transform: `translate(${x(l)} ${y(v)})` }, s('circle', { r: 22, class: 'curve-reach' }), s('circle', { r: 9 }));
+    const g = s('g', { class: `curve-knob${held === i ? ' held' : ''}${picked === i ? ' picked' : ''}`, tabindex: 0, role: 'slider', 'aria-label': `Level ${l}${isEnd ? '' : ', Delete removes it'}`, 'aria-valuenow': v, 'aria-valuetext': `${v} XP`, transform: `translate(${x(l)} ${y(v)})` }, s('circle', { r: 22, class: 'curve-reach' }), s('circle', { r: 9 }));
+    g.addEventListener('focus', () => pick(i));
     g.addEventListener('keydown', (e) => {
-      const by = { ArrowUp: [0, top / 100], ArrowDown: [0, -top / 100], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+      const step = (to) => { const next = xpAt((v / top) ** bend + to / 100) - v; return to * Math.max(1, Math.abs(next)); };
+      const by = { ArrowUp: [0, step(1)], ArrowDown: [0, step(-1)], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
       if (by) (e.preventDefault(), setPoint(i, l + by[0], v + by[1]), knobs.children[i]?.focus());
       if ((e.key === 'Delete' || e.key === 'Backspace') && !isEnd) (e.preventDefault(), drop(i));
     });
     return g;
   }
-  const drop = (i) => (settings.curvePoints.splice(i, 1), fly(), changed());
+  function pick(i) {
+    if (picked === i) return;
+    picked = i;
+    [...knobs.children].forEach((k, at) => k.classList.toggle('picked', at === i));
+    level = settings.curvePoints[i][0];
+    name();
+    mark();
+  }
+  /** What the box for the XP is about. */
+  function name() {
+    const [l, v] = settings.curve === 'custom' ? settings.curvePoints[picked] : [1, cost(settings)(1)];
+    const isLinear = settings.curve === 'linear';
+    which.textContent = isLinear ? '' : `Level ${l}`;
+    which.hidden = isLinear;
+    unit.textContent = isLinear ? 'XP per Level' : 'XP';
+    first.setAttribute('aria-label', isLinear ? 'XP per Level' : `XP for Level ${l}`);
+    if (document.activeElement !== first) first.value = v.toLocaleString();
+  }
+  const drop = (i) => ((picked = 0), settings.curvePoints.splice(i, 1), fly(), changed());
   svg.addEventListener('pointerdown', (e) => {
     const g = e.target.closest('.curve-knob');
     const [l, v] = point(e);
-    if (g) held = [...knobs.children].indexOf(g);
-    else {
+    if (g) {
+      const i = [...knobs.children].indexOf(g);
+      // Points are drawn again after a click, so the browser never sees two on the same one.
+      const isDouble = pressed.i === i && e.timeStamp - pressed.at < 400;
+      pressed = { i, at: isDouble ? 0 : e.timeStamp };
+      if (isDouble && i > 0 && i < settings.curvePoints.length - 1) return drop(i);
+      pick((held = i));
+    } else {
       // On the line itself a new point starts, and is held right away.
       const now = cost(settings)(Math.round(l));
       if (Math.abs(y(now) - y(v)) > 22) return;
@@ -119,6 +154,7 @@ export function curveEditor(settings, changed) {
       if (p.length > 7 || p.some(([q]) => Math.abs(q - l) < LAST / 30)) return draw();
       held = p.findIndex(([q]) => q > l);
       if (held < 0) held = p.length;
+      picked = held;
       p.splice(held, 0, [Math.round(l), Math.min(now, MOST)]);
       draw();
     }
@@ -134,10 +170,6 @@ export function curveEditor(settings, changed) {
   const release = () => held >= 0 && ((held = -1), fly());
   svg.addEventListener('pointerup', release);
   svg.addEventListener('pointercancel', release);
-  svg.addEventListener('dblclick', (e) => {
-    const i = [...knobs.children].indexOf(e.target.closest('.curve-knob'));
-    if (i > 0 && i < settings.curvePoints.length - 1) drop(i);
-  });
 
   function mark() {
     const now = cost(settings);
@@ -155,14 +187,18 @@ export function curveEditor(settings, changed) {
     // Solid as far as the points go, dashed where it goes on by itself.
     const end = lastPoint() || LAST;
     const path = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i).filter((l) => l === from || now(l) <= top).map((l, i) => `${i ? 'L' : 'M'}${x(l).toFixed(1)} ${y(now(l)).toFixed(1)}`).join('');
-    line.setAttribute('d', path(1, end));
+    line.setAttribute('d', path(1, Math.min(end, LAST)));
     beyond.setAttribute('d', end < LAST ? path(end, LAST) : '');
     const more = settings.curve === 'custom' ? Math.round(through(settings.curvePoints).after) : 0;
     after.replaceChildren(h('strong', {}, 'There is no highest level. '), settings.curve === 'linear' ? 'Every level takes the same XP.' : settings.curve === 'exponential' ? `Each level takes ${settings.growth}% more XP than the one before.` : more ? `After level ${end}, each one takes ${short(more)} XP more than the one before.` : `After level ${end}, every one takes ${short(now(end))} XP.`);
     area.setAttribute('d', `${d}L${x(LAST)} ${H - B}L${x(1)} ${H - B}Z`);
-    grid.replaceChildren(...[0, 0.5, 1].flatMap((p) => [s('line', { x1: L, x2: W - R, y1: y(top * p), y2: y(top * p) }), s('text', { x: L - 12, y: y(top * p) + 4, 'text-anchor': 'end' }, short(top * p))]), ...[1, ...[1, 2, 3, 4, 5].map((i) => (i * LAST) / 5)].map((l) => s('text', { x: x(l), y: H - 10, 'text-anchor': 'middle' }, l === 1 ? 'Level 1' : l)));
-    knobs.replaceChildren(...(settings.curve === 'custom' ? settings.curvePoints.map((_, i) => knob(i)) : []));
-    if (document.activeElement !== first) first.value = now(1).toLocaleString();
+    // Round numbers at about even heights.
+    grid.replaceChildren(...[0, ...(bend < 1 ? [0.25, 0.5, 0.75].map((height) => nice(xpAt(height))) : [top / 2]), top].flatMap((v) => [s('line', { x1: L, x2: W - R, y1: y(v), y2: y(v) }), s('text', { x: L - 12, y: y(v) + 4, 'text-anchor': 'end' }, short(v))]), ...[1, ...[1, 2, 3, 4, 5].map((i) => (i * LAST) / 5)].map((l) => s('text', { x: x(l), y: H - 10, 'text-anchor': 'middle' }, l === 1 ? 'Level 1' : l)));
+    // Zoomed in, or on another curve, the point may not be there.
+    if (settings.curve !== 'custom' || !(settings.curvePoints[picked]?.[0] <= LAST)) picked = 0;
+    hint.textContent = settings.curve === 'custom' ? 'Drag a point, or select it and type its XP. Click the line to add a point, or double-click a point to remove it.' : 'Click the line to draw your own curve.';
+    knobs.replaceChildren(...(settings.curve === 'custom' ? settings.curvePoints.filter(([l]) => l <= LAST).map((_, i) => knob(i)) : []));
+    name();
     if (document.activeElement !== growth) growth.value = settings.growth;
     growing.hidden = settings.curve !== 'exponential';
     mark();
@@ -170,15 +206,22 @@ export function curveEditor(settings, changed) {
   /** Goes over to the new scale smoothly. */
   let run = 0;
   function fly(isTyping = false) {
+    const costs = Array.from({ length: LAST }, (_, i) => cost(settings)(i + 1)).sort((a, b) => a - b);
+    const most = costs.at(-1);
+    // Bent so that the middle one of all levels is at least a third of the way up.
+    const bendTo = Math.min(1, Math.log(3) / Math.log(most / costs[LAST >> 1]) || 1);
     // Points need room to be dragged up. Without any, the curve fills the picture.
-    const goal = nice(Math.max(...Array.from({ length: LAST }, (_, i) => cost(settings)(i + 1))) * (settings.curve === 'custom' ? 1.18 : 1.02));
+    const goal = nice(most * (settings.curve === 'custom' ? 1.18 ** (1 / bendTo) : 1.02));
+    const bendFrom = top ? bend : bendTo;
     const from = top || goal;
     const id = ++run;
     const start = performance.now();
     const frame = (now) => {
       if (id !== run) return;
       const t = isQuiet() || !top ? 1 : clamp((now - start) / 420, 0, 1);
-      top = from + (goal - from) * (1 - (1 - t) ** 3);
+      const done = 1 - (1 - t) ** 3;
+      top = from + (goal - from) * done;
+      bend = bendFrom + (bendTo - bendFrom) * done;
       draw();
       if (t < 1) requestAnimationFrame(frame);
     };
@@ -193,9 +236,9 @@ export function curveEditor(settings, changed) {
     requestAnimationFrame(() => (svg.setAttribute('viewBox', `0 0 ${W} ${H}`), draw()));
   }).observe(svg);
   const box = h('div', { className: 'curve-box' },
-    h('div', { className: 'curve-tools' }, kinds, h('div', { className: 'curve-starts' }, h('label', { className: 'curve-first' }, h('span', {}, 'Level 1'), first, h('span', { className: 'soft' }, 'XP')), growing)), svg,
+    h('div', { className: 'curve-tools' }, kinds, h('div', { className: 'curve-starts' }, h('label', { className: 'curve-first' }, which, first, unit), growing)), svg,
     h('div', { className: 'curve-tools' }, after, h('div', { className: 'curve-first curve-reaches' }, h('span', {}, 'Show Up To'), reach)), facts,
-    h('p', { className: 'help' }, 'Drag a point to adjust the curve. Click the line to add a point, or double-click a point to remove it.'));
+    hint);
   box.refresh = mark;
   return box;
 }

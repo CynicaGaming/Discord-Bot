@@ -575,6 +575,7 @@ input:focus-visible, .editor:focus-within { background: color-mix(in oklab, var(
 .curve-knob { cursor: grab; touch-action: none; outline: 0; }
 .curve-knob circle:last-child { fill: var(--solid); stroke: var(--mark); stroke-width: 4; transition: r 0.21s var(--pop); }
 .curve-reach { fill: transparent; }
+.curve-knob.picked circle:last-child { fill: var(--mark); }
 .curve-knob:hover circle:last-child, .curve-knob:focus-visible circle:last-child, .curve-knob.held circle:last-child { r: 13px; }
 .curve-knob:focus-visible .curve-reach { fill: color-mix(in oklab, transparent, var(--mark) 26%); }
 .curve-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px 14px; margin: 0; }
