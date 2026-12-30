@@ -1,9 +1,9 @@
 // Single Sign-On: the page where a member agrees to log in to an app, and what administrators enter in that app.
 import { api, iconOf, server } from './data.js';
-import { h, isPhone } from './dom.js';
+import { h } from './dom.js';
 import { icon } from './icons.js';
 import { outside, title } from './start.js';
-import { ask, avatar, openSheet, say } from './ui.js';
+import { ask, avatar, say } from './ui.js';
 
 /** At #sso/<server>/<request>. */
 export async function visitPage(path) {
@@ -31,53 +31,45 @@ export async function visitPage(path) {
   };
 }
 
-export async function openPage(address) {
-  const path = address.split('/').slice(0, 3).join('/');
-  const first = await api(path);
-  return () => {
-    const { body } = view(path, first);
-    return outside('Connections', h('div', { className: 'servers-head', 'data-in': '' }, title('Connections')), h('div', { 'data-in': '' }, body));
-  };
-}
-export async function tab(module) {
-  const path = `page/${server.id}/${module.id}`;
-  return view(path, await api(path));
-}
-
 const copy = (name, value) => h('button', { type: 'button', className: 'icon-button', 'aria-label': `Copy ${name}`, 'data-tip': 'Copy', onclick: () => navigator.clipboard.writeText(value).then(() => say(`${name} Copied`)) }, icon('copy'));
 const row = (name, value, help) => h('div', { className: 'sso-row' }, h('dt', {}, name, help && h('small', {}, help)), h('dd', {}, h('code', {}, value), copy(name, value)));
 
-function view(path, first) {
-  const status = h('p', { className: 'soft', role: 'status' });
-  const rows = h('div', {});
-  function draw({ apps, ...all }) {
-    rows.replaceChildren(...(apps.length ? apps.map((app) => h('button', { type: 'button', className: 'ticket-row', 'aria-haspopup': 'dialog', onclick: () => openOne(app, all) },
-      h('strong', { className: 'i-name' }, app.name), h('span', { className: `badge ${app.hasSecret && app.enabled ? 'approved' : 'open'}` }, !app.enabled ? 'Off' : app.hasSecret ? 'Ready' : 'Needs a Secret')))
-      : [h('div', { className: 'empty' }, icon('link'), h('strong', {}, 'No apps yet'), h('p', {}, 'Add one under General.'))]));
+/** What administrators enter in the app, among its settings. */
+export function connection(module, item) {
+  const path = `page/${server.id}/${module.id}`;
+  const body = h('div', { className: 'row sso' });
+  const note = (text) => body.replaceChildren(h('p', { className: 'soft' }, text));
+  async function draw() {
+    // The bot only knows what is saved.
+    if (!module.enabled || !module.settings.apps.some(({ id }) => id === item.id)) return note(`${module.enabled ? 'Save' : 'Install the module and save'} to get the Issuer URL, Client ID and Client Secret.`);
+    // What was created stays readable when something else is saved.
+    if (body.querySelector('dl')) return;
+    try {
+      const { apps, ...addresses } = await api(path);
+      show(apps.find(({ id }) => id === item.id), addresses);
+    } catch (error) {
+      note(error.message);
+    }
   }
-  const load = () => api(path).then(draw, (error) => say('Failed to Load', { detail: error.message, bad: true }));
-  function openOne(app, { issuer, discovery, authorize, token, userinfo, keys }) {
+  function show(app, { issuer, discovery, authorize, token, userinfo, keys }) {
     const secret = h('div', {});
-    const make = h('button', { type: 'button', className: 'button', onclick: () => (app.hasSecret ? ask({ title: 'Create a New Secret?', text: `${app.name} can't log anyone in until you enter the new one there.`, yes: 'Create Secret', onyes: create }) : create()) }, app.hasSecret ? 'New Secret' : 'Create Secret');
+    const make = h('button', { type: 'button', className: 'button plain', onclick: () => (app.hasSecret ? ask({ title: 'Create a New Secret?', text: `${item.name} can't log anyone in until you enter the new one there.`, yes: 'Create Secret', onyes: create }) : create()) }, app.hasSecret ? 'New Client Secret' : 'Create Client Secret');
     async function create() {
       make.disabled = true;
       try {
         const made = await api(`${path}/${app.id}/secret`, 'POST');
         app.hasSecret = true;
         secret.replaceChildren(row('Client Secret', made.secret, 'Shown only once. Copy it now.'));
-        make.textContent = 'New Secret';
-        load();
+        make.textContent = 'New Client Secret';
       } catch (error) {
         say('Not Created', { detail: error.message, bad: true });
       }
       make.disabled = false;
     }
-    openSheet({ title: app.name, middle: !isPhone(), content: h('div', {},
-      h('p', { className: 'soft' }, 'Enter these in the app, under OpenID Connect, OIDC or OAuth.'),
-      h('dl', { className: 'sso-rows' }, row('Issuer URL', issuer), row('Client ID', app.clientId), secret),
-      h('details', { className: 'sso-more' }, h('summary', {}, 'More Addresses'), h('dl', { className: 'sso-rows' }, row('Discovery URL', discovery), row('Authorization URL', authorize), row('Token URL', token), row('User Info URL', userinfo), row('Keys URL', keys)))),
-    foot: [make] });
+    body.replaceChildren(h('p', { className: 'soft' }, 'Enter these in the app, under OpenID Connect, OIDC or OAuth.'),
+      h('dl', { className: 'sso-rows' }, row('Issuer URL', issuer), row('Client ID', app.clientId), secret), make,
+      h('details', { className: 'sso-more' }, h('summary', {}, 'More Addresses'), h('dl', { className: 'sso-rows' }, row('Discovery URL', discovery), row('Authorization URL', authorize), row('Token URL', token), row('User Info URL', userinfo), row('Keys URL', keys))));
   }
-  draw(first);
-  return { status, body: h('div', { className: 'tickets-view' }, h('div', { className: 'invite-list' }, h('div', { className: 'tickets sso-list' }, h('div', { className: 'ticket-row ticket-head', 'aria-hidden': 'true' }, ['App', 'Status'].map((n) => h('span', {}, n))), rows))) };
+  draw();
+  return { draw, element: h('section', { className: 'group' }, h('div', { className: 'section-head' }, h('h2', {}, 'Connection')), h('div', { className: 'body' }, body)) };
 }

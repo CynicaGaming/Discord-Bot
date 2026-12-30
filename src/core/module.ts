@@ -269,7 +269,8 @@ export interface Module<S extends Fields> {
   ): Promise<{ label: string; channel: string | null; message: MessageCreateOptions; reactions?: string[]; channels?: ChannelList }[]>;
   /** A page of its own on the website, at #page/<server>/<module>. It decides for itself who may see what, whether or not they may open the dashboard. */
   page?: {
-    name: string;
+    /** Without one it has no tab, and only answers what the website draws among its settings. See PARTS in web/pages.js. */
+    name?: string;
     /** What it is called where every member finds it, if it is for all of them. */
     forAll?: string;
     mayOpen(context: Context<S> & { guild: Guild }, member: GuildMember): boolean;

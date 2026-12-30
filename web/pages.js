@@ -177,7 +177,10 @@ export function libraryPage(only) {
 // ---------- One module ----------
 
 /** Modules with a page of their own. openPage(path, isInside) asks the bot and returns what draws the page, tab(module) promises the parts of its tab. */
-export const OWN = { tickets, invites, giveaways, levels, quotes, moderation, sso };
+export const OWN = { tickets, invites, giveaways, levels, quotes, moderation };
+
+/** What the bot adds to the settings of a list entry. Returns a section, and draws it again after saving. */
+const PARTS = { sso: sso.connection };
 
 /** A module's own page, as a tab. Asked for once it is looked at. */
 function keptView(module) {
@@ -271,6 +274,7 @@ export function modulePage(module, path, base) {
       keep(module, sent, updated);
       if (isSettings) Object.assign(server, { theme: themeOf(module.settings), embedColor: module.settings.embedColor });
       drawNav();
+      part?.draw?.();
       say(warning ? 'Saved, But' : 'Changes Saved', { detail: warning ?? (isProfile() ? `${module.name}, in every server` : `${nameOf(module)} in ${server.name}`), bad: !!warning });
     } catch (error) {
       if (error.status !== 401) say('Not Saved Yet', { detail: error.message, bad: true });
@@ -306,6 +310,8 @@ export function modulePage(module, path, base) {
   }
 
   let sections = drawForm(fields, values, { path: isEntry ? crumbs.at(-1).href : base, changed, module, isDirty: () => isDirty(module) }, parent);
+  const part = path.length === 2 && PARTS[module.id]?.(module, last.item);
+  if (part) sections = sections.toSpliced(1, 0, part);
   const keeps = module.page;
   // What there is to look up comes before what can be set, and the commands last. Settings without a tab get one to come back to.
   const views = isEntry ? [] : [keeps && { tab: keeps, element: keptView(module) }, module.report && { tab: module.report, element: reportView(module) }].filter(Boolean);

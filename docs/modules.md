@@ -507,10 +507,10 @@ Members log in to your own apps and websites with Discord, and roles decide who 
 
 **Connect an app:**
 
-1. Under **General**, press **Add App**. Enter its name and its **Redirect URLs**, which the app shows on its own login settings page.
+1. Press **Add App**. Enter its name and its **Redirect URLs**, which the app shows on its own login settings page.
 2. Select the **Allowed Roles**. Without any, every member of the server can log in.
 3. If the app already has accounts, add each of them under **Existing Accounts**, with the member it belongs to.
-4. Save. Under **Connections**, open the app and press **Create Secret**.
+4. Save. Under **Connection**, press **Create Client Secret**.
 5. Enter the **Issuer URL**, **Client ID** and **Client Secret** in the app. Some apps ask for the **Discovery URL** or the other addresses instead, found under **More Addresses**.
 
 | The app receives | |

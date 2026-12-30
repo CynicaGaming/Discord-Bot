@@ -23,13 +23,12 @@ export default defineModule({
     sso(store).keep(guild.id, settings.apps.map(({ id }) => id));
     if (!enabled) return;
     const everyone = settings.apps.filter((app) => app.enabled && !app.allowedRoles.length).map(({ name }) => name);
-    if (everyone.length) return `Saved. Every member of the server can log in to ${everyone.join(', ')}. Select Allowed Roles to change that.`;
+    if (everyone.length) return `Every member of the server can log in to ${everyone.join(', ')}. Select Allowed Roles to change that.`;
   },
 
   open: { path: 'sso', answer: open },
   visitor: { path: 'sso', answer: visit },
   page: {
-    name: 'Connections',
     mayOpen: (_, member) => isAdmin(member),
     async answer({ settings, store, guild }, { member, method, path: [appId, ...rest] }) {
       const data = sso(store);

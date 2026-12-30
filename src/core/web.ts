@@ -387,7 +387,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
         }),
       );
       // Pages for some roles, which someone may have without access to the dashboard.
-      const own = await Promise.all(session.guilds.flatMap(({ id, name }) => modules.filter((m) => m.page && client.guilds.cache.has(id)).map(async (m) => ((await openPage(id, m.id, session)) ? [{ isForAll: !!m.page!.forAll, entry: { server: name, module: m.id, name: m.page!.forAll ?? m.page!.name, path: `page/${id}/${m.id}` } }] : []))));
+      const own = await Promise.all(session.guilds.flatMap(({ id, name }) => modules.filter((m) => m.page?.name && client.guilds.cache.has(id)).map(async (m) => ((await openPage(id, m.id, session)) ? [{ isForAll: !!m.page!.forAll, entry: { server: name, module: m.id, name: m.page!.forAll ?? m.page!.name, path: `page/${id}/${m.id}` } }] : []))));
       const pagesOf = (isForAll: boolean) => own.flat().filter((p) => p.isForAll === isForAll).map((p) => p.entry);
       return json(res, 200, { user: session.user, guilds: guilds.flat(), lists: pagesOf(true), rolePages: pagesOf(false), pages: profile.map(({ id, name }) => ({ id, name })) });
     }
