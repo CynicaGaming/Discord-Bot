@@ -16,3 +16,16 @@ jobs:
           node-version: 24
       - run: npm ci --ignore-scripts
       - run: npm run check
+        # As in the container, where the updater runs the same tests with the bot's settings around.
+        env:
+          PUBLIC_URL: https://bot.example.com
+          DISCORD_TOKEN: x.y.z
+          DISCORD_CLIENT_SECRET: x
+          TWITCH_CLIENT_ID: x
+          TWITCH_CLIENT_SECRET: x
+          KICK_CLIENT_ID: x
+          KICK_CLIENT_SECRET: x
+          YOUTUBE_API_KEY: x
+          DATABASE_PATH: /data/bot.db
+          PORT: 8080
+          NODE_ENV: production

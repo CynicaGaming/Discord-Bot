@@ -9,6 +9,9 @@ import { modules } from '../src/core/modules.ts';
 import { openStore as open } from '../src/core/store.ts';
 import { createWeb } from '../src/core/web.ts';
 
+// The updater runs these inside the container, where the bot's own settings are there too. A test that needs one sets it.
+for (const name of Object.keys(process.env)) if (/^(PUBLIC_URL|DISCORD_|TWITCH_|KICK_|YOUTUBE_)/.test(name)) delete process.env[name];
+
 const { Administrator, ManageRoles, SendMessages } = PermissionFlagsBits;
 
 export const openStore = () => open(':memory:', modules);
