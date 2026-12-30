@@ -285,3 +285,23 @@ test('/rank leads to the profile only for your own card, and only while there is
     process.env = before;
   }
 });
+
+test('the leaderboard on the website goes on after a page, and is for those with access', async () => {
+  const { store, guild, call, logIn } = await website();
+  store.save('1', feature('levels'), { enabled: true, settings: withDefaults(fields, { curve: 'linear', levelXp: 100 }) });
+  for (let i = 0; i < 60; i++) levels(store).add('1', `9${i}`, 1000 - i);
+  guild.members.cache = new Map();
+  const { fetch } = guild.members;
+  guild.members.fetch = async (who: any) => (Array.isArray(who.user) ? new Map(who.user.filter((id: string) => id !== '91').map((id: string) => [id, {}])) : fetch(who));
+  store.db.prepare("INSERT INTO person VALUES ('90', 'robin')").run();
+  const [admin, member] = [await logIn('100'), await logIn(ID)];
+  const get = async (query = '') => (await (await call(admin, 'GET', `page/1/levels${query}`)).json()) as any;
+  const first = await get();
+  assert.deepEqual([first.total, first.entries.length], [60, 50]);
+  const level = levelAt({ curve: 'linear', levelXp: 100 }, 1000);
+  assert.deepEqual(first.entries[0], { rank: 1, name: 'robin', level, xp: 1000, next: xpFor({ curve: 'linear', levelXp: 100 }, level + 1) - 1000, hasLeft: false });
+  assert.equal(first.entries[1].hasLeft, true);
+  const rest = await get('?skip=50');
+  assert.deepEqual([rest.entries.length, rest.entries[0].rank], [10, 51]);
+  assert.equal((await call(member, 'GET', 'page/1/levels')).status, 404);
+});

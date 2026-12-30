@@ -58,7 +58,7 @@ it is, and the website is plain JavaScript.
 |---|---|
 | `app.js` | Which page is shown, the menu, saving |
 | `pages.js`, `start.js`, `logs.js` | The pages: a server's, those before one is open, and the logs |
-| `tickets.js`, `invites.js`, `giveaways.js` | The Tickets, Invites and Giveaways pages |
+| `tickets.js`, `invites.js`, `giveaways.js`, `levels.js` | The Tickets, Invites, Giveaways and Leaderboard pages |
 | `chart.js` | The chart on the overview, and a module's `report` |
 | `form.js`, `editor.js`, `curve.js`, `card.js`, `color.js` | The controls for settings |
 | `emoji.js` | The emoji button and its window |

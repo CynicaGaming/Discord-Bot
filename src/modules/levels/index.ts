@@ -1,4 +1,5 @@
 import { GatewayIntentBits, type GuildMember } from 'discord.js';
+import { hasAccess } from '../../core/dashboard.ts';
 import { FormError } from '../../core/form.ts';
 import { placeOf } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
@@ -6,6 +7,7 @@ import { leaderboard, leaderboardData, rankCard, rankData, showRank } from './co
 import { levelAt, xpFor } from './curve.ts';
 import { levels, tables } from './data.ts';
 import { earn, factsOf, giveRewards, isDue, levelUpMessage, payVoice } from './earn.ts';
+import { answer } from './page.ts';
 import { personal } from './personal.ts';
 import { settings } from './settings.ts';
 
@@ -35,6 +37,12 @@ const module = defineModule({
     if (curve === 'custom' && curvePoints.length < 2) throw new FormError('XP Curve needs at least two points.');
   },
   personal,
+  page: {
+    name: 'Leaderboard',
+    before: 'Rewards',
+    mayOpen: ({ store }, member) => hasAccess(store, member),
+    answer,
+  },
   noTest: true,
   facts: factsOf,
   commands: [
