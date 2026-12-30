@@ -254,7 +254,15 @@ function replyBox(home, t, add) {
     write(drafts.get(slot()) ?? '');
     hold(files());
   }
-  const box = h('div', { className: 'reply', onkeydown: (e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && (e.preventDefault(), post()),
+  /** As in Discord: Enter sends, Shift and Enter starts a new line. Keyboards on a touch screen have no such pair, so there it is always a new line. */
+  function onKey(e) {
+    // Prevented: Enter picked a suggestion. Composing: it picked a word, in languages that are typed that way.
+    if (e.key !== 'Enter' || e.shiftKey || e.defaultPrevented || e.isComposing || !e.target.matches('textarea')) return;
+    if (matchMedia('(hover: none) and (pointer: coarse)').matches && !(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    post();
+  }
+  const box = h('div', { className: 'reply', onkeydown: onKey,
     onpaste: (e) => e.clipboardData.files.length && !isSending && (e.preventDefault(), attach(e.clipboardData.files)),
     ondragover: (e) => e.dataTransfer.types.includes('Files') && (e.preventDefault(), box.classList.add('over')), ondragleave: () => box.classList.remove('over'),
     ondrop: (e) => {

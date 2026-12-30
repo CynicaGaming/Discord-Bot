@@ -59,7 +59,8 @@ async function readForm(desk: Desk, read: Read, longest: number) {
   const { each, all } = limitsOf(desk.guild);
   // The text and what stands between the files take some room too.
   const form = await read(all + MB);
-  const content = String(form.get('text') ?? '').trim();
+  // Browsers send every new line of a form as two characters.
+  const content = String(form.get('text') ?? '').replace(/\r\n/g, '\n').trim();
   const uploads = form.getAll('files').filter((f) => typeof f !== 'string');
   if (!content && !uploads.length) throw new HttpError(400, 'Enter a text or attach a file.');
   if (content.length > longest) throw new HttpError(400, `Enter up to ${longest.toLocaleString('en-US')} characters.`);
