@@ -3,7 +3,7 @@ import { drawCard } from './card.js';
 import { api, brand, iconOf, loadMe, me, server } from './data.js';
 import { h, mine, words } from './dom.js';
 import { face, icon } from './icons.js';
-import { format, message } from './message.js';
+import { message } from './message.js';
 import { enter, exit, isQuiet, stagger } from './motion.js';
 import { bitten, skin } from './shape.js';
 import { leave, retry } from './app.js';
@@ -138,7 +138,7 @@ export function landingPage() {
 export function loginPage(to) {
   const mark = face();
   // Discord's own page comes next, so this only says what is happening until then.
-  const go = h('a', { className: 'button large wide', href: /^(\d+|me|list\/\d+\/[a-z]+|page\/\d+\/[a-z]+(\/\d+)?)$/.test(to ?? '') ? `/login?to=${to}` : '/login', onclick: () => {
+  const go = h('a', { className: 'button large wide', href: /^(\d+|me|page\/\d+\/[a-z]+(\/\d+)?)$/.test(to ?? '') ? `/login?to=${to}` : '/login', onclick: () => {
     const line = h('li', { className: 'busy' }, h('span', { className: 'step' }), 'Waiting for Discord');
     setTimeout(() => (under.replaceChildren(h('ol', { className: 'steps', 'aria-live': 'polite' }, line)), stagger([line], { y: 12 })), 80);
     // Coming back with the browser's own button finds the page as it was left.
@@ -212,55 +212,11 @@ export function serversPage(isKnown) {
     ...(me.guilds.length ? [h('div', { className: 'tools', 'data-in': '' }, h('span', { className: 'search-box' }, icon('search'), input), kinds, sort), list, ...lists] : lists.length ? lists : [list]));
 }
 
-// ---------- A list for every member ----------
-
-/** path: what to ask the bot for. first: what it said to that. */
-export function listPage(path, first) {
-  const { status, body } = listOf(path, first);
-  return outside(first.name, h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, title(first.name), status)), h('div', { 'data-in': '' }, body));
-}
-/** The same list, as the parts of a tab of the module. */
-export async function listTab(module) {
-  const path = `list/${server.id}/${module.id}`;
-  return listOf(path, await api(path));
-}
-function listOf(path, first) {
-  const { server, name } = first;
-  let [search, shown, run, timer] = ['', 0, 0, 0];
-  const status = h('p', { className: 'soft', role: 'status' });
-  const box = h('div', { className: 'posts' });
-  const more = h('button', { type: 'button', className: 'button plain', onclick: () => load(shown) }, 'Show More');
-  const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
-  const post = (e) => h('article', {}, h('div', { className: 'post-text' }, format(e.text, {})), h('strong', {}, e.name), h('small', {}, `${e.title} | ${e.note} | `, h('time', { dateTime: new Date(e.at).toISOString() }, day.format(e.at))));
-  function draw({ total, entries }, skip) {
-    shown = skip + entries.length;
-    status.textContent = `${total.toLocaleString()} in ${server.name}`;
-    const fresh = entries.map(post);
-    if (skip) box.append(...fresh);
-    else box.replaceChildren(...(total ? fresh : [h('div', { className: 'empty' }, icon('search'), h('strong', {}, search ? 'No results' : 'No entries yet'))]));
-    if (skip) stagger(fresh, { y: 16, kind: 'soft' });
-    more.hidden = shown >= total;
-  }
-  async function load(skip) {
-    const id = ++run;
-    try {
-      const found = await api(`${path}?${new URLSearchParams({ q: search, skip })}`);
-      if (id === run) draw(found, skip);
-    } catch (error) {
-      if (id === run) say('Failed to Load', { detail: error.message, bad: true });
-    }
-  }
-  const input = h('input', { type: 'search', placeholder: 'Search text and names', 'aria-label': `Search ${name}`, oninput: () => ((search = input.value.trim()), clearTimeout(timer), (timer = setTimeout(load, 300, 0))) });
-  draw(first, 0);
-  return { status, body: h('div', {}, h('div', { className: 'tools' }, h('span', { className: 'search-box' }, icon('search'), input)), box, more) };
-}
-
 // ---------- When something is wrong ----------
 
 /** kind: [face, title, text, buttons]. */
 const PROBLEMS = {
   denied: ['lost', 'Access denied', "The bot isn't in this server, or you don't have dashboard access. A server administrator can change both.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers'), h('button', { type: 'button', className: 'button plain', onclick: () => navigator.clipboard.writeText(location.href).then(() => say('Link Copied', { detail: 'Send it to a server administrator.' })) }, icon('link'), 'Copy Link for an Admin')]],
-  unlisted: ['lost', 'List unavailable', "The module isn't installed, or you aren't a member of that server.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers')]],
   closed: ['lost', 'Page unavailable', "The module isn't installed, the entry is gone, or you don't have access to it.", () => [h('a', { className: 'button', href: '#servers' }, 'Your Servers')]],
   missing: ['lost', 'Page not found', 'It may have been removed, or the link is incorrect.', (_, error, home) => [h('a', { className: 'button', href: home }, home === '#servers' ? 'Your Servers' : 'Overview'), h('button', { type: 'button', className: 'button plain', onclick: () => history.back() }, icon('back'), 'Go Back')]],
   error: ['stuck', "The bot isn't responding", 'It may be restarting, which takes about a minute. Your settings are safe.', (box, error) => {

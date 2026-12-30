@@ -72,7 +72,7 @@ const MENTION = /^<@!?(\d+)>$/;
 const isCalled = (name: string) => (m: GuildMember) => [m.displayName, m.user.username].some((n) => n?.toLowerCase() === name.toLowerCase());
 
 /** Who is meant by a source: a member who was suggested or tagged, one with exactly this name, or anyone else by name. */
-async function sourceOf(guild: Guild, typed: string | null): Promise<Author | null> {
+export async function sourceOf(guild: Guild, typed: string | null): Promise<Author | null> {
   const name = typed?.trim().replace(/^@/, '');
   if (!name) return null;
   const [, id] = MENTION.exec(name) ?? [];
@@ -87,15 +87,15 @@ async function sourceOf(guild: Guild, typed: string | null): Promise<Author | nu
   return same.length === 1 ? { author_id: same[0].id, author_name: same[0].displayName } : authorOf(guild, null, name);
 }
 
+export const searchMembers = async ({ members }: Guild, typed: string): Promise<GuildMember[]> =>
+  typed ? [...(await members.search({ query: typed, limit: 10 })).values()] : [...members.cache.values()].filter((m) => !m.user.bot).slice(0, 10);
+
 /** Members to pick while a source is typed. What was typed is a choice too, so that it's clear any name will do. */
 export async function suggestSources(interaction: AutocompleteInteraction<'cached'>) {
   const { members } = interaction.guild;
   const typed = interaction.options.getFocused().trim().replace(/^@/, '').slice(0, LONGEST_NAME);
   const [, id] = MENTION.exec(typed) ?? [];
-  const found: GuildMember[] =
-    id ? await members.fetch(id).then((m) => [m], () => [])
-    : typed ? [...(await members.search({ query: typed, limit: 10 })).values()]
-    : [...members.cache.values()].filter((m) => !m.user.bot).slice(0, 10);
+  const found = id ? await members.fetch(id).then((m) => [m], () => []) : await searchMembers(interaction.guild, typed);
   const isThere = !typed || !!id || found.some(isCalled(typed));
   await interaction.respond([
     ...found.map((m) => ({ name: m.displayName === m.user.username ? m.displayName : `${m.displayName} (${m.user.username})`, value: `<@${m.id}>` })),
@@ -124,27 +124,33 @@ function requireMay({ settings }: Desk, member: GuildMember) {
   if (!isAllowed(settings, member)) throw new FormError("You don't have permission to add quotes.");
 }
 
-async function add(desk: Desk, interaction: Command | ModalSubmitInteraction<'cached'>, typed: string, author: Author | null, at: number) {
-  const { settings, store } = desk;
-  const { member, guild } = interaction;
+/** Keeps a new quote, and posts it in the channel, if any. here: that channel is where they are, so it is their answer instead. */
+export async function save(desk: Desk, member: GuildMember, typed: string, author: Author | null, at: number, channelId: string | null, here = false) {
+  const { store } = desk;
+  const { guild } = member;
   requireMay(desk, member);
   const text = clean(guild, typed);
   if (!author) throw new FormError('Select who said it.');
-  const channelId = settings.channel ?? interaction.channelId!;
-  const refused = store.refusal(member, channelId, `${text}\n${author.author_name}`);
+  const refused = store.refusal(member, channelId ?? '', `${text}\n${author.author_name}`);
   if (refused) throw new FormError(refused);
-  const channel = channelId === interaction.channelId ? null : guild.channels.cache.get(channelId);
+  const channel = here || !channelId ? null : guild.channels.cache.get(channelId);
   if (channel !== null && !channel?.isSendable()) throw new FormError('The quote channel no longer exists. Contact an administrator.');
   const data = quotes(store);
   if (data.count(guild.id) >= MOST) throw new FormError('This server has reached the maximum number of quotes.');
 
   const quote = data.add(guild.id, { text, ...author, by_id: member.id, by_name: member.displayName, at });
-  log(store, guild, 'quotes', { title: 'Quote Added', action: `Quote ${quote.number}, said by ${author.author_name}`, who: member, channelId, text });
+  log(store, guild, 'quotes', { title: 'Quote Added', action: `Quote ${quote.number}, said by ${author.author_name}`, who: member, channelId: channelId ?? undefined, text });
   const message = await show(desk, guild, quote);
-  if (!channel) return interaction.reply(message);
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const sent = await channel.send(message).catch((error) => void logFailure(store, guild, 'quotes', error, { channelId }));
-  return interaction.editReply(sent ? `Quote ${quote.number} added: ${sent.url}` : `Quote ${quote.number} was added, but couldn't be posted in <#${channelId}>. Contact an administrator.`);
+  const sent = channel && (await channel.send(message).catch((error) => void logFailure(store, guild, 'quotes', error, { channelId: channelId! })));
+  return { quote, message, url: sent?.url, problem: channel && !sent ? `couldn't be posted in <#${channelId}>. Contact an administrator.` : null };
+}
+
+async function add(desk: Desk, interaction: Command | ModalSubmitInteraction<'cached'>, typed: string, author: Author | null, at: number) {
+  const channelId = desk.settings.channel ?? interaction.channelId!;
+  const here = channelId === interaction.channelId;
+  if (!here) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const { quote, message, url, problem } = await save(desk, interaction.member, typed, author, at, channelId, here);
+  return here ? interaction.reply(message) : interaction.editReply(url ? `Quote ${quote.number} added: ${url}` : `Quote ${quote.number} was added, but ${problem}`);
 }
 
 /** The form for a quote, with what is known already. name: who it is as long as no member is picked, for someone who can't be. */
@@ -213,8 +219,8 @@ export function find(desk: Desk, guild: Guild, number: number) {
 /** A quote with a link to all of them, after any other buttons. */
 async function reading(desk: Desk, guild: Guild, quote: Quote | undefined, turns: (quote: Quote) => ButtonBuilder[] = () => []) {
   if (!quote) throw new FormError('No quotes yet. Add one with /quote add, or right-click a message and select Apps > Quote.');
-  const page = linkTo(`list/${guild.id}/quotes`);
-  const buttons = [...turns(quote), ...(page ? [new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('All Quotes').setURL(page)] : [])];
+  const page = linkTo(`page/${guild.id}/quotes`);
+  const buttons = [...turns(quote), ...(page ? [new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Quotes').setURL(page)] : [])];
   return { ...(await show(desk, guild, quote)), components: buttons.length ? [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)] : [] };
 }
 

@@ -316,29 +316,64 @@ test('the commands are only there while the module is on', async () => {
   assert.deepEqual(sets, [[['quote', ChatInput], ['Quote', Message]], []]);
 });
 
-test('every member of the server can read the list on the website, and nobody else', async () => {
+test('every member of the server can read the quotes on the website, and nobody else', async () => {
   const { store, members, logIn, call, base, realFetch } = await website();
   const member = await logIn(MEMBER);
   const get = async (path: string, who = member) => { const r = await call(who, 'GET', path); return [r.status, (await r.json()) as any]; };
-  assert.equal((await get('list/1/quotes'))[0], 404, 'off');
+  assert.equal((await get('page/1/quotes'))[0], 404, 'off');
   assert.deepEqual((await get('me'))[1].lists, []);
   store.save('1', feature('quotes'), { enabled: true, settings: defaults('quotes') });
   for (let i = 1; i <= 35; i++) store.db.prepare("INSERT INTO quote VALUES ('1', ?, ?, NULL, ?, '102', 'user102', ?)").run(i, i === 7 ? 'A 100% rare one' : `Text ${i}`, i === 9 ? 'Oscar' : 'Robin', i);
   store.db.prepare("INSERT INTO quote VALUES ('2', 1, 'Elsewhere', NULL, 'x', '1', 'x', 1)").run();
 
-  assert.deepEqual((await get('me'))[1].lists, [{ server: 'Test Server', module: 'quotes', name: 'All Quotes', path: 'list/1/quotes' }]);
+  assert.deepEqual((await get('me'))[1].lists, [{ server: 'Test Server', module: 'quotes', name: 'Quotes', path: 'page/1/quotes' }]);
   assert.equal((await get('servers/1'))[0], 404, 'the dashboard stays closed');
-  const [status, first] = await get('list/1/quotes');
-  assert.deepEqual([status, first.server.name, first.total, first.entries.length, first.entries[0]], [200, 'Test Server', 35, 30, { title: 'Quote 35', text: 'Text 35', name: 'Robin', note: 'Quoted by: user102', at: 35 }]);
-  assert.deepEqual((await get('list/1/quotes?skip=30'))[1].entries.map((e: any) => e.title), ['Quote 5', 'Quote 4', 'Quote 3', 'Quote 2', 'Quote 1']);
-  assert.deepEqual((await get('list/1/quotes?q=100%25'))[1].entries.map((e: any) => e.title), ['Quote 7']);
-  assert.deepEqual((await get('list/1/quotes?q=oscar'))[1].total, 1);
+  const [status, first] = await get('page/1/quotes');
+  assert.deepEqual([status, first.total, first.canAdd, first.canManage, first.entries.length, first.entries[0]], [200, 35, true, false, 30, { number: 35, text: 'Text 35', source: 'Robin', by: 'user102', day: '1970-01-01' }]);
+  const numbers = async (query: string) => (await get(`page/1/quotes?${query}`))[1].entries.map((e: any) => e.number);
+  assert.deepEqual([await numbers('skip=30'), await numbers('q=100%25'), await numbers('q=oscar')], [[5, 4, 3, 2, 1], [7], [9]]);
 
-  assert.equal((await realFetch(`${base}/api/list/1/quotes`)).status, 401);
-  for (const path of ['list/2/quotes', 'list/1/roll', 'list/1', 'list']) assert.equal((await get(path))[0], 404, path);
+  assert.equal((await realFetch(`${base}/api/page/1/quotes`)).status, 401);
+  for (const path of ['page/2/quotes', 'page/1/roll', 'page/1', 'page', 'page/1/quotes/7']) assert.equal((await get(path))[0], 404, path);
   delete members[MEMBER];
-  assert.equal((await get('list/1/quotes'))[0], 404, 'not after leaving the server');
-  const start = await realFetch(`${base}/login?to=list/1/quotes`, { redirect: 'manual' });
-  assert.match(start.headers.getSetCookie()[0], /\.list\/1\/quotes/);
-  for (const to of ['//evil.com', 'list/1/quotes/../..', 'list/1/x?y']) assert.doesNotMatch((await realFetch(`${base}/login?to=${encodeURIComponent(to)}`, { redirect: 'manual' })).headers.getSetCookie()[0], /evil|list/);
+  assert.equal((await get('page/1/quotes'))[0], 404, 'not after leaving the server');
+  const start = await realFetch(`${base}/login?to=page/1/quotes`, { redirect: 'manual' });
+  assert.match(start.headers.getSetCookie()[0], /\.page\/1\/quotes/);
+  for (const to of ['//evil.com', 'page/1/quotes/../..', 'page/1/x?y']) assert.doesNotMatch((await realFetch(`${base}/login?to=${encodeURIComponent(to)}`, { redirect: 'manual' })).headers.getSetCookie()[0], /evil|page/);
+});
+
+test('quotes can be added on the website like in Discord, and administrators edit and delete them', async () => {
+  const { store, guild, members, logIn, call } = await website();
+  const settings = { ...(defaults('quotes') as any), channel: '21' };
+  const set = (more: any) => store.save('1', feature('quotes'), { enabled: true, settings: { ...settings, ...more } });
+  set({});
+  guild.members.cache = new Map();
+  guild.members.search = async ({ query }: any) => new Map(Object.entries(members).filter(([, m]: any) => m.user.username.startsWith(query)));
+  const [admin, member] = [await logIn('100'), await logIn(MEMBER)];
+  const ask = async (who: string, method: string, path = '', body?: any) => { const r = await call(who, method, `page/1/quotes${path}`, body); return [r.status, (await r.json()) as any]; };
+  const sent: any[] = [];
+  guild.channels.cache.get('21').send = async (m: any) => (sent.push(m), { url: 'x' });
+
+  assert.deepEqual((await ask(member, 'POST', '', { text: ' Hello there ', source: 'name101', date: '2026-01-05' })), [200, { server: { id: '1', name: 'Test Server', icon: null }, name: 'Quotes', number: 1, problem: null }]);
+  assert.equal(sent.length, 1);
+  assert.partialDeepStrictEqual(store.db.prepare('SELECT * FROM quote').get(), { text: 'Hello there', author_id: '101', by_id: MEMBER });
+  assert.deepEqual((await ask(member, 'GET', '/sources?q=name10'))[1].sources.length, 3);
+  for (const bad of [{ text: ' ' }, { source: '' }, { date: '2999-01-01' }, { text: 'x'.repeat(1501) }, { text: { a: 1 } }]) assert.equal((await ask(member, 'POST', '', { text: 'Hi', source: 'Oscar', date: '', ...bad }))[0], 400, JSON.stringify(bad).slice(0, 40));
+
+  assert.equal((await ask(member, 'PUT', '/1', { text: 'Changed', source: '', date: '' }))[0], 400);
+  assert.equal((await ask(member, 'DELETE', '/1'))[0], 400);
+  assert.equal((await ask(admin, 'PUT', '/1', { text: 'Changed', source: '', date: '2026-01-05' }))[0], 200);
+  assert.partialDeepStrictEqual((await ask(admin, 'GET'))[1], { canManage: true, entries: [{ text: 'Changed', source: 'user101', day: '2026-01-05' }] });
+
+  // Without a channel it is only kept, and a channel that refuses it loses nothing.
+  set({ channel: null });
+  assert.equal((await ask(member, 'POST', '', { text: 'Two', source: 'Oscar', date: '' }))[1].problem, null);
+  set({});
+  guild.channels.cache.get('21').send = async () => Promise.reject(new Error('no'));
+  assert.match((await ask(member, 'POST', '', { text: 'Three', source: 'Oscar', date: '' }))[1].problem, /couldn't be posted in #channel21/);
+  set({ allowedRoles: ['12'] });
+  assert.equal((await ask(member, 'POST', '', { text: 'Four', source: 'Oscar', date: '' }))[0], 400);
+  assert.equal((await ask(member, 'GET', '/sources?q=n'))[0], 404);
+  assert.equal((await ask(admin, 'DELETE', '/1'))[0], 200);
+  assert.deepEqual((await ask(admin, 'GET'))[1].entries.map((e: any) => e.number), [3, 2]);
 });

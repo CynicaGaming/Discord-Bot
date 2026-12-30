@@ -348,7 +348,7 @@ Every quote gets the lowest free number, so new quotes take the place of deleted
 
 - **Source:** a member, or any other name.
 - **Quote Channel:** where new quotes are posted. Without one, they appear where they are added.
-- **All Quotes:** every member of the server can read and search the quotes on the website.
+- **Quotes**, a tab on the website, has every quote in a table with a search. Every member of the server can read it, and add quotes if they may in Discord. Administrators can edit and delete them there.
 
 > [!NOTE]
 > That list has every quote, also those that came from a private channel.

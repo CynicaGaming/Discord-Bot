@@ -7,10 +7,11 @@ import { drawForm, entryTitle } from './form.js';
 import { icon } from './icons.js';
 import { previewPanel } from './message.js';
 import { enter, exit, flip, isQuiet, stagger } from './motion.js';
-import { exampleOf, listTab, problemPage } from './start.js';
+import { exampleOf, problemPage } from './start.js';
 import * as giveaways from './giveaways.js';
 import * as invites from './invites.js';
 import * as levels from './levels.js';
+import * as quotes from './quotes.js';
 import * as tickets from './tickets.js';
 import { draftOf, forget, isDirty, keep, keepSwitch, openTabs } from './state.js';
 import { applyTheme, switchMotion, themeOf } from './theme.js';
@@ -182,9 +183,9 @@ export function libraryPage(only) {
 // ---------- One module ----------
 
 /** Modules with a page of their own. openPage(path, isInside) asks the bot and returns what draws the page, tab(module) promises the parts of its tab. */
-export const OWN = { tickets, invites, giveaways, levels };
+export const OWN = { tickets, invites, giveaways, levels, quotes };
 
-/** What a module keeps, as a tab: its own page, or the list for every member. Asked for once it is looked at. */
+/** A module's own page, as a tab. Asked for once it is looked at. */
 function keptView(module) {
   const box = h('div', {}, h('p', { className: 'nothing' }, 'Loading…'));
   let isThere = false;
@@ -193,7 +194,7 @@ function keptView(module) {
     if (!module.enabled) return box.replaceChildren(h('p', { className: 'nothing' }, `Install ${module.name} first.`));
     isThere = true;
     try {
-      const { status, tools, body } = await (module.page ? OWN[module.id].tab : listTab)(module);
+      const { status, tools, body } = await OWN[module.id].tab(module);
       box.replaceChildren(h('div', { className: 'kept-head' }, status, tools), body);
       enter(box, { y: 0 });
     } catch (error) {
@@ -311,7 +312,7 @@ export function modulePage(module, path, base) {
   }
 
   let sections = drawForm(fields, values, { path: isEntry ? crumbs.at(-1).href : base, changed, module, isDirty: () => isDirty(module) }, parent);
-  const keeps = module.page ?? module.list;
+  const keeps = module.page;
   // Something to look up, not to set, so it comes last. Settings without a tab get one to come back to.
   const more = isEntry ? [] : [keeps && { tab: keeps, element: keptView(module) }, module.report && { tab: module.report, element: reportView(module) }, module.commands?.length && { tab: 'Commands', element: commandList(module.commands, module.shieldedFor) }].filter(Boolean);
   if (more.length) sections = [...sections.map((s) => ({ ...s, tab: s.tab ?? 'General' })), ...more];

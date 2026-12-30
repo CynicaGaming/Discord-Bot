@@ -16,7 +16,7 @@ import { log } from '../../core/log.ts';
 import { isStaff } from '../../core/staff.ts';
 import { dayIn, zoneOf } from '../../core/zone.ts';
 import { authorOf, clean, filledIn, find, form, show, timeOf, type Desk } from './actions.ts';
-import { quotes } from './data.ts';
+import { quotes, type Author } from './data.ts';
 
 type Task = 'edit' | 'delete';
 
@@ -84,6 +84,26 @@ export async function manage(desk: Desk, interaction: ChatInputCommandInteractio
   return interaction.reply({ ...(number ? await confirm(desk, guild, number) : list(desk, guild, task)), flags: MessageFlags.Ephemeral });
 }
 
+export function drop(desk: Desk, member: GuildMember, wanted: number) {
+  const { guild } = member;
+  requireStaff(desk, member);
+  const { number, text, author_name } = find(desk, guild, wanted);
+  quotes(desk.store).drop(guild.id, number);
+  log(desk.store, guild, 'quotes', { title: 'Quote Deleted', action: `Quote ${number}, said by ${author_name}`, who: member, text });
+  return number;
+}
+
+/** picked: who said it. null: the same as before. */
+export function change(desk: Desk, member: GuildMember, number: number, typed: string, picked: Author | null, date: string) {
+  const { guild } = member;
+  requireStaff(desk, member);
+  const old = find(desk, guild, number);
+  const text = clean(guild, typed);
+  const author = picked ?? old;
+  quotes(desk.store).edit(guild.id, number, text, author, timeOf(zoneOf(desk.store, guild.id), date, old.at));
+  log(desk.store, guild, 'quotes', { title: 'Quote Edited', action: `Quote ${number}, said by ${author.author_name}`, who: member, text: `Before:\n${old.text}\n\nAfter:\n${text}` });
+}
+
 /** The menu and the buttons that follow. */
 export async function press(desk: Desk, interaction: MessageComponentInteraction<'cached'>, action: string, about: string, page: string) {
   const { member, guild } = interaction;
@@ -94,9 +114,7 @@ export async function press(desk: Desk, interaction: MessageComponentInteraction
     return about === 'edit' ? interaction.showModal(await editForm(desk, guild, number)) : interaction.update(await confirm(desk, guild, number));
   }
   if (action === 'drop') {
-    const { number, text, author_name } = find(desk, guild, Number(about));
-    quotes(desk.store).drop(guild.id, number);
-    log(desk.store, guild, 'quotes', { title: 'Quote Deleted', action: `Quote ${number}, said by ${author_name}`, who: member, text });
+    const number = drop(desk, member, Number(about));
     return interaction.update({ content: `Quote ${number} deleted.`, embeds: [], components: [] });
   }
 }
@@ -104,13 +122,7 @@ export async function press(desk: Desk, interaction: MessageComponentInteraction
 export const edited = (desk: Desk, interaction: ModalSubmitInteraction<'cached'>, number: number) =>
   filledIn(interaction, async (typed, picked, date) => {
     const { member, guild } = interaction;
-    // Again: the form may have been open for a while.
-    requireStaff(desk, member);
-    const old = find(desk, guild, number);
-    const text = clean(guild, typed);
-    const author = authorOf(guild, picked, null) ?? old;
-    quotes(desk.store).edit(guild.id, number, text, author, timeOf(zoneOf(desk.store, guild.id), date, old.at));
-    log(desk.store, guild, 'quotes', { title: 'Quote Edited', action: `Quote ${number}, said by ${author.author_name}`, who: member, text: `Before:\n${old.text}\n\nAfter:\n${text}` });
+    change(desk, member, number, typed, authorOf(guild, picked, null), date);
     const done = await under(`Quote ${number} updated.`, desk, guild, number);
     // It takes the place of the list it was picked from.
     if (interaction.isFromMessage()) await interaction.update({ ...done, components: [] });

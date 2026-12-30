@@ -257,11 +257,6 @@ export interface Module<S extends Fields> {
     /** The tab that is open on the website. */
     tab?: string,
   ): Promise<{ label: string; channel: string | null; message: MessageCreateOptions; reactions?: string[]; channels?: ChannelList }[]>;
-  /** Something that every member of a server can read on the website, such as its quotes. The newest first, a page at a time. */
-  list?: {
-    name: string;
-    read(store: Store, guild: Guild, search: string, skip: number): { total: number; entries: { title: string; text: string; name: string; note: string; at: number }[] };
-  };
   /** A page of its own on the website, at #page/<server>/<module>. It decides for itself who may see what, whether or not they may open the dashboard. */
   page?: {
     name: string;

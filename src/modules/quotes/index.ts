@@ -2,8 +2,9 @@ import { SlashCommandBuilder, type SlashCommandIntegerOption } from 'discord.js'
 import { lacking } from '../../core/messages.ts';
 import { defineModule, SHIELD } from '../../core/module.ts';
 import { addFilledIn, addMessage, addTyped, build, LONGEST, LONGEST_NAME, readRandom, suggestSources, turnTo, view } from './actions.ts';
-import { quotes, tables } from './data.ts';
+import { tables } from './data.ts';
 import { edited, manage, press } from './manage.ts';
+import { answer } from './page.ts';
 import { settings, upgrade } from './settings.ts';
 
 const NEEDED = ['ViewChannel', 'SendMessages', 'EmbedLinks'] as const;
@@ -66,13 +67,11 @@ export default defineModule({
     else if (action === 'edit') await edited(desk, interaction, Number(id));
   },
 
-  list: {
-    name: 'All Quotes',
-    read(store, guild, search, skip) {
-      const { total, quotes: found } = quotes(store).find(guild.id, search, skip);
-      const nameOf = (id: string | null, name: string) => guild.members.cache?.get(id ?? '')?.displayName ?? name;
-      return { total, entries: found.map((q) => ({ title: `Quote ${q.number}`, text: q.text, name: nameOf(q.author_id, q.author_name), note: `Quoted by: ${nameOf(q.by_id, q.by_name)}`, at: q.at })) };
-    },
+  page: {
+    name: 'Quotes',
+    forAll: 'Quotes',
+    mayOpen: () => true,
+    answer,
   },
 
   saved: async ({ settings, enabled }, guild) => (enabled && settings.channel ? lacking(guild, [...NEEDED]) : undefined),

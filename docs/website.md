@@ -141,9 +141,9 @@ Anyone can log in. Nobody needs to manage a server for these.
 
 The levels of a server, and who invited the most members. They are there for each server you are in that has **Levels** or **Invite Tracker** installed.
 
-### All Quotes
+### Quotes
 
-Every quote of a server, with a search. It is also a tab of **Quotes**. It is there for each server you are in that has **Quotes** installed.
+Every quote of a server, with a search. Whoever may add quotes in Discord can do it here too, and administrators can edit and delete them. It is also a tab of **Quotes**. It is there for each server you are in that has **Quotes** installed.
 
 ![The quotes of a server](images/quotes.webp)
 

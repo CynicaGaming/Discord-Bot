@@ -149,7 +149,6 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       commands: commandsOf(module, now.settings),
       shieldedFor: module.shieldedFor,
       alwaysOn: isAlwaysOn(module),
-      list: module.list?.name,
       // Access to the dashboard doesn't open it.
       page: module.page?.mayOpen({ settings: now.settings, store, guild }, member) ? module.page.name : undefined,
       pageBefore: module.page?.before,
@@ -264,18 +263,6 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   /** What everyone's profile has: a page for each module that lets people set something for themselves. */
   const profile: Personal<any>[] = modules.flatMap((module) => module.personal ?? []);
 
-  /** Lists for every member of a server, whether or not they may open its dashboard. */
-  const listsOf = (guildId: string) => (client.guilds.cache.has(guildId) ? modules.filter((m) => m.list && store.get(guildId, m).enabled) : []);
-  async function readList(guildId: string, moduleId: string, params: URLSearchParams, session: Session) {
-    const module = listsOf(guildId).find((m) => m.id === moduleId);
-    const member = module && (await memberOf(guildId, session.user.id));
-    // One answer for every case, as for the dashboard.
-    if (!member) throw new HttpError(404, "The module isn't installed, or you aren't a member of that server.");
-    const { id, name, icon } = member.guild;
-    const { name: title, read } = module.list!;
-    return { server: { id, name, icon }, name: title, ...read(store, member.guild, params.get('q')?.trim().slice(0, 100) ?? '', Math.max(0, Math.trunc(Number(params.get('skip')) || 0))) };
-  }
-
   /** A module's own page, for whoever the module lets in. */
   async function openPage(guildId: string, moduleId: string, session: Session) {
     const module = modules.find((m) => m.id === moduleId && m.page);
@@ -371,14 +358,12 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
           return [{ id, name, icon, hasBot, invite: invite(id), members, role: owner ? 'Owner' : 'Administrator', ...(member && (await sumUp(member))) }];
         }),
       );
-      const lists = session.guilds.flatMap(({ id, name }) => listsOf(id).map((m) => ({ server: name, module: m.id, name: m.list!.name, path: `list/${id}/${m.id}` })));
       // Pages for some roles, which someone may have without access to the dashboard.
       const own = await Promise.all(session.guilds.flatMap(({ id, name }) => modules.filter((m) => m.page && client.guilds.cache.has(id)).map(async (m) => ((await openPage(id, m.id, session)) ? [{ isForAll: !!m.page!.forAll, entry: { server: name, module: m.id, name: m.page!.forAll ?? m.page!.name, path: `page/${id}/${m.id}` } }] : []))));
       const pagesOf = (isForAll: boolean) => own.flat().filter((p) => p.isForAll === isForAll).map((p) => p.entry);
-      return json(res, 200, { user: session.user, guilds: guilds.flat(), lists: [...lists, ...pagesOf(true)], rolePages: pagesOf(false), pages: profile.map(({ id, name }) => ({ id, name })) });
+      return json(res, 200, { user: session.user, guilds: guilds.flat(), lists: pagesOf(true), rolePages: pagesOf(false), pages: profile.map(({ id, name }) => ({ id, name })) });
     }
     if (root === 'page') return answerPage(url, req, res, session);
-    if (route === 'GET list') return json(res, 200, await readList(guildId, what, url.searchParams, session));
     if (root !== 'servers' || !guildId) throw new HttpError(404, 'Not found.');
 
     if (guildId === 'me' && req.method === 'GET' && action === 'images') return sendImage(personOf(session.user.id), key, res);
