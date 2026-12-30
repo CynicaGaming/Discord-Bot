@@ -1,15 +1,17 @@
-import type { Client } from 'discord.js';
+import { SnowflakeUtil, type Client, type Guild, type TextChannel } from 'discord.js';
+import { fill } from '../../core/fill.ts';
 import { fail } from '../../core/output.ts';
-import { MINUTE } from '../../core/time.ts';
+import { HOUR, MINUTE } from '../../core/time.ts';
 import type { Store } from '../../core/store.ts';
-import { remove } from './actions.ts';
-import { channelOf, typeOf, type Desk } from './channel.ts';
+import { close, remove } from './actions.ts';
+import { channelOf, names, typeOf, type Desk } from './channel.ts';
 import { tickets, type Ticket } from './data.ts';
+import { awayUntil } from './hours.ts';
 import { whenKept } from './keep.ts';
 import type { TicketSettings } from './settings.ts';
 
 
-/** Looks after every ticket: deletes closed ones and reminds staff. `load` gives a server's settings, or null while tickets are off. */
+/** Looks after every ticket: deletes closed ones, closes those that went quiet and reminds staff. `load` gives a server's settings, or null while tickets are off. */
 export async function lookAfter(client: Client<true>, store: Store, load: (guildId: string) => TicketSettings | null) {
   const known = new Map<string, TicketSettings | null>();
   for (const ticket of tickets(store).live()) {
@@ -38,6 +40,9 @@ export async function check(desk: Desk, ticket: Ticket, now: number) {
     return;
   }
   const { settings } = desk;
+  if (settings.closeInactive && !ticket.waiting_since && (await closeQuiet(desk, ticket, channel, now))) return;
+  // Reminders wait until someone is there to read them.
+  if (awayUntil(desk, now)) return;
   if (!settings.reminders || !ticket.waiting_since || ticket.reminded_at || now - ticket.waiting_since < settings.replyTarget * MINUTE) return;
   // Saved first, so a failed message can't turn into one every minute.
   data.update(ticket, { reminded_at: now });
@@ -48,6 +53,28 @@ export async function check(desk: Desk, ticket: Ticket, now: number) {
     content: `${pings} This ticket has been waiting for a reply since <t:${Math.floor(ticket.waiting_since / 1000)}:R>.`,
     allowedMentions: { users, roles },
   });
+}
+
+export const warningText = (settings: TicketSettings, guild: Guild, ticket: Ticket, now = Date.now()) =>
+  fill(settings.warning, { ...names(guild, ticket), closing: `<t:${Math.floor((now + settings.closeAfter * HOUR) / 1000)}:R>` });
+
+/** The member was the last one asked and says nothing: a warning, then the ticket closes. Returns whether it did either. */
+async function closeQuiet(desk: Desk, ticket: Ticket, channel: TextChannel, now: number) {
+  const { settings, store, guild } = desk;
+  const data = tickets(store);
+  const warned = data.warnedAt(ticket);
+  if (warned) {
+    if (now - warned < settings.closeAfter * HOUR) return false;
+    await close(desk, ticket, { by: guild.client.user.id, reason: 'No reply from the member' });
+    return true;
+  }
+  // Its id says when a message was written, also one that is deleted by now.
+  const last = channel.lastMessageId ? SnowflakeUtil.timestampFrom(channel.lastMessageId) : ticket.opened_at;
+  if (now - last < settings.warnAfter * HOUR) return false;
+  // Saved first, so a failed message can't turn into one every minute.
+  data.setWarned(ticket, now);
+  await channel.send({ content: warningText(settings, guild, ticket, now), allowedMentions: { users: [ticket.opener_id] } });
+  return true;
 }
 
 /** Someone deleted the channel by hand. */

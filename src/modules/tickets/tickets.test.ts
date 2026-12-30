@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ChannelType, Collection, MessageType, PermissionFlagsBits as P } from 'discord.js';
+import { ChannelType, Collection, MessageType, PermissionFlagsBits as P, SnowflakeUtil } from 'discord.js';
 import { handleInteraction } from '../../core/interactions.ts';
 import { modules } from '../../core/modules.ts';
 import { withDefaults } from '../../core/store.ts';
@@ -9,6 +9,7 @@ import { check } from './automation.ts';
 import { typeOf } from './channel.ts';
 import { contents } from './content.ts';
 import { tickets } from './data.ts';
+import { awayUntil, isOpen } from './hours.ts';
 import { answerMessages, nextQuestions } from './open.ts';
 import { settings as fields, typeById, upgrade, withStaff } from './settings.ts';
 import { statsEmbed } from './stats.ts';
@@ -402,6 +403,76 @@ test('staff are reminded once, and never again after they answered', async () =>
   await at(500 * HOUR);
   assert.equal(count(), before + 1);
   assert.equal(t.latest().status, 'open', 'silence never closes a ticket');
+});
+
+test('a ticket closes when the member stops answering, after a warning', async () => {
+  const t = setup({}, { closeInactive: true, warnAfter: 48, closeAfter: 24 });
+  await t.open();
+  const start = t.latest().opened_at;
+  const at = (ms: number) => check(t.desk, t.latest(), start + ms);
+  const wrote = (ms: number) => (t.room().lastMessageId = SnowflakeUtil.generate({ timestamp: start + ms }).toString());
+  await at(900 * HOUR);
+  assert.equal(t.room().sent.length, 2, 'never while the member is the one who waits');
+
+  await t.say(HELPER, start + HOUR);
+  wrote(HOUR);
+  await at(48 * HOUR);
+  assert.equal(t.room().sent.length, 2);
+  await at(50 * HOUR);
+  await at(51 * HOUR);
+  assert.equal(t.room().sent.length, 3, 'one warning');
+  assert.match(t.room().sent[2].content, /<@102>, this ticket closes <t:\d+:R> unless/);
+
+  await t.say(HELPER, start + 60 * HOUR);
+  wrote(60 * HOUR);
+  await at(80 * HOUR);
+  assert.equal(t.latest().status, 'open', 'a message takes the warning back');
+  await at(110 * HOUR);
+  await at(133 * HOUR);
+  assert.equal(t.latest().status, 'open');
+  await at(134 * HOUR);
+  assert.partialDeepStrictEqual({ ...t.latest() }, { status: 'closed', closed_by: '999', close_reason: 'No reply from the member' });
+});
+
+test('a ticket closes when its member leaves, if that is on', async () => {
+  const t = setup();
+  const leave = () => feature('tickets').events!.guildMemberRemove!({ settings: t.settings, store: t.store }, Object.assign(t.members[MEMBER], { guild: t.guild, client: t.guild.client }));
+  await t.open();
+  await leave();
+  assert.equal(t.latest().status, 'open');
+  t.settings.closeOnLeave = true;
+  await leave();
+  assert.partialDeepStrictEqual({ ...t.latest() }, { status: 'closed', close_reason: 'The member left the server' });
+});
+
+test('support hours follow the time zone, also past midnight', () => {
+  const zone = 'America/New_York';
+  // A Friday, 9:00 there.
+  const friday = Date.parse('2026-01-02T14:00Z');
+  const week = [{ id: '1', days: 'weekdays', opens: '540', closes: '1020' }];
+  assert.deepEqual([-1, 0, 479, 480].map((m) => isOpen(week, zone, friday + m * MINUTE)), [false, true, true, false]);
+  const night = [{ id: '1', days: '5', opens: '1320', closes: '120' }];
+  assert.deepEqual([12, 13, 16, 17, 16 - 24].map((h) => isOpen(night, zone, friday + h * HOUR)), [false, true, true, false, false], 'Friday 22:00 to 2:00 on Saturday, and not on Friday morning');
+  assert.ok(isOpen([{ id: '1', days: 'every', opens: '0', closes: '0' }], zone, friday));
+
+  const t = setup({}, { hoursOn: true, hours: week });
+  t.store.save('1', { id: 'dashboard' } as any, { enabled: true, settings: { ...t.store.get('1', { id: 'dashboard', settings: {} } as any).settings, timeZone: zone } });
+  assert.equal(awayUntil(t.desk, friday), null);
+  assert.equal(awayUntil(t.desk, friday + 9 * HOUR), friday + 72 * HOUR, 'on Monday');
+});
+
+test('outside support hours, a ticket says so or does not open', async () => {
+  // Open for half an hour, twelve hours from now.
+  const later = new Date(Date.now() + 12 * HOUR);
+  const opens = later.getUTCHours() * 60;
+  const t = setup({}, { hoursOn: true, hours: [{ id: '1', days: 'every', opens: `${opens}`, closes: `${opens + 30}` }], reminders: true, replyTarget: 1 });
+  await t.open();
+  assert.match(t.room().sent.at(-1).content, /away right now. They will be back <t:\d+:R>/);
+  await check(t.desk, t.latest(), Date.now() + 5 * MINUTE);
+  assert.equal(t.room().sent.length, 3, 'reminders wait');
+  t.store.save('1', feature('tickets'), { enabled: true, settings: { ...t.settings, maxOpen: 0, awayTickets: 'closed' } });
+  assert.match((await t.press(MEMBER, 'tickets:open:t'))[0].content, /away right now/);
+  assert.equal(t.data.open('1').length, 1);
 });
 
 test('a channel deleted by hand closes its ticket', async () => {

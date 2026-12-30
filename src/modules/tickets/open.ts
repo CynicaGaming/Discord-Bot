@@ -24,6 +24,7 @@ import { DAY } from '../../core/time.ts';
 import { header, isStaff, names, note, overwrites, type Desk } from './channel.ts';
 import { contents } from './content.ts';
 import { tickets } from './data.ts';
+import { awayUntil } from './hours.ts';
 import { typeById, type Question, type TicketType } from './settings.ts';
 
 const PER_STEP = 5;
@@ -50,6 +51,9 @@ const opening = new Set<string>();
 
 const wait = (ms: number) => `<t:${Math.ceil((Date.now() + ms) / 1000)}:R>`;
 
+export const awayText = ({ settings, guild }: Desk, member: GuildMember, back: number) =>
+  fill(settings.awayMessage, { user: `${member}`, username: member.user.displayName, server: guild.name, opens: `<t:${Math.floor(back / 1000)}:R>` });
+
 /** Why this member can't open a ticket now, as a message for them. */
 export function refusal({ settings, store, guild }: Desk, member: GuildMember): string | null {
   const data = tickets(store);
@@ -59,6 +63,9 @@ export function refusal({ settings, store, guild }: Desk, member: GuildMember): 
   const mine = data.ofMember(guild.id, member.id);
   const open = mine.filter((t) => t.status === 'open' && t.channel_id);
   if (settings.maxOpen && open.length >= settings.maxOpen) return `You already have ${open.length === 1 ? 'a ticket' : 'tickets'} open: ${open.map((t) => `<#${t.channel_id}>`).join(' ')}`;
+
+  const back = settings.awayTickets === 'closed' ? awayUntil({ settings, store, guild }) : null;
+  if (back) return awayText({ settings, store, guild }, member, back);
 
   if (!settings.spam) return null;
   const now = Date.now();
@@ -259,6 +266,8 @@ async function create(desk: Desk, type: TicketType, member: GuildMember, answers
       await channel.send({ files: files.slice(i, i + 10) }).catch(() => channel.send("Some files couldn't be added. Upload them here."));
     }
     await channel.send(fill(type.opening, names(guild, ticket)));
+    const back = awayUntil(desk);
+    if (back) await channel.send(awayText(desk, member, back));
     return channel;
   } catch (error) {
     // Without a channel there is no ticket. With one, it stays and staff can still use it.

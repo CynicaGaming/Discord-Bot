@@ -97,6 +97,8 @@ Members open a ticket from a panel you design, with buttons or a menu for each t
 - **Custom Roles** and **Custom Message** for a type that other roles handle, or that needs its own message, category and channel
   name.
 - **Administrator Reminders** for new tickets and for those nobody answered.
+- **Closing:** when the member leaves, or when they stop answering. They get a warning first, and any message keeps the ticket open.
+- **Support Hours:** outside them, new tickets say when administrators are back, or can't be opened. Reminders wait until then.
 - **Spam Protection:** a wait between tickets, and a minimum account age or time in the server.
 - **Transcripts** in a channel and for the member, and a rating of up to five stars.
 - **Tickets page:** every ticket on the website with its form answers, conversation and files, replies from there, and exports as CSV, SQL or a live Google

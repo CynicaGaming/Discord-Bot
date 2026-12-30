@@ -159,6 +159,7 @@ export async function reopen(desk: Desk, ticket: Ticket, by: string) {
     { status: 'closed' },
     'This ticket is already open.',
   );
+  tickets(desk.store).forgetWarning(ticket);
   note(desk, reopened, 'Reopened', by);
   await channelOf(desk.guild, reopened)?.send({
     content: `<@${ticket.opener_id}>, this ticket was reopened by <@${by}>.`,
@@ -236,6 +237,7 @@ export async function setMember(desk: Desk, ticket: Ticket, member: Pick<GuildMe
 
 /** Records that staff answered, which stops reminders and says whose turn it is. */
 export function staffReplied(desk: Pick<Desk, 'store'>, ticket: Ticket, now = Date.now()) {
+  tickets(desk.store).forgetWarning(ticket);
   tickets(desk.store).update(ticket, {
     first_reply_at: ticket.first_reply_at ?? now,
     waiting_since: null,

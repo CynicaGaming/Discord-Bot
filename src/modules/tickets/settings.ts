@@ -149,6 +149,24 @@ const panel = {
   types: { type: 'list', item: 'Ticket Type', titleKey: 'name', label: 'Ticket Types', max: 25, fields: type },
 } as const satisfies Fields;
 
+const times = Array.from({ length: 48 }, (_, i) => ({ value: String(i * 30), label: `${(i >> 1) % 12 || 12}:${i % 2 ? '30' : '00'} ${i < 24 ? 'AM' : 'PM'}` }));
+
+const hours = {
+  days: {
+    type: 'choice',
+    label: 'Days',
+    default: 'weekdays',
+    options: [
+      { value: 'every', label: 'Every Day' },
+      { value: 'weekdays', label: 'Monday to Friday' },
+      { value: 'weekends', label: 'Saturday and Sunday' },
+      ...['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((label, i) => ({ value: String((i + 1) % 7), label })),
+    ],
+  },
+  opens: { type: 'choice', half: true, label: 'From', default: '540', options: times },
+  closes: { type: 'choice', half: true, label: 'To', default: '1020', options: times },
+} as const satisfies Fields;
+
 export const settings = {
   allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Who can open tickets. Everyone if empty.', tab: 'General', section: 'Permissions' },
   blockedRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: 'Overrides Allowed Roles.' },
@@ -171,6 +189,20 @@ export const settings = {
   rating: { type: 'toggle', label: 'Ask for Rating', help: 'Up to five stars, after closing.', default: true },
   deleteAfter: { type: 'number', label: 'Delete Channel After', help: 'Time after closing. 0 to delete immediately.', unit: 'hours', default: 24, min: 0, max: 720 },
 
+  closeOnLeave: { type: 'toggle', label: 'Close When Member Leaves', default: false },
+  closeInactive: { type: 'toggle', label: 'Close Inactive Tickets', help: "When the member doesn't reply to an administrator. They are warned first.", default: false },
+  warnAfter: { type: 'number', half: true, label: 'Warn After', unit: 'hours', default: 48, min: 1, max: 8760, showIf: 'closeInactive' },
+  closeAfter: { type: 'number', half: true, label: 'Close After Warning', unit: 'hours', default: 24, min: 1, max: 720, showIf: 'closeInactive' },
+  warning: {
+    type: 'text',
+    label: 'Warning Message',
+    default: '{user}, this ticket closes {closing} unless you reply.',
+    maxLength: 1500,
+    multiline: true,
+    placeholders: { Ticket: { ...ticket, closing: { label: 'Closing Time', help: 'Such as "in 24 hours".' } }, User: inTicket.User, Server: inTicket.Server },
+    showIf: 'closeInactive',
+  },
+
   transcripts: { type: 'toggle', header: true, label: 'Transcripts', help: 'Saves the conversation when a ticket closes.', section: 'Transcripts', default: true },
   transcriptChannel: { type: 'channel', optional: true, label: 'Transcript Channel', help: 'Anyone with access to this channel can read them.', showIf: 'transcripts' },
   sendTranscript: { type: 'toggle', label: 'Send Transcript to Member', help: 'Sent as a private message.', default: true, showIf: 'transcripts' },
@@ -179,6 +211,29 @@ export const settings = {
   content: { type: 'toggle', header: true, label: 'Ticket History', help: 'Saves form answers and conversations for the Tickets page and exports.', section: 'Ticket History', default: true },
   contentDays: { type: 'number', label: 'Keep For', help: 'After closing. Details such as type, times and rating are always kept.', unit: 'days', default: 365, min: 1, max: 3650, showIf: 'content' },
   contentFiles: { type: 'toggle', label: 'Save Files', help: 'Images, videos and other files of any size, on the computer that runs the bot. Not part of its backups.', default: true, showIf: 'content' },
+
+  hoursOn: { type: 'toggle', header: true, label: 'Support Hours', help: "Uses the server's Time Zone in Settings. Reminders of unanswered tickets wait until administrators are back.", tab: 'Support Hours', section: 'Support Hours', default: false },
+  hours: { type: 'list', item: 'Hours', titleKey: 'days', label: 'Hours', help: 'Ending earlier than they start, they run past midnight. The same time twice is all day.', max: 14, fields: hours, showIf: 'hoursOn' },
+  awayTickets: {
+    type: 'choice',
+    label: 'Outside These Hours',
+    default: 'open',
+    options: [
+      { value: 'open', label: 'Allow New Tickets' },
+      { value: 'closed', label: "Don't Allow New Tickets" },
+    ],
+    showIf: 'hoursOn',
+  },
+  awayMessage: {
+    type: 'text',
+    label: 'Message Outside These Hours',
+    help: 'Sent in the new ticket, or instead of opening one.',
+    default: 'Our administrators are away right now. They will be back {opens}.',
+    maxLength: 1500,
+    multiline: true,
+    placeholders: { Hours: { opens: { label: 'Next Opening Time', help: 'Such as "in 9 hours".' } }, User: inTicket.User, Server: inTicket.Server },
+    showIf: 'hoursOn',
+  },
 
   panels: { type: 'list', item: 'Panel', titleKey: 'title', label: 'Panels', help: 'Messages where members open tickets.', tab: 'Panels', section: 'Panels', max: 100, fields: panel },
 

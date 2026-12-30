@@ -40,6 +40,13 @@ export const tables = `
     name     TEXT NOT NULL,
     PRIMARY KEY (guild_id, number)
   );
+  -- When members were warned that their ticket closes. Gone once anyone writes.
+  CREATE TABLE IF NOT EXISTS ticket_warning (
+    guild_id TEXT NOT NULL,
+    number   INTEGER NOT NULL,
+    at       INTEGER NOT NULL,
+    PRIMARY KEY (guild_id, number)
+  );
   -- Who wrote a reply on the website. In Discord, a webhook posted it.
   CREATE TABLE IF NOT EXISTS ticket_reply (
     message_id TEXT PRIMARY KEY,
@@ -127,6 +134,10 @@ export const tickets = ({ db }: Store) => {
     saveChannelName: ({ guild_id, number }: Ticket, name: string) =>
       run('INSERT INTO ticket_channel_name VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET name = excluded.name WHERE name != excluded.name', guild_id, number, name),
     channelName: ({ guild_id, number }: Ticket) => db.prepare('SELECT name FROM ticket_channel_name WHERE guild_id = ? AND number = ?').get(guild_id, number)?.name as string | undefined,
+
+    warnedAt: ({ guild_id, number }: Ticket) => db.prepare('SELECT at FROM ticket_warning WHERE guild_id = ? AND number = ?').get(guild_id, number)?.at as number | undefined,
+    setWarned: ({ guild_id, number }: Ticket, at: number) => run('INSERT OR REPLACE INTO ticket_warning VALUES (?, ?, ?)', guild_id, number, at),
+    forgetWarning: ({ guild_id, number }: Ticket) => run('DELETE FROM ticket_warning WHERE guild_id = ? AND number = ?', guild_id, number),
 
     saveReply: (messageId: string, userId: string) => run('INSERT OR REPLACE INTO ticket_reply VALUES (?, ?)', messageId, userId),
     replyBy: (messageId: string) => db.prepare('SELECT user_id FROM ticket_reply WHERE message_id = ?').get(messageId)?.user_id as string | undefined,

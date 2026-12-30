@@ -6,12 +6,12 @@ import { defineModule } from '../../core/module.ts';
 import { fail } from '../../core/output.ts';
 import { DAY, HOUR } from '../../core/time.ts';
 import { claim, close, comment, isTold, rate, reasonForm, remove, reopen, requireCloser, requireStaff, staffReplied, unclaim } from './actions.ts';
-import { gone, lookAfter } from './automation.ts';
+import { gone, lookAfter, warningText } from './automation.ts';
 import { channelOf, header, isStaff, names, syncAccess, typeOf, type Desk } from './channel.ts';
 import { autocomplete, data, run } from './command.ts';
 import { contents, contentTable } from './content.ts';
 import { tables, tickets, type Ticket } from './data.ts';
-import { continueForm, start, submitForm } from './open.ts';
+import { awayText, continueForm, start, submitForm } from './open.ts';
 import { answer, mayOpen, shared } from './page.ts';
 import { panelMessage, publishPanels } from './panels.ts';
 import { forgetHook } from './hook.ts';
@@ -68,8 +68,10 @@ const module = defineModule({
     return 'Saved, but no transcript channel is selected.';
   },
 
-  async messages({ settings: own, store }, member) {
+  async messages({ settings: own, store }, member, _focus, tab) {
     const settings = withStaff(own, store, member.guild.id);
+    const soon = Date.now() + 9 * HOUR;
+    if (tab === 'Support Hours') return settings.hoursOn ? [{ label: 'Outside These Hours', channel: '', message: { content: awayText({ settings, store, guild: member.guild }, member, soon) } }] : [];
     const [example] = allTypes(settings);
     const panels = settings.panels.map((panel) => ({ label: `Panel: ${panel.title}`, channel: panel.channel ?? '', message: panelMessage(panel, colorOf(store, member.guild.id, panel.color)) }));
     if (!example) return panels;
@@ -81,6 +83,7 @@ const module = defineModule({
       ...panels,
       { label: `New Ticket: ${example.name}`, channel: '', message: header(example, ticket) },
       { label: 'Opening Message', channel: '', message: { content: fill(example.opening, names(member.guild, ticket)) } },
+      ...(settings.closeInactive ? [{ label: 'Warning', channel: '', message: { content: warningText(settings, member.guild, ticket) } }] : []),
     ];
   },
 
@@ -146,7 +149,10 @@ const module = defineModule({
       const member = message.member ?? (await message.guild.members.fetch(message.author.id).catch(() => null));
       const now = message.createdTimestamp;
       if (member && member.id !== ticket.opener_id && isStaff(member, typeOf(withStaff(settings, store, message.guild.id), ticket))) staffReplied({ store }, ticket, now);
-      else data.update(ticket, { waiting_since: ticket.waiting_since ?? now });
+      else {
+        data.forgetWarning(ticket);
+        data.update(ticket, { waiting_since: ticket.waiting_since ?? now });
+      }
     },
     async channelDelete({ store }, channel) {
       forgetHook(channel.id);
@@ -155,9 +161,12 @@ const module = defineModule({
       if ('name' in channel && channel.name) tickets(store).saveChannelName(ticket, channel.name);
       gone(store, ticket);
     },
-    async guildMemberRemove({ store }, member) {
+    async guildMemberRemove({ settings, store }, member) {
+      const desk: Desk = { settings: withStaff(settings, store, member.guild.id), store, guild: member.guild };
       for (const ticket of tickets(store).open(member.guild.id)) {
-        if (ticket.opener_id === member.id) await channelOf(member.guild, ticket)?.send(`${member.user.displayName} has left the server.`);
+        if (ticket.opener_id !== member.id) continue;
+        if (settings.closeOnLeave) await close(desk, ticket, { by: member.client.user.id, reason: 'The member left the server' });
+        else await channelOf(member.guild, ticket)?.send(`${member.user.displayName} has left the server.`);
       }
     },
   },
