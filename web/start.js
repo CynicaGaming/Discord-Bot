@@ -32,7 +32,7 @@ function onSight(element, from = { y: 60 }) {
 
 const CARD = { ground: '#16252b', name: 'Alex' };
 /** What a module might post. Each says so itself, in its look. */
-export const exampleOf = (m) => {
+const exampleOf = (m) => {
   const { sample } = brand.modules.find((o) => o.id === m.id)?.look ?? {};
   if (!sample) return null;
   return message({ ...sample, ...(m.id === 'levels' && { card: drawCard({ ...CARD, style: 'tide', accent: '#c2e05a', level: 5, rank: 4, part: 0.55 }) }) });
