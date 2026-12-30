@@ -4,7 +4,7 @@ import { FormError } from '../../core/form.ts';
 import type { Context } from '../../core/module.ts';
 import { isAllowed } from '../../core/roles.ts';
 import { drawRoll } from './draw.ts';
-import { read, roll, type Outcome, type Roll } from './notation.ts';
+import { LONGEST, read, roll, type Outcome, type Roll } from './notation.ts';
 import type { settings } from './settings.ts';
 
 export type Desk = Context<typeof settings>;
@@ -60,8 +60,9 @@ const EXAMPLES = [
   ['4dF', 'Fate dice'],
   ['1d20+5 Stealth', 'With a label'],
 ];
-/** Shows what can be typed, until something is. */
+/** What was typed comes first, since Discord picks the first one on Enter. The rest are examples. */
 export async function suggest(interaction: AutocompleteInteraction<'cached'>) {
-  const typed = interaction.options.getFocused().trim().toLowerCase();
-  await interaction.respond(EXAMPLES.filter(([dice]) => dice.toLowerCase().startsWith(typed)).map(([value, help]) => ({ name: `${value}: ${help}`, value })));
+  const typed = interaction.options.getFocused().trim().slice(0, LONGEST);
+  const examples = EXAMPLES.filter(([dice]) => dice !== typed && dice.toLowerCase().startsWith(typed.toLowerCase()));
+  await interaction.respond([...(typed ? [{ name: `Roll ${typed}`, value: typed }] : []), ...examples.map(([value, help]) => ({ name: `Example: ${value} (${help})`, value }))]);
 }

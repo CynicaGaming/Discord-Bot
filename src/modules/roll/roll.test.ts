@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { defaults, fakeServer, feature, openStore } from '../../../test/fake.ts';
 import { drawRoll } from './draw.ts';
+import { suggest } from './actions.ts';
 import { read, roll } from './notation.ts';
 
 /** Rolls with dice that show these numbers, one after the other. */
@@ -89,4 +90,17 @@ test('a roll can be hidden, revealed and repeated, by those who may', async () =
   members['102'].roles.cache.set('12', {});
   await assert.rejects(run({ dice: '1d6' }), /permission/);
   await assert.rejects(run({}, ['again', '1d6']), /permission/);
+});
+
+test('whatever is typed can be picked, before any example', async () => {
+  const offered = async (typed: string) => {
+    let found: any[] = [];
+    await suggest({ options: { getFocused: () => typed }, respond: async (all: any[]) => void (found = all) } as any);
+    return found.map(({ value }) => value);
+  };
+  assert.deepEqual(await offered('5d6'), ['5d6']);
+  assert.deepEqual(await offered('4d6'), ['4d6', '4d6kh3'], 'Enter picks the first');
+  assert.deepEqual(await offered('1d20'), ['1d20', '1d20+5 adv', '1d20+5 Stealth']);
+  assert.ok((await offered('')).length > 5);
+  assert.equal((await offered('x'.repeat(200)))[0].length, 80);
 });

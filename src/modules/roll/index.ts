@@ -25,7 +25,7 @@ export default defineModule({
       data: new SlashCommandBuilder()
         .setName('roll')
         .setDescription('Roll dice')
-        .addStringOption((o) => o.setName('dice').setDescription('Such as 2d6+3 or 1d20 adv, with a label if you like').setMaxLength(LONGEST).setAutocomplete(true))
+        .addStringOption((o) => o.setName('dice').setDescription('Any dice you like, such as 5d6, 3d3+2 or 1d20 adv').setMaxLength(LONGEST).setAutocomplete(true))
         .addBooleanOption((o) => o.setName('hidden').setDescription('Shows the result to nobody else, until you reveal it'))
         .toJSON(),
       run: rollDice,
