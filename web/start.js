@@ -134,24 +134,31 @@ export function landingPage() {
 
 // ---------- Logging in ----------
 
+/** The card everyone sees on the way in. name: for the tab. */
+export function card(name, heading, ...content) {
+  const box = h('div', { className: 'login-box', 'data-in': '' }, h('span', { className: 'bite-face' }, face()), title(heading), ...content);
+  requestAnimationFrame(() => skin(box, (w, tall) => bitten(w, tall, { r: 38, corner: 'left', radius: 10 })));
+  return page(name, 'login', h('header', { className: 'landing-top' }, wordmark('#')), box);
+}
+/** What an app gets to know, as [icon, what, why]. The last is what it never does. */
+export const reads = (...lines) => h('ul', { className: 'reads' }, lines.map(([sign, what, why], i) => h('li', { className: i === lines.length - 1 ? 'not' : '' }, icon(sign), h('div', {}, h('strong', {}, what), h('small', {}, why)))));
+export const busy = (text) => h('ol', { className: 'steps', 'aria-live': 'polite' }, h('li', { className: 'busy' }, h('span', { className: 'step' }), text));
+
 /** to: the server to open afterwards, "me" for the profile, or the path of a list. */
 export function loginPage(to) {
-  const mark = face();
   // Discord's own page comes next, so this only says what is happening until then.
   const go = h('a', { className: 'button large wide', href: /^(\d+|me|appeal\/\d+|sso\/\d+\/[\w-]{43}|page\/\d+\/[a-z]+(\/\d+)?)$/.test(to ?? '') ? `/login?to=${to}` : '/login', onclick: () => {
-    const line = h('li', { className: 'busy' }, h('span', { className: 'step' }), 'Waiting for Discord');
-    setTimeout(() => (under.replaceChildren(h('ol', { className: 'steps', 'aria-live': 'polite' }, line)), stagger([line], { y: 12 })), 80);
+    const line = busy('Waiting for Discord');
+    setTimeout(() => (under.replaceChildren(line), stagger([line.firstElementChild], { y: 12 })), 80);
     // Coming back with the browser's own button finds the page as it was left.
     addEventListener('pageshow', (e) => e.persisted && under.replaceChildren(go), { once: true });
   } }, 'Continue With Discord');
   const under = h('div', {}, go);
-  const box = h('div', { className: 'login-box', 'data-in': '' }, h('span', { className: 'bite-face' }, mark), title('Log in with Discord'), h('p', { className: 'soft' }, 'Authorize on Discord to continue.'),
-    h('ul', { className: 'reads' },
-      h('li', {}, icon('user'), h('div', {}, h('strong', {}, 'Your name and picture'), h('small', {}, 'Identifies who made each change.'))),
-      h('li', {}, icon('modules'), h('div', {}, h('strong', {}, 'Your servers'), h('small', {}, 'Lists the servers you can manage.'))),
-      h('li', { className: 'not' }, icon('hide'), h('div', {}, h('strong', {}, 'Never your messages or password'), h('small', {}, 'Discord never shares these.')))), under);
-  requestAnimationFrame(() => skin(box, (w, tall) => bitten(w, tall, { r: 38, corner: 'left', radius: 10 })));
-  return page('Log In', 'login', h('header', { className: 'landing-top' }, wordmark('#')), box);
+  return card('Log In', 'Log in with Discord', h('p', { className: 'soft' }, 'Authorize on Discord to continue.'), reads(
+    ['user', 'Your name and picture', 'Identifies who made each change.'],
+    ['modules', 'Your servers', 'Lists the servers you can manage.'],
+    ['hide', 'Never your messages or password', 'Discord never shares these.'],
+  ), under);
 }
 
 // ---------- Servers ----------

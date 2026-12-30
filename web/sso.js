@@ -2,7 +2,7 @@
 import { api, iconOf, server } from './data.js';
 import { h } from './dom.js';
 import { icon } from './icons.js';
-import { outside, title } from './start.js';
+import { busy, card, reads } from './start.js';
 import { ask, avatar, say } from './ui.js';
 
 /** At #sso/<server>/<request>. */
@@ -15,19 +15,22 @@ export async function visitPage(path) {
   // They agreed before, so there is nothing to ask.
   if (found?.isKnown) await go();
   return () => {
-    const page = (name, text, ...more) => outside(name, h('div', { className: 'servers-head', 'data-in': '' }, h('div', {}, title(name), found && h('p', { className: 'soft appeal-server' }, avatar(found.server.name, 'square tiny', iconOf(found.server)), found.server.name))), h('div', { className: 'appeal', 'data-in': '' }, h('p', {}, text), ...more));
-    if (!found) return page('Login Expired', 'Go back to the app and log in again.');
-    const leave = h('a', { className: 'button plain', href: found.cancel }, 'Cancel');
-    if (found.isRejected) return page(`No Access to ${found.app}`, `Your roles in this server don't allow you to log in to ${found.app}.`, h('div', { className: 'actions' }, h('a', { className: 'button', href: found.cancel }, 'Go Back')));
-    if (found.isKnown) return page(`Logging In to ${found.app}`, `Taking you to ${found.host}.`);
-    const yes = h('button', { type: 'button', className: 'button', onclick: async () => {
+    if (!found) return card('Login Expired', 'Login Expired', h('p', { className: 'soft' }, 'Go back to the app and log in again.'));
+    const page = (name, ...more) => card(name, name, h('p', { className: 'soft appeal-server' }, avatar(found.server.name, 'square tiny', iconOf(found.server)), found.server.name), ...more);
+    if (found.isRejected) return page(`No Access to ${found.app}`, h('p', {}, `Your roles in this server don't allow you to log in to ${found.app}.`), h('a', { className: 'button large wide', href: found.cancel }, 'Go Back'));
+    if (found.isKnown) return page(`Logging In to ${found.app}`, busy(`Taking you to ${found.host}`));
+    const yes = h('button', { type: 'button', className: 'button large wide', onclick: async () => {
       yes.disabled = true;
       await go().catch((error) => {
         yes.disabled = false;
         say('Not Logged In', { detail: error.status === 404 ? 'This login expired. Go back to the app and log in again.' : error.message, bad: true });
       });
     } }, 'Continue');
-    return page(`Log In to ${found.app}`, `${found.host} will see your name, your picture, and which of its groups you are in.`, h('div', { className: 'actions' }, yes, leave));
+    return page(`Log In to ${found.app}`, reads(
+      ['user', 'Your username and picture', `Sent to ${found.host}.`],
+      ['role', 'Your groups', 'Decide what you can do there.'],
+      ['hide', 'Never your messages or password', "The app can't see these."],
+    ), yes, h('a', { className: 'button plain large wide', href: found.cancel }, 'Cancel'));
   };
 }
 

@@ -952,7 +952,7 @@ body:has(.saver:not([inert])) #toast { bottom: calc(92px + env(safe-area-inset-b
 .login-box { position: relative; isolation: isolate; align-self: center; justify-self: center; width: min(460px, 100%); padding: 40px 34px 34px; }
 .login-box h1 { padding-left: 88px; min-height: 66px; display: grid; align-content: center; font-size: 1.75rem; }
 .bite-face { position: absolute; top: 24px; left: 24px; width: 60px; height: 60px; }
-.login-box > .soft { margin-top: 18px; }
+.login-box > .soft { margin-top: 18px; } .login-box > p:not(.soft), .login-box > .steps { margin: 22px 0 28px; } .login-box > .button + .button { margin-top: 10px; }
 .reads { display: grid; gap: 16px; margin: 24px 0 28px; }
 .reads li { display: flex; gap: 14px; } .reads .icon { margin-top: 2px; color: var(--mark); } .reads .not .icon { color: var(--soft); }
 .reads strong, .reads small { display: block; line-height: 1.4; }
