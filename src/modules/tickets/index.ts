@@ -1,5 +1,5 @@
 import { GatewayIntentBits, type ButtonInteraction, type GuildMember, type StringSelectMenuInteraction } from 'discord.js';
-import { colorOf } from '../../core/embed.ts';
+import { colorOf, notice } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { defineModule } from '../../core/module.ts';
@@ -71,7 +71,7 @@ const module = defineModule({
   async messages({ settings: own, store }, member, _focus, tab) {
     const settings = withStaff(own, store, member.guild.id);
     const soon = Date.now() + 9 * HOUR;
-    if (tab === 'Support Hours') return settings.hoursOn ? [{ label: 'Outside These Hours', channel: '', message: { content: awayText({ settings, store, guild: member.guild }, member, soon) } }] : [];
+    if (tab === 'Support Hours') return settings.hoursOn ? [{ label: 'Outside These Hours', channel: '', message: notice(store, member.guild.id, awayText({ settings, store, guild: member.guild }, member, soon)) }] : [];
     const [example] = allTypes(settings);
     const panels = settings.panels.map((panel) => ({ label: `Panel: ${panel.title}`, channel: panel.channel ?? '', message: panelMessage(panel, colorOf(store, member.guild.id, panel.color)) }));
     if (!example) return panels;
@@ -82,8 +82,8 @@ const module = defineModule({
     return [
       ...panels,
       { label: `New Ticket: ${example.name}`, channel: '', message: header(example, ticket) },
-      { label: 'Opening Message', channel: '', message: { content: fill(example.opening, names(member.guild, ticket)) } },
-      ...(settings.closeInactive ? [{ label: 'Warning', channel: '', message: { content: warningText(settings, member.guild, ticket) } }] : []),
+      { label: 'Opening Message', channel: '', message: notice(store, member.guild.id, fill(example.opening, names(member.guild, ticket))) },
+      ...(settings.closeInactive ? [{ label: 'Warning', channel: '', message: notice(store, member.guild.id, warningText(settings, member.guild, ticket)) }] : []),
     ];
   },
 
@@ -166,7 +166,7 @@ const module = defineModule({
       for (const ticket of tickets(store).open(member.guild.id)) {
         if (ticket.opener_id !== member.id) continue;
         if (settings.closeOnLeave) await close(desk, ticket, { by: member.client.user.id, reason: 'The member left the server' });
-        else await channelOf(member.guild, ticket)?.send(`${member.user.displayName} has left the server.`);
+        else await channelOf(member.guild, ticket)?.send(notice(store, member.guild.id, `${member.user.displayName} has left the server.`, { title: 'Member Left' }));
       }
     },
   },

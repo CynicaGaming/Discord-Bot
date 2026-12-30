@@ -11,6 +11,7 @@ import {
   type MessageComponentInteraction,
   type ModalSubmitInteraction,
 } from 'discord.js';
+import { notice } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
 import { fail } from '../../core/output.ts';
@@ -105,16 +106,18 @@ export async function close(desk: Desk, ticket: Ticket, { by, reason = '', decis
   if (!channel) return;
   // Again under this message: in a long ticket, the first one is far away.
   const { components } = header(type, closed);
+  const done = `This ticket ${what}`;
+  const title = decision === 'approved' ? 'Ticket Approved' : decision ? 'Ticket Rejected' : 'Ticket Closed';
   if (saved) {
     // Only now: a conversation is never deleted before its transcript is safe.
     const due = Date.now() + settings.deleteAfter * HOUR;
     data.update(closed, { delete_at: due });
     if (!settings.deleteAfter) return void (await remove(desk, closed));
-    await channel.send({ content: `This ticket ${what}\nThe channel will be deleted <t:${Math.floor(due / 1000)}:R>.`, components });
+    await channel.send({ ...notice(store, guild.id, `${done}\nThe channel will be deleted <t:${Math.floor(due / 1000)}:R>.`, { title }), components });
   } else {
-    await channel.send({ content: `This ticket ${what}\nThe transcript couldn't be saved, so this channel won't be deleted automatically.`, components });
+    await channel.send({ ...notice(store, guild.id, `${done}\nThe transcript couldn't be saved, so this channel won't be deleted automatically.`, { title }), components });
   }
-  if (rolesMissed) await channel.send("Some approval roles couldn't be assigned. Check that they are below the bot's role and have no moderator permissions.");
+  if (rolesMissed) await channel.send(notice(store, guild.id, "Some approval roles couldn't be assigned. Check that they are below the bot's role and have no moderator permissions.", { title: 'Roles Missing' }));
 }
 
 /** A private message to the member. Many people don't accept those, and that's fine. */
@@ -145,7 +148,7 @@ async function tellOpener(desk: Desk, type: TicketType, ticket: Ticket, decision
   if ((isSilent || (!decision && !reason)) && !settings.rating && !sent.length) return;
   try {
     const user = await guild.client.users.fetch(ticket.opener_id);
-    await user.send({ content: parts.join('\n'), components, files: sent });
+    await user.send({ ...notice(desk.store, guild.id, parts.join('\n'), { from: guild }), components, files: sent });
   } catch {
     // Private messages are closed.
   }
@@ -162,7 +165,8 @@ export async function reopen(desk: Desk, ticket: Ticket, by: string) {
   tickets(desk.store).forgetWarning(ticket);
   note(desk, reopened, 'Reopened', by);
   await channelOf(desk.guild, reopened)?.send({
-    content: `<@${ticket.opener_id}>, this ticket was reopened by <@${by}>.`,
+    ...notice(desk.store, desk.guild.id, `<@${by}> reopened this ticket.`, { title: 'Ticket Reopened' }),
+    content: `<@${ticket.opener_id}>`,
     allowedMentions: { users: [ticket.opener_id] },
   });
 }
@@ -177,14 +181,14 @@ export async function claim(desk: Desk, ticket: Ticket, by: string, forId = by) 
   await change(desk, ticket, { claimed_by: forId }, { status: 'open', claimed_by: ticket.claimed_by }, 'This ticket was just changed by someone else.');
   note(desk, ticket, 'Claimed', by, by === forId ? '' : `For <@${forId}>`);
   const text = by === forId ? `<@${by}> claimed this ticket.` : `<@${by}> assigned this ticket to <@${forId}>.`;
-  await channelOf(desk.guild, ticket)?.send({ content: text, allowedMentions: { users: by === forId ? [] : [forId] } });
+  await channelOf(desk.guild, ticket)?.send({ ...notice(desk.store, desk.guild.id, text, { title: by === forId ? 'Ticket Claimed' : 'Ticket Assigned' }), ...(by !== forId && { content: `<@${forId}>`, allowedMentions: { users: [forId] } }) });
 }
 
 export async function unclaim(desk: Desk, ticket: Ticket, by: string) {
   if (!ticket.claimed_by) throw new FormError('Nobody has claimed this ticket.', 'Not Claimed');
   await change(desk, ticket, { claimed_by: null }, { status: 'open', claimed_by: ticket.claimed_by }, 'This ticket was just changed by someone else.');
   note(desk, ticket, 'Released', by);
-  await channelOf(desk.guild, ticket)?.send(`<@${by}> released this ticket.`);
+  await channelOf(desk.guild, ticket)?.send(notice(desk.store, desk.guild.id, `<@${by}> released this ticket.`, { title: 'Ticket Released' }));
 }
 
 export async function move(desk: Desk, ticket: Ticket, to: TicketType, by: string) {
@@ -202,8 +206,8 @@ export async function move(desk: Desk, ticket: Ticket, to: TicketType, by: strin
   // A full category is no reason to fail: the access is what matters, and that has already changed.
   if (category?.type === ChannelType.GuildCategory) await channel?.setParent(category.id, { lockPermissions: false }).catch(() => {});
   await channel?.send({
-    content: `<@${by}> moved this ticket to **${to.name}**. ${to.staff.map((id) => `<@&${id}>`).join(' ')}`,
-    allowedMentions: { roles: to.ping ? to.staff : [] },
+    ...notice(desk.store, desk.guild.id, `<@${by}> moved this ticket to **${to.name}**.`, { title: 'Ticket Moved' }),
+    ...(to.ping && { content: to.staff.map((id) => `<@&${id}>`).join(' '), allowedMentions: { roles: to.staff } }),
   });
 }
 
@@ -230,8 +234,8 @@ export async function setMember(desk: Desk, ticket: Ticket, member: Pick<GuildMe
   await change(desk, ticket, { added: JSON.stringify(next) }, { status: 'open', added: ticket.added }, 'This ticket was just changed by someone else.');
   note(desk, ticket, add ? 'Member Added' : 'Member Removed', by, member.displayName);
   await channelOf(desk.guild, ticket)?.send({
-    content: `<@${by}> ${add ? 'added' : 'removed'} <@${member.id}>.`,
-    allowedMentions: { users: add ? [member.id] : [] },
+    ...notice(desk.store, desk.guild.id, `<@${by}> ${add ? 'added' : 'removed'} <@${member.id}>.`, { title: add ? 'Member Added' : 'Member Removed' }),
+    ...(add && { content: `<@${member.id}>`, allowedMentions: { users: [member.id] } }),
   });
 }
 
@@ -265,6 +269,10 @@ export async function comment(desk: Desk, interaction: ModalSubmitInteraction, t
   if (interaction.user.id !== ticket.opener_id) throw new FormError('Only the member who opened this ticket can rate it, once it is closed.', "Can't Rate This Ticket");
   const text = interaction.fields.getTextInputValue('comment').trim();
   tickets(desk.store).update(ticket, { rating_comment: text || null });
-  if (interaction.isFromMessage()) await interaction.update({ content: `${interaction.message.content}\nYour rating: ${ticket.rating} ★. Thank you.`, components: [] });
+  if (interaction.isFromMessage()) {
+    // Messages from before December 30, 2026 have no embed.
+    const said = interaction.message.embeds[0]?.description ?? interaction.message.content;
+    await interaction.update({ ...notice(desk.store, desk.guild.id, `${said}\nYour rating: ${ticket.rating} ★. Thank you.`, { from: desk.guild }), components: [] });
+  }
   await archive(desk, ticket, typeOf(desk.settings, ticket), `was rated ${'★'.repeat(ticket.rating ?? 0)} by <@${ticket.opener_id}>.${text ? `\n> ${text.replaceAll('\n', '\n> ')}` : ''}`);
 }

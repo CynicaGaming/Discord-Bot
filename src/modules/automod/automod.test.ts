@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { cases } from '../../core/cases.ts';
 import { modules } from '../../core/modules.ts';
 import { openStore as open, withDefaults } from '../../core/store.ts';
-import { fakeServer, feature, logTo, openStore, run, website } from '../../../test/fake.ts';
+import { fakeServer, feature, logTo, openStore, run, website, plain } from '../../../test/fake.ts';
 import { judge } from './index.ts';
 
 const client = { user: { id: '999' } };
@@ -28,7 +28,7 @@ function setup(rules: any[], more: any = {}) {
   for (const m of Object.values<any>(members)) {
     m.user.username = `user${m.id}`;
     Object.assign(m, {
-      moderatable: true, kickable: true, bannable: true, send: async (x: any) => void did.push(['dm', x]), timeout: async (ms: number) => void did.push(['timeout', ms]),
+      moderatable: true, kickable: true, bannable: true, send: async (x: any) => void did.push(['dm', plain(x).content]), timeout: async (ms: number) => void did.push(['timeout', ms]),
       kick: async () => void did.push(['kick']), ban: async () => void did.push(['ban']),
     });
   }

@@ -1,18 +1,20 @@
 import type { GuildMember } from 'discord.js';
+import { notice } from '../../core/embed.ts';
 import { deliver } from '../../core/deliver.ts';
 import { fill } from '../../core/fill.ts';
 import { fail } from '../../core/output.ts';
+import type { Store } from '../../core/store.ts';
 import type { JoinRule, Rule } from './settings.ts';
 
 const textFor = (template: string, rule: Rule | JoinRule, member: GuildMember, limit?: number) =>
   fill(template, { rule: rule.name, user: `${member}`, username: member.displayName, server: member.guild.name }, limit);
 
 /** A private message, before a kick or ban makes that impossible. */
-export async function tell(rule: Rule | JoinRule, member: GuildMember) {
+export async function tell(store: Store, rule: Rule | JoinRule, member: GuildMember) {
   if (!rule.tell) return;
   const content = textFor(rule.message, rule, member, 1800);
-  // Many people don't accept these, and that's fine. The server is named so they know who it is from.
-  await member.send(`${content}\n-# Sent from ${member.guild.name}`).catch(() => {});
+  // Many people don't accept these, and that's fine.
+  await member.send(notice(store, member.guild.id, content, { from: member.guild })).catch(() => {});
 }
 
 /** Tells the member off in the chat. */

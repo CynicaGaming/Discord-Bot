@@ -6,7 +6,7 @@ import { syncCommands } from '../../core/commands.ts';
 import { readLog } from '../../core/log.ts';
 import { modules } from '../../core/modules.ts';
 import { parseLength } from '../../core/time.ts';
-import { defaults, fakeServer, feature, openStore, run, website, handleInteraction } from '../../../test/fake.ts';
+import { defaults, fakeServer, feature, openStore, run, website, handleInteraction, plain } from '../../../test/fake.ts';
 import { bans, liftBans } from './bans.ts';
 
 const [ADMIN, MEMBER, OTHER] = ['101', '102', '103'];
@@ -19,7 +19,7 @@ function setup(more: any = {}) {
   members[OTHER] = { ...members[MEMBER], id: OTHER, displayName: 'user103', user: { ...members[MEMBER].user, id: OTHER } };
   const rank: Record<string, number> = { 100: 1, 101: 40, 102: 10, 103: 10 };
   for (const [id, m] of Object.entries<any>(members)) {
-    m.user = { ...m.user, id, username: `user${id}`, displayName: `user${id}`, toString: () => `<@${id}>`, displayAvatarURL: () => 'https://cdn.discordapp.com/x.png', send: async (text: string) => void dms.push(text) };
+    m.user = { ...m.user, id, username: `user${id}`, displayName: `user${id}`, toString: () => `<@${id}>`, displayAvatarURL: () => 'https://cdn.discordapp.com/x.png', send: async (m: any) => void dms.push(plain(m).content) };
     m.roles = { cache: new Map(), highest: { position: rank[id], comparePositionTo: (other: any) => rank[id] - other.position } };
     Object.assign(m, {
       moderatable: true, kickable: true, bannable: true, isCommunicationDisabled: () => id === OTHER,
@@ -266,7 +266,7 @@ test('the message about a ban has the link to appeal', async () => {
     await t.use(ADMIN, 'kick', { member: MEMBER });
     await t.use(ADMIN, 'ban', { member: MEMBER });
     assert.ok(!t.dms[0].includes('Appeal'));
-    assert.match(t.dms[1], /Appeal this ban: https:\/\/bot\.example\.com\/#appeal\/1/);
+    assert.match(t.dms[1], /\[Appeal this ban\]\(https:\/\/bot\.example\.com\/#appeal\/1\)/);
   } finally {
     delete process.env.PUBLIC_URL;
     delete process.env.DISCORD_CLIENT_SECRET;

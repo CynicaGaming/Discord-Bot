@@ -19,6 +19,14 @@ export const defaultColor = (store: Store, guildId: string) => store.get(guildId
 /** For an embed: the color that was picked for it, or else the server's default. */
 export const colorOf = (store: Store, guildId: string, own = '') => Number.parseInt((own || defaultColor(store, guildId)).slice(1), 16);
 
+/** What the bot says by itself, in the server's color. A mention in it notifies nobody: that also needs one in `content`. from: the server, so that whoever gets a private message knows where it is from. */
+export function notice(store: Store, guildId: string, text: string, { title, from }: { title?: string; from?: { name: string } } = {}) {
+  const embed = new EmbedBuilder().setColor(colorOf(store, guildId)).setDescription(text);
+  if (title) embed.setTitle(title);
+  if (from) embed.setFooter({ text: `Sent from ${from.name}` });
+  return { content: '', embeds: [embed] };
+}
+
 interface Look {
   text: string;
   title?: string;

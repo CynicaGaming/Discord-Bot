@@ -17,6 +17,7 @@ import {
   type ModalSubmitInteraction,
   type StringSelectMenuInteraction,
 } from 'discord.js';
+import { notice } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import { denied, FormError } from '../../core/form.ts';
 import { success } from '../../core/interactions.ts';
@@ -197,7 +198,7 @@ export async function submitForm(desk: Desk, interaction: ModalSubmitInteraction
   const fromMessage = interaction.isFromMessage() && interaction.message.flags.has(MessageFlags.Ephemeral);
   if (nextQuestions(type.questions, draft.answers).length) {
     const next = new ButtonBuilder().setCustomId(`tickets:next:${draftId}`).setLabel('Continue').setStyle(ButtonStyle.Primary);
-    const message = { content: 'Continue to the remaining questions.', components: [new ActionRowBuilder<ButtonBuilder>().addComponents(next)] };
+    const message = { ...notice(desk.store, desk.guild.id, 'Continue to the remaining questions.', { title: 'More Questions' }), components: [new ActionRowBuilder<ButtonBuilder>().addComponents(next)] };
     if (fromMessage) await interaction.update(message);
     else await interaction.reply({ ...message, flags: MessageFlags.Ephemeral });
     return;
@@ -264,11 +265,11 @@ async function create(desk: Desk, type: TicketType, member: GuildMember, answers
     const files = answers.flatMap((a) => a.files);
     for (let i = 0; i < files.length; i += 10) {
       // Someone's oversized upload shouldn't cost them the ticket.
-      await channel.send({ files: files.slice(i, i + 10) }).catch(() => channel.send("Some files couldn't be added. Upload them here."));
+      await channel.send({ files: files.slice(i, i + 10) }).catch(() => channel.send(notice(store, guild.id, "Some files couldn't be added. Upload them here.", { title: 'Files Missing' })));
     }
-    await channel.send(fill(type.opening, names(guild, ticket)));
+    await channel.send(notice(store, guild.id, fill(type.opening, names(guild, ticket))));
     const back = awayUntil(desk);
-    if (back) await channel.send(awayText(desk, member, back));
+    if (back) await channel.send(notice(store, guild.id, awayText(desk, member, back)));
     return channel;
   } catch (error) {
     // Without a channel there is no ticket. With one, it stays and staff can still use it.

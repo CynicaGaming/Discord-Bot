@@ -79,7 +79,7 @@ async function enforce({ settings, store }: Desk, rule: Rule, member: GuildMembe
   }
   if (member) {
     const isTime = rule.punish !== 'none' && strikes(store).add(guild.id, member.id, rule.id, now, now - rule.window * LENGTHS.hours) >= rule.strikes;
-    await tell(rule, member);
+    await tell(store, rule, member);
     if (isTime) {
       strikes(store).clear(guild.id, member.id, rule.id);
       done.push(rule.punish === 'warn' ? await warn(rule, member, message.channelId) : await punish(rule, member));
@@ -156,7 +156,7 @@ export default defineModule({
       if (member.user.bot) return;
       const rule = settings.joinRules.find((r) => r.enabled && breaks(r, member, Date.now()));
       if (!rule) return;
-      await tell(rule, member);
+      await tell(store, rule, member);
       const done = await punish(rule, member);
       record(store, rule, member, done);
       log(store, member.guild, 'automod', { title: rule.name, ...outcome([done]), who: member });

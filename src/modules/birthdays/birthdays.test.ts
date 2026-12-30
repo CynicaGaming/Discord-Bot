@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Collection } from 'discord.js';
 import { readLog } from '../../core/log.ts';
 import { modules } from '../../core/modules.ts';
-import { defaults, fakeServer, feature, openStore, zoneIs, handleInteraction } from '../../../test/fake.ts';
+import { defaults, fakeServer, feature, openStore, zoneIs, handleInteraction, plain } from '../../../test/fake.ts';
 import { look } from './celebrate.ts';
 import { birthdays } from './data.ts';
 
@@ -36,7 +36,7 @@ function setup(settings: any = {}) {
         guild, guildId: '1', channelId: '21', member: members[who], user: members[who].user, commandName: 'birthday',
         options: { getSubcommand: () => task, getInteger: (name: string) => options[name], getUser: () => options.member && { id: options.member } },
         isMessageComponent: no, isModalSubmit: no, isAutocomplete: no, isChatInputCommand: () => true, inCachedGuild: () => true, isRepliable: () => true,
-        reply: async (m: any) => answers.push(m),
+        reply: async (m: any) => answers.push(plain(m)),
       } as any, modules, store);
       return answers[0].content ?? answers[0].embeds[0].data.description;
     },

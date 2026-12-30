@@ -395,7 +395,7 @@ test('the owner of a text channel decides who can write, and can give it away or
   await t.press('102', 'UserSelectMenu', 'given', t.id, ['101']);
   assert.equal(t.data.get(t.id)!.owner_id, '101');
   await assert.rejects(t.press('102', 'Button', 'deleted', t.id), /belongs to <@101>/);
-  assert.match((await t.press('101', 'Button', 'delete', t.id)).content, /Delete this channel/);
+  assert.match((await t.press('101', 'Button', 'delete', t.id)).content, /deletes the channel/);
   assert.ok(t.guild.channels.cache.has(t.id), 'not before it is confirmed');
   await t.press('101', 'Button', 'deleted', t.id);
   assert.deepEqual([t.guild.channels.cache.has(t.id), t.data.get(t.id)], [false, undefined], 'also right after someone wrote');

@@ -1,4 +1,5 @@
 import { GatewayIntentBits, type Guild, type GuildMember } from 'discord.js';
+import { notice } from '../../core/embed.ts';
 import { cases, caseTables, KINDS } from '../../core/cases.ts';
 import { fill } from '../../core/fill.ts';
 import { log, logFailure } from '../../core/log.ts';
@@ -9,10 +10,8 @@ import { inTurn } from '../../core/turns.ts';
 import { ALWAYS, bait, lacks, poster, pots, publish, tables, turnOff, type Desk } from './channel.ts';
 import { settings, type HoneypotSettings, type Punishment } from './settings.ts';
 
-const privately = (settings: HoneypotSettings, { user, displayName, guild }: GuildMember, kind: Exclude<Punishment, 'none'>, channel: string) => ({
-  // Names the server, so they always know who a private message is from.
-  content: `${fill(settings.dmMessage, { action: KINDS[kind].done, channel, user: `${user}`, username: displayName, server: guild.name }, 1800)}\n-# Sent from ${guild.name}`,
-});
+const privately = ({ settings, store }: Pick<Desk, 'settings' | 'store'>, { user, displayName, guild }: GuildMember, kind: Exclude<Punishment, 'none'>, channel: string) =>
+  notice(store, guild.id, fill(settings.dmMessage, { action: KINDS[kind].done, channel, user: `${user}`, username: displayName, server: guild.name }, 1800), { from: guild });
 
 /** Deletes what someone wrote lately, as far as the bot has seen it. A ban does that by itself. */
 async function purge(guild: Guild, userId: string, since: number) {
@@ -44,7 +43,7 @@ async function caught({ settings, store, guild }: Desk, member: GuildMember, how
     return log(store, guild, 'honeypot', { ...entry, level: 'error', action: `Couldn't ${kind}: check that the bot's role is above theirs. Nobody can ${kind} the server's owner` });
   }
   // Before a kick or a ban, which end every way to reach them.
-  const isTold = settings.dm && (await member.send(privately(settings, member, kind, channel)).then(() => true, () => false));
+  const isTold = settings.dm && (await member.send(privately({ settings, store }, member, kind, channel)).then(() => true, () => false));
   const seconds = Number(settings.purge);
   try {
     if (kind === 'kick') await member.kick(`Honeypot: ${reason}`);
@@ -100,7 +99,7 @@ const module = defineModule({
     const emoji = bait(settings, member.guild);
     return [
       { label: `In #${settings.name}`, channel: '', message: poster({ settings, store, guild: member.guild }), reactions: emoji ? [emoji] : [] },
-      ...(settings.dm && kind ? [{ label: 'Private Message', channel: null, message: privately(settings, member, kind, settings.name) }] : []),
+      ...(settings.dm && kind ? [{ label: 'Private Message', channel: null, message: privately({ settings, store }, member, kind, settings.name) }] : []),
     ];
   },
 

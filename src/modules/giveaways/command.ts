@@ -2,6 +2,7 @@ import {
   ActionRowBuilder, ButtonStyle, MessageFlags, SlashCommandBuilder, StringSelectMenuBuilder,
   type AutocompleteInteraction, type ChatInputCommandInteraction, type GuildMember, type MessageComponentInteraction, type ModalSubmitInteraction, type SlashCommandSubcommandBuilder,
 } from 'discord.js';
+import { notice } from '../../core/embed.ts';
 import { FormError } from '../../core/form.ts';
 import { success } from '../../core/interactions.ts';
 import { SHIELD } from '../../core/module.ts';
@@ -95,13 +96,13 @@ export async function press(desk: Desk, interaction: MessageComponentInteraction
     const entries = data.count(guild.id, number);
     if (!entries) throw new FormError('Nobody has joined this giveaway yet, so there is nobody to pick.', 'No Entries Yet');
     const what = `Pick ${g.winners === 1 ? 'a winner' : `${g.winners} winners`} for **${g.prize}** from ${entries.toLocaleString('en-US')} ${entries === 1 ? 'entry' : 'entries'}?`;
-    return interaction.reply({ content: `${what}${g.status === 'open' ? ' This closes entries.' : ''}`, components: [row(button(`draw:${number}`, g.winners === 1 ? 'Pick Winner' : 'Pick Winners', ButtonStyle.Success))], ...quietly });
+    return interaction.reply({ ...notice(store, guild.id, `${what}${g.status === 'open' ? ' This closes entries.' : ''}`, { title: 'Pick a Winner' }), components: [row(button(`draw:${number}`, g.winners === 1 ? 'Pick Winner' : 'Pick Winners', ButtonStyle.Success))], ...quietly });
   }
   if (action === 'again') {
     const winners = data.winners(guild.id, number);
     const names = await namesOf(desk, winners);
     const menu = new StringSelectMenuBuilder().setCustomId(`giveaways:replace:${number}`).setPlaceholder('Winner to Replace').addOptions(winners.map((who) => ({ label: nameOf(names, who)!, value: who })));
-    return interaction.reply({ content: 'Select a winner to replace. Someone else is picked at random, and notified at once.', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)], ...quietly });
+    return interaction.reply({ ...notice(store, guild.id, 'Select a winner to replace. Someone else is picked at random, and notified at once.', { title: 'Pick Again' }), components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)], ...quietly });
   }
   const instead = action === 'replace' && interaction.isStringSelectMenu() ? interaction.values[0] : null;
   if (action !== 'draw' && !instead) return;

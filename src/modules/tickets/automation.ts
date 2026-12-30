@@ -1,4 +1,5 @@
 import { SnowflakeUtil, type Client, type Guild, type TextChannel } from 'discord.js';
+import { notice } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import { fail } from '../../core/output.ts';
 import { HOUR, MINUTE } from '../../core/time.ts';
@@ -50,7 +51,8 @@ export async function check(desk: Desk, ticket: Ticket, now: number) {
   const users = ticket.claimed_by ? [ticket.claimed_by] : [];
   const pings = [...users.map((id) => `<@${id}>`), ...(users.length ? settings.escalate : roles).map((id) => `<@&${id}>`)].join(' ');
   await channel.send({
-    content: `${pings} This ticket has been waiting for a reply since <t:${Math.floor(ticket.waiting_since / 1000)}:R>.`,
+    ...notice(desk.store, desk.guild.id, `This ticket has been waiting for a reply since <t:${Math.floor(ticket.waiting_since / 1000)}:R>.`, { title: 'Waiting for a Reply' }),
+    content: pings,
     allowedMentions: { users, roles },
   });
 }
@@ -73,7 +75,7 @@ async function closeQuiet(desk: Desk, ticket: Ticket, channel: TextChannel, now:
   if (now - last < settings.warnAfter * HOUR) return false;
   // Saved first, so a failed message can't turn into one every minute.
   data.setWarned(ticket, now);
-  await channel.send({ content: warningText(settings, guild, ticket, now), allowedMentions: { users: [ticket.opener_id] } });
+  await channel.send({ ...notice(store, guild.id, warningText(settings, guild, ticket, now)), ...(settings.warning.includes('{user}') && { content: `<@${ticket.opener_id}>` }), allowedMentions: { users: [ticket.opener_id] } });
   return true;
 }
 

@@ -4,7 +4,7 @@ import {
 } from 'discord.js';
 import { linkTo } from '../../core/address.ts';
 import { cases, KINDS, type Case, type CaseKind } from '../../core/cases.ts';
-import { colorOf } from '../../core/embed.ts';
+import { colorOf, notice } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import { denied, FormError } from '../../core/form.ts';
 import { success } from '../../core/interactions.ts';
@@ -65,15 +65,14 @@ export function note({ settings, store }: Desk, guild: Guild, kind: CaseKind, wh
 }
 
 /** Returns false if they don't accept private messages. */
-async function tell({ settings }: Desk, kind: CaseKind, user: User, guild: Guild, name: string, reason: string, length: number | null) {
+async function tell({ settings, store }: Desk, kind: CaseKind, user: User, guild: Guild, name: string, reason: string, length: number | null) {
   const content = fill(
     settings.message,
     { action: KINDS[kind].done, reason: reason || NO_REASON, length: length ? inWords(length) : kind === 'ban' ? 'permanently' : '', user: `${user}`, username: name, server: guild.name },
     1800,
   );
-  // Names the server, so they always know who a private message is from.
   const link = kind === 'ban' && settings.appeals && linkTo(`appeal/${guild.id}`);
-  return user.send(`${content}${link ? `\nAppeal this ban: ${link}` : ''}\n-# Sent from ${guild.name}`).then(() => true, () => false);
+  return user.send(notice(store, guild.id, `${content}${link ? `\n\n[Appeal this ban](${link})` : ''}`, { from: guild })).then(() => true, () => false);
 }
 
 /** /warn, /timeout, /untimeout, /kick, /ban and /unban. */

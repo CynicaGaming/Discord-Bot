@@ -14,7 +14,7 @@ import {
   type MessageComponentInteraction,
   type ModalSubmitInteraction,
 } from 'discord.js';
-import { colorOf } from '../../core/embed.ts';
+import { colorOf, notice } from '../../core/embed.ts';
 import { denied, FormError } from '../../core/form.ts';
 import { success } from '../../core/interactions.ts';
 import { log, logFailure } from '../../core/log.ts';
@@ -90,7 +90,7 @@ function manage({ store }: Desk, suggestion: Suggestion, member: GuildMember) {
     .addOptions(Object.entries(STATUS).map(([value, { label }]) => ({ value, label, default: value === suggestion.status })));
   const remove = new ButtonBuilder().setCustomId(`suggestions:delete:${suggestion.number}`).setLabel('Delete').setStyle(ButtonStyle.Danger);
   return {
-    content: `Suggestion ${suggestion.number} by <@${suggestion.author_id}>`,
+    ...notice(store, suggestion.guild_id, `By <@${suggestion.author_id}>`, { title: `Suggestion ${suggestion.number}` }),
     components: [
       ...(isStaff(store, member) ? [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)] : []),
       new ActionRowBuilder<ButtonBuilder>().addComponents(remove),
@@ -161,7 +161,7 @@ export async function act(desk: Desk, interaction: MessageComponentInteraction |
     log(store, guild, 'suggestions', { title: status === 'open' ? 'Suggestion Reopened' : `Suggestion ${label}`, action: [`Suggestion ${number}, by <@${member.id}>`, reason && `Reason: ${reason}`].filter(Boolean).join('\n'), who: now.author_id, channelId: now.channel_id ?? undefined, url: message.url });
     if (member.id !== now.author_id) {
       const user = await guild.client.users.fetch(now.author_id).catch(() => null);
-      const told = user && verdict(settings, guild, status, user, number, message.embeds[0].title ?? '', message.url, reason);
+      const told = user && verdict(desk, guild, status, user, number, message.embeds[0].title ?? '', message.url, reason);
       // Many people don't accept private messages, and that's fine.
       if (told) await user.send(told).catch(() => {});
     }

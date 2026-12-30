@@ -5,7 +5,7 @@ import { Collection } from 'discord.js';
 import { syncCommands } from '../../core/commands.ts';
 import { modules } from '../../core/modules.ts';
 import { personOf, withDefaults } from '../../core/store.ts';
-import { fakeServer, feature, openStore, run, website, handleInteraction } from '../../../test/fake.ts';
+import { fakeServer, feature, openStore, run, website, handleInteraction, plain } from '../../../test/fake.ts';
 import { leaderboard, rankCard, showRank } from './command.ts';
 import { drawRank, STYLES } from './card.ts';
 import { levelAt, xpFor } from './curve.ts';
@@ -163,7 +163,7 @@ test('the leaderboard ranks, turns pages and survives people leaving', async () 
   t.guild.client = { users: { cache: new Map(), fetch: async () => ({ username: 'gone' }) } };
   t.guild.members.fetch = async ({ user }: any) => new Map(user.filter((id: string) => id !== '11').map((id: string) => [id, { displayName: `user${id}`, user: { displayAvatarURL: () => 'http://127.0.0.1:1/none.png' } }]));
   const desk: any = { settings: t.settings, store: t.store };
-  const turn = async (page: number) => (await leaderboard(desk, t.guild, page)) as any;
+  const turn = async (page: number) => plain(await leaderboard(desk, t.guild, page));
   const first = await turn(0);
   // What the picture shows, for people who can't see it.
   const { description } = first.files[0];
@@ -178,7 +178,7 @@ test('the leaderboard ranks, turns pages and survives people leaving', async () 
   assert.equal((await turn(0)).components[0].components[2].data.url, `https://bot.example.com/#page/${t.guild.id}/levels`);
   delete process.env.PUBLIC_URL;
   delete process.env.DISCORD_CLIENT_SECRET;
-  assert.deepEqual(await leaderboard({ ...desk, store: openStore() }, t.guild, 0), { content: 'No XP has been earned yet.' });
+  assert.match(JSON.stringify(await leaderboard({ ...desk, store: openStore() }, t.guild, 0)), /No XP has been earned yet/);
   assert.equal(levels(t.store).rank(t.guild.id, 1100), 2);
 });
 

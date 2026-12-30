@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { globSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { PermissionsBitField } from 'discord.js';
+import { notice } from '../src/core/embed.ts';
 import { FormError } from '../src/core/form.ts';
 import { ERROR, handleInteraction, SUCCESS, success } from '../src/core/interactions.ts';
 import { commandsOf } from '../src/core/commands.ts';
@@ -302,4 +303,11 @@ test('errors are private embeds with a title, wherever they come from', async ()
 test('confirmations are green, and take the place of the question and its buttons', () => {
   const { content, components, embeds: [embed] } = success('Quote Deleted', 'Quote 2 was deleted.');
   assert.deepEqual([content, components, embed.data], ['', [], { color: SUCCESS, title: 'Quote Deleted', description: 'Quote 2 was deleted.' }]);
+});
+
+test('a notice has the color of the server, and says where a private message is from', () => {
+  const store = openStore();
+  store.save('1', { id: 'dashboard' } as any, { enabled: true, settings: { embedColor: '#112233' } });
+  assert.partialDeepStrictEqual(notice(store, '1', 'Hello', { from: { name: 'Test' } }).embeds[0].data, { color: 0x112233, description: 'Hello', footer: { text: 'Sent from Test' } });
+  assert.equal(notice(store, '1', 'Hello', { title: 'Greeting' }).embeds[0].data.title, 'Greeting');
 });

@@ -44,6 +44,7 @@ it is, and the website is plain JavaScript.
 - A command that does the same as a button isn't needed.
 - Errors are a `FormError(message, title)`, shown as a private embed. The title says what happened, the message what to do about it, and it makes sense without the title, since the website shows it alone. `denied('roll dice')` is for missing roles.
 - Private confirmations are `success(title, text)`, a green embed. It also clears the question and buttons it replaces.
+- Whatever else the bot says by itself is a `notice(store, guildId, text, { title, from })`, in the server's **Default Embed Color**. Mentions in an embed notify nobody, so whoever has to be notified also goes into `content`.
 - The bot's replies share their wording: "Your roles don't let you …", "… was deleted", "Contact an administrator", "Select …". The bot calls itself "the bot", not "I".
 - A switch that replaces the usual with something else is called **Custom**, such as **Custom Message** or **Custom Colors**.
 

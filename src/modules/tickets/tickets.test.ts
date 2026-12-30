@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { ChannelType, Collection, MessageType, PermissionFlagsBits as P, SnowflakeUtil } from 'discord.js';
 import { modules } from '../../core/modules.ts';
 import { withDefaults } from '../../core/store.ts';
-import { fakeServer, feature, openStore, staffIs, website, handleInteraction } from '../../../test/fake.ts';
+import { fakeServer, feature, openStore, staffIs, website, handleInteraction, plain } from '../../../test/fake.ts';
 import { check } from './automation.ts';
 import { typeOf } from './channel.ts';
 import { contents } from './content.ts';
@@ -38,7 +38,7 @@ function setup(type: any = {}, more: any = {}) {
   members[HELPER].roles.cache.set(STAFF, {});
   const dms: any[] = [];
   for (const m of Object.values<any>(members)) {
-    Object.assign(m.user, { username: m.user.displayName, createdTimestamp: 0, send: async (x: any) => void dms.push({ to: m.id, ...x }) });
+    Object.assign(m.user, { username: m.user.displayName, createdTimestamp: 0, send: async (x: any) => void dms.push({ to: m.id, ...plain(x) }) });
     Object.assign(m, { joinedTimestamp: 0, displayName: m.user.displayName, toString: () => `<@${m.id}>` });
   }
   guild.client = { user: { id: '999' }, users: { cache: new Map(), fetch: async (id: string) => members[id].user } };
@@ -50,7 +50,7 @@ function setup(type: any = {}, more: any = {}) {
     const channel: any = {
       ...options, id, access: options.permissionOverwrites, sent: [], history: new Collection(), deleted: false,
       isTextBased: () => true, isSendable: () => true, isThread: () => false,
-      send: async (m: any) => (channel.sent.push(typeof m === 'string' ? { content: m } : m), { id: `m${channel.sent.length}` }),
+      send: async (m: any) => (channel.sent.push(typeof m === 'string' ? { content: m } : plain(m)), { id: `m${channel.sent.length}` }),
       permissionOverwrites: { cache: new Map(), set: async (list: any) => void (channel.access = list) },
       messages: { edit: async () => {}, fetch: async () => channel.history },
       delete: async () => void ((channel.deleted = true), guild.channels.cache.delete(id)),
@@ -63,7 +63,7 @@ function setup(type: any = {}, more: any = {}) {
   /** Presses a button, or sends a form when `values` is given. Returns everything the person was told. */
   async function press(who: string, customId: string, values?: Record<string, string>, inServer = true) {
     const said: any[] = [];
-    const say = async (m: any) => void said.push(typeof m === 'string' ? { content: m } : m);
+    const say = async (m: any) => void said.push(typeof m === 'string' ? { content: m } : plain(m));
     const i: any = {
       customId, guild: inServer ? guild : null, member: inServer ? members[who] : null, user: members[who].user, client: { guilds: { cache: new Map([['1', guild]]) } },
       message: { flags: { has: () => false }, content: 'Closed' }, deferred: false, replied: false, ephemeral: null,
@@ -164,6 +164,11 @@ test('/ticket assign without a name takes the ticket, and closing puts Reopen an
   assert.equal(t.latest().claimed_by, HELPER);
   assert.match(await assign(HELPER), /already claimed this ticket/);
   assert.match(await assign(HELPER, OUTSIDER), /isn't an administrator/);
+  await assign(HELPER, OWNER);
+  await assign(OWNER, HELPER);
+  const told = t.room().sent.at(-1);
+  assert.match(told.content, new RegExp(`^<@${HELPER}>\n`), 'mentioned above the embed, or nobody would be notified');
+  assert.deepEqual([told.allowedMentions, told.embeds[0].data.title], [{ users: [HELPER] }, 'Ticket Assigned']);
   const channel = t.room();
   await t.press(HELPER, 'tickets:closed:1', { reason: '' });
   assert.deepEqual(channel.sent.at(-1).components[0].toJSON().components.map((c: any) => c.label), ['Reopen', 'Delete Now']);
@@ -501,7 +506,7 @@ test('the message about a decision can be off, and then nothing gives it away', 
     return t.dms.map((m) => m.content);
   };
   assert.deepEqual(await reject({ rating: false }), []);
-  assert.deepEqual(await reject({ rating: true }), ['Your ticket **Support #1** in **Test Server** was closed.\nHow was your experience?']);
+  assert.deepEqual(await reject({ rating: true }), ['Your ticket **Support #1** in **Test Server** was closed.\nHow was your experience?\n-# Sent from Test Server']);
   const told = setup({ application: true }, { transcripts: false, rating: false });
   await told.open();
   await told.press(HELPER, 'tickets:denyd:1', { reason: 'Too young' });

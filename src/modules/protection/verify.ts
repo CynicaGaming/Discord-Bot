@@ -4,7 +4,7 @@ import {
   ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, LabelBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle,
   type Guild, type MessageComponentInteraction, type ModalSubmitInteraction,
 } from 'discord.js';
-import { buildMessage } from '../../core/embed.ts';
+import { buildMessage, notice } from '../../core/embed.ts';
 import { FormError } from '../../core/form.ts';
 import { success } from '../../core/interactions.ts';
 import { fitText } from '../../core/image.ts';
@@ -104,8 +104,9 @@ export async function start(desk: Desk, interaction: MessageComponentInteraction
   const wrong = requireTries(key)?.wrong ?? 0;
   const code = Array.from({ length: LENGTH }, () => LETTERS[randomInt(LETTERS.length)]).join('');
   codes.set(key, { code, wrong, until: Date.now() + WAIT });
+  const { embeds: [embed] } = notice(desk.store, interaction.guildId, "Enter the code from the picture. Select **Verify** again for a new one, or contact an administrator if you can't read it.", { title: 'Verification' });
   await interaction.reply({
-    content: "Enter the code from the picture. Select **Verify** again for a new one, or contact an administrator if you can't read it.",
+    embeds: [embed.setImage('attachment://code.png')],
     files: [new AttachmentBuilder(await drawCode(code), { name: 'code.png' })],
     components: [row(new ButtonBuilder().setCustomId('protection:code').setLabel('Enter Code').setStyle(ButtonStyle.Primary))],
     flags: MessageFlags.Ephemeral,

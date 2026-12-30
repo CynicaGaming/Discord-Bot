@@ -7,6 +7,7 @@ import {
   type Guild,
   type GuildMember,
 } from 'discord.js';
+import { notice } from '../../core/embed.ts';
 import { linkTo } from '../../core/address.ts';
 import { boardMessage } from '../../core/board.ts';
 import { FormError } from '../../core/form.ts';
@@ -54,7 +55,7 @@ export async function leaderboard({ settings, store }: Desk, guild: Guild, wante
   const pages = Math.max(1, Math.ceil(data.count(guild.id) / PAGE));
   const page = Math.min(Math.max(0, wanted || 0), pages - 1);
   const found = data.top(guild.id, PAGE, page * PAGE);
-  if (!found.length) return { content: 'No XP has been earned yet.' };
+  if (!found.length) return notice(store, guild.id, 'No XP has been earned yet.', { title: 'Leaderboard' });
   const [{ xp: most }] = data.top(guild.id, 1, 0);
   const rows = found.map(({ userId, xp }) => ({ id: userId, text: `Level ${levelAt(settings, xp).toLocaleString('en-US')}`, note: `${xp.toLocaleString('en-US')} XP`, share: xp / most }));
   return boardMessage({ guild, store, title: 'Leaderboard', rows, page, perPage: PAGE, pages, turn: (to) => `levels:top:${to}`, module: 'levels' });

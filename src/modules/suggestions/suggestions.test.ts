@@ -13,7 +13,7 @@ async function setup(more: any = {}) {
   logTo(store, '22');
   staffIs(store, ['12']);
   const sentTo: any[] = [];
-  guild.client = { users: { cache: new Map(), fetch: async (id: string) => ({ id, displayName: `user${id}`, send: async (m: any) => void sentTo.push(m.content) }) } };
+  guild.client = { users: { cache: new Map(), fetch: async (id: string) => ({ id, displayName: `user${id}`, send: async (m: any) => void sentTo.push(plain(m).content) }) } };
   // A helper is staff by role, not an administrator.
   members[HELPER].permissions = members[MEMBER].permissions;
   members[HELPER].roles.cache.set('12', {});
@@ -97,14 +97,14 @@ test('staff decide, with a reason, and the member hears about it', async () => {
   await t.suggest(MEMBER, 'Idea', 'Good one');
   await t.use(ADMIN, 'Button', 'up:1');
   const panel = await t.use(HELPER, 'Button', 'manage:1');
-  assert.match(panel.content, /by <@102>/);
+  assert.match(panel.content, /By <@102>/);
   assert.equal(panel.components.length, 2);
   assert.equal((await t.use(HELPER, 'StringSelectMenu', 'status:1', ['approved'])).data.custom_id, 'suggestions:decided:1:approved');
   await t.use(HELPER, 'ModalSubmit', 'decided:1:approved', { reason: 'Love it' });
   const [suggestion] = t.all();
   assert.deepEqual(suggestion.embeds[0].fields, [{ name: 'Approved', value: 'By <@101>\nLove it' }]);
   assert.deepEqual([suggestion.embeds[0].description, t.labels(suggestion), suggestion.components[0].components.map((c: any) => !!c.data.disabled)], ['Good one', ['1', '0', 'Manage'], [true, true, false]]);
-  assert.deepEqual(t.sentTo, ['Good news, <@102>: your suggestion "Idea" in Test Server was approved.\n**Reason:** Love it\nhttps://discord.com/m2\n-# Sent from Test Server']);
+  assert.deepEqual(t.sentTo, ['Good news, <@102>: your suggestion "Idea" in Test Server was approved.\n**Reason:** Love it\n[View your suggestion](https://discord.com/m2)\n-# Sent from Test Server']);
   await assert.rejects(t.use(MEMBER, 'Button', 'up:1'), /already decided, so votes are closed/);
   await assert.rejects(t.use(MEMBER, 'Button', 'delete:1'), /Only administrators can change it now/);
   await t.use(HELPER, 'StringSelectMenu', 'status:1', ['open']);

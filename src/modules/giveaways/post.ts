@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type EmbedBuilder, type Guild, type TextChannel } from 'discord.js';
-import { buildMessage } from '../../core/embed.ts';
+import { buildMessage, notice } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import type { Store } from '../../core/store.ts';
 import type { Giveaway } from './data.ts';
@@ -59,10 +59,8 @@ export function congratulations({ settings, store, guild }: Desk, prize: string,
   return { ...message, allowedMentions: { users: winners } };
 }
 
-/** Names the server, so a member always knows who a private message is from. */
-export const privately = ({ settings, guild }: Desk, prize: string, { id, displayName }: { id: string; displayName: string }, url: string) => ({
-  content: `${fill(settings.tellMessage, { prize, user: `<@${id}>`, username: displayName, server: guild.name }, 1700)}\n${url}\n-# Sent from ${guild.name}`,
-});
+export const privately = ({ settings, store, guild }: Desk, prize: string, { id, displayName }: { id: string; displayName: string }, url: string) =>
+  notice(store, guild.id, [fill(settings.tellMessage, { prize, user: `<@${id}>`, username: displayName, server: guild.name }, 1700), url && `[View the giveaway](${url})`].filter(Boolean).join('\n'), { from: guild });
 
 export const textChannel = (guild: Guild, id: string) => {
   const channel = guild.channels.cache.get(id);

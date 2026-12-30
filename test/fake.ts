@@ -139,8 +139,16 @@ export async function website() {
 }
 
 /** An answer in an embed as { content, flags, components }, which is easier to test. How it looks is tested in bot.test.ts. */
+const read = new WeakSet();
 export function plain(m: any) {
+  if (read.has(m)) return m;
   const [e, ...more] = m?.embeds?.map((e: any) => e.data ?? e) ?? [];
+  // A notice: its text is added, and the embed stays. Messages that admins write have no content next to an embed.
+  if (e && e.color !== ERROR && e.color !== SUCCESS && m.content !== undefined) {
+    const added = { ...m, content: [m.content, e.description, e.footer && `-# ${e.footer.text}`].filter(Boolean).join('\n') };
+    read.add(added);
+    return added;
+  }
   if (e?.color !== ERROR && e?.color !== SUCCESS) return m;
   const { embeds, content, components, ...rest } = m;
   return { ...rest, content: [e.description ?? e.title, content].filter(Boolean).join('\n\n'), ...(components?.length && { components }), ...(more.length && { embeds: m.embeds.slice(1) }) };

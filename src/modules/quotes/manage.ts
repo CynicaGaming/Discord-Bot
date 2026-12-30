@@ -3,6 +3,7 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  type EmbedBuilder,
   MessageFlags,
   StringSelectMenuBuilder,
   type ChatInputCommandInteraction,
@@ -11,6 +12,7 @@ import {
   type MessageComponentInteraction,
   type ModalSubmitInteraction,
 } from 'discord.js';
+import { notice } from '../../core/embed.ts';
 import { FormError } from '../../core/form.ts';
 import { success } from '../../core/interactions.ts';
 import { log } from '../../core/log.ts';
@@ -28,10 +30,10 @@ function requireStaff({ store }: Desk, member: GuildMember) {
   if (!isStaff(store, member)) throw new FormError('Only administrators can edit or delete quotes.', 'Administrators Only');
 }
 
-/** A quote with a line of our own above it. */
-async function under(line: string, desk: Desk, guild: Guild, number: number) {
-  const { content, embeds = [], ...more } = await show(desk, guild, find(desk, guild, number));
-  return { ...more, embeds, content: [line, content].filter(Boolean).join('\n\n').slice(0, 2000) };
+/** A quote with something of our own above it. */
+async function under(line: EmbedBuilder[], desk: Desk, guild: Guild, number: number) {
+  const { content = '', embeds = [], ...more } = await show(desk, guild, find(desk, guild, number));
+  return { ...more, content, embeds: [...line, ...embeds] };
 }
 
 /** One page of quotes to pick from, the newest first. */
@@ -49,8 +51,7 @@ function list({ store }: Desk, guild: Guild, task: Task, wanted = 0) {
     .addOptions(data.find(guild.id, '', page * PAGE, PAGE).quotes.map((q) => ({ value: String(q.number), label: line(`${q.number}. ${q.text}`), description: line(`${q.author_name}, ${dayIn(zone, q.at)}`) })));
   const turn = (label: string, to: number) => new ButtonBuilder().setCustomId(`quotes:page:${task}:${to}`).setLabel(label).setStyle(ButtonStyle.Secondary).setDisabled(to < 0 || to > last);
   return {
-    content: `Select a quote to ${task}.`,
-    embeds: [],
+    ...notice(store, guild.id, `Select a quote to ${task}.`, { title: task === 'edit' ? 'Edit a Quote' : 'Delete a Quote' }),
     components: [
       new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu),
       ...(last ? [new ActionRowBuilder<ButtonBuilder>().addComponents(turn('Newer', page - 1), turn('Older', page + 1))] : []),
@@ -59,7 +60,7 @@ function list({ store }: Desk, guild: Guild, task: Task, wanted = 0) {
 }
 
 const confirm = async (desk: Desk, guild: Guild, number: number) => ({
-  ...(await under(`Delete quote ${number}?`, desk, guild, number)),
+  ...(await under(notice(desk.store, guild.id, 'This can\'t be undone.', { title: `Delete Quote ${number}?` }).embeds, desk, guild, number)),
   components: [
     new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder().setCustomId(`quotes:drop:${number}`).setLabel('Delete').setStyle(ButtonStyle.Danger),
@@ -124,8 +125,7 @@ export const edited = (desk: Desk, interaction: ModalSubmitInteraction<'cached'>
   filledIn(interaction, async (typed, picked, date) => {
     const { member, guild } = interaction;
     change(desk, member, number, typed, authorOf(guild, picked, null), date);
-    const { content = '', embeds = [], ...more } = await show(desk, guild, find(desk, guild, number));
-    const done = { ...more, content, embeds: [...success('Quote Updated', `Quote ${number} now looks like this.`).embeds, ...embeds] };
+    const done = await under(success('Quote Updated', `Quote ${number} now looks like this.`).embeds, desk, guild, number);
     // It takes the place of the list it was picked from.
     if (interaction.isFromMessage()) await interaction.update({ ...done, components: [] });
     else await interaction.reply({ ...done, flags: MessageFlags.Ephemeral });

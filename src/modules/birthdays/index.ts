@@ -1,5 +1,5 @@
 import { EmbedBuilder, GatewayIntentBits, MessageFlags, SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js';
-import { colorOf } from '../../core/embed.ts';
+import { colorOf, notice } from '../../core/embed.ts';
 import { denied, FormError } from '../../core/form.ts';
 import { success } from '../../core/interactions.ts';
 import { lacking } from '../../core/messages.ts';
@@ -35,7 +35,7 @@ const tasks = {
     const { id } = interaction.options.getUser('member') ?? interaction.user;
     const found = birthdays(store).get(interaction.guildId, id);
     if (!found) throw new FormError(id === interaction.user.id ? "You haven't set a birthday. Add it with `/birthday set`." : `<@${id}> hasn't set a birthday.`, 'No Birthday Set');
-    await interaction.reply({ content: `<@${id}>'s birthday is ${nameOf(found)}.`, allowedMentions: { parse: [] } });
+    await interaction.reply({ ...notice(store, interaction.guildId, `<@${id}>'s birthday is ${nameOf(found)}.`, { title: 'Birthday' }), allowedMentions: { parse: [] } });
   },
 
   async list({ store }: Desk, interaction: Command) {

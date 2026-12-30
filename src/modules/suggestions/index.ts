@@ -43,7 +43,7 @@ export default defineModule({
       { label: 'Suggestion Box', channel: '', message: boxMessage({ settings, store, guild: member.guild }) },
       { label: 'A Suggestion', channel: '', message: buildSuggestion({ settings, store }, member, 1, title, 'We could vote on the movie each week.', { up: 12, down: 3 }) },
       ...([['approved', 'On Approval'], ['denied', 'On Rejection']] as const).flatMap(([status, label]) => {
-        const message = verdict(settings, member.guild, status, member.user, 1, title);
+        const message = verdict({ settings, store }, member.guild, status, member.user, 1, title);
         return message ? [{ label, channel: null, message }] : [];
       }),
     ];

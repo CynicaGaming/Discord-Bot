@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Collection, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 import { cases } from '../../core/cases.ts';
 import { withDefaults } from '../../core/store.ts';
-import { fakeServer, feature, logTo, openStore } from '../../../test/fake.ts';
+import { fakeServer, feature, logTo, openStore, plain } from '../../../test/fake.ts';
 import { pots } from './channel.ts';
 
 const module = feature('honeypot');
@@ -45,7 +45,7 @@ async function setup(more: any = {}) {
   guild.channels.create = async ({ name, ...about }: any) => (did.push(['create', name]), textChannel(String(next++), { ...about, name: name.toLowerCase().replaceAll(' ', '-') }));
   for (const m of Object.values<any>(members)) {
     Object.assign(m, {
-      kickable: true, bannable: true, send: async (x: any) => void did.push(['dm', x.content]), kick: async () => void did.push(['kick']), ban: async (x: any) => void did.push(['ban', x.deleteMessageSeconds]),
+      kickable: true, bannable: true, send: async (x: any) => void did.push(['dm', plain(x).content]), kick: async () => void did.push(['kick']), ban: async (x: any) => void did.push(['ban', x.deleteMessageSeconds]),
     });
   }
   const save = async (changes: any, enabled = true) => {

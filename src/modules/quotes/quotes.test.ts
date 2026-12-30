@@ -4,7 +4,7 @@ import { ApplicationCommandType, Collection, PermissionFlagsBits, PermissionsBit
 import { syncCommands } from '../../core/commands.ts';
 import { readLog } from '../../core/log.ts';
 import { modules } from '../../core/modules.ts';
-import { defaults, fakeServer, feature, openStore, staffIs, website, zoneIs, handleInteraction } from '../../../test/fake.ts';
+import { defaults, fakeServer, feature, openStore, staffIs, website, zoneIs, handleInteraction, plain } from '../../../test/fake.ts';
 import { quotes } from './data.ts';
 
 const [ADMIN, MEMBER] = ['101', '102'];
@@ -30,8 +30,8 @@ function setup(settings: any = {}, enabled = true) {
       guild, guildId: '1', channelId: '22', member: members[who], user: members[who].user, client: guild.client, deferred: false, replied: false,
       inCachedGuild: () => true, isRepliable: () => true, isMessageComponent: is('press'), isStringSelectMenu: () => !!more.values, isModalSubmit: is('form'), isFromMessage: () => false,
       isChatInputCommand: is('command'), isAutocomplete: is('autocomplete'), isMessageContextMenuCommand: is('menu'),
-      reply: async (m: any) => ((interaction.replied = true), answers.push(m)), deferReply: async () => (interaction.deferred = interaction.ephemeral = true),
-      editReply: async (m: any) => answers.push(m), update: async (m: any) => answers.push({ ...m, isUpdate: true }), respond: async (m: any) => answers.push(m), showModal: async (m: any) => answers.push(m.toJSON()),
+      reply: async (m: any) => ((interaction.replied = true), answers.push(plain(m))), deferReply: async () => (interaction.deferred = interaction.ephemeral = true),
+      editReply: async (m: any) => answers.push(m), update: async (m: any) => answers.push({ ...plain(m), isUpdate: true }), respond: async (m: any) => answers.push(m), showModal: async (m: any) => answers.push(m.toJSON()),
       ...more,
     };
     await handleInteraction(interaction, modules, store);
@@ -207,7 +207,7 @@ test('anyone can go through the quotes, past the deleted ones', async () => {
   const first = await t.show();
   assert.deepEqual(at(first), ['Two', ['quotes:next:3']]);
   const next = await t.press('quotes:next:3', undefined, MEMBER);
-  assert.deepEqual([next.isUpdate, next.content, ...at(next)], [true, '', 'Four', ['quotes:previous:3']]);
+  assert.deepEqual([next.isUpdate, ...at(next)], [true, 'Four', ['quotes:previous:3']]);
   assert.deepEqual(at(await t.press('quotes:previous:3', undefined, MEMBER)), ['Two', ['quotes:next:3']]);
   await drop(4);
   assert.deepEqual(at(await t.press('quotes:next:3', undefined, MEMBER)), ['Two', []], 'nothing is left on that side');
@@ -231,7 +231,7 @@ test('only staff edit and delete, and its number goes to the next quote', async 
 
   await t.add('Second', 'Oscar');
   const question = await t.drop(2);
-  assert.deepEqual([question.content, shown(question)[0], buttons(question)], ['Delete quote 2?', '"Second"\n— Oscar', ['quotes:drop:2', 'quotes:page:delete:0']]);
+  assert.deepEqual([question.embeds[0].data.title, question.embeds[1].data.description.split(',')[0], buttons(question)], ['Delete Quote 2?', '"Second"\n— Oscar', ['quotes:drop:2', 'quotes:page:delete:0']]);
   assert.ok((await t.show(2)).embeds, 'nothing is gone before it is confirmed');
   assert.match((await t.press('quotes:drop:2')).content, /Quote 2 was deleted/);
   assert.partialDeepStrictEqual(t.last(), { title: 'Quote Deleted', text: 'Second' });
@@ -264,17 +264,17 @@ test('without a number, staff pick a quote from a list', async () => {
 
   assert.deepEqual(filled(await t.press('quotes:pick:edit', '2')), ['Text 2', 'Leave empty for Oscar.', '2020-05-04']);
   const edited = await t.start('form', { customId: 'quotes:edit:2', isFromMessage: () => true, fields: { getTextInputValue: (id: string) => ({ message: 'Better', date: '2020-05-04' })[id], getSelectedUsers: () => null } }, ADMIN);
-  assert.deepEqual([edited.isUpdate, edited.content, edited.components, shown(edited)[0]], [true, 'Quote 2 now looks like this.', undefined, '"Better"\n— Oscar'], 'it takes the place of the list');
+  assert.deepEqual([edited.isUpdate, edited.content.split('\n')[0], edited.components, shown(edited)[0]], [true, 'Quote 2 now looks like this.', undefined, '"Better"\n— Oscar'], 'it takes the place of the list');
 
   const question = await t.press('quotes:pick:delete', '2');
-  assert.deepEqual([question.isUpdate, question.content], [true, 'Delete quote 2?']);
+  assert.deepEqual([question.isUpdate, question.embeds[0].data.title], [true, 'Delete Quote 2?']);
   assert.equal((await t.press('quotes:page:delete:0')).content, 'Select a quote to delete.', 'Cancel goes back');
   await t.press('quotes:drop:2');
   await t.press('quotes:drop:1');
   assert.deepEqual([options(await t.press('quotes:page:delete:1')).length, buttons(await t.drop())], [25, []], 'a page that is gone shows the last one');
 
   t.store.save('1', feature('quotes'), { enabled: true, settings: { ...t.store.get('1', feature('quotes')).settings, postType: 'plain' } });
-  assert.match((await t.drop(5)).content, /^Delete quote 5\?\n\n"Text 5"/, 'also when quotes are plain messages');
+  assert.match((await t.drop(5)).content, /^"Text 5"[^]*This can't be undone/, 'also when quotes are plain messages');
 });
 
 test('new quotes can have a channel of their own', async () => {

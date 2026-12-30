@@ -14,6 +14,7 @@ import {
   type MessageComponentInteraction,
   type ModalSubmitInteraction,
 } from 'discord.js';
+import { notice } from '../../core/embed.ts';
 import { FormError } from '../../core/form.ts';
 import { success } from '../../core/interactions.ts';
 import { isStaff } from '../../core/staff.ts';
@@ -87,7 +88,7 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
         return interaction.showModal(form(id('limited'), 'Member Limit', 'Maximum Members', 'From 1 to 99, or 0 for no limit.', String(limitOf(channel)), 2));
       case 'invite':
         return interaction.reply({
-          content: `Select who can always see this channel and ${text ? 'write' : 'join'}. Deselect a member to remove them.`,
+          ...notice(store, guild.id, `Select who can always see this channel and ${text ? 'write' : 'join'}. Deselect a member to remove them.`, { title: 'Invite Members' }),
           components: [people('invited', 'Select People to Invite', invited)],
           flags: MessageFlags.Ephemeral,
         });
@@ -96,30 +97,30 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
         if (!others.length) throw new FormError('Nobody in this channel can be kicked.', 'Nobody to Kick');
         const menu = new StringSelectMenuBuilder().setCustomId(id('kicked')).setPlaceholder('Select People to Kick').setMaxValues(others.length).addOptions(others.map((v) => ({ label: v.member!.displayName, value: v.id })));
         return interaction.reply({
-          content: `Select who to kick. They can rejoin${settings.guard ? ' unless blocked' : ''}.`,
+          ...notice(store, guild.id, `Select who to kick. They can rejoin${settings.guard ? ' unless blocked' : ''}.`, { title: 'Kick Members' }),
           components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)],
           flags: MessageFlags.Ephemeral,
         });
       }
       case 'remove':
         return interaction.reply({
-          content: `Select who can't ${text ? 'see' : 'join'} this channel. Deselect a member to unblock them.`,
+          ...notice(store, guild.id, `Select who can't ${text ? 'see' : 'join'} this channel. Deselect a member to unblock them.`, { title: 'Block Members' }),
           components: [people('removed', 'Select People to Block', removed)],
           flags: MessageFlags.Ephemeral,
         });
       case 'delete': {
         const button = new ButtonBuilder().setCustomId(id('deleted')).setLabel('Delete Channel').setStyle(ButtonStyle.Danger);
-        return interaction.reply({ content: 'Delete this channel and all of its messages?', components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button)], flags: MessageFlags.Ephemeral });
+        return interaction.reply({ ...notice(store, guild.id, 'This deletes the channel and all of its messages.', { title: 'Delete This Channel?' }), components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button)], flags: MessageFlags.Ephemeral });
       }
       case 'transfer': {
         if (text) {
           const menu = new UserSelectMenuBuilder().setCustomId(id('given')).setPlaceholder('Select the New Owner');
-          return interaction.reply({ content: 'Select a new owner for this channel.', components: [new ActionRowBuilder<UserSelectMenuBuilder>().addComponents(menu)], flags: MessageFlags.Ephemeral });
+          return interaction.reply({ ...notice(store, guild.id, 'Select a new owner for this channel.', { title: 'Transfer Channel' }), components: [new ActionRowBuilder<UserSelectMenuBuilder>().addComponents(menu)], flags: MessageFlags.Ephemeral });
         }
         const others = [...peopleIn(guild, channelId).values()].filter((v) => v.id !== voice.owner_id && v.member).slice(0, MOST_PICKED);
         if (!others.length) throw new FormError('The new owner has to be in the channel, and nobody else is.', 'Nobody to Select');
         const menu = new StringSelectMenuBuilder().setCustomId(id('given')).setPlaceholder('Select the New Owner').addOptions(others.map((v) => ({ label: v.member!.displayName, value: v.id })));
-        return interaction.reply({ content: 'Select a new owner for this channel.', components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)], flags: MessageFlags.Ephemeral });
+        return interaction.reply({ ...notice(store, guild.id, 'Select a new owner for this channel.', { title: 'Transfer Channel' }), components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)], flags: MessageFlags.Ephemeral });
       }
     }
   }

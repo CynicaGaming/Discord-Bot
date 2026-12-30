@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { AttachmentBuilder, AuditLogEvent, GatewayIntentBits, type EmbedBuilder, type Guild, type GuildMember, type User } from 'discord.js';
 import { cases, caseTables } from '../../core/cases.ts';
 import { deliver } from '../../core/deliver.ts';
-import { buildMessage } from '../../core/embed.ts';
+import { buildMessage, notice } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import { fetchAvatar } from '../../core/image.ts';
 import { lacking } from '../../core/messages.ts';
@@ -60,8 +60,7 @@ async function greeting(desk: Desk, { user, guild }: GuildMember, invite: Invite
   return message;
 }
 
-/** Names the server, so a member always knows who a private message is from. */
-const privately = (settings: AnnouncementSettings, { user, guild }: GuildMember, invite: Invite) => ({ content: `${fill(settings.dmMessage, { ...values(user, guild), ...invite }, 1800)}\n-# Sent from ${guild.name}` });
+const privately = ({ settings, store }: Desk, { user, guild }: GuildMember, invite: Invite) => notice(store, guild.id, fill(settings.dmMessage, { ...values(user, guild), ...invite }, 1800), { from: guild });
 
 export default defineModule({
   // Its name used to be Welcome Messages.
@@ -97,7 +96,7 @@ export default defineModule({
     const label = (event: Event) => `${EVENTS[event]} Message${settings[event] ? '' : ' (Off)'}`;
     return [
       ...(isShown('join') ? [{ label: label('join'), channel, message: await greeting(context, member, invite) }] : []),
-      ...(isShown('join') && settings.dm ? [{ label: 'Private Message', channel: null, message: privately(settings, member, invite) }] : []),
+      ...(isShown('join') && settings.dm ? [{ label: 'Private Message', channel: null, message: privately(context, member, invite) }] : []),
       ...(['leave', 'kick', 'ban'] as const).filter(isShown).map((event) => ({ label: label(event), channel, message: build(context, event, user, guild, example) })),
     ];
   },
@@ -109,7 +108,7 @@ export default defineModule({
       const invite = await inviteOf(context, member);
       await deliver(member.guild, member.user, settings.channel ?? '', await greeting(context, member, invite));
       // Many people don't accept private messages. That isn't a fault worth logging.
-      if (settings.dm) await deliver(member.guild, member.user, null, privately(settings, member, invite)).catch(() => {});
+      if (settings.dm) await deliver(member.guild, member.user, null, privately(context, member, invite)).catch(() => {});
     },
 
     async guildMemberRemove(desk, { user, guild }) {

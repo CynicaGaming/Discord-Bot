@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type Guild, type GuildMember, type TextChannel } from 'discord.js';
-import { buildMessage, colorOf } from '../../core/embed.ts';
+import { buildMessage, colorOf, notice } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import type { Store } from '../../core/store.ts';
 import { inTurn } from '../../core/turns.ts';
@@ -48,12 +48,11 @@ export function buildSuggestion({ settings, store }: Pick<Desk, 'settings' | 'st
 }
 
 /** What the member hears about a decision, or null if nothing. */
-export function verdict(settings: SuggestionSettings, guild: Guild, status: Status, { id, displayName }: { id: string; displayName: string }, number: number, title: string, url = '', reason = '') {
+export function verdict({ settings, store }: Pick<Desk, 'settings' | 'store'>, guild: Guild, status: Status, { id, displayName }: { id: string; displayName: string }, number: number, title: string, url = '', reason = '') {
   const text = status === 'approved' && settings.tellApproved ? settings.approvedMessage : status === 'denied' && settings.tellDenied ? settings.deniedMessage : null;
   if (!text) return null;
   const names = { user: `<@${id}>`, username: displayName, server: guild.name, title, number: String(number) };
-  // Names the server, so they always know who a private message is from.
-  return { content: [fill(text, names, 1400), reason && `**Reason:** ${reason.slice(0, 300)}`, url, `-# Sent from ${guild.name}`].filter(Boolean).join('\n') };
+  return notice(store, guild.id, [fill(text, names, 1400), reason && `**Reason:** ${reason.slice(0, 300)}`, url && `[View your suggestion](${url})`].filter(Boolean).join('\n'), { from: guild });
 }
 
 export const boxMessage = ({ settings, store, guild }: Desk) => ({

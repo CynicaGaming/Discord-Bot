@@ -1,6 +1,6 @@
 import { EmbedBuilder, SlashCommandBuilder, type ChatInputCommandInteraction, type Guild } from 'discord.js';
 import { boardMessage } from '../../core/board.ts';
-import { colorOf } from '../../core/embed.ts';
+import { colorOf, notice } from '../../core/embed.ts';
 import { FormError } from '../../core/form.ts';
 import { ranking, type Desk } from './count.ts';
 import type { Score } from './data.ts';
@@ -20,7 +20,7 @@ const count = (n: number, what = 'invite') => `${n.toLocaleString('en-US')} ${wh
 /** The pictures can take longer than the 3 seconds that Discord waits, so whoever calls this has to defer first. */
 export async function leaderboard(desk: Desk, guild: Guild, wanted = 0, days = 0, scores?: Score[]) {
   const all = (scores ?? (await ranking(desk, guild, days))).filter((s) => s.counted);
-  if (!all.length) return { content: 'No invites have been counted yet.' };
+  if (!all.length) return notice(desk.store, guild.id, 'No invites have been counted yet.', { title: 'Invite Leaderboard' });
   const pages = Math.ceil(all.length / PAGE);
   const page = Math.min(Math.max(0, wanted || 0), pages - 1);
   const rows = all.slice(page * PAGE, (page + 1) * PAGE).map(({ id, counted }) => ({ id, text: count(counted), share: counted / all[0].counted }));
