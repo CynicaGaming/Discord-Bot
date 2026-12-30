@@ -106,7 +106,7 @@ variables and restart it.
   an **API key** under **Credentials**. Restrict the key to that API.
 
 Twitch and Kick are asked every minute. YouTube allows 10,000 questions a day, so it is asked every 2 minutes for up to 11
-channels, and less often with more: every 18 minutes for 100. There are no alerts for Reddit, which ended its feeds in November
+channels, and less often with more: every 18 minutes for 100. Bluesky and RSS need no key, and are asked every 2 and 5 minutes. There are no alerts for Reddit, which ended its feeds in November
 2026 and closes its public API in March 2027.
 
 ## Backups

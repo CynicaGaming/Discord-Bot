@@ -448,12 +448,14 @@ Up to 90 slash commands of your own.
 
 <img src="images/modules/alerts.svg" alt="" width="44">
 
-Posts when someone goes live on Twitch, Kick or YouTube, or uploads a video.
+Posts when someone goes live on Twitch, Kick or YouTube, uploads a video, or posts on Bluesky or in an RSS feed.
 
 Watches channels and posts in the Discord channel you pick for each. The bot's host adds [the keys](setup.md#keys-for-social-alerts).
 
 - **Twitch and Kick:** when someone goes live.
 - **YouTube:** videos, Shorts and live streams, each with a switch.
+- **Bluesky:** new posts. Replies and what they share of others are left out.
+- **RSS:** blogs, news, patch notes, and anything else with an RSS or Atom feed.
 - **Notify:** nobody, roles, online members or everyone.
 - **Message:** one for each website, or a **Custom Message** for a single alert.
 - **Delete Alert When Stream Ends**, ten minutes later, in case the stream comes back.

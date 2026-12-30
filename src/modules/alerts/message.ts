@@ -12,21 +12,21 @@ interface Desk {
   store: Store;
 }
 
-const TYPES = { stream: 'live stream', video: 'video', short: 'Short' };
+const TYPES = { stream: 'live stream', video: 'video', short: 'Short', post: 'post' };
 
 /** What an alert posts. */
 export function buildAlert({ settings, store }: Desk, site: Site, alert: Alert, post: Post, guild: Guild): MessageCreateOptions {
-  const { name, title, category, link, preview, avatar } = post;
+  const { name, title, text = '', category, link, preview, avatar } = post;
   const own = alert.ownText ? { ...settings, [`${site.id}Text`]: alert.text } : settings;
   const message = buildMessage({ settings: own, store }, guild.id, site.id, {
-    name: harmless(name), title: harmless(title), category: harmless(category || 'no category'), type: TYPES[post.kind], link, preview, avatar, server: guild.name,
+    name: harmless(name), title: harmless(title), category: harmless(category || 'no category'), type: TYPES[post.kind], text: harmless(text.length > 1000 ? `${text.slice(0, 1000).toWellFormed()}…` : text), link, preview, avatar, server: guild.name,
   });
   const embed = message.embeds?.[0] as EmbedBuilder | undefined;
   if (embed?.data.title) embed.setURL(link);
   const { notify, roles } = alert;
   // In an embed, a mention notifies nobody.
   const mention = notify === 'roles' ? roles.map((id) => `<@&${id}>`).join(' ') : notify === 'nobody' ? '' : `@${notify}`;
-  const button = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Watch').setURL(link);
+  const button = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(post.kind === 'post' ? 'View Post' : 'Watch').setURL(link);
   return {
     ...message,
     content: [mention, message.content].filter(Boolean).join(' ').slice(0, 2000),
@@ -38,9 +38,11 @@ export function buildAlert({ settings, store }: Desk, site: Site, alert: Alert, 
 /** The same with a made-up stream, for the website. It notifies nobody. */
 export async function buildExample(desk: Desk, site: Site, alert: Alert, guild: Guild, avatar: string): Promise<MessageCreateOptions> {
   const { settings } = desk;
-  const name = site.read(alert.account)?.replace(/^@/, '') ?? 'Channel';
-  const kind = site.id !== 'youtube' || !(alert.videos || alert.shorts) ? 'stream' : alert.videos ? 'video' : 'short';
-  const message = buildAlert(desk, site, alert, { id: '', kind, live: true, at: 0, name, title: 'Friday Night With Friends', category: 'Minecraft', link: `https://www.${site.id}.com`, preview: '', avatar }, guild);
+  const isPost = site.id === 'bluesky' || site.id === 'rss';
+  const account = site.read(alert.account)?.replace(/^@/, '');
+  const name = account ? (site.id === 'rss' ? new URL(account).hostname : account) : site.id === 'rss' ? 'Feed' : 'Channel';
+  const kind = isPost ? 'post' : site.id !== 'youtube' || !(alert.videos || alert.shorts) ? 'stream' : alert.videos ? 'video' : 'short';
+  const message = buildAlert(desk, site, alert, { id: '', kind, live: true, at: 0, name, ...(isPost ? { title: 'Patch 2.4 Is Here', text: 'Two new maps, and a lot of fixes.' } : { title: 'Friday Night With Friends' }), category: 'Minecraft', link: `https://www.${site.id}.com`, preview: '', avatar }, guild);
   message.allowedMentions = { parse: [] };
   const embed = message.embeds?.[0] as EmbedBuilder | undefined;
   if (!embed || !settings[`${site.id}Image`].includes('{preview}')) return message;

@@ -1,16 +1,18 @@
-// What Twitch, Kick and YouTube have in common, and how the bot asks them something.
+// What the websites have in common, and how the bot asks them something.
 import { fail } from '../../core/output.ts';
 
 /** Something that alerts are about. */
 export interface Post {
   id: string;
-  kind: 'stream' | 'video' | 'short';
+  kind: 'stream' | 'video' | 'short' | 'post';
   /** Still going on. Only streams can be. */
   live: boolean;
   /** When it started or came out. */
   at: number;
   name: string;
   title: string;
+  /** What a post says. */
+  text?: string;
   category: string;
   link: string;
   preview: string;
@@ -19,11 +21,14 @@ export interface Post {
 
 export interface Site {
   /** Also the key of its alerts in the settings. */
-  id: 'twitch' | 'kick' | 'youtube';
+  id: 'twitch' | 'kick' | 'youtube' | 'bluesky' | 'rss';
   /** Also the name of its tab. */
   name: string;
   /** The variables that hold the bot's keys for it. */
   keys: string[];
+  /** What to tell someone whose text isn't an account, or isn't there, if the usual doesn't fit. */
+  invalid?: string;
+  unfound?: string;
   /** What the website calls an account, from its name or a link to it. Null for anything else. */
   read(text: string): string | null;
   /** Which of these accounts exist. */
@@ -84,6 +89,13 @@ export async function inBatches(all: string[], size: number, question: (some: st
       }
     }
   }
+  return answers;
+}
+
+/** Asks about each one by itself, a few at a time. */
+export async function inParallel<T, R>(all: T[], work: (one: T) => Promise<R>, size = 5): Promise<R[]> {
+  const answers: R[] = [];
+  for (let i = 0; i < all.length; i += size) answers.push(...(await Promise.all(all.slice(i, i + size).map(work))));
   return answers;
 }
 

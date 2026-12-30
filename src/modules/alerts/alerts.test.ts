@@ -3,6 +3,10 @@ import { beforeEach, test, type TestContext } from 'node:test';
 import { PermissionsBitField } from 'discord.js';
 import { defaults, fakeServer, feature, logTo, openStore, website } from '../../../test/fake.ts';
 import { kick } from './kick.ts';
+import { isPublic, webAddress } from '../../core/outside.ts';
+import { bluesky } from './bluesky.ts';
+import { readFeed } from './feed.ts';
+import { rss, source } from './rss.ts';
 import { inBatches, Refused, type Post } from './sites.ts';
 import { twitch } from './twitch.ts';
 import { SITES, state, watch } from './watch.ts';
@@ -223,4 +227,69 @@ test('saving says what is wrong, and the preview shows the open alert', async (t
   await call(admin, 'POST', 'servers/1/modules/alerts/test', { tab: 'Twitch', focus: 1 });
   const { sent } = guild.channels.cache.get('21');
   assert.deepEqual([sent.length, sent[0].allowedMentions], [1, { parse: [] }], 'a test notifies nobody');
+});
+
+test('feeds are read, RSS and Atom alike, whatever is in them', () => {
+  const rssFeed = `<?xml version="1.0"?><rss xmlns:media="x"><channel><title>News &amp; More</title><link>https://a.example/</link>
+    <item><title><![CDATA[Big <b>Update</b>]]></title><link>/one</link><guid isPermaLink="false">1</guid><pubDate>Mon, 28 Dec 2026 10:00:00 GMT</pubDate>
+      <description>&lt;p&gt;Hello &amp;amp; welcome&lt;/p&gt;&lt;p&gt;Second&lt;/p&gt;</description><media:content url="https://a.example/p.png?x=1&amp;y=2" medium="image"/></item>
+    <item><title>No Date</title><link>https://a.example/two</link></item>
+    <item><title>Bad Link</title><link>javascript:alert(1)</link></item></channel></rss>`;
+  const feed = readFeed(rssFeed, 'https://a.example/feed')!;
+  assert.equal(feed.title, 'News & More');
+  assert.deepEqual(feed.items, [
+    { id: '1', title: 'Big Update', link: 'https://a.example/one', text: 'Hello & welcome\nSecond', image: 'https://a.example/p.png?x=1&y=2', at: Date.parse('2026-12-28T10:00:00Z') },
+    { id: 'https://a.example/two', title: 'No Date', link: 'https://a.example/two', text: '', image: '', at: null },
+  ]);
+  const atom = readFeed(`<feed xmlns="x"><title>Releases</title><link rel="self" href="https://b.example/feed"/><entry><id>tag:1</id><link rel="enclosure" href="https://b.example/file"/><link rel="alternate" href="https://b.example/v1"/><title type="html">v1</title><updated>2026-12-28T10:00:00Z</updated><content type="html">Fixes</content></entry></feed>`, 'https://b.example/feed')!;
+  assert.partialDeepStrictEqual(atom, { title: 'Releases', items: [{ id: 'tag:1', title: 'v1', link: 'https://b.example/v1', text: 'Fixes' }] });
+  assert.equal(readFeed('<html><title>Hi</title></html>', 'https://a.example'), null);
+
+  const start = Date.now();
+  for (const evil of ['<item', '<item>', '<item><link', '<', '&#']) readFeed(`<rss><channel>${evil.repeat(400_000)}`, 'https://a.example');
+  assert.ok(Date.now() - start < 5000, 'a hostile feed never holds up the bot');
+});
+
+test('a feed can not lead into the home network', () => {
+  assert.deepEqual(['8.8.8.8', '2606:4700::1111'].map(isPublic), [true, true]);
+  for (const address of ['127.0.0.1', '10.1.2.3', '192.168.1.2', '172.20.0.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', '64:ff9b::a00:1', '2002:a00:1::', 'x']) assert.equal(isPublic(address), false, address);
+  assert.equal(webAddress('github.blog/feed')?.href, 'https://github.blog/feed');
+  for (const text of ['http://nas:8080/x', 'https://a.example:8443', 'file:///etc/passwd', 'https://me:pw@a.example', 'localhost', 'ftp://a.example']) assert.equal(webAddress(text), null, text);
+});
+
+test('new posts of a feed are announced, also without dates', async (t) => {
+  let items = ['a', 'b'];
+  t.mock.method(source, 'getText', async () => `<rss><channel><title>Blog</title>${items.map((i) => `<item><title>${i}</title><link>https://a.example/${i}</link><description>About ${i} @everyone</description></item>`).join('')}</channel></rss>`);
+  const { guild } = fakeServer();
+  const store = openStore();
+  store.save('1', { id: 'alerts' }, { enabled: true, settings: { ...defaults('alerts'), rss: [alert({ account: 'a.example/feed' })] } });
+  const channel = guild.channels.cache.get('21');
+  channel.send = async (message: any) => (channel.sent.push(message), { id: 'm', url: 'https://discord.com/x' });
+  t.mock.method(rss, 'pace', () => 0);
+  const look = (now: number) => Promise.all(watch({ guilds: { cache: new Map([['1', guild]]) } } as any, store, feature('alerts'), now));
+  const start = Date.now() - 1000;
+  await look(start);
+  assert.equal(channel.sent.length, 0, 'what was there before is no news');
+  items = ['c', 'a', 'b'];
+  await look(start + 1);
+  await look(start + 2);
+  assert.equal(channel.sent.length, 1);
+  const { title, url, description } = channel.sent[0].embeds[0].data;
+  assert.deepEqual([title, url, description], ['c', 'https://a.example/c', 'About c @\u200beveryone']);
+  assert.equal(channel.sent[0].components[0].components[0].data.label, 'View Post');
+});
+
+test('Bluesky needs no key, and what someone shared of others is left out', async (t) => {
+  assert.deepEqual(['luna', '@Luna.Example.com', 'https://bsky.app/profile/luna.bsky.social/post/3k', 'no way', ''].map(bluesky.read), ['luna.bsky.social', 'luna.example.com', 'luna.bsky.social', null, null]);
+  const post = (id: string, more: any = {}) => ({ post: { uri: `at://did:plc:x/app.bsky.feed.post/${id}`, author: { handle: 'luna.bsky.social', displayName: 'Luna', avatar: 'https://x.y/a.jpg' }, record: { text: id }, indexedAt: '2026-12-28T10:00:00Z', embed: { media: { images: [{ fullsize: 'https://x.y/p.jpg' }] } } }, ...more });
+  t.mock.method(globalThis, 'fetch', async (address: any) => {
+    const { pathname, searchParams: q } = new URL(address);
+    if (pathname.endsWith('getProfiles')) return Response.json({ profiles: [{ did: 'did:plc:x', handle: 'Luna.bsky.social' }] });
+    return q.get('actor') === 'gone.bsky.social' ? new Response('{}', { status: 400 }) : Response.json({ feed: [post('new'), post('shared', { reason: {} }), post('old')] });
+  });
+  t.mock.method(console, 'error', () => {});
+  assert.ok((await bluesky.find(['luna.bsky.social', 'gone.bsky.social'])).has('luna.bsky.social'));
+  const found = await bluesky.look(['gone.bsky.social', 'luna.bsky.social']);
+  assert.deepEqual([...found.keys()], ['luna.bsky.social']);
+  assert.deepEqual(found.get('luna.bsky.social')!.map((p) => [p.text, p.link, p.preview]), [['old', 'https://bsky.app/profile/luna.bsky.social/post/old', 'https://x.y/p.jpg'], ['new', 'https://bsky.app/profile/luna.bsky.social/post/new', 'https://x.y/p.jpg']]);
 });

@@ -4,23 +4,25 @@ import type { AnyModule } from '../../core/module.ts';
 import { fail } from '../../core/output.ts';
 import type { Store } from '../../core/store.ts';
 import { DAY, MINUTE } from '../../core/time.ts';
+import { bluesky } from './bluesky.ts';
 import { seen, type Place } from './data.ts';
 import { kick } from './kick.ts';
 import { buildAlert } from './message.ts';
+import { rss } from './rss.ts';
 import type { Alert, AlertSettings } from './settings.ts';
 import type { Post, Site } from './sites.ts';
 import { twitch } from './twitch.ts';
 import { youtube } from './youtube.ts';
 
-export const SITES: Site[] = [twitch, kick, youtube];
+export const SITES: Site[] = [twitch, kick, youtube, bluesky, rss];
 
 /** A stream that stops and comes back within this time is still the same one. */
 const BREAK = 10 * MINUTE;
 /** After so many failed looks in a row, the servers are told. */
 const PATIENCE = 5;
 
-const WANTS = { stream: 'streams', video: 'videos', short: 'shorts' } as const;
-const NEWS = { stream: 'is live', video: 'has a new video', short: 'has a new Short' };
+const WANTS = { stream: 'streams', video: 'videos', short: 'shorts', post: 'enabled' } as const;
+const NEWS = { stream: 'is live', video: 'has a new video', short: 'has a new Short', post: 'has a new post' };
 
 /** Whether the bot has the keys it needs to ask a website anything. */
 export const isReady = (site: Site) => site.keys.every((key) => process.env[key]);
