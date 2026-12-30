@@ -173,6 +173,8 @@ Warn, time out, kick and ban, with a history for every member.
 
 - **Allowed Roles** can use every command. So can anyone with Discord's own permission for it, such as Ban Members for `/ban`.
 - **Warning Punishments:** a timeout, a kick or a ban when a member reaches a number of warnings. Warnings can expire.
+- **Ban Appeals:** a banned user logs in on the website and asks to be unbanned. The private message about the ban has the link, and the
+  **Appeals** tab has it to copy, for your rules or for bans by other modules. Whoever may use `/unban` approves or rejects, there or with buttons in the **Appeal Channel**.
 - **Protected Roles** can't be punished. Nobody can act on a member with the same or a higher role.
 - **Require Reason**, **Ephemeral Replies**, and a **Private Message** to the member.
 

@@ -2,6 +2,7 @@ import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown, LabelBuilder, MessageFlags, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
   type ChatInputCommandInteraction, type Guild, type GuildMember, type MessageComponentInteraction, type ModalSubmitInteraction, type User,
 } from 'discord.js';
+import { linkTo } from '../../core/address.ts';
 import { cases, KINDS, type Case, type CaseKind } from '../../core/cases.ts';
 import { colorOf } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
@@ -19,8 +20,10 @@ type Command = ChatInputCommandInteraction<'cached'>;
 
 export const NO_REASON = 'No reason given';
 
-export function requireMay({ settings }: Desk, name: string, member: GuildMember) {
-  if (member.permissions.has(COMMANDS[name].needs) || settings.allowedRoles.some((id) => member.roles.cache.has(id))) return;
+export const may = ({ settings }: Pick<Desk, 'settings'>, name: string, member: GuildMember) =>
+  member.permissions.has(COMMANDS[name].needs) || settings.allowedRoles.some((id) => member.roles.cache.has(id));
+export function requireMay(desk: Desk, name: string, member: GuildMember) {
+  if (may(desk, name, member)) return;
   throw new FormError("You don't have permission to use this command.");
 }
 
@@ -68,7 +71,8 @@ async function tell({ settings }: Desk, kind: CaseKind, user: User, guild: Guild
     1800,
   );
   // Names the server, so they always know who a private message is from.
-  return user.send(`${content}\n-# Sent from ${guild.name}`).then(() => true, () => false);
+  const link = kind === 'ban' && settings.appeals && linkTo(`appeal/${guild.id}`);
+  return user.send(`${content}${link ? `\nAppeal this ban: ${link}` : ''}\n-# Sent from ${guild.name}`).then(() => true, () => false);
 }
 
 /** /warn, /timeout, /untimeout, /kick, /ban and /unban. */

@@ -63,6 +63,10 @@ export const settings = {
     showIf: 'tell',
   },
 
+  appeals: { type: 'toggle', header: true, label: 'Ban Appeals', help: 'Banned users can ask to be unbanned on the website. The message about their ban has the link.', section: 'Ban Appeals', default: false },
+  appealChannel: { type: 'channel', optional: true, label: 'Appeal Channel', help: 'New appeals are posted here, with buttons to approve or reject them.', showIf: 'appeals' },
+  appealWait: { type: 'number', label: 'Wait After a Rejection', help: 'Before the user can appeal again. 0 for no wait.', unit: 'days', default: 30, min: 0, max: 3650, showIf: 'appeals' },
+
   warnDays: { type: 'number', label: 'Warnings Expire After', help: '0 for never. They stay in the history.', unit: 'days', default: 0, min: 0, max: 3650, tab: 'Warning Punishments', section: 'General' },
   escalation: {
     type: 'list', item: 'Punishment', titleKey: 'warnings', prefix: 'Warnings: ', label: 'Punishments', section: 'Punishments', max: 20, fields: escalation,

@@ -4,7 +4,8 @@ import { FormError } from '../../core/form.ts';
 import { lacking } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
 import { inWords, parseLength } from '../../core/time.ts';
-import { act, correct, history, note, requireMay, type Desk } from './act.ts';
+import { act, correct, history, may, note, requireMay, type Desk } from './act.ts';
+import { answer, appealTable, pressAppeal, visit } from './appeals.ts';
 import { bans, liftBans, tables } from './bans.ts';
 import { COMMANDS, PUNISHMENTS } from './commands.ts';
 import { settings } from './settings.ts';
@@ -47,9 +48,11 @@ const module = defineModule({
   },
   intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildModeration],
   permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'ModerateMembers', 'KickMembers', 'BanMembers', 'ViewAuditLog'],
-  tables: `${caseTables};${tables}`,
+  tables: `${caseTables};${tables};${appealTable}`,
   settings,
   noTest: true,
+  page: { name: 'Appeals', mayOpen: (desk, member) => desk.settings.appeals && may(desk, 'unban', member), answer },
+  visitor: { path: 'appeal', answer: visit },
   check({ escalation }) {
     const twice = escalation.find(({ warnings }, i) => escalation.findIndex((other) => other.warnings === warnings) !== i);
     if (twice) throw new FormError(`Warning Punishments: Only one punishment can be set for ${twice.warnings} warnings.`);
@@ -68,6 +71,7 @@ const module = defineModule({
 
   async component(interaction, { guild, ...desk }, action, userId, page) {
     if (!interaction.inCachedGuild()) return;
+    if (action === 'appeal') return pressAppeal(interaction, desk, userId, page);
     if (action !== 'history') return correct(interaction, desk, action, userId, page);
     if (!interaction.isButton()) return;
     requireMay(desk, 'history', interaction.member);

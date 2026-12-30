@@ -11,6 +11,7 @@ import { problemPage } from './start.js';
 import * as giveaways from './giveaways.js';
 import * as invites from './invites.js';
 import * as levels from './levels.js';
+import * as moderation from './appeals.js';
 import * as quotes from './quotes.js';
 import * as tickets from './tickets.js';
 import { draftOf, forget, isDirty, keep, keepSwitch, openTabs } from './state.js';
@@ -175,7 +176,7 @@ export function libraryPage(only) {
 // ---------- One module ----------
 
 /** Modules with a page of their own. openPage(path, isInside) asks the bot and returns what draws the page, tab(module) promises the parts of its tab. */
-export const OWN = { tickets, invites, giveaways, levels, quotes };
+export const OWN = { tickets, invites, giveaways, levels, quotes, moderation };
 
 /** A module's own page, as a tab. Asked for once it is looked at. */
 function keptView(module) {

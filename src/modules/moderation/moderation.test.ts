@@ -7,7 +7,7 @@ import { handleInteraction } from '../../core/interactions.ts';
 import { readLog } from '../../core/log.ts';
 import { modules } from '../../core/modules.ts';
 import { parseLength } from '../../core/time.ts';
-import { defaults, fakeServer, feature, openStore, run } from '../../../test/fake.ts';
+import { defaults, fakeServer, feature, openStore, run, website } from '../../../test/fake.ts';
 import { bans, liftBans } from './bans.ts';
 
 const [ADMIN, MEMBER, OTHER] = ['101', '102', '103'];
@@ -206,4 +206,70 @@ test('a temporary ban is lifted once Discord answers again', async () => {
   bans(store).set('1', '6', 1);
   await lift();
   assert.deepEqual([lifted, bans(store).due(10).length], [['5'], 0], 'without the permission there is no point');
+});
+
+test('a banned user appeals on the website, and whoever may unban decides', async () => {
+  const w = await website();
+  const banned = new Set(['555', '556']);
+  const unknown = Object.assign(new Error('Unknown Ban'), { code: 10026 });
+  w.guild.bans = { fetch: async ({ user }: any) => (banned.has(user) ? {} : Promise.reject(unknown)), remove: async (id: string) => (banned.delete(id) ? undefined : Promise.reject(unknown)) };
+  w.guild.client.users.fetch = async (id: string) => ({ id, username: `user${id}`, displayName: `user${id}` });
+  const posted: any[] = [];
+  const edits: any[] = [];
+  Object.assign(w.guild.channels.cache.get('21'), { isSendable: () => true, isTextBased: () => true, send: async (m: any) => (posted.push(m), { id: '9' }), messages: { edit: async (_: string, m: any) => void edits.push(m) } });
+  const save = (more: any) => w.store.save('1', feature('moderation'), { enabled: true, settings: { ...defaults('moderation'), ...more } });
+  const [user, other, stranger, admin, member] = await Promise.all(['555', '556', '557', '100', MEMBER].map(w.logIn));
+  const ask = async (who: string, path: string, method = 'GET', body?: any) => {
+    const response = await w.call(who, method, path, body);
+    return { status: response.status, body: (await response.json()) as any };
+  };
+  save({});
+  assert.equal((await ask(user, 'appeal/1')).status, 404, 'off');
+  save({ appeals: true, appealChannel: '21', appealWait: 30 });
+  assert.deepEqual([await ask(stranger, 'appeal/1'), await ask(user, 'appeal/2')], [{ status: 404, body: { error: 'Not found.' } }, { status: 404, body: { error: 'Not found.' } }], 'nobody learns where the bot is');
+  assert.partialDeepStrictEqual((await ask(user, 'appeal/1')).body, { server: { name: 'Test Server' }, canAppeal: true, last: null });
+
+  assert.equal((await ask(user, 'appeal/1', 'POST', { text: '  ' })).status, 400);
+  assert.equal((await ask(user, 'appeal/1', 'POST', { text: 'x'.repeat(2001) })).status, 400);
+  const both = await Promise.all([1, 2].map(() => ask(user, 'appeal/1', 'POST', { text: 'Sorry @everyone' })));
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 400], 'one at a time');
+  assert.equal(posted.length, 1);
+  assert.deepEqual(posted[0].allowedMentions, { parse: [] });
+  assert.ok(!Buffer.from((w.store.db.prepare('SELECT text FROM ban_appeal').get() as any).text).includes('Sorry'), 'encrypted');
+  await ask(other, 'appeal/1', 'POST', { text: 'Me too' });
+
+  assert.equal((await ask(member, 'page/1/moderation')).status, 404);
+  assert.equal((await ask(member, 'page/1/moderation/1', 'POST', { approve: true, reason: '' })).status, 404);
+  const list = (await ask(admin, 'page/1/moderation')).body;
+  assert.deepEqual([list.open, list.entries.map((e: any) => [e.user, e.text, e.status])], [2, [['user556', 'Me too', 'open'], ['user555', 'Sorry @everyone', 'open']]]);
+  const [second, first] = list.entries.map((e: any) => e.id);
+
+  assert.equal((await ask(admin, `page/1/moderation/${first}`, 'POST', { approve: false, reason: 'Not yet' })).status, 200);
+  assert.match((await ask(admin, `page/1/moderation/${first}`, 'POST', { approve: true, reason: '' })).body.error, /already decided/);
+  const told = (await ask(user, 'appeal/1')).body;
+  assert.partialDeepStrictEqual(told, { canAppeal: false, last: { status: 'rejected', reason: 'Not yet' } });
+  assert.ok(told.againAt > Date.now() + 29 * 24 * HOUR);
+  assert.equal((await ask(user, 'appeal/1', 'POST', { text: 'Again' })).status, 400);
+  assert.deepEqual([edits[0].components, banned.has('555')], [[], true]);
+  save({ appeals: true, appealWait: 0 });
+  assert.equal((await ask(user, 'appeal/1')).body.canAppeal, true);
+
+  assert.equal((await ask(admin, `page/1/moderation/${second}`, 'POST', { approve: true, reason: '' })).status, 200);
+  assert.ok(!banned.has('556'));
+  assert.partialDeepStrictEqual({ ...cases(w.store).of('1', '556', 1)[0] }, { kind: 'unban', by_id: '100', reason: 'Appeal approved' });
+});
+
+test('the message about a ban has the link to appeal', async () => {
+  process.env.PUBLIC_URL = 'https://bot.example.com';
+  process.env.DISCORD_CLIENT_SECRET = 'x';
+  try {
+    const t = setup({ appeals: true });
+    await t.use(ADMIN, 'kick', { member: MEMBER });
+    await t.use(ADMIN, 'ban', { member: MEMBER });
+    assert.ok(!t.dms[0].includes('Appeal'));
+    assert.match(t.dms[1], /Appeal this ban: https:\/\/bot\.example\.com\/#appeal\/1/);
+  } finally {
+    delete process.env.PUBLIC_URL;
+    delete process.env.DISCORD_CLIENT_SECRET;
+  }
 });

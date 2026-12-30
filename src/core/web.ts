@@ -290,6 +290,17 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     await pipeline(body, res).catch(() => res.destroy());
   }
 
+  /** A page for someone who may not be in the server. */
+  async function answerVisitor(module: AnyModule, guildId: string, req: IncomingMessage, session: Session) {
+    // Each one may ask Discord something.
+    requireWithin(MAX_SEARCHES, session.searches, 'requests');
+    const guild = client.guilds.cache.get(guildId);
+    const { enabled, settings } = guild ? store.get(guildId, module) : { enabled: false, settings: {} };
+    if (!guild || !enabled) throw new HttpError(404, 'Not found.');
+    const found = await module.visitor!.answer({ settings, store, guild }, session.user, { method: req.method!, body: () => readJson(req) });
+    return { server: { id: guild.id, name: guild.name, icon: guild.icon }, ...(found as object) };
+  }
+
   const visits = new Map<string, Counter>();
   /** For spreadsheets, which can't log in: /export/<secret>/<file>. */
   async function sendShared(url: URL, res: ServerResponse) {
@@ -362,6 +373,8 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       return json(res, 200, { user: session.user, guilds: guilds.flat(), lists: pagesOf(true), rolePages: pagesOf(false), pages: profile.map(({ id, name }) => ({ id, name })) });
     }
     if (root === 'page') return answerPage(url, req, res, session);
+    const visited = modules.find((m) => m.visitor?.path === root);
+    if (visited) return json(res, 200, await answerVisitor(visited, guildId, req, session));
     if (root !== 'servers' || !guildId) throw new HttpError(404, 'Not found.');
 
     if (guildId === 'me' && req.method === 'GET' && action === 'images') return sendImage(personOf(session.user.id), key, res);

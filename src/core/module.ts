@@ -268,6 +268,11 @@ export interface Module<S extends Fields> {
     /** A file for whoever has the secret link that an administrator made. See links in export.ts. */
     shared?(context: Context<S> & { guild: Guild }, file: string, isFull: boolean): Promise<string | null>;
   };
+  /** A page at #<path>/<server> for people who may not be members, such as those who are banned. It decides for itself who gets an answer. */
+  visitor?: {
+    path: string;
+    answer(context: Context<S> & { guild: Guild }, user: { id: string }, request: Pick<PageRequest, 'method' | 'body'>): Promise<unknown>;
+  };
   /** Numbers and charts that those with dashboard access can read, in a tab of the module's page. */
   report?: { name: string; read(store: Store, guild: Guild, days: number): Promise<Report> };
   /** What people set for themselves, in their profile. Reached with store.get(personOf(userId), page). */

@@ -1,4 +1,5 @@
 // The frame around every page, and the way from one to the next.
+import { visitPage } from './appeals.js';
 import { api, brand, byId, features, forgetMe, iconOf, isAdmin, isProfile, link, loadBrand, loadMe, me, nameOf, openServer, pictureOf, server } from './data.js';
 import { h, isPhone, mine, onDevice } from './dom.js';
 import { entryTitle } from './form.js';
@@ -321,13 +322,17 @@ async function route({ isStill = false, isFresh = false } = {}) {
       const own = await OWN[to.path.split('/')[2]].openPage(to.path);
       if (id !== run) return;
       make = own;
+    } else if (/^appeal\/\d+$/.test(to.path)) {
+      const own = await visitPage(to.path);
+      if (id !== run) return;
+      make = own;
     } else {
       make = () => (to.outside === 'login' ? loginPage() : ['', 'servers'].includes(to.outside) ? serversPage(isKnown) : problemPage('missing'));
     }
   } catch (error) {
     if (id !== run) return;
     if (!('status' in error)) console.error(error);
-    if (error.status === 401) make = () => (to.serverId || ['servers', 'page'].includes(to.outside) ? loginPage(to.serverId ?? to.path) : to.outside ? problemPage('missing') : landingPage());
+    if (error.status === 401) make = () => (to.serverId || ['servers', 'page', 'appeal'].includes(to.outside) ? loginPage(to.serverId ?? to.path) : to.outside ? problemPage('missing') : landingPage());
     else make = () => problemPage([403, 404].includes(error.status) ? (to.outside === 'page' ? 'closed' : 'denied') : 'error', { error });
     // Next time everything is asked again.
     if (to.serverId) await openServer(null);
