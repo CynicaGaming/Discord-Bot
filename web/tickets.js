@@ -189,7 +189,7 @@ function replyBox(home, t, add) {
   const files = () => attached.get(slot()) ?? [];
   function write(value) {
     drafts.set(slot(), value);
-    place.replaceChildren(editor({ id: 'reply', field: { label: isNote() ? 'Note' : 'Reply', multiline: true, maxLength: isNote() ? t.roomForNote : 2000 }, value, set: (now) => (drafts.set(slot(), now), dress()), describe: { 'aria-label': isNote() ? 'Note' : 'Reply', placeholder: isNote() ? 'Write a note for administrators' : `Reply to ${t.member}` }, attach: () => input.click() }));
+    place.replaceChildren(editor({ id: 'reply', field: { label: isNote() ? 'Note' : 'Reply', multiline: true, maxLength: isNote() ? t.roomForNote : 2000 }, value, set: (now) => (drafts.set(slot(), now), dress()), describe: { 'aria-label': isNote() ? 'Note' : 'Reply', placeholder: isNote() ? 'Reply to administrators' : `Reply to ${t.member}` }, attach: () => input.click() }));
     dress();
   }
   let isSending = false;
