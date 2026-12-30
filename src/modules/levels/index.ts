@@ -39,7 +39,6 @@ const module = defineModule({
   page: {
     name: 'Leaderboard',
     forAll: 'Leaderboard',
-    before: 'Rewards',
     // Like /leaderboard.
     mayOpen: () => true,
     answer,

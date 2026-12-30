@@ -151,9 +151,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       alwaysOn: isAlwaysOn(module),
       // Access to the dashboard doesn't open it.
       page: module.page?.mayOpen({ settings: now.settings, store, guild }, member) ? module.page.name : undefined,
-      pageBefore: module.page?.before,
       report: module.report?.name,
-      reportBefore: module.report?.before,
       canPreview: !!module.messages || module === customize,
       canTest: !!module.messages && !module.noTest,
       missing: missing.length ? spaced(missing) : null,

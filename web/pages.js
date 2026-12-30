@@ -317,7 +317,8 @@ export function modulePage(module, path, base) {
   const more = isEntry ? [] : [keeps && { tab: keeps, element: keptView(module) }, module.report && { tab: module.report, element: reportView(module) }, module.commands?.length && { tab: 'Commands', element: commandList(module.commands, module.shieldedFor) }].filter(Boolean);
   if (more.length) sections = [...sections.map((s) => ({ ...s, tab: s.tab ?? 'General' })), ...more];
   const names = isEntry ? [] : [...new Set(sections.map((s) => s.tab).filter(Boolean))];
-  for (const [name, before] of [[module.page, module.pageBefore], [module.report, module.reportBefore]]) if (before && names.includes(name)) names.splice(names.indexOf(before), 0, ...names.splice(names.indexOf(name), 1));
+  // What a module keeps comes right after General, before the rest of its settings.
+  for (const name of [module.report, module.page]) if (names.includes(name)) names.splice(1, 0, ...names.splice(names.indexOf(name), 1));
   if (!names.includes(tab)) tab = names[0];
   const form = h('div', { className: 'form', 'data-in': '' });
   const fill = () => form.replaceChildren(...sections.filter((s) => !names.length || s.tab === tab).map((s) => s.element));

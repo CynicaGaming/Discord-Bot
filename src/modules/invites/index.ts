@@ -48,7 +48,6 @@ const module = defineModule({
   page: {
     name: 'Invites',
     forAll: 'Invite Leaderboard',
-    before: 'Rewards',
     // Everyone can read the leaderboard, like /invites leaderboard. The page itself guards the rest.
     mayOpen: () => true,
     answer,
