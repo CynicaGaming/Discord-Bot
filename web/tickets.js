@@ -244,12 +244,10 @@ function replyBox(home, t, add) {
     const now = drafts.get(slot())?.trimEnd();
     write([now, t.replies[i].text].filter(Boolean).join('\n').slice(0, 2000));
   } }) }, 'Saved Replies', icon('down'));
-  const hint = h('span', { className: 'soft' }, 'Only administrators can see notes.');
   const mode = segments({ label: 'Write a', value: isNote() ? 'note' : 'reply', options: [{ value: 'reply', label: 'Reply' }, { value: 'note', label: 'Note' }], onchange: (v) => (noting[v === 'note' ? 'add' : 'delete'](ticket), turn()) });
   function turn() {
     box.classList.toggle('as-note', isNote());
     word.textContent = isNote() ? 'Add Note' : 'Send';
-    hint.hidden = !isNote();
     if (saved) saved.hidden = isNote();
     write(drafts.get(slot()) ?? '');
     hold(files());
@@ -268,7 +266,7 @@ function replyBox(home, t, add) {
     ondrop: (e) => {
       box.classList.remove('over');
       if (e.dataTransfer.files.length && !isSending) (e.preventDefault(), attach(e.dataTransfer.files));
-    } }, mode, place, chips, input, h('div', { className: 'link-buttons' }, send, saved, hint));
+    } }, mode, place, chips, input, h('div', { className: 'link-buttons' }, send, saved));
   turn();
   return box;
 }
