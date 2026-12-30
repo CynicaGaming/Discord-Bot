@@ -16,6 +16,7 @@ import {
 } from 'discord.js';
 import { colorOf } from '../../core/embed.ts';
 import { denied, FormError } from '../../core/form.ts';
+import { success } from '../../core/interactions.ts';
 import { log, logFailure } from '../../core/log.ts';
 import { isAllowed } from '../../core/roles.ts';
 import { isStaff } from '../../core/staff.ts';
@@ -78,7 +79,7 @@ async function submit(desk: Desk, interaction: ModalSubmitInteraction<'cached'>)
   data.posted(guild.id, number, channel.id, message.id);
   log(store, guild, 'suggestions', { title: 'New Suggestion', action: `Suggestion ${number}`, who: member, channelId: channel.id, url: message.url, text });
   if (settings.threads) await message.startThread({ name: title }).catch((error) => logFailure(store, guild, 'suggestions', error, { channelId: channel.id }));
-  await interaction.editReply(`Suggestion submitted: ${message.url}`);
+  await interaction.editReply(success('Suggestion Submitted', `[View your suggestion](${message.url})`));
   await lowerBox(desk);
 }
 
@@ -136,7 +137,7 @@ export async function act(desk: Desk, interaction: MessageComponentInteraction |
   }
   const channel = textChannel(guild, suggestion.channel_id);
   await interaction.deferUpdate();
-  const done = (content: string) => interaction.editReply({ content, components: [] });
+  const done = (title: string, text: string) => interaction.editReply(success(title, text));
   // One after another, for when two of the staff decide at the same time.
   return inTurn(`suggestion ${guild.id} ${number}`, async () => {
     const now = find();
@@ -147,7 +148,7 @@ export async function act(desk: Desk, interaction: MessageComponentInteraction |
       data.setStatus(guild.id, number, 'deleted');
       data.forgetVotes(guild.id, number);
       log(store, guild, 'suggestions', { title: 'Suggestion Deleted', action: `Suggestion ${number}, by <@${member.id}>`, who: now.author_id, channelId: now.channel_id ?? undefined });
-      return done(`Suggestion ${number} deleted.`);
+      return done('Suggestion Deleted', `Suggestion ${number} was deleted.`);
     }
     if (!Object.hasOwn(STATUS, status)) return;
     const message = await channel?.messages.fetch({ message: now.message_id, force: true }).catch(unlessGone);
@@ -164,6 +165,6 @@ export async function act(desk: Desk, interaction: MessageComponentInteraction |
       // Many people don't accept private messages, and that's fine.
       if (told) await user.send(told).catch(() => {});
     }
-    return done(`Suggestion ${number} is now ${label.toLowerCase()}.`);
+    return done('Suggestion Updated', `Suggestion ${number} is now ${label.toLowerCase()}.`);
   });
 }

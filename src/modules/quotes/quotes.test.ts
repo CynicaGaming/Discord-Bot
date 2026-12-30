@@ -233,7 +233,7 @@ test('only staff edit and delete, and its number goes to the next quote', async 
   const question = await t.drop(2);
   assert.deepEqual([question.content, shown(question)[0], buttons(question)], ['Delete quote 2?', '"Second"\n— Oscar', ['quotes:drop:2', 'quotes:page:delete:0']]);
   assert.ok((await t.show(2)).embeds, 'nothing is gone before it is confirmed');
-  assert.match((await t.press('quotes:drop:2')).content, /Quote 2 deleted/);
+  assert.match((await t.press('quotes:drop:2')).content, /Quote 2 was deleted/);
   assert.partialDeepStrictEqual(t.last(), { title: 'Quote Deleted', text: 'Second' });
   for (const answer of [await t.show(2), await t.edit(2), await t.save(2, 'x'), await t.drop(2), await t.press('quotes:drop:2'), await t.press('quotes:pick:edit', '2')]) assert.match(answer.content, /There is no quote 2/);
   assert.equal(shown(await t.add('Third', 'Oscar'))[1], 'Quote 2 | Quoted by: user102');
@@ -264,7 +264,7 @@ test('without a number, staff pick a quote from a list', async () => {
 
   assert.deepEqual(filled(await t.press('quotes:pick:edit', '2')), ['Text 2', 'Leave empty for Oscar.', '2020-05-04']);
   const edited = await t.start('form', { customId: 'quotes:edit:2', isFromMessage: () => true, fields: { getTextInputValue: (id: string) => ({ message: 'Better', date: '2020-05-04' })[id], getSelectedUsers: () => null } }, ADMIN);
-  assert.deepEqual([edited.isUpdate, edited.content, edited.components, shown(edited)[0]], [true, 'Quote 2 updated.', [], '"Better"\n— Oscar'], 'it takes the place of the list');
+  assert.deepEqual([edited.isUpdate, edited.content, edited.components, shown(edited)[0]], [true, 'Quote 2 now looks like this.', undefined, '"Better"\n— Oscar'], 'it takes the place of the list');
 
   const question = await t.press('quotes:pick:delete', '2');
   assert.deepEqual([question.isUpdate, question.content], [true, 'Delete quote 2?']);
@@ -279,11 +279,11 @@ test('without a number, staff pick a quote from a list', async () => {
 
 test('new quotes can have a channel of their own', async () => {
   const t = setup({ channel: '21' });
-  assert.equal(await t.add('Hello', 'Oscar'), 'Quote 1 added: https://discord.com/q');
+  assert.deepEqual(await t.add('Hello', 'Oscar'), { content: '[View quote 1](https://discord.com/q)' });
   assert.equal(shown(t.sent[0])[0], '"Hello"\n— Oscar');
   assert.ok((await t.show(1)).embeds, 'reading one answers right there');
   t.guild.channels.cache.get('21').send = async () => Promise.reject(new Error('Missing Access'));
-  assert.match(await t.add('Hello', 'Oscar'), /Quote 2 was added, but/);
+  assert.match((await t.add('Hello', 'Oscar')).content, /Quote 2 was added, but/);
   t.guild.channels.cache.delete('21');
   assert.match((await t.add('Hello', 'Oscar')).content, /was deleted/);
 });

@@ -20,6 +20,7 @@ import {
 import { linkTo } from '../../core/address.ts';
 import { buildMessage } from '../../core/embed.ts';
 import { denied, FormError } from '../../core/form.ts';
+import { failure, success } from '../../core/interactions.ts';
 import { log, logFailure, named } from '../../core/log.ts';
 import type { Context } from '../../core/module.ts';
 import { isAllowed } from '../../core/roles.ts';
@@ -150,7 +151,7 @@ async function add(desk: Desk, interaction: Command | ModalSubmitInteraction<'ca
   const here = channelId === interaction.channelId;
   if (!here) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const { quote, message, url, problem } = await save(desk, interaction.member, typed, author, at, channelId, here);
-  return here ? interaction.reply(message) : interaction.editReply(url ? `Quote ${quote.number} added: ${url}` : `Quote ${quote.number} was added, but ${problem}`);
+  return here ? interaction.reply(message) : interaction.editReply(url ? success('Quote Added', `[View quote ${quote.number}](${url})`) : failure('Quote Not Posted', `Quote ${quote.number} was added, but ${problem}`));
 }
 
 /** The form for a quote, with what is known already. name: who it is as long as no member is picked, for someone who can't be. */

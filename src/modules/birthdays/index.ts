@@ -1,6 +1,7 @@
 import { EmbedBuilder, GatewayIntentBits, MessageFlags, SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js';
 import { colorOf } from '../../core/embed.ts';
 import { denied, FormError } from '../../core/form.ts';
+import { success } from '../../core/interactions.ts';
 import { lacking } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
 import { isAllowed } from '../../core/roles.ts';
@@ -16,18 +17,18 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const SHOWN = 50;
 
 const tasks = {
-  async set({ settings, store }: Desk, { guildId, member, options }: Command, answer: (content: string) => Promise<unknown>) {
+  async set({ settings, store }: Desk, { guildId, member, options }: Command, answer: (title: string, text: string) => Promise<unknown>) {
     if (!isAllowed(settings, member)) throw denied('add a birthday');
     const birthday = { userId: member.id, month: options.getInteger('month', true), day: options.getInteger('day', true) };
     const last = new Date(Date.UTC(2024, birthday.month, 0)).getUTCDate();
     if (birthday.day > last) throw new FormError(`${MONTHS[birthday.month - 1]} has ${last} days. Enter a day from 1 to ${last}.`, 'Invalid Date');
     birthdays(store).set(guildId, birthday);
-    await answer(`Your birthday is set to ${nameOf(birthday)}.`);
+    await answer('Birthday Saved', `Your birthday is set to ${nameOf(birthday)}.`);
   },
 
-  async remove({ store }: Desk, { guildId, member }: Command, answer: (content: string) => Promise<unknown>) {
+  async remove({ store }: Desk, { guildId, member }: Command, answer: (title: string, text: string) => Promise<unknown>) {
     if (!birthdays(store).remove(guildId, member.id)) throw new FormError("You haven't set a birthday, so there is nothing to remove.", 'No Birthday Set');
-    await answer('Your birthday was removed.');
+    await answer('Birthday Removed', 'Your birthday was removed.');
   },
 
   async view({ store }: Desk, interaction: Command) {
@@ -81,7 +82,7 @@ const module = defineModule({
         .addSubcommand((s) => s.setName('list').setDescription('View upcoming birthdays'))
         .toJSON(),
       run: (interaction, desk) =>
-        tasks[interaction.options.getSubcommand() as keyof typeof tasks](desk, interaction, (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral })),
+        tasks[interaction.options.getSubcommand() as keyof typeof tasks](desk, interaction, (title, text) => interaction.reply({ ...success(title, text), flags: MessageFlags.Ephemeral })),
     },
   ],
 

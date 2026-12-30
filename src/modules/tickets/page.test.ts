@@ -309,7 +309,7 @@ test('a ticket can be handed on, moved, renamed and given a priority on the webs
   assert.deepEqual([(await act('reassign', '102')).isGone, now().claimed_by, await act('reassign', '102'), await act('reassign', '901'), await act('reassign', 'x')], [false, '102', 409, 400, 400]);
 
   assert.deepEqual([await act('priority', 'constructor'), (await act('priority', 'high')).isGone, now().priority], [400, false, 'high']);
-  assert.deepEqual([await act('rename', '  '), (await act('rename', 'vip-help')).said], [400, 'Renamed.']);
+  assert.deepEqual([await act('rename', '  '), (await act('rename', 'vip-help')).said], [400, 'The channel has its new name.']);
   assert.equal((await t.get(t.admin, '')).body.entries[0].channelName, 'vip-help');
 
   assert.equal(await act('type', 'nope'), 400);

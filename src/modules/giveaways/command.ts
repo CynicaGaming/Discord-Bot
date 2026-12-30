@@ -3,6 +3,7 @@ import {
   type AutocompleteInteraction, type ChatInputCommandInteraction, type GuildMember, type MessageComponentInteraction, type ModalSubmitInteraction, type SlashCommandSubcommandBuilder,
 } from 'discord.js';
 import { FormError } from '../../core/form.ts';
+import { success } from '../../core/interactions.ts';
 import { SHIELD } from '../../core/module.ts';
 import { nameOf, namesOf } from '../../core/people.ts';
 import { isStaff } from '../../core/staff.ts';
@@ -32,7 +33,7 @@ export const data = new SlashCommandBuilder()
 function requireStaff({ store }: Desk, member: GuildMember) {
   if (!isStaff(store, member)) throw new FormError('Only administrators can do this.', 'Administrators Only');
 }
-const picked = (winners: GuildMember[]) => `${winners.length === 1 ? 'Winner' : 'Winners'}: ${mentions(winners.map((m) => m.id))}`;
+const picked = (winners: GuildMember[]) => success(winners.length === 1 ? 'Winner Picked' : 'Winners Picked', mentions(winners.map((m) => m.id)));
 const quietly = { flags: MessageFlags.Ephemeral } as const;
 
 export async function autocomplete(interaction: AutocompleteInteraction<'cached'>, { store }: Pick<Desk, 'store'>) {
@@ -62,13 +63,13 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>, de
       prize: options.getString('prize', true), description: options.getString('description') ?? '', image: options.getString('image') ?? '', winners: options.getInteger('winners') ?? 1,
       length: Math.ceil(length / MINUTE), unit: 'minutes', channel: desk.settings.channel ?? interaction.channelId,
     });
-    return interaction.editReply(`Giveaway started: ${urlOf(g)}`);
+    return interaction.editReply(success('Giveaway Started', `[View the giveaway](${urlOf(g)})`));
   }
   const number = options.getInteger('giveaway', true);
   if (command === 'pick') return interaction.editReply(picked(await pick(desk, number, member)));
-  if (command === 'cancel') return cancel(desk, number, member).then(() => interaction.editReply('Giveaway cancelled.'));
+  if (command === 'cancel') return cancel(desk, number, member).then(() => interaction.editReply(success('Giveaway Cancelled', 'No winner will be picked.')));
   const winners = await end(desk, number, member);
-  return interaction.editReply(winners.length ? picked(winners) : 'Entries are closed. Pick a winner when you are ready.');
+  return interaction.editReply(winners.length ? picked(winners) : success('Entries Closed', 'Pick a winner when you are ready.'));
 }
 
 /** The buttons under a giveaway, and what they open. */
@@ -80,11 +81,11 @@ export async function press(desk: Desk, interaction: MessageComponentInteraction
   if (action === 'join') {
     const isNew = join(desk, member, number);
     const entries = entriesOf(desk, member);
-    return interaction.reply({ content: isNew ? `You joined the giveaway for **${find(desk, number).prize}**. ${entries > 1 ? `You have ${entries} entries. ` : ''}Good luck!` : "You've already joined this giveaway.", components: [row(button(`leave:${number}`, 'Leave', ButtonStyle.Secondary))], ...quietly });
+    return interaction.reply({ ...success(isNew ? 'Giveaway Joined' : 'Already Joined', isNew ? `You joined the giveaway for **${find(desk, number).prize}**. ${entries > 1 ? `You have ${entries} entries. ` : ''}Good luck!` : 'You are in this giveaway.', [row(button(`leave:${number}`, 'Leave', ButtonStyle.Secondary))]), ...quietly });
   }
   if (action === 'leave') {
     leave(desk, member.id, number);
-    return interaction.update({ content: 'You left the giveaway.', components: [] });
+    return interaction.update(success('Giveaway Left', 'You can join again for as long as entries are open.'));
   }
   requireStaff(desk, member);
   const g = find(desk, number);
@@ -105,5 +106,5 @@ export async function press(desk: Desk, interaction: MessageComponentInteraction
   const instead = action === 'replace' && interaction.isStringSelectMenu() ? interaction.values[0] : null;
   if (action !== 'draw' && !instead) return;
   await interaction.deferUpdate();
-  await interaction.editReply({ content: picked(await pick(desk, number, member, instead)), components: [] });
+  await interaction.editReply(picked(await pick(desk, number, member, instead)));
 }

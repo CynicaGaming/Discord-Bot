@@ -1,17 +1,18 @@
 import type { GuildMember } from 'discord.js';
+import { denied } from '../../core/form.ts';
 import { givable, isAllowed } from '../../core/roles.ts';
 import type { Option, Post, RoleSettings } from './settings.ts';
 
 /** Why a member can't pick here, or null. */
 export function refusal(settings: RoleSettings, post: Post, member: GuildMember) {
-  if (!post.enabled) return 'These roles are turned off.';
-  return isAllowed(settings, member) ? null : "You don't have permission to choose roles.";
+  if (!post.enabled) return 'These roles are turned off in this server.';
+  return isAllowed(settings, member) ? null : denied('choose roles').message;
 }
 
 /** A choice counts as picked when the member has all of its roles. */
 export const isPicked = (option: Option, member: GuildMember) => option.roles.length > 0 && option.roles.every((id) => member.roles.cache.has(id));
 
-export const NOTHING = 'No changes made.';
+export const NOTHING = 'Your roles stay the same.';
 export const STAYS = "You already have this role. It can't be removed.";
 
 /** Gives and takes roles until the member has those of the picked choices, and says what changed. */

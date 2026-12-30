@@ -5,7 +5,7 @@ import { globSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { PermissionsBitField } from 'discord.js';
 import { FormError } from '../src/core/form.ts';
-import { ERROR, handleInteraction } from '../src/core/interactions.ts';
+import { ERROR, handleInteraction, SUCCESS, success } from '../src/core/interactions.ts';
 import { commandsOf } from '../src/core/commands.ts';
 import { contrast, dashboard } from '../src/core/dashboard.ts';
 import type { Fields } from '../src/core/module.ts';
@@ -297,4 +297,9 @@ test('errors are private embeds with a title, wherever they come from', async ()
   await ask({ customId: 'gone:go' });
   assert.deepEqual(said.map(({ embeds: [e], flags, content }) => [e.data.title, e.data.color, flags, content]), ['Not Installed', 'Invalid Number', 'Something Went Wrong', 'No Longer Available'].map((title) => [title, ERROR, 64, undefined]));
   assert.ok(!JSON.stringify(said).includes('secret detail'));
+});
+
+test('confirmations are green, and take the place of the question and its buttons', () => {
+  const { content, components, embeds: [embed] } = success('Quote Deleted', 'Quote 2 was deleted.');
+  assert.deepEqual([content, components, embed.data], ['', [], { color: SUCCESS, title: 'Quote Deleted', description: 'Quote 2 was deleted.' }]);
 });

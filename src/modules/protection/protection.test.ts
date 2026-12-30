@@ -195,7 +195,7 @@ test('bots that go wild are kicked, and those nobody approved too', async () => 
 
 test('Verify gives the roles, but not during a lockdown', async () => {
   const t = setup({ verify: true, channel: '21', verifiedRoles: ['11', '13'], joins: 3, logOnly: false });
-  assert.equal((await t.press('protection:verify', '102')).content, 'You are now verified.');
+  assert.equal((await t.press('protection:verify', '102')).content, 'You now have access to this server.');
   assert.deepEqual([...t.members[102].roles.cache.keys()], ['11'], 'not one with powers');
   t.now.verifiedRoles = ['11'];
   t.save();

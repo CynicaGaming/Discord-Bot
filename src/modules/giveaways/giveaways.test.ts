@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { readLog } from '../../core/log.ts';
-import { defaults, fakeServer, feature, openStore, staffIs, website } from '../../../test/fake.ts';
+import { defaults, fakeServer, feature, openStore, staffIs, website, plain } from '../../../test/fake.ts';
 import { cancel, end, endDue, entriesOf, find, join, leave, patience, pick, start } from './actions.ts';
 import { autocomplete, press, run } from './command.ts';
 import { giveaways } from './data.ts';
@@ -137,12 +137,12 @@ test('a plain announcement shows the same, and notifies the roles that were pick
 test('only administrators manage giveaways in Discord', async () => {
   const t = setUp();
   const said: any[] = [];
-  const by = (member: any, more: any = {}) => ({ member, user: member.user, guild: t.guild, guildId: '1', channelId: '21', isMessageComponent: () => true, isStringSelectMenu: () => false, deferReply: async () => {}, deferUpdate: async () => {}, reply: async (m: any) => said.push(m), editReply: async (m: any) => said.push(m), update: async (m: any) => said.push(m), respond: async (m: any) => said.push(m), ...more }) as any;
+  const by = (member: any, more: any = {}) => ({ member, user: member.user, guild: t.guild, guildId: '1', channelId: '21', isMessageComponent: () => true, isStringSelectMenu: () => false, deferReply: async () => {}, deferUpdate: async () => {}, reply: async (m: any) => said.push(plain(m)), editReply: async (m: any) => said.push(plain(m)), update: async (m: any) => said.push(plain(m)), respond: async (m: any) => said.push(plain(m)), ...more }) as any;
   const options = (command: string, values: any) => ({ getSubcommand: () => command, getString: (n: string) => values[n] ?? null, getInteger: (n: string) => values[n] ?? null, getFocused: () => ({ name: 'giveaway', value: '' }) });
   const member = t.person('201');
   await assert.rejects(run(by(member, { options: options('start', { prize: 'X' }) }), t.desk), /Only administrators/);
   await run(by(t.host, { options: options('start', { prize: 'Mug', length: '2h', winners: 1 }) }), t.desk);
-  assert.match(said.pop(), /^Giveaway started: https:/);
+  assert.match(said.pop().content, /^\[View the giveaway\]\(https:/);
   assert.ok(Math.abs(find(t.desk, 1).ends_at! - Date.now() - DAY / 12) < 5000);
   await press(t.desk, by(member), 'join', '1');
   assert.match(said.pop().content, /You joined .*Mug/);
@@ -156,7 +156,7 @@ test('only administrators manage giveaways in Discord', async () => {
   await press(t.desk, by(helper), 'pick', '1');
   assert.match(said.pop().content, /from 1 entry\? This closes entries\./);
   await press(t.desk, by(helper), 'draw', '1');
-  assert.equal(said.pop().content, 'Winner: <@201>');
+  assert.equal(said.pop().content, '<@201>');
 });
 
 test('the website starts and manages giveaways, for those with access', async () => {

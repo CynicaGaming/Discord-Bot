@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { withDefaults } from '../../core/store.ts';
-import { fakeServer, feature, logTo, openStore, staffIs } from '../../../test/fake.ts';
+import { fakeServer, feature, logTo, openStore, staffIs, plain } from '../../../test/fake.ts';
 import { suggestions } from './data.ts';
 
 const module = feature('suggestions');
@@ -47,7 +47,7 @@ async function setup(more: any = {}) {
   /** Uses a button, menu, form or the command. Returns what the person was told or shown. */
   const use = async (who: string, kind: 'Button' | 'StringSelectMenu' | 'ModalSubmit' | 'command', id = '', input: any = {}) => {
     const said: any[] = [];
-    const say = async (m: any) => void said.push(m);
+    const say = async (m: any) => void said.push(plain(m));
     const [action, ...args] = id.split(':');
     const interaction: any = {
       guild, member: members[who], values: input, inCachedGuild: () => true, fields: { getTextInputValue: (key: string) => input[key] ?? '' },
@@ -69,7 +69,7 @@ test('a suggestion is posted with a thread, and the box stays below it', async (
   const t = await setup();
   assert.deepEqual(t.all().map((m) => m.embeds[0].title), ['Suggestion Box']);
   assert.equal((await t.use(MEMBER, 'command')).data.custom_id, 'suggestions:sent');
-  assert.match(await t.suggest(MEMBER, ' Movie night ', 'On Fridays'), /https:\/\/discord\.com\/m2/);
+  assert.match((await t.suggest(MEMBER, ' Movie night ', 'On Fridays')).content, /https:\/\/discord\.com\/m2/);
   const [suggestion, box] = t.all();
   assert.deepEqual([suggestion.embeds[0].title, suggestion.embeds[0].description, suggestion.embeds[0].author.name, box.embeds[0].title, t.all().length], ['Movie night', 'On Fridays', 'user102', 'Suggestion Box', 2]);
   assert.deepEqual(t.labels(suggestion), ['0', '0', 'Manage']);

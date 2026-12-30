@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { after } from 'node:test';
 import { ChannelType, Collection, IntentsBitField, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
-import { ERROR, handleInteraction as handle } from '../src/core/interactions.ts';
+import { ERROR, handleInteraction as handle, SUCCESS } from '../src/core/interactions.ts';
 import type { AnyModule } from '../src/core/module.ts';
 import { modules } from '../src/core/modules.ts';
 import { openStore as open } from '../src/core/store.ts';
@@ -138,12 +138,19 @@ export async function website() {
   return { base, realFetch, store, guild, members, logIn, call };
 }
 
+/** An answer in an embed as { content, flags, components }, which is easier to test. How it looks is tested in bot.test.ts. */
+export function plain(m: any) {
+  const [e, ...more] = m?.embeds?.map((e: any) => e.data ?? e) ?? [];
+  if (e?.color !== ERROR && e?.color !== SUCCESS) return m;
+  const { embeds, content, components, ...rest } = m;
+  return { ...rest, content: [e.description ?? e.title, content].filter(Boolean).join('\n\n'), ...(components?.length && { components }), ...(more.length && { embeds: m.embeds.slice(1) }) };
+}
 
-/** The bot's own, but tests get to read an error as { content, flags }. How it looks is tested in bot.test.ts. */
+/** The bot's own, with answers as above. */
 export async function handleInteraction(interaction: any, modules: any, store: any) {
-  for (const way of ['reply', 'editReply', 'followUp']) {
+  for (const way of ['reply', 'editReply', 'followUp', 'update']) {
     const send = interaction[way];
-    if (send) interaction[way] = (m: any) => send.call(interaction, m?.embeds?.[0]?.data?.color === ERROR ? { content: m.embeds[0].data.description, ...(m.flags && { flags: m.flags }) } : m);
+    if (send) interaction[way] = (m: any) => send.call(interaction, plain(m));
   }
   return handle(interaction, modules, store);
 }

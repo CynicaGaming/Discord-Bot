@@ -88,7 +88,7 @@ test('facts, roles and channels are filled in, and a role named by the admin is 
 test('roles are given, taken and toggled, but never ones with power', async () => {
   const roles = (kind: string, ids: string[], more = {}) => setup({ acts: true, actions: [{ kind, roles: ids, ...more }] });
   const toggle = roles('toggle', ['11']);
-  assert.equal((await toggle.use(MEMBER)).at(-1).content, 'Done.');
+  assert.equal((await toggle.use(MEMBER)).at(-1).content, 'Done');
   assert.ok(toggle.members[MEMBER].roles.cache.has('11'));
   await toggle.use(MEMBER);
   assert.ok(!toggle.members[MEMBER].roles.cache.has('11'));

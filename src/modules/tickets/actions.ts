@@ -219,7 +219,7 @@ export async function rename(desk: Desk, ticket: Ticket, name: string, by: strin
   const quick = await Promise.race([done, new Promise<false>((resolve) => setTimeout(resolve, 3000, false))]);
   done.catch((error) => fail('tickets', `Couldn't rename a ticket in ${desk.guild.name}`, error));
   note(desk, ticket, 'Renamed', by, name);
-  return quick ? 'Renamed.' : 'Discord allows two renames every ten minutes. The new name will appear shortly.';
+  return quick ? 'The channel has its new name.' : 'Discord allows two renames every ten minutes. The new name will appear shortly.';
 }
 
 export async function setMember(desk: Desk, ticket: Ticket, member: Pick<GuildMember, 'id' | 'displayName'>, add: boolean, by: string) {

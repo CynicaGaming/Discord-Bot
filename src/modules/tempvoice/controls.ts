@@ -15,6 +15,7 @@ import {
   type ModalSubmitInteraction,
 } from 'discord.js';
 import { FormError } from '../../core/form.ts';
+import { success } from '../../core/interactions.ts';
 import { isStaff } from '../../core/staff.ts';
 import { inTurn } from '../../core/turns.ts';
 import { channelOf, close, isIn, kindOf, limitOf, note, overwrites, panel, peopleIn, refresh, type Desk } from './channel.ts';
@@ -141,7 +142,7 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
       if (interaction.message?.id !== voice.panel_id) await refresh(desk, channelId);
       await interaction.editReply(panel(desk, voices(desk.store).get(channelId)!, limitOf(channel)));
     };
-    const answer = async (content: string) => void (await interaction.editReply({ content, components: [] }));
+    const answer = async (title: string, content: string) => void (await interaction.editReply(success(title, content)));
 
     if (interaction.isModalSubmit()) {
       const value = interaction.fields.getTextInputValue('value').trim();
@@ -190,7 +191,7 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
       if (!kicked.length) throw new FormError('This member left the channel.', 'Member Not Found');
       const names = kicked.map((id) => `<@${id}>`).join(', ');
       note(desk, 'Kicked From Voice Channel', member, channelId, names);
-      return answer(`Kicked ${names}.`);
+      return answer(kicked.length === 1 ? 'Member Kicked' : 'Members Kicked', `${names} left the channel.`);
     }
 
     if (interaction.isUserSelectMenu() && action !== 'given') {
@@ -209,16 +210,16 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
       save(changes);
       const names = added.map((id) => `<@${id}>`).join(', ');
       if (isInvite) {
-        if (!added.length) return answer('Changes saved.');
+        if (!added.length) return answer('Changes Saved', `The list of ${isInvite ? 'invited' : 'blocked'} members was updated.`);
         note(desk, `Invited to ${kindOf(voice)} Channel`, member, channelId, names);
         await channel.send({ content: `${names}, <@${member.id}> invited you to this channel.`, allowedMentions: { users: added } });
-        return answer(`${names} can now ${text ? 'write' : 'join'}.`);
+        return answer(added.length === 1 ? 'Member Invited' : 'Members Invited', `${names} can now ${text ? 'write' : 'join'}.`);
       }
       // Without the permission to kick, whoever is here can stay until they leave.
       if (settings.kick) await kick(ids);
-      if (!added.length) return answer('Changes saved.');
+      if (!added.length) return answer('Changes Saved', `The list of ${isInvite ? 'invited' : 'blocked'} members was updated.`);
       note(desk, `Blocked From ${kindOf(voice)} Channel`, member, channelId, names);
-      return answer(`${names} can no longer ${text ? 'see this channel' : 'join'}.`);
+      return answer(added.length === 1 ? 'Member Blocked' : 'Members Blocked', `${names} can no longer ${text ? 'see this channel' : 'join'}.`);
     }
 
     // What is left is a new owner, by claim or as a gift.
@@ -238,7 +239,7 @@ export async function control(desk: Desk, interaction: MessageComponentInteracti
     }
     if (action === 'claim') return show();
     await refresh(desk, channelId);
-    return answer(`This channel now belongs to <@${newOwner}>.`);
+    return answer('Owner Changed', `This channel now belongs to <@${newOwner}>.`);
   });
 }
 

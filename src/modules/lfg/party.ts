@@ -5,6 +5,7 @@ import {
 import { defaultColor } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import { denied, FormError } from '../../core/form.ts';
+import { success } from '../../core/interactions.ts';
 import { fetchAvatar } from '../../core/image.ts';
 import { log, logFailure, named } from '../../core/log.ts';
 import { erase } from '../../core/messages.ts';
@@ -67,7 +68,7 @@ export async function start(desk: Desk, interaction: ChatInputCommandInteraction
     const sent = await (channel ? channel.send(message) : interaction.editReply(message));
     data.posted(party.id, channelId, sent.id);
     log(store, guild, 'lfg', { title: 'Party Started', action: `${name}, ${party.size} members`, who: member, channelId });
-    if (channel) await interaction.editReply(`Your party was posted: ${sent.url}`);
+    if (channel) await interaction.editReply(success('Party Posted', `[View your party](${sent.url})`));
   } catch (error) {
     data.drop(party.id);
     logFailure(store, guild, 'lfg', error, { channelId });
@@ -97,7 +98,7 @@ export async function press(desk: Desk, interaction: ButtonInteraction<'cached'>
     await known;
     if (!party.members.length) {
       await erase(guild, interaction.channelId, [interaction.message.id]);
-      await interaction.followUp({ content: 'The party was closed because no members are left.', flags: MessageFlags.Ephemeral });
+      await interaction.followUp({ ...success('Party Closed', 'The party was closed because no members are left.'), flags: MessageFlags.Ephemeral });
       return;
     }
     if (isReady) {

@@ -17,6 +17,7 @@ import {
 import { colorOf } from '../../core/embed.ts';
 import { harmless, isLink } from '../../core/fill.ts';
 import { denied, FormError } from '../../core/form.ts';
+import { failure, success } from '../../core/interactions.ts';
 import { placeOf } from '../../core/messages.ts';
 import { fail } from '../../core/output.ts';
 import { givable, isAllowed } from '../../core/roles.ts';
@@ -169,8 +170,8 @@ export async function runCommand(interaction: ChatInputCommandInteraction<'cache
     }
   }
   const result = [...new Set(problems)].join('\n');
-  if (interaction.deferred) await interaction.editReply(result || 'Done.');
-  else if (result) await interaction.followUp({ content: result, flags: MessageFlags.Ephemeral });
+  if (interaction.deferred) await interaction.editReply(result ? failure('Not Everything Worked', result) : success('Done'));
+  else if (result) await interaction.followUp({ ...failure('Not Everything Worked', result), flags: MessageFlags.Ephemeral });
 }
 
 async function changeRoles(member: GuildMember, ids: string[], kind: string, reason: string) {

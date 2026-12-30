@@ -12,6 +12,7 @@ import {
   type ModalSubmitInteraction,
 } from 'discord.js';
 import { FormError } from '../../core/form.ts';
+import { success } from '../../core/interactions.ts';
 import { log } from '../../core/log.ts';
 import { isStaff } from '../../core/staff.ts';
 import { dayIn, zoneOf } from '../../core/zone.ts';
@@ -115,7 +116,7 @@ export async function press(desk: Desk, interaction: MessageComponentInteraction
   }
   if (action === 'drop') {
     const number = drop(desk, member, Number(about));
-    return interaction.update({ content: `Quote ${number} deleted.`, embeds: [], components: [] });
+    return interaction.update(success('Quote Deleted', `Quote ${number} was deleted.`));
   }
 }
 
@@ -123,7 +124,8 @@ export const edited = (desk: Desk, interaction: ModalSubmitInteraction<'cached'>
   filledIn(interaction, async (typed, picked, date) => {
     const { member, guild } = interaction;
     change(desk, member, number, typed, authorOf(guild, picked, null), date);
-    const done = await under(`Quote ${number} updated.`, desk, guild, number);
+    const { content = '', embeds = [], ...more } = await show(desk, guild, find(desk, guild, number));
+    const done = { ...more, content, embeds: [...success('Quote Updated', `Quote ${number} now looks like this.`).embeds, ...embeds] };
     // It takes the place of the list it was picked from.
     if (interaction.isFromMessage()) await interaction.update({ ...done, components: [] });
     else await interaction.reply({ ...done, flags: MessageFlags.Ephemeral });

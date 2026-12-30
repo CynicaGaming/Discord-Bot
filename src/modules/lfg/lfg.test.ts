@@ -76,7 +76,7 @@ test('servers pick who may take part and where parties go', async () => {
   const t = setup({ channel: '21', ignoredRoles: ['12'], allowedRoles: ['11'] });
   assert.match((await t.start('100', 'Raid', 3, { channelId: '22' })).told[0], /Your roles don't let you start or join parties/);
   t.members[100].roles.cache.set('11', {});
-  assert.deepEqual((await t.start('100', 'Raid', 3, { channelId: '22' })).told, ['Your party was posted: https://discord.com/p']);
+  assert.deepEqual((await t.start('100', 'Raid', 3, { channelId: '22' })).told, ['[View your party](https://discord.com/p)']);
   assert.equal(t.sent.length, 1);
   t.members[101].roles.cache.set('11', {}).set('12', {});
   assert.match((await t.press('101', 'join')).told[0], /Your roles don't let you start or join parties/);

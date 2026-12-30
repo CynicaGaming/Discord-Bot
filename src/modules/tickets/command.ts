@@ -11,6 +11,7 @@ import {
 import { colorOf } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import { FormError } from '../../core/form.ts';
+import { success } from '../../core/interactions.ts';
 import { SHIELD, type Context } from '../../core/module.ts';
 import { zoneOf } from '../../core/zone.ts';
 import { claim, close, move, rename, requireCloser, requireStaff, setMember, setPriority, staffReplied } from './actions.ts';
@@ -96,7 +97,7 @@ export async function run(interaction: Command, context: Context<typeof settings
   const { member, guild, user } = interaction;
   const desk: Desk = { settings: withStaff(context.settings, context.store, guild.id), store: context.store, guild };
   const db = tickets(desk.store);
-  const answer = (content: string) => interaction.editReply(content);
+  const answer = (title: string, text: string) => interaction.editReply(success(title, text));
   const command = interaction.options.getSubcommand();
 
   if (command === 'open') {
@@ -128,7 +129,7 @@ export async function run(interaction: Command, context: Context<typeof settings
 
   if (command === 'close') {
     requireCloser(desk, ticket, member);
-    await answer('Closing ticket.');
+    await answer('Closing Ticket', 'This takes a few seconds.');
     return close(desk, ticket, { by: user.id, reason: interaction.options.getString('reason')?.trim() });
   }
   const type = requireStaff(desk, ticket, member);
@@ -144,30 +145,30 @@ export async function run(interaction: Command, context: Context<typeof settings
       if (ticket.claimed_by === to.id) throw new FormError(`${to} already claimed this ticket.`, 'Already Claimed');
       if (!isStaff(to, type)) throw new FormError(`${to} isn't an administrator for ${type.name} tickets.`, "Can't Assign Ticket");
       await claim(desk, ticket, user.id, to.id);
-      return answer(`Assigned to ${to}.`);
+      return answer('Ticket Assigned', `This ticket is assigned to ${to}.`);
     }
     case 'move': {
       const to = typeById(desk.settings, interaction.options.getString('type', true));
       if (!to) throw new FormError('Select one of the ticket types in the list.', 'Ticket Type Not Found');
       await move(desk, ticket, to, user.id);
-      return answer(`Moved to ${to.name}.`);
+      return answer('Ticket Moved', `This is now a ${to.name} ticket.`);
     }
     case 'add':
     case 'remove': {
       const who = theMember();
       await setMember(desk, ticket, who, command === 'add', user.id);
-      return answer(`${command === 'add' ? 'Added' : 'Removed'} ${who}.`);
+      return command === 'add' ? answer('Member Added', `${who} can now see this ticket.`) : answer('Member Removed', `${who} can no longer see this ticket.`);
     }
     case 'priority': {
       const level = interaction.options.getString('level', true) as keyof typeof PRIORITIES;
       await setPriority(desk, ticket, level, user.id);
-      return answer(`Priority set to ${PRIORITIES[level]}.`);
+      return answer('Priority Changed', `The priority is now ${PRIORITIES[level]}.`);
     }
     case 'rename':
-      return answer(await rename(desk, ticket, interaction.options.getString('name', true), user.id));
+      return answer('Ticket Renamed', await rename(desk, ticket, interaction.options.getString('name', true), user.id));
     case 'note': {
       const { channelId } = await addNote(desk, ticket, member, interaction.options.getString('text', true));
-      return answer(`Note added in <#${channelId}>.`);
+      return answer('Note Added', `The note is in <#${channelId}>.`);
     }
     case 'reply': {
       const reply = desk.settings.replies.find((r) => r.id === interaction.options.getString('name', true));
@@ -178,7 +179,7 @@ export async function run(interaction: Command, context: Context<typeof settings
         allowedMentions: { users: [ticket.opener_id] },
       });
       staffReplied(desk, ticket);
-      return answer('Sent.');
+      return answer('Reply Sent', `The saved reply **${reply.name}** was sent.`);
     }
     case 'transcript':
       return interaction.editReply({ files: await makeTranscript(guild, channel, ticket, zoneOf(desk.store, guild.id), desk.settings.images) });

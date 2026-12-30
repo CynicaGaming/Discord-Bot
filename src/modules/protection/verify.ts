@@ -6,6 +6,7 @@ import {
 } from 'discord.js';
 import { buildMessage } from '../../core/embed.ts';
 import { FormError } from '../../core/form.ts';
+import { success } from '../../core/interactions.ts';
 import { fitText } from '../../core/image.ts';
 import { log } from '../../core/log.ts';
 import { givable } from '../../core/roles.ts';
@@ -145,5 +146,5 @@ async function give({ settings, store }: Desk, interaction: MessageComponentInte
   if (!roles.length) throw new FormError("The bot can't give you the verified role. Contact an administrator.", 'Verification Unavailable');
   await member.roles.add(roles, 'Verified');
   log(store, guild, 'protection', { title: 'Member Verified', quiet: true, who: member });
-  await interaction.reply({ content: 'You are now verified.', flags: MessageFlags.Ephemeral });
+  await interaction.reply({ ...success('Verified', 'You now have access to this server.'), flags: MessageFlags.Ephemeral });
 }

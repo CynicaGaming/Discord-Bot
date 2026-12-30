@@ -19,6 +19,7 @@ import {
 } from 'discord.js';
 import { fill } from '../../core/fill.ts';
 import { denied, FormError } from '../../core/form.ts';
+import { success } from '../../core/interactions.ts';
 import { isAllowed } from '../../core/roles.ts';
 import { DAY } from '../../core/time.ts';
 import { header, isStaff, names, note, overwrites, type Desk } from './channel.ts';
@@ -157,7 +158,7 @@ export async function start(desk: Desk, interaction: Starter, typeId: string, me
   }
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const channel = await create(desk, type, member, []);
-  await interaction.editReply(`Your ticket is open: <#${channel.id}>`);
+  await interaction.editReply(success('Ticket Opened', `Continue in <#${channel.id}>.`));
 }
 
 function findDraft(desk: Desk, draftId: string, userId: string) {
@@ -211,7 +212,7 @@ export async function submitForm(desk: Desk, interaction: ModalSubmitInteraction
   const problem = draft.byId === draft.memberId ? refusal(desk, member) : null;
   if (problem) throw new FormError(problem, "Can't Open a Ticket");
   const channel = await create(desk, type, member, [...draft.answers.values()]);
-  await interaction.editReply({ content: `Your ticket is open: <#${channel.id}>`, components: [] });
+  await interaction.editReply(success('Ticket Opened', `Continue in <#${channel.id}>.`));
 }
 
 /** Answers as messages, split so that none is too long for Discord. */

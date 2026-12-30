@@ -11,6 +11,7 @@ import {
 } from 'discord.js';
 import { log } from '../../core/log.ts';
 import { FormError } from '../../core/form.ts';
+import { failure, success } from '../../core/interactions.ts';
 import { lacking } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
 import { fail } from '../../core/output.ts';
@@ -29,6 +30,9 @@ async function noted({ settings, store }: Desk, member: GuildMember, channelId: 
   if (said !== NOTHING && said !== STAYS) log(store, member.guild, 'reactionroles', { title: 'Roles Picked', level: said.includes("couldn't") ? 'warning' : 'info', action: said, who: member, channelId });
   return said;
 }
+
+const told = (said: string, components?: ActionRowBuilder<StringSelectMenuBuilder>[]) =>
+  said.includes("couldn't") ? failure('Not Everything Worked', said, components) : success(said === NOTHING ? 'Nothing Changed' : said === STAYS ? 'Role Kept' : 'Roles Updated', said, components);
 
 const keyOf = ({ emoji }: MessageReaction | PartialMessageReaction) => emoji.id ?? emojiKey(emoji.name ?? '');
 
@@ -117,12 +121,12 @@ export default defineModule({
     if (action === 'set' && interaction.isStringSelectMenu()) {
       await interaction.deferUpdate();
       const content = await note(set(post, interaction.values, member));
-      return interaction.editReply({ content, components: [menu(post, await guild.members.fetch({ user: member.id, force: true }))] });
+      return interaction.editReply(told(content, [menu(post, await guild.members.fetch({ user: member.id, force: true }))]));
     }
     const option = post.options.find((o) => o.id === optionId);
     if (action !== 'pick' || !option) throw new FormError('This role was removed from the settings. Contact an administrator if you need it.', 'No Longer Available');
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    await interaction.editReply({ content: await note(toggle(post, option, member)) });
+    await interaction.editReply(told(await note(toggle(post, option, member))));
   },
 
   events: {

@@ -16,6 +16,7 @@ import {
   type TextChannel,
   type VoiceChannel,
 } from 'discord.js';
+import { success } from '../../core/interactions.ts';
 import { editChannel, LATE, reach } from '../../core/channels.ts';
 import { colorOf } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
@@ -194,10 +195,10 @@ async function postPanel(desk: Desk, made: Voice, channel: Room, member: GuildMe
 /** Makes a text channel for whoever pressed the button. One each: whoever still has one is sent there. */
 export async function openText(desk: Desk, creator: Creator, home: TextChannel, member: GuildMember) {
   const own = voices(desk.store).inGuild(desk.guild.id).find((v) => v.choices.text && v.creator_id === creator.id && v.owner_id === member.id && channelOf(desk.guild, v.channel_id));
-  if (own) return `You already have a channel: <#${own.channel_id}>`;
+  if (own) return success('Channel Already Open', `Your channel is <#${own.channel_id}>.`);
   const { made, channel } = await make(desk, creator, home, member);
   await postPanel(desk, made, channel, member);
-  return `Your channel is ready: <#${channel.id}>`;
+  return success('Channel Created', `Your channel is <#${channel.id}>.`);
 }
 
 /** Makes a channel for someone in a creator channel and moves them there. */

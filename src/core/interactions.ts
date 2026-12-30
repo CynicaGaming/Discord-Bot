@@ -1,13 +1,18 @@
-import { EmbedBuilder, MessageFlags, type Interaction, type RepliableInteraction } from 'discord.js';
+import { EmbedBuilder, MessageFlags, type ActionRowBuilder, type Interaction, type RepliableInteraction } from 'discord.js';
 import { FormError } from './form.ts';
 import type { AnyModule } from './module.ts';
 import { fail } from './output.ts';
 import type { Store } from './store.ts';
 
-/** The color of every error. */
 export const ERROR = 0xe5484d;
+export const SUCCESS = 0x46a758;
+const answer = (color: number) => (title: string, text?: string, components: ActionRowBuilder<any>[] = []) => ({ content: '', embeds: [new EmbedBuilder().setColor(color).setTitle(title).setDescription(text || null)], components });
+/** A private confirmation. It also takes the place of a question and its buttons. */
+export const success = answer(SUCCESS);
+/** An error that doesn't end what is going on. To end it, throw a FormError. */
+export const failure = answer(ERROR);
 const quietly = async (interaction: RepliableInteraction, { title, message: text }: Pick<FormError, 'title' | 'message'>) => {
-  const embeds = [new EmbedBuilder().setColor(ERROR).setTitle(title).setDescription(text)];
+  const { embeds } = failure(title, text);
   const message = { embeds, flags: MessageFlags.Ephemeral } as const;
   // ephemeral is only set for a private "thinking" reply. Otherwise editing would overwrite the message with the button.
   if (interaction.deferred && !interaction.replied && interaction.ephemeral) await interaction.editReply({ embeds });

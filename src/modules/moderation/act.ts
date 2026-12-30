@@ -7,6 +7,7 @@ import { cases, KINDS, type Case, type CaseKind } from '../../core/cases.ts';
 import { colorOf } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
 import { denied, FormError } from '../../core/form.ts';
+import { success } from '../../core/interactions.ts';
 import { log } from '../../core/log.ts';
 import type { Context } from '../../core/module.ts';
 import { fail } from '../../core/output.ts';
@@ -107,9 +108,9 @@ export async function act(interaction: Command, desk: Desk) {
       bans(store).set(guild.id, user.id, null);
     }
   } catch (error: any) {
-    if (error?.code === 10026) return interaction.editReply(`${user.displayName} isn't banned.`);
+    if (error?.code === 10026) throw new FormError(`${user.displayName} isn't banned from this server.`, 'Not Banned');
     fail('moderation', `/${kind} didn't work in ${guild.name}`, error);
-    return interaction.editReply(`Discord rejected this action. Check the bot's permissions.${reached ? ' The member has already been notified.' : ''}`);
+    throw new FormError(`Discord rejected this action. Check the bot's permissions.${reached ? ' The member has already been notified.' : ''}`, 'Nothing Was Done');
   }
   const who = { id: user.id, displayName: target?.displayName ?? user.displayName };
   const number = note(desk, guild, kind, who, by, reason, length);
@@ -231,6 +232,6 @@ export async function correct(interaction: MessageComponentInteraction<'cached'>
     action: [`Case ${found.number}: ${KINDS[found.kind].title}`, `Reason: ${found.reason || NO_REASON}${isRemoval ? '' : ` → ${reason}`}`, `By <@${by.id}>`].join('\n'),
     who: { id: found.user_id, displayName: found.user_name },
   });
-  const done = { content: isRemoval ? `Case ${found.number} removed. The action itself wasn't reversed.` : `Case ${found.number} updated.`, embeds: [], components: [] };
+  const done = isRemoval ? success('Case Removed', `Case ${found.number} was removed. The action itself wasn't reversed.`) : success('Case Updated', `Case ${found.number} has a new reason.`);
   if (!interaction.isModalSubmit() || interaction.isFromMessage()) await interaction.update(done);
 }

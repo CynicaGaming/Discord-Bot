@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ChannelType, Collection, OverwriteType, SnowflakeUtil, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 import { withDefaults } from '../../core/store.ts';
-import { fakeServer, feature, openStore, staffIs } from '../../../test/fake.ts';
+import { fakeServer, feature, openStore, staffIs, plain } from '../../../test/fake.ts';
 import { voices } from './data.ts';
 
 const module = feature('tempvoice');
@@ -75,7 +75,7 @@ function setup(more: any = {}, creators: any[] = [CREATOR]) {
   /** Presses a button, or sends a menu or form. Returns what the person was told. */
   const press = async (id: string, kind: 'Button' | 'StringSelectMenu' | 'UserSelectMenu' | 'Modal', action: string, channelId: string, input: any = []) => {
     const said: any[] = [];
-    const say = async (message: any) => void said.push(message);
+    const say = async (message: any) => void said.push(plain(message));
     const is = (name: string) => () => kind === name;
     await module.component!(
       {
@@ -200,7 +200,7 @@ test('owners decide who can join', async () => {
   assert.equal(t.can(t.id, '101'), 'see -, join no');
   assert.deepEqual(t.data.get(t.id)!.choices, { access: 'open', invited: [], removed: ['101'] });
   await assert.rejects(t.press('102', 'UserSelectMenu', 'removed', t.id, ['101', '100']), /user100 is an administrator/);
-  assert.match((await t.press('102', 'UserSelectMenu', 'removed', t.id, [])).content, /saved/);
+  assert.match((await t.press('102', 'UserSelectMenu', 'removed', t.id, [])).content, /was updated/);
   assert.equal(t.can(t.id, '101'), 'see -, join -');
 });
 
@@ -254,7 +254,7 @@ test('owners can kick, which is not the same as blocking', async () => {
   const asked = await t.press('102', 'Button', 'kick', t.id);
   assert.deepEqual(asked.components[0].components[0].options.map((o: any) => o.data.label), ['user101'], 'neither themselves nor staff');
   await assert.rejects(t.press('101', 'StringSelectMenu', 'kicked', t.id, ['102']), /belongs to <@102>/);
-  assert.match((await t.press('102', 'StringSelectMenu', 'kicked', t.id, ['101', '100'])).content, /^Kicked <@101>\.$/);
+  assert.match((await t.press('102', 'StringSelectMenu', 'kicked', t.id, ['101', '100'])).content, /^<@101> left the channel\.$/);
   assert.equal(t.members[100].voice.channelId, t.id, 'staff stay, whatever the menu sends');
   assert.equal(t.members[101].voice.channelId, null);
   assert.equal(t.can(t.id, '101'), 'see -, join -', 'they can come back');
@@ -337,7 +337,7 @@ async function withText(more: any = {}, creator: any = {}) {
   const ask = async (who: string) => {
     const said: any[] = [];
     await module.component!(
-      { guild: t.guild, member: t.members[who], channelId: home.id, inCachedGuild: () => true, deferReply: async () => {}, editReply: async (m: any) => void said.push(m) } as any,
+      { guild: t.guild, member: t.members[who], channelId: home.id, inCachedGuild: () => true, deferReply: async () => {}, editReply: async (m: any) => void said.push(plain(m).content) } as any,
       { settings: t.settings(), store: t.store, guild: t.guild } as any, 'create', 'c1',
     );
     return said[0] as string;
@@ -354,14 +354,14 @@ async function withText(more: any = {}, creator: any = {}) {
 test('a button makes a text channel, which goes once nobody writes anymore', async () => {
   const t = await withText();
   assert.deepEqual([t.home.type, t.mayWrite(t.home.id, '1'), t.sent[0].embeds[0].data.description], [ChannelType.GuildText, 'no', 'Press it.']);
-  assert.match(t.told, /^Your channel is ready/);
+  assert.match(t.told, /^Your channel is <#/);
   assert.deepEqual([t.channel.type, t.channel.name, t.mayWrite(t.id, '1'), t.mayWrite(t.id, '102')], [ChannelType.GuildText, "user102's Room 1", '-', 'yes']);
   const [{ data }] = t.sent[1].embeds;
   assert.match(data.description, /deleted after 2 hours without a message/);
   assert.deepEqual(data.fields.map((f: any) => f.name), ['Who Can Write']);
   assert.deepEqual(t.sent[1].components.flatMap((r: any) => r.components.map((c: any) => c.data.label ?? c.data.placeholder)), ['Who Can Write', 'Invite', 'Block', 'Rename', 'Transfer', 'Delete']);
 
-  assert.equal(await t.ask('102'), `You already have a channel: <#${t.id}>`);
+  assert.equal(await t.ask('102'), `Your channel is <#${t.id}>.`);
   assert.notEqual(await t.ask('101'), t.told);
 
   ahead += 90 * 60_000;

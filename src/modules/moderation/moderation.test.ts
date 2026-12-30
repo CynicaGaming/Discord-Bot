@@ -165,9 +165,9 @@ test('what others do goes on record, and mistakes can be corrected', async () =>
   const [form] = await t.press(ADMIN, 'moderation:reason:1');
   assert.deepEqual([form.custom_id, form.components[0].component.value], ['moderation:reason:1', 'By hand']);
   assert.match((await t.press(ADMIN, 'moderation:reason:1', { reason: ' ' }))[0].content, /Enter a reason/);
-  assert.match((await t.press(ADMIN, 'moderation:reason:1', { reason: 'Raid' }))[0].content, /Case 1 updated\./);
+  assert.match((await t.press(ADMIN, 'moderation:reason:1', { reason: 'Raid' }))[0].content, /Case 1 has a new reason\./);
   assert.equal(cases(t.store).get('1', 1)!.reason, 'Raid');
-  assert.match((await t.press(ADMIN, 'moderation:remove:2'))[0].content, /Case 2 removed\. The action itself wasn't reversed\./);
+  assert.match((await t.press(ADMIN, 'moderation:remove:2'))[0].content, /Case 2 was removed\. The action itself wasn't reversed\./);
   assert.match((await t.press(ADMIN, 'moderation:remove:2'))[0].content, /was deleted/);
 
   assert.match((await t.press(OTHER, 'moderation:remove:1'))[0].content, /Your roles don't let you use this command/);
