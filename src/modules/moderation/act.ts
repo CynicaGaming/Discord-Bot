@@ -9,7 +9,7 @@ import { FormError } from '../../core/form.ts';
 import { log } from '../../core/log.ts';
 import type { Context } from '../../core/module.ts';
 import { fail } from '../../core/output.ts';
-import { DAY, inWords, parseLength } from '../../core/time.ts';
+import { DAY, HOUR, inWords, parseLength } from '../../core/time.ts';
 import { bans } from './bans.ts';
 import { COMMANDS, PUNISHMENTS } from './commands.ts';
 import type { settings } from './settings.ts';
@@ -115,8 +115,40 @@ export async function act(interaction: Command, desk: Desk) {
     .setFooter({ text: [`Case ${number}`, reached === false && 'Private message not delivered'].filter(Boolean).join('. ') });
   if (reason) embed.addFields({ name: 'Reason', value: reason });
   const total = cases(store).count(guild.id, user.id);
-  if (kind === 'warn') embed.addFields({ name: 'Total', value: summary(total) });
+  if (kind === 'warn') {
+    embed.addFields({ name: 'Total', value: summary(total) });
+    const more = await escalate(desk, target!);
+    if (more) embed.addFields({ name: 'Punishment', value: more });
+  }
   return interaction.editReply({ embeds: [embed] });
+}
+
+/** What a member gets for reaching a number of warnings. Returns what to tell the moderator, if there is anything. */
+async function escalate(desk: Desk, target: GuildMember) {
+  const { settings, store } = desk;
+  const { guild, user } = target;
+  const count = cases(store).warnings(guild.id, user.id, settings.warnDays ? Date.now() - settings.warnDays * DAY : 0);
+  const rule = settings.escalation.find(({ warnings }) => warnings === count);
+  if (!rule) return null;
+  const kind = rule.punish as 'timeout' | 'kick' | 'ban';
+  const length = kind === 'timeout' ? rule.hours * HOUR : (kind === 'ban' && rule.days * DAY) || null;
+  const reason = `Reached ${count} ${count === 1 ? 'warning' : 'warnings'}`;
+  const failed = `The bot couldn't ${{ timeout: 'time out', kick: 'kick', ban: 'ban' }[kind]} ${target.displayName}. Check its permissions, and that its role is above theirs.`;
+  if (!{ timeout: target.moderatable, kick: target.kickable, ban: target.bannable }[kind]) return failed;
+  if (settings.tell && !user.bot) await tell(desk, kind, user, guild, target.displayName, reason, length);
+  try {
+    if (kind === 'timeout') await target.timeout(length, reason);
+    if (kind === 'kick') await target.kick(reason);
+    if (kind === 'ban') {
+      await guild.bans.create(user.id, { reason, deleteMessageSeconds: Number(settings.banDeletes) });
+      bans(store).set(guild.id, user.id, length && Date.now() + length);
+    }
+  } catch (error) {
+    fail('moderation', `A punishment for warnings didn't work in ${guild.name}`, error);
+    return failed;
+  }
+  note(desk, guild, kind, target, 'Moderation', reason, length);
+  return `${KINDS[kind].title}${length ? ` for ${inWords(length)}` : ''}. ${reason}.`;
 }
 
 const COLORS: Record<CaseKind, number> = { warn: 0xf2b84b, timeout: 0xf2b84b, kick: 0xf07a6a, ban: 0xb3261e, untimeout: 0x8fdcb0, unban: 0x8fdcb0 };

@@ -46,6 +46,9 @@ export const cases = ({ db }: Store) => ({
     db.prepare('SELECT * FROM member_case WHERE guild_id = ? AND user_id = ? ORDER BY number DESC LIMIT ? OFFSET ?').all(guildId, userId, limit, offset) as unknown as Case[],
   count: (guildId: string, userId: string) =>
     db.prepare('SELECT kind, COUNT(*) AS n FROM member_case WHERE guild_id = ? AND user_id = ? GROUP BY kind').all(guildId, userId) as { kind: CaseKind; n: number }[],
+  /** How often moderators warned them since then. Warnings that a module gave don't count. */
+  warnings: (guildId: string, userId: string, since: number) =>
+    db.prepare("SELECT COUNT(*) AS n FROM member_case WHERE guild_id = ? AND user_id = ? AND kind = 'warn' AND by_id IS NOT NULL AND at >= ?").get(guildId, userId, since)!.n as number,
   setReason: (guildId: string, number: number, reason: string) => void db.prepare('UPDATE member_case SET reason = ? WHERE guild_id = ? AND number = ?').run(reason, guildId, number),
   /** Empties it, so that no other case ever gets the same number. */
   remove: (guildId: string, number: number) =>

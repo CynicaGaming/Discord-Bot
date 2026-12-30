@@ -1,8 +1,25 @@
 import type { Fields } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
 
+const escalation = {
+  warnings: { type: 'number', label: 'Warnings', default: 3, min: 1, max: 100 },
+  punish: {
+    type: 'choice',
+    label: 'Punishment',
+    default: 'timeout',
+    options: [
+      { value: 'timeout', label: 'Time Out' },
+      { value: 'kick', label: 'Kick' },
+      { value: 'ban', label: 'Ban' },
+    ],
+  },
+  // Up to the 28 days that Discord allows.
+  hours: { type: 'number', label: 'Time Out For', unit: 'hours', default: 24, min: 1, max: 672, showIf: { field: 'punish', is: ['timeout'] } },
+  days: { type: 'number', label: 'Ban For', help: '0 for permanent.', unit: 'days', default: 0, min: 0, max: 3650, showIf: { field: 'punish', is: ['ban'] } },
+} as const satisfies Fields;
+
 export const settings = {
-  requireReason: { type: 'toggle', label: 'Require Reason', section: 'General', default: false },
+  requireReason: { type: 'toggle', label: 'Require Reason', tab: 'General', section: 'General', default: false },
   hidden: { type: 'toggle', label: 'Ephemeral Replies', help: 'Replies are only visible to the moderator.', default: true },
   banDeletes: {
     type: 'choice',
@@ -44,5 +61,11 @@ export const settings = {
       Server: common('server'),
     },
     showIf: 'tell',
+  },
+
+  warnDays: { type: 'number', label: 'Warnings Expire After', help: '0 for never. They stay in the history.', unit: 'days', default: 0, min: 0, max: 3650, tab: 'Warning Punishments', section: 'General' },
+  escalation: {
+    type: 'list', item: 'Punishment', titleKey: 'warnings', prefix: 'Warnings: ', label: 'Punishments', section: 'Punishments', max: 20, fields: escalation,
+    help: "Given when a member reaches this number of warnings. Warnings by Auto Mod don't count, because its rules have punishments of their own.",
   },
 } as const satisfies Fields;

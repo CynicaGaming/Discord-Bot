@@ -1,5 +1,6 @@
 import { AuditLogEvent, GatewayIntentBits, MessageFlags, type AutocompleteInteraction, type ChatInputCommandInteraction, type GuildAuditLogsEntry } from 'discord.js';
 import { cases, caseTables, type CaseKind } from '../../core/cases.ts';
+import { FormError } from '../../core/form.ts';
 import { lacking } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
 import { inWords, parseLength } from '../../core/time.ts';
@@ -49,6 +50,10 @@ const module = defineModule({
   tables: `${caseTables};${tables}`,
   settings,
   noTest: true,
+  check({ escalation }) {
+    const twice = escalation.find(({ warnings }, i) => escalation.findIndex((other) => other.warnings === warnings) !== i);
+    if (twice) throw new FormError(`Warning Punishments: Only one punishment can be set for ${twice.warnings} warnings.`);
+  },
   shieldedFor: 'Moderators',
   commands: Object.entries(COMMANDS).map(([name, { data, needs }]) => ({
     data,

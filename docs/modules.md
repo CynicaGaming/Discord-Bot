@@ -172,6 +172,7 @@ Warn, time out, kick and ban, with a history for every member.
 | `/history` 🛡️ `<member>` | View a member's moderation history. Pick an entry to edit its reason or remove it |
 
 - **Allowed Roles** can use every command. So can anyone with Discord's own permission for it, such as Ban Members for `/ban`.
+- **Warning Punishments:** a timeout, a kick or a ban when a member reaches a number of warnings. Warnings can expire.
 - **Protected Roles** can't be punished. Nobody can act on a member with the same or a higher role.
 - **Require Reason**, **Ephemeral Replies**, and a **Private Message** to the member.
 

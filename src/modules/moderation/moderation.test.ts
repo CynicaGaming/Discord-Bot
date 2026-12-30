@@ -104,6 +104,25 @@ test('moderators need permission, and can not touch their equals, betters or the
   assert.deepEqual(t.did, [['ban', '555', 0]], 'someone who is not here can be banned');
 });
 
+test('a number of warnings leads to a punishment, once', async () => {
+  const t = setup({ warnDays: 30, escalation: [{ id: 'a', warnings: 2, punish: 'timeout', hours: 2, days: 0 }, { id: 'b', warnings: 4, punish: 'ban', hours: 1, days: 7 }] });
+  const long = Date.now() - 40 * 24 * HOUR;
+  cases(t.store).add('1', 'warn', t.members[MEMBER], t.members[ADMIN], 'Expired', null, long);
+  cases(t.store).add('1', 'warn', t.members[MEMBER], 'Auto Mod', 'Spam');
+  const punished = async () => (await t.use(ADMIN, 'warn', { member: MEMBER })).fields.find((f: any) => f.name === 'Punishment')?.value;
+  assert.equal(await punished(), undefined, 'neither old ones nor those of Auto Mod count');
+  assert.equal(await punished(), 'Timed Out for 2 hours. Reached 2 warnings.');
+  assert.match(t.dms.at(-1)!, /You were timed out/);
+  assert.equal(await punished(), undefined);
+  t.members[MEMBER].bannable = false;
+  assert.match(await punished(), /couldn't ban/);
+  cases(t.store).remove('1', t.all()[0].number);
+  t.members[MEMBER].bannable = true;
+  assert.equal(await punished(), 'Banned for 7 days. Reached 4 warnings.');
+  assert.deepEqual(t.did, [['timeout', 2 * HOUR, 'Reached 2 warnings'], ['ban', MEMBER, 0]]);
+  assert.partialDeepStrictEqual({ ...t.all()[0] }, { kind: 'ban', by_id: null, by_name: 'Moderation' });
+});
+
 test('a server can insist on reasons, and a refusal by Discord is not put on record', async () => {
   const t = setup({ requireReason: true, tell: false });
   assert.match(await t.use(ADMIN, 'warn', { member: MEMBER }), /This server requires a reason/);
