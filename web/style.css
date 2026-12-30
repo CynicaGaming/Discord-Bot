@@ -446,9 +446,9 @@ main { position: relative; height: 100%; min-width: 0; overflow: hidden; }
   .row.half { grid-template: auto auto / minmax(0, 1fr); }
 }
 
-input[type='text'], input[type='search'], input[type='number'], input[type='date'], .quote-form textarea, .editor { width: 100%; min-height: var(--control); padding: 8px 18px; border: 0; border-radius: var(--r-control); background: var(--field); outline: 0 solid transparent; transition: background-color 0.2s; }
+input[type='text'], input[type='search'], input[type='number'], input[type='date'], .quote-form textarea, .lines, .editor { width: 100%; min-height: var(--control); padding: 8px 18px; border: 0; border-radius: var(--r-control); background: var(--field); outline: 0 solid transparent; transition: background-color 0.2s; }
 input[type='search']::-webkit-search-cancel-button { appearance: none; }
-input:focus-visible, .quote-form textarea:focus-visible, .editor:focus-within { background: color-mix(in oklab, var(--field), var(--accent) 9%); outline: 2px solid var(--mark); outline-offset: 0; }
+input:focus-visible, .quote-form textarea:focus-visible, .lines:focus-visible, .editor:focus-within { background: color-mix(in oklab, var(--field), var(--accent) 9%); outline: 2px solid var(--mark); outline-offset: 0; }
 .stepper { display: inline-flex; align-items: center; max-width: 100%; border-radius: var(--r-control); background: var(--field); }
 .stepper:has(input:focus-visible) { outline: 2px solid var(--mark); }
 .stepper button { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin: 3px; border-radius: var(--r-small); color: var(--soft); transition: background-color 0.2s, scale 0.24s var(--pop); }
@@ -505,6 +505,7 @@ input:focus-visible, .quote-form textarea:focus-visible, .editor:focus-within { 
 .saver .ghosty { background: none; color: inherit; }
 .saver .ghosty:hover { background: rgb(128 128 128 / 0.25) !important; }
 
+.lines { padding-block: 12px; field-sizing: content; min-height: 98px; resize: none; overflow-wrap: anywhere; }
 /* Text with its formatting lit up. The letters are painted under a clear textarea, in exactly the same places. */
 .editor { position: relative; padding: 0; min-width: 0; }
 .editor.tall { border-radius: var(--r-control); }

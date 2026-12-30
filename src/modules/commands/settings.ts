@@ -69,7 +69,7 @@ const input = {
       { value: 'choice', label: 'Pick From a List' },
     ],
   },
-  choices: { type: 'text', emoji: 'standard', label: 'Choices, One per Line', default: '', maxLength: 2500, multiline: true, showIf: { field: 'kind', is: ['choice'] } },
+  choices: { type: 'text', emoji: 'standard', label: 'Choices, One per Line', default: '', maxLength: 2500, lines: true, showIf: { field: 'kind', is: ['choice'] } },
   required: { type: 'toggle', label: 'Required', default: true },
 } as const satisfies Fields;
 

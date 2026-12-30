@@ -48,6 +48,8 @@ export type Field = {
       default: string;
       maxLength: number;
       multiline?: boolean;
+      /** One entry on each line, as plain text that Discord never formats. */
+      lines?: boolean;
       optional?: boolean;
       /** Names usable as {name}. The website offers them in a list to search. */
       placeholders?: Placeholders;

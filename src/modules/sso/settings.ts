@@ -4,7 +4,7 @@ import type { Fields, Item, Values } from '../../core/module.ts';
 const app = {
   enabled: { type: 'toggle', entry: true, label: 'App On', default: true },
   name: { type: 'text', label: 'Name', help: 'Members see it when they log in.', default: '', maxLength: 50 },
-  redirects: { type: 'text', label: 'Redirect URLs', help: 'Where the app expects people back, also called callback URL. One on each line, exactly as the app shows it.', default: '', maxLength: 2000, multiline: true },
+  redirects: { type: 'text', label: 'Redirect URLs', help: 'Where the app expects people back, also called callback URL. One on each line, exactly as the app shows it.', default: '', maxLength: 2000, lines: true },
 
   allowedRoles: { type: 'roles', half: true, label: 'Allowed Roles', help: 'Who can log in. Every member if empty.', section: 'Permissions' },
   ignoredRoles: { type: 'roles', half: true, label: 'Ignored Roles', help: 'Overrides Allowed Roles.' },

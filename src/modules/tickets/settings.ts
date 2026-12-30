@@ -29,7 +29,7 @@ const question = {
     label: 'Choices, One per Line',
     default: '',
     maxLength: 2000,
-    multiline: true,
+    lines: true,
     showIf: { field: 'kind', is: ['choice'] },
   },
   hint: { type: 'text', emoji: 'standard', label: 'Hint', help: 'Example shown in the empty field.', default: '', maxLength: 100, optional: true },
