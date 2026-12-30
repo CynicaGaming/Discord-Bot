@@ -95,7 +95,7 @@ test('people who were let in can change features, but not who gets in', async ()
   assert.deepEqual(await servers(), ['1', '2'], 'without logging in again');
   assert.ok((await pages(admin)).includes('dashboard'));
   assert.ok(!(await pages(helper)).includes('dashboard'));
-  assert.equal((await call(helper, 'PUT', 'servers/1/modules/roll', { enabled: true, settings: { sides: 6 } })).status, 200);
+  assert.equal((await call(helper, 'PUT', 'servers/1/modules/roll', { enabled: true, settings: defaults('roll') })).status, 200);
   assert.equal((await call(helper, 'PUT', 'servers/1/modules/dashboard', { enabled: true, settings: { ...defaults(dashboard), members: ['102', '103'] } })).status, 404);
   const give = await call(helper, 'PUT', 'servers/1/modules/autorole', { enabled: true, settings: { ...defaults('autorole'), roles: ['12'] } });
   assert.match(((await give.json()) as any).error, /Above Your Role/, 'their own rank still limits them');
@@ -132,8 +132,8 @@ test('changes from other websites are refused, and floods are slowed', async () 
 test('saving stores settings and publishes commands', async () => {
   const { logIn, call, store, guild } = await website();
   const admin = await logIn('101');
-  assert.equal((await call(admin, 'PUT', 'servers/1/modules/roll', { enabled: true, settings: { sides: 20 } })).status, 200);
-  assert.deepEqual(store.get('1', feature('roll')), { enabled: true, settings: { sides: 20 } });
+  assert.equal((await call(admin, 'PUT', 'servers/1/modules/roll', { enabled: true, settings: { ...defaults('roll'), sides: 20 } })).status, 200);
+  assert.deepEqual(store.get('1', feature('roll')), { enabled: true, settings: { ...defaults('roll'), sides: 20 } });
   assert.deepEqual(guild.commands.published, [['roll']]);
 });
 
@@ -242,7 +242,7 @@ test('settings are read once, and nobody can change the copy everyone shares', (
   assert.equal(store.get('1', roll).settings, settings);
   assert.throws(() => (settings.sides = 1), TypeError);
   store.save('1', roll, { enabled: true, settings: { sides: 20 } });
-  assert.deepEqual(store.get('1', roll), { enabled: true, settings: { sides: 20 } });
+  assert.deepEqual(store.get('1', roll), { enabled: true, settings: { ...defaults('roll'), sides: 20 } });
 });
 
 test('the front page gets every module, and no two keys look alike', async () => {

@@ -479,6 +479,22 @@ Tells people that someone they mention is away, why, and for how long.
 
 <img src="images/modules/roll.svg" alt="" width="44">
 
-Rolls a die with up to 1,000 sides.
+Rolls dice of any kind, and draws them.
 
-`/roll` rolls a die with 2 to 1,000 sides. **Default Sides** is for when nobody says how many.
+| `/roll` with | Rolls |
+|---|---|
+| Nothing | One die with the **Default Sides** |
+| `2d6+3` | Two six-sided dice, plus 3. Dice and numbers can be added or subtracted in any number |
+| `1d20+5 adv` | Advantage: two dice, and the higher one counts. `dis` is the opposite |
+| `4d6kh3` | Four dice, and the highest three count. `kl` keeps the lowest, `dh` and `dl` drop them |
+| `3d6!` | Every die that shows its highest number adds another |
+| `8d10>=7` | Counts how many dice reach 7. Also with `>`, `<`, `<=` and `=` |
+| `4dF`, `d%` | Fate dice, and a die with 100 sides |
+| `6x 4d6kh3` | The same roll six times, up to ten |
+| `1d20+5 Stealth` | Any text after the dice is shown as a label |
+
+Up to 100 dice at once, with 2 to 1,000 sides. **Roll Again** repeats a roll for whoever presses it.
+
+- **Hidden:** only you see the result, until you press **Reveal**.
+- **Dice Color**, or else the server's **Default Embed Color**.
+- **Allowed Roles** and **Ignored Roles:** who can use the command.

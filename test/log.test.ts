@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { countLog, findInLog, log, logFailure, prune, readLog, searchLog } from '../src/core/log.ts';
 import { modules } from '../src/core/modules.ts';
 import { openStore as open } from '../src/core/store.ts';
-import { fakeServer, logTo, openStore, website } from './fake.ts';
+import { defaults, fakeServer, logTo, openStore, website } from './fake.ts';
 
 test('an entry is kept by name and posted, and what someone wrote is locked away', async () => {
   const { guild } = fakeServer();
@@ -157,9 +157,9 @@ test('changes on the website are logged, and only administrators can read them',
   const put = (id: string, body: any) => call(admin, 'PUT', `servers/1/modules/${id}`, body);
   const saved: any = await (await put('dashboard', { settings: { timeZone: 'UTC', roles: [], members: ['102'], staff: [], colors: false, accent: '#f2b84b', background: '#1b1d24', logDays: 30, log: '21', embedColor: '#f2b84b' } })).json();
   assert.match(saved.warning, /Saved, but #channel21 is visible to everyone\. Logs include deleted messages and punishment/);
-  await put('roll', { enabled: true, settings: { sides: 20 } });
-  await put('roll', { enabled: true, settings: { sides: 20 } });
-  await put('roll', { enabled: true, settings: { sides: 6 } });
+  await put('roll', { enabled: true, settings: { ...defaults('roll'), sides: 20 } });
+  await put('roll', { enabled: true, settings: { ...defaults('roll'), sides: 20 } });
+  await put('roll', { enabled: true, settings: { ...defaults('roll'), sides: 6 } });
   const read = async (cookie: string, query = '') => (await call(cookie, 'GET', `servers/1/log${query}`)).json() as any;
   const { entries } = await read(admin);
   assert.deepEqual(entries.map((e: any) => [e.title, e.action, e.userId]), [
