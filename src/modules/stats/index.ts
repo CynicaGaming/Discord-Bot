@@ -103,7 +103,7 @@ const module = defineModule({
   },
   tick: look,
 
-  report: { name: 'Statistics', read: report },
+  report: { name: 'Statistics', before: 'Counters', read: report },
 
   noTest: true,
   async messages({ settings, store }, member, focus, tab) {

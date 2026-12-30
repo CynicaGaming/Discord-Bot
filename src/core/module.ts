@@ -274,7 +274,7 @@ export interface Module<S extends Fields> {
     shared?(context: Context<S> & { guild: Guild }, file: string, isFull: boolean): Promise<string | null>;
   };
   /** Numbers and charts that those with dashboard access can read, in a tab of the module's page. */
-  report?: { name: string; read(store: Store, guild: Guild, days: number): Promise<Report> };
+  report?: { name: string; before?: string; read(store: Store, guild: Guild, days: number): Promise<Report> };
   /** What people set for themselves, in their profile. Reached with store.get(personOf(userId), page). */
   personal?: Personal<any>;
   /** Runs every few seconds, for work that has to survive a restart. */
