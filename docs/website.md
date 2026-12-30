@@ -51,11 +51,6 @@ and time.
 
 ![The editor for the XP curve](images/xp-curve.webp)
 
-### View as Role
-
-Administrators can see the website as someone with a single role would, or as a member without one: press **View as Role** in **Settings**, or in the menu of
-the server. It shows what that role can open. Nothing can be changed until you press **Exit** at the top.
-
 ### Logs
 
 Everything the bot did, and every change on the website. Filter by level, module, member and time, and sort by any column. Drag

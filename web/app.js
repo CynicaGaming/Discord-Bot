@@ -167,33 +167,8 @@ export function drawNav() {
 const lookOption = () => !isOwn() && { label: isLightNow() ? 'Dark Mode' : 'Light Mode', icon: isLightNow() ? 'moon' : 'sun', run: switchLook };
 /** What everyone sets for themselves, all of it in the account settings: [name, icon, part of the address]. */
 const ownPages = () => [...me.pages.map(({ id, name }) => [name, MODULE_ICONS[`me-${id}`] ? `me-${id}` : 'user', `me/${id}`]), ['Account Settings', 'settings', 'me/account']];
-const canView = () => isAdmin() && !isProfile() && !me.viewAs;
-/** Shows the website as if you only had one role, to see what it can open. */
-export function viewAs(anchor) {
-  if (unsaved().length) return say('Save or Reset First', { detail: 'Unsaved changes would be lost.', bad: true });
-  const { id } = server;
-  openMenu({ anchor, title: 'View as Role', placeholder: 'Search roles', search: true, options: [{ value: id, label: 'Member Without Roles', icon: 'user' }, ...server.roles.map((r) => ({ value: r.id, label: r.name, color: r.color }))], onpick: async (role) => {
-    try {
-      const { hasAccess } = await api('view', 'POST', { server: id, role });
-      restart(hasAccess ? id : 'servers');
-    } catch (error) {
-      say("That Didn't Work", { detail: error.message, bad: true });
-    }
-  } });
-}
-/** From the beginning, so that nothing is left of what someone else could see. */
-const restart = (hash) => (forgetAll(), (location.hash = hash), location.reload());
-const viewBar = h('div', { className: 'view-bar', role: 'status', hidden: true });
-app.before(viewBar);
-function drawView() {
-  const view = me?.viewAs;
-  viewBar.hidden = !view;
-  document.body.classList.toggle('viewing', !!view);
-  if (view) viewBar.replaceChildren(icon('eye'), h('p', {}, h('strong', {}, `Viewing as ${view.role ?? 'a Member Without Roles'}`), h('span', {}, `${view.serverName}, view only`)),
-    h('button', { type: 'button', className: 'button small', onclick: () => api('view', 'DELETE').then(() => restart(view.server), (error) => say("That Didn't Work", { detail: error.message, bad: true })) }, 'Exit'));
-}
 export function account(anchor) {
-  openMenu({ anchor, title: server.name, search: false, options: [{ run: () => (location.hash = 'servers'), label: 'All Servers', icon: 'swap' }, { run: () => (location.hash = 'me/account'), label: 'Account Settings', icon: 'settings' }, canView() && { run: () => viewAs(anchor), label: 'View as Role', icon: 'eye' }, lookOption(), { run: leave, label: 'Log Out', icon: 'leave' }].filter(Boolean).map(({ run, ...o }) => ({ ...o, value: run })), onpick: (run) => run() });
+  openMenu({ anchor, title: server.name, search: false, options: [{ run: () => (location.hash = 'servers'), label: 'All Servers', icon: 'swap' }, { run: () => (location.hash = 'me/account'), label: 'Account Settings', icon: 'settings' }, lookOption(), { run: leave, label: 'Log Out', icon: 'leave' }].filter(Boolean).map(({ run, ...o }) => ({ ...o, value: run })), onpick: (run) => run() });
 }
 export function leave() {
   const open = unsaved();
@@ -231,7 +206,7 @@ function search() {
   };
   const run = {
     '!look': () => (isOwn() ? say('Custom Colors Are On', { detail: 'This server uses its own theme. Change it in Settings.' }) : switchLook()),
-    '!view': () => viewAs(), '!out': leave, '!servers': () => (location.hash = 'servers'),
+    '!out': leave, '!servers': () => (location.hash = 'servers'),
   };
   const all = [
     ...sections().map(([value, label, sign]) => ({ value, label, icon: sign, group: 'Go To' })), ...(isProfile() ? [] : [{ value: 'library', label: 'Module Library', detail: 'Install modules', icon: 'plus', group: 'Go To' }]),
@@ -239,7 +214,6 @@ function search() {
     ...(isProfile() ? [] : features).map((m) => ({ value: `!${m.id}`, label: m.enabled ? `Uninstall ${m.name}` : `Install ${m.name}`, detail: 'Action', group: 'Actions', quiet: true, icon: m.enabled ? 'power' : 'plus' })),
     ...ownPages().map(([label, sign, path]) => ({ value: `@${path}`, label, detail: 'For You', group: 'Go To', icon: sign })),
     { value: '!look', label: 'Switch Between Light and Dark', detail: 'Action', group: 'Actions', icon: 'moon' },
-    ...(canView() ? [{ value: '!view', label: 'View as Role', detail: 'Action', group: 'Actions', icon: 'eye' }] : []),
     { value: '!servers', label: 'All Servers', group: 'Servers', icon: 'swap' },
     ...me.guilds.filter((g) => g.hasBot && g.id !== server.id).map((g) => ({ value: `@${g.id}`, label: g.name, detail: 'Server', group: 'Servers', quiet: true, mark: () => avatar(g.name, 'square tiny', iconOf(g)) })),
     { value: '!out', label: 'Log Out', detail: 'Action', group: 'Actions', quiet: true, icon: 'leave' },
@@ -386,7 +360,6 @@ function insidePage({ page, rest }) {
 function show(to, make, isStill) {
   // Nothing that was opened on the last page stays behind.
   closeAll();
-  drawView();
   for (const stale of dock.children) exit(stale, { y: 60 }).then(() => stale.remove());
   const old = main.querySelector('.page:not([inert])') ?? app.querySelector(':scope > .page');
   // What runs by itself on a page ends with it.

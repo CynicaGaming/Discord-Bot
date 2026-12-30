@@ -30,7 +30,7 @@ import { modules } from './modules.ts';
 import { defaultColor } from './embed.ts';
 import { caution, fail, say } from './output.ts';
 import { customize, dressBot, usualLook } from './profile.ts';
-import { outranks, roleProblem, withOnly } from './roles.ts';
+import { outranks, roleProblem } from './roles.ts';
 import { personOf, type Store } from './store.ts';
 
 const MAX_BODY = 4 * 1024 * 1024;
@@ -93,37 +93,14 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   }
 
   /** The gate in front of every server: may this user in, right now? */
-  async function realMember(guildId: string, userId: string) {
+  async function memberOf(guildId: string, userId: string) {
     // Without this intent, Discord doesn't say when someone leaves or loses a role, so ask again every time.
     const force = !client.options.intents.has(GatewayIntentBits.GuildMembers);
     return client.guilds.cache.get(guildId)?.members.fetch({ user: userId, force }).catch(() => null);
   }
 
-  /** The same, but as the role that an administrator is looking through. */
-  async function memberOf(guildId: string, { user, viewAs }: Session) {
-    const member = await realMember(guildId, user.id);
-    const role = viewAs?.guildId === guildId && member?.guild.roles.cache.get(viewAs.roleId);
-    return member && role && isAdmin(member) ? withOnly(member, role) : member;
-  }
-
-  /** What the website says about the view while it is on. */
-  function describeView({ viewAs }: Session) {
-    const guild = client.guilds.cache.get(viewAs?.guildId ?? '');
-    const role = guild?.roles.cache.get(viewAs!.roleId);
-    return viewAs ? { server: viewAs.guildId, serverName: guild?.name ?? '', role: role && role.id !== guild!.id ? role.name : null } : null;
-  }
-
-  async function startView(req: IncomingMessage, session: Session) {
-    const { server, role } = await readJson(req);
-    const member = await realMember(String(server), session.user.id);
-    if (!member || !isAdmin(member)) throw new HttpError(403, 'Only administrators can view the website as a role.');
-    if (!member.guild.roles.cache.has(String(role))) throw new HttpError(400, 'This role no longer exists.');
-    session.viewAs = { guildId: member.guild.id, roleId: String(role) };
-    return { hasAccess: hasAccess(store, (await memberOf(member.guild.id, session))!) };
-  }
-
-  async function requireAccess(guildId: string, session: Session): Promise<GuildMember> {
-    const member = await memberOf(guildId, session);
+  async function requireAccess(guildId: string, userId: string): Promise<GuildMember> {
+    const member = await memberOf(guildId, userId);
     // One answer for every case, so this can't be used to find out which servers have the bot.
     if (!member || !hasAccess(store, member)) {
       throw new HttpError(404, "The bot isn't in this server, or you don't have dashboard access.");
@@ -291,7 +268,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   const listsOf = (guildId: string) => (client.guilds.cache.has(guildId) ? modules.filter((m) => m.list && store.get(guildId, m).enabled) : []);
   async function readList(guildId: string, moduleId: string, params: URLSearchParams, session: Session) {
     const module = listsOf(guildId).find((m) => m.id === moduleId);
-    const member = module && (await memberOf(guildId, session));
+    const member = module && (await memberOf(guildId, session.user.id));
     // One answer for every case, as for the dashboard.
     if (!member) throw new HttpError(404, "The module isn't installed, or you aren't a member of that server.");
     const { id, name, icon } = member.guild;
@@ -303,7 +280,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   async function openPage(guildId: string, moduleId: string, session: Session) {
     const module = modules.find((m) => m.id === moduleId && m.page);
     const { enabled, settings } = module ? store.get(guildId, module) : { enabled: false, settings: {} };
-    const member = enabled ? await memberOf(guildId, session) : null;
+    const member = enabled ? await memberOf(guildId, session.user.id) : null;
     const context = member && { settings, store, guild: member.guild };
     return member && context && module!.page!.mayOpen(context, member) ? { module: module!, member, context } : null;
   }
@@ -385,33 +362,21 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
 
     const session = access.authenticate(req);
     if (route === 'POST logout') return access.logOut(req, res);
-    // A role that was deleted meanwhile must not leave them with half of a view.
-    if (session.viewAs && !client.guilds.cache.get(session.viewAs.guildId)?.roles.cache.has(session.viewAs.roleId)) delete session.viewAs;
     if (route === 'GET me') {
-      const { viewAs } = session;
-      // Only the server it is about, as that role finds it.
-      const all = viewAs ? session.guilds.filter((g) => g.id === viewAs.guildId).map((g) => ({ ...g, owner: false, admin: false })) : session.guilds;
       const guilds = await Promise.all(
-        all.map(async ({ id, name, icon, owner, admin, members }) => {
+        session.guilds.map(async ({ id, name, icon, owner, admin, members }) => {
           const hasBot = client.guilds.cache.has(id);
-          const member = hasBot && (admin || viewAs || isShared(store, id)) ? await requireAccess(id, session).catch(() => null) : null;
+          const member = hasBot && (admin || isShared(store, id)) ? await requireAccess(id, session.user.id).catch(() => null) : null;
           if (!admin && !member) return [];
-          return [{ id, name, icon, hasBot, invite: invite(id), members, role: owner ? 'Owner' : 'Administrator', ...(member && (await sumUp(member))), ...(viewAs && member && { role: isAdmin(member) ? 'Administrator' : 'Dashboard Access' }) }];
+          return [{ id, name, icon, hasBot, invite: invite(id), members, role: owner ? 'Owner' : 'Administrator', ...(member && (await sumUp(member))) }];
         }),
       );
-      const lists = all.flatMap(({ id, name }) => listsOf(id).map((m) => ({ server: name, module: m.id, name: m.list!.name, path: `list/${id}/${m.id}` })));
+      const lists = session.guilds.flatMap(({ id, name }) => listsOf(id).map((m) => ({ server: name, module: m.id, name: m.list!.name, path: `list/${id}/${m.id}` })));
       // Pages for some roles, which someone may have without access to the dashboard.
-      const own = await Promise.all(all.flatMap(({ id, name }) => modules.filter((m) => m.page && client.guilds.cache.has(id)).map(async (m) => ((await openPage(id, m.id, session)) ? [{ isForAll: !!m.page!.forAll, entry: { server: name, module: m.id, name: m.page!.forAll ?? m.page!.name, path: `page/${id}/${m.id}` } }] : []))));
+      const own = await Promise.all(session.guilds.flatMap(({ id, name }) => modules.filter((m) => m.page && client.guilds.cache.has(id)).map(async (m) => ((await openPage(id, m.id, session)) ? [{ isForAll: !!m.page!.forAll, entry: { server: name, module: m.id, name: m.page!.forAll ?? m.page!.name, path: `page/${id}/${m.id}` } }] : []))));
       const pagesOf = (isForAll: boolean) => own.flat().filter((p) => p.isForAll === isForAll).map((p) => p.entry);
-      return json(res, 200, { user: session.user, guilds: guilds.flat(), lists: [...lists, ...pagesOf(true)], rolePages: pagesOf(false), viewAs: describeView(session), pages: profile.map(({ id, name }) => ({ id, name })) });
+      return json(res, 200, { user: session.user, guilds: guilds.flat(), lists: [...lists, ...pagesOf(true)], rolePages: pagesOf(false), pages: profile.map(({ id, name }) => ({ id, name })) });
     }
-    if (route === 'POST view') return json(res, 200, await startView(req, session));
-    if (route === 'DELETE view') {
-      delete session.viewAs;
-      return json(res, 200, {});
-    }
-    // It is still the administrator who would be changing things, with rights that the role may not have.
-    if (session.viewAs && req.method !== 'GET' && !url.pathname.endsWith('/preview')) throw new HttpError(403, "Nothing can be changed while viewing as a role. Exit the view first.");
     if (root === 'page') return answerPage(url, req, res, session);
     if (route === 'GET list') return json(res, 200, await readList(guildId, what, url.searchParams, session));
     if (root !== 'servers' || !guildId) throw new HttpError(404, 'Not found.');
@@ -419,7 +384,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     if (guildId === 'me' && req.method === 'GET' && action === 'images') return sendImage(personOf(session.user.id), key, res);
     if (guildId === 'me') return json(res, 200, await handlePersonal([moduleId, action, key], req, session));
 
-    const member = await requireAccess(guildId, session);
+    const member = await requireAccess(guildId, session.user.id);
     if (req.method === 'GET' && what === 'members') return json(res, 200, await findMembers(member.guild, url.searchParams));
     if (req.method === 'GET' && what === 'log') {
       if (!isAdmin(member)) throw new HttpError(404, 'Not found.');

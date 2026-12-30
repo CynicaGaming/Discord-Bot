@@ -18,8 +18,6 @@ export interface Session {
   expires: number;
   requests: Counter;
   searches: Counter;
-  /** An administrator is looking at one of their servers as if they only had this role. The server's own id stands for a member without one. */
-  viewAs?: { guildId: string; roleId: string };
 }
 
 /**

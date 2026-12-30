@@ -1,6 +1,6 @@
 // The pages of one server: the overview, the list of modules, and the settings of a module.
-import { account, dock, drawNav, moduleActions, refresh, viewAs } from './app.js';
-import { ask, features, groupsOf, iconOf, isAdmin, isProfile, link, me, moduleOf, nameOf, server, settingsPage } from './data.js';
+import { account, dock, drawNav, moduleActions, refresh } from './app.js';
+import { ask, features, groupsOf, iconOf, isAdmin, isProfile, link, moduleOf, nameOf, server, settingsPage } from './data.js';
 import { clamp, h, mine, own, pickSize, rectOf, sizePicked, words } from './dom.js';
 import { dayChart, reportView } from './chart.js';
 import { drawForm, entryTitle } from './form.js';
@@ -372,7 +372,7 @@ export function modulePage(module, path, base) {
   grid.append(...[
     h('div', { className: 'column' },
       back && h('nav', { className: `crumbs${isEntry ? '' : ' only-phone'}`, 'aria-label': 'Breadcrumb' }, isEntry && crumbs.length > 2 && h('ol', {}, crumbs.slice(0, -2).map((c) => h('li', {}, h('a', { href: c.href }, c.name)))), h('a', { className: 'back', href: back.href }, icon('back'), h('span', {}, back.name))),
-      h('header', { className: 'head', 'data-in': '' }, !isEntry && !isProfile() && sign, h('div', {}, heading, !isEntry && h('p', { className: 'soft' }, words(module.description))), h('div', { className: 'head-tools' }, isSettings && !me.viewAs && h('button', { type: 'button', className: 'button plain small', 'aria-haspopup': 'listbox', onclick: (e) => viewAs(e.currentTarget) }, icon('eye'), 'View as Role'), isSettings && h('a', { className: 'button plain small only-phone', href: link('bot') }, icon('bot'), 'Customize Bot'), module.canPreview && h('button', { type: 'button', className: 'button plain small preview-button', onclick: showPreview }, icon('eye'), 'Preview'), power && h('label', { className: 'power' }, word, power))),
+      h('header', { className: 'head', 'data-in': '' }, !isEntry && !isProfile() && sign, h('div', {}, heading, !isEntry && h('p', { className: 'soft' }, words(module.description))), h('div', { className: 'head-tools' }, isSettings && h('a', { className: 'button plain small only-phone', href: link('bot') }, icon('bot'), 'Customize Bot'), module.canPreview && h('button', { type: 'button', className: 'button plain small preview-button', onclick: showPreview }, icon('eye'), 'Preview'), power && h('label', { className: 'power' }, word, power))),
       module.missing && !isEntry && h('div', { className: 'alert', 'data-in': '' }, icon('warning'), h('div', {}, h('strong', {}, 'Missing permissions'), h('p', {}, module.missing)), grant('Grant Permissions')),
       isProfile() && !isEntry && accountTabs(module.name),
       tabBar && h('div', { className: 'tabs-row', 'data-in': '' }, tabBar),
