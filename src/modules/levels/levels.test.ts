@@ -38,15 +38,20 @@ function setup(more: any = {}) {
 
 test('both curves agree with themselves', () => {
   for (const curve of ['linear', 'exponential']) {
-    for (const levelXp of [10, 100, 777]) {
+    for (const [levelXp, growth] of [[10, 1], [100, 5], [777, 20]]) {
       for (let level = 0; level <= 60; level++) {
-        assert.equal(levelAt({ curve, levelXp }, xpFor({ curve, levelXp }, level)), level);
-        if (level) assert.equal(levelAt({ curve, levelXp }, xpFor({ curve, levelXp }, level) - 1), level - 1);
+        assert.equal(levelAt({ curve, levelXp, growth }, xpFor({ curve, levelXp, growth }, level)), level);
+        if (level) assert.equal(levelAt({ curve, levelXp, growth }, xpFor({ curve, levelXp, growth }, level) - 1), level - 1);
       }
     }
   }
-  assert.deepEqual([1, 2, 10].map((l) => xpFor({ curve: 'linear', levelXp: 100 }, l)), [100, 200, 1000]);
-  assert.deepEqual([1, 2, 10].map((l) => xpFor({ curve: 'exponential', levelXp: 100 }, l)), [100, 210, 1594]);
+  assert.deepEqual([1, 2, 10].map((l) => xpFor({ curve: 'linear', levelXp: 100, growth: 5 }, l)), [100, 200, 1000]);
+  assert.deepEqual([1, 2, 10].map((l) => xpFor({ curve: 'exponential', levelXp: 100, growth: 10 }, l)), [100, 210, 1594]);
+  // Servers from before it could be changed keep their levels.
+  const store = openStore();
+  assert.equal(store.get('1', feature('levels')).settings.growth, 5);
+  store.save('1', feature('levels'), { enabled: true, settings: { curve: 'exponential', levelXp: 100 } as any });
+  assert.equal(store.get('1', feature('levels')).settings.growth, 10);
 });
 
 test('every rank card can be drawn, for any name and level', async () => {
@@ -288,7 +293,7 @@ test('/rank leads to the profile only for your own card, and only while there is
 
 test('the leaderboard on the website goes on after a page, and is for those with access', async () => {
   const { store, guild, call, logIn } = await website();
-  store.save('1', feature('levels'), { enabled: true, settings: withDefaults(fields, { curve: 'linear', levelXp: 100 }) });
+  store.save('1', feature('levels'), { enabled: true, settings: withDefaults(fields, { curve: 'linear', levelXp: 100, growth: 5 }) });
   for (let i = 0; i < 60; i++) levels(store).add('1', `9${i}`, 1000 - i);
   guild.members.cache = new Map();
   const { fetch } = guild.members;
@@ -298,8 +303,8 @@ test('the leaderboard on the website goes on after a page, and is for those with
   const get = async (query = '') => (await (await call(admin, 'GET', `page/1/levels${query}`)).json()) as any;
   const first = await get();
   assert.deepEqual([first.total, first.entries.length], [60, 50]);
-  const level = levelAt({ curve: 'linear', levelXp: 100 }, 1000);
-  assert.deepEqual(first.entries[0], { rank: 1, name: 'robin', level, xp: 1000, next: xpFor({ curve: 'linear', levelXp: 100 }, level + 1) - 1000, hasLeft: false });
+  const level = levelAt({ curve: 'linear', levelXp: 100, growth: 5 }, 1000);
+  assert.deepEqual(first.entries[0], { rank: 1, name: 'robin', level, xp: 1000, next: xpFor({ curve: 'linear', levelXp: 100, growth: 5 }, level + 1) - 1000, hasLeft: false });
   assert.equal(first.entries[1].hasLeft, true);
   const rest = await get('?skip=50');
   assert.deepEqual([rest.entries.length, rest.entries[0].rank], [10, 51]);

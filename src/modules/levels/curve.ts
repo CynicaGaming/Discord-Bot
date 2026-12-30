@@ -1,9 +1,7 @@
 /** A level, and the XP that this one level takes. */
 export type Point = [level: number, xp: number];
-export type Curve = { curve: string; levelXp: number; curvePoints?: readonly Point[] };
-
-/** How much more each level takes than the one before it, on the exponential curve. */
-const GROWTH = 1.1;
+/** growth: how many percent more each level takes than the one before it, on the exponential curve. */
+export type Curve = { curve: string; levelXp: number; growth: number; curvePoints?: readonly Point[] };
 
 /**
  * A line through every point, without dips or bumps between them. After the last one it goes on as steeply as it got there,
@@ -41,7 +39,7 @@ function sumsOf(points: readonly Point[]) {
 }
 
 /** All the XP it takes to reach a level from nothing. */
-export function xpFor({ curve, levelXp, curvePoints }: Curve, level: number) {
+export function xpFor({ curve, levelXp, growth, curvePoints }: Curve, level: number) {
   if (curve === 'linear') return levelXp * level;
   if (curve === 'custom' && curvePoints && curvePoints.length > 1) {
     const { sums, after } = sumsOf(curvePoints);
@@ -50,7 +48,7 @@ export function xpFor({ curve, levelXp, curvePoints }: Curve, level: number) {
     const more = level - last;
     return sums[last] + Math.round(more * curvePoints.at(-1)![1] + (after * more * (more + 1)) / 2);
   }
-  return Math.round((levelXp * (GROWTH ** level - 1)) / (GROWTH - 1));
+  return Math.round((levelXp * ((1 + growth / 100) ** level - 1)) / (growth / 100));
 }
 
 export function levelAt(curve: Curve, xp: number) {

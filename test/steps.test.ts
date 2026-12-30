@@ -13,7 +13,7 @@ test('a curve drawn by hand goes through its points, has no highest level, and i
     [[1, 5], [1000, 1_000_000_000]],
   ];
   for (const curvePoints of curves) {
-    const curve = { curve: 'custom', levelXp: 100, curvePoints };
+    const curve = { curve: 'custom', levelXp: 100, growth: 5, curvePoints };
     const last = curvePoints.at(-1)![0];
     const takes = (level: number) => xpFor(curve, level) - xpFor(curve, level - 1);
     for (const [level, xp] of curvePoints) assert.equal(takes(level), xp);
@@ -28,6 +28,6 @@ test('a curve drawn by hand goes through its points, has no highest level, and i
     assert.ok(levelAt(curve, Number.MAX_SAFE_INTEGER) > last, 'and never stuck, whatever someone has earned');
   }
   for (const curve of ['linear', 'exponential']) {
-    for (const level of [1, 2, 30]) assert.ok(Math.abs(xpFor({ curve, levelXp: 100 }, level) - xpFor({ curve, levelXp: 100 }, level - 1) - costOf({ curve, levelXp: 100 })(level)) <= 1);
+    for (const level of [1, 2, 30]) assert.ok(Math.abs(xpFor({ curve, levelXp: 100, growth: 5 }, level) - xpFor({ curve, levelXp: 100, growth: 5 }, level - 1) - costOf({ curve, levelXp: 100, growth: 5 })(level)) <= 1);
   }
 });

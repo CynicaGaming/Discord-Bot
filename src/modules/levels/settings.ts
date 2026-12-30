@@ -48,6 +48,7 @@ export const settings = {
     ],
   },
   levelXp: { type: 'number', label: 'XP for Level 1', partOf: 'curvePoints', default: 100, min: 10, max: 100_000, unit: 'XP' },
+  growth: { type: 'number', label: 'Growth', partOf: 'curvePoints', default: 5, min: 1, max: 20, unit: '%' },
   curvePoints: { type: 'curve', label: 'XP Curve', help: 'XP required for each level. Changes also apply to XP already earned.' },
 
   voice: { type: 'toggle', header: true, label: 'Voice XP', section: 'Voice XP', default: false },

@@ -31,8 +31,8 @@ const module = defineModule({
   permissions: ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ManageRoles'],
   tables,
   settings,
-  // Servers could once limit cards to colors, or to nothing of a member's own.
-  upgrade: ({ custom, ...saved }) => (custom && custom !== 'everything' ? { cardImages: false, ...saved } : saved),
+  // Servers could once limit cards to colors, or to nothing of a member's own. Growth was always 10%, and nobody's level may change by itself.
+  upgrade: ({ custom, ...saved }) => ({ growth: 10, ...(custom && custom !== 'everything' && { cardImages: false }), ...saved }),
   check({ curve, curvePoints }) {
     if (curve === 'custom' && curvePoints.length < 2) throw new FormError('XP Curve needs at least two points.');
   },

@@ -279,7 +279,7 @@ Members earn XP for messages, 20 at a time and once a minute unless you change i
 | `/leaderboard` | Show who has the most XP |
 
 - **Leaderboard**, a tab on the website, has every member with their level and XP, and how much they need for the next level.
-- **XP Curve:** Linear, Exponential or Custom, which you draw by dragging points. There is no highest level.
+- **XP Curve:** Linear, Exponential with a growth of 1% to 20% per level, or Custom, which you draw by dragging points. There is no highest level.
 - **Voice XP:** counts with someone else in the channel. Deafened members and the server's AFK channel don't count.
 - **Level-Up Message:** where they leveled up, in one channel, in private, or not at all.
 - **Role Rewards:** up to 50, all kept or only the highest.

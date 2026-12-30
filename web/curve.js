@@ -65,6 +65,12 @@ export function curveEditor(settings, changed) {
     fly(true);
     changed();
   } });
+  const growth = h('input', { type: 'text', inputMode: 'numeric', 'aria-label': 'Growth per Level, in Percent', oninput: () => {
+    settings.growth = clamp(Number(growth.value.replace(/\D/g, '')) || 0, 1, 20);
+    fly(true);
+    changed();
+  } });
+  const growing = h('label', { className: 'curve-first' }, h('span', {}, 'Growth'), growth, h('span', { className: 'soft' }, '%'));
   /** Turns the curve that is shown into points that can be moved. */
   function own() {
     const now = cost(settings);
@@ -152,17 +158,20 @@ export function curveEditor(settings, changed) {
     line.setAttribute('d', path(1, end));
     beyond.setAttribute('d', end < LAST ? path(end, LAST) : '');
     const more = settings.curve === 'custom' ? Math.round(through(settings.curvePoints).after) : 0;
-    after.replaceChildren(h('strong', {}, 'There is no highest level. '), settings.curve === 'linear' ? 'Every level takes the same XP.' : settings.curve === 'exponential' ? 'Each level takes 10% more XP than the one before.' : more ? `After level ${end}, each one takes ${short(more)} XP more than the one before.` : `After level ${end}, every one takes ${short(now(end))} XP.`);
+    after.replaceChildren(h('strong', {}, 'There is no highest level. '), settings.curve === 'linear' ? 'Every level takes the same XP.' : settings.curve === 'exponential' ? `Each level takes ${settings.growth}% more XP than the one before.` : more ? `After level ${end}, each one takes ${short(more)} XP more than the one before.` : `After level ${end}, every one takes ${short(now(end))} XP.`);
     area.setAttribute('d', `${d}L${x(LAST)} ${H - B}L${x(1)} ${H - B}Z`);
     grid.replaceChildren(...[0, 0.5, 1].flatMap((p) => [s('line', { x1: L, x2: W - R, y1: y(top * p), y2: y(top * p) }), s('text', { x: L - 12, y: y(top * p) + 4, 'text-anchor': 'end' }, short(top * p))]), ...[1, ...[1, 2, 3, 4, 5].map((i) => (i * LAST) / 5)].map((l) => s('text', { x: x(l), y: H - 10, 'text-anchor': 'middle' }, l === 1 ? 'Level 1' : l)));
     knobs.replaceChildren(...(settings.curve === 'custom' ? settings.curvePoints.map((_, i) => knob(i)) : []));
     if (document.activeElement !== first) first.value = now(1).toLocaleString();
+    if (document.activeElement !== growth) growth.value = settings.growth;
+    growing.hidden = settings.curve !== 'exponential';
     mark();
   }
   /** Goes over to the new scale smoothly. */
   let run = 0;
   function fly(isTyping = false) {
-    const goal = nice(Math.max(...Array.from({ length: LAST }, (_, i) => cost(settings)(i + 1))) * 1.18);
+    // Points need room to be dragged up. Without any, the curve fills the picture.
+    const goal = nice(Math.max(...Array.from({ length: LAST }, (_, i) => cost(settings)(i + 1))) * (settings.curve === 'custom' ? 1.18 : 1.02));
     const from = top || goal;
     const id = ++run;
     const start = performance.now();
@@ -184,7 +193,7 @@ export function curveEditor(settings, changed) {
     requestAnimationFrame(() => (svg.setAttribute('viewBox', `0 0 ${W} ${H}`), draw()));
   }).observe(svg);
   const box = h('div', { className: 'curve-box' },
-    h('div', { className: 'curve-tools' }, kinds, h('label', { className: 'curve-first' }, h('span', {}, 'Level 1'), first, h('span', { className: 'soft' }, 'XP'))), svg,
+    h('div', { className: 'curve-tools' }, kinds, h('div', { className: 'curve-starts' }, h('label', { className: 'curve-first' }, h('span', {}, 'Level 1'), first, h('span', { className: 'soft' }, 'XP')), growing)), svg,
     h('div', { className: 'curve-tools' }, after, h('div', { className: 'curve-first curve-reaches' }, h('span', {}, 'Show Up To'), reach)), facts,
     h('p', { className: 'help' }, 'Drag a point to adjust the curve. Click the line to add a point, or double-click a point to remove it.'));
   box.refresh = mark;

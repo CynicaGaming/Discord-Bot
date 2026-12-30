@@ -19,10 +19,10 @@ export function through(points) {
 }
 
 /** How much XP a level takes with these settings: a function from the level. */
-export function costOf({ curve, levelXp, curvePoints }) {
+export function costOf({ curve, levelXp, growth, curvePoints }) {
   if (curve === 'custom' && curvePoints?.length > 1) {
     const line = through(curvePoints);
     return (level) => Math.max(1, Math.round(line(level)));
   }
-  return curve === 'linear' ? () => levelXp : (level) => Math.round(levelXp * 1.1 ** (level - 1));
+  return curve === 'linear' ? () => levelXp : (level) => Math.round(levelXp * (1 + growth / 100) ** (level - 1));
 }
