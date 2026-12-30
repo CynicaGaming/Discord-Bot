@@ -263,6 +263,8 @@ test('the website lists every command, with its options', () => {
   assert.equal(of('quotes').at(-1)!.name, 'Apps > Quote');
   assert.deepEqual(of('starboard'), []);
   for (const m of modules) assert.doesNotMatch(m.description, /\/[a-z]/, `${m.id}: its commands are listed already`);
+  // Settings in a tab of that name would end up among them.
+  for (const m of modules) if (m.commands?.length) assert.ok(!Object.values(m.settings as Fields).some((f) => f.tab === 'Commands'), `${m.id}: the Commands tab is only for the list`);
 });
 
 test('commands say who they are for with a shield, and what is optional with brackets, not with words', () => {

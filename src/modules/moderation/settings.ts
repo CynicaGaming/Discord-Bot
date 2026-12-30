@@ -2,12 +2,26 @@ import type { Fields } from '../../core/module.ts';
 import { common } from '../../core/placeholders.ts';
 
 export const settings = {
+  requireReason: { type: 'toggle', label: 'Require Reason', tab: 'General', section: 'General', default: false },
+  hidden: { type: 'toggle', label: 'Ephemeral Replies', help: 'Replies are only visible to the moderator.', default: true },
+  banDeletes: {
+    type: 'choice',
+    label: 'Delete Messages When Banning',
+    help: 'Default for /ban. Moderators can change it for each ban.',
+    default: '0',
+    options: [
+      { value: '0', label: 'None' },
+      { value: '3600', label: 'Last Hour' },
+      { value: '86400', label: 'Last 24 Hours' },
+      { value: '604800', label: 'Last 7 Days' },
+    ],
+  },
+
   allowedRoles: {
     type: 'roles',
     half: true,
     label: 'Allowed Roles',
     help: 'Can use every command. Other members need the matching Discord permission, such as Ban Members for /ban.',
-    tab: 'General',
     section: 'Permissions',
   },
   protectedRoles: { type: 'roles', half: true, label: 'Protected Roles', help: "Can't be punished with these commands." },
@@ -30,20 +44,5 @@ export const settings = {
       Server: common('server'),
     },
     showIf: 'tell',
-  },
-
-  requireReason: { type: 'toggle', label: 'Require Reason', tab: 'Commands', section: 'Settings', default: false },
-  hidden: { type: 'toggle', label: 'Ephemeral Replies', help: 'Replies are only visible to the moderator.', default: true },
-  banDeletes: {
-    type: 'choice',
-    label: 'Delete Messages When Banning',
-    help: 'Default for /ban. Moderators can change it for each ban.',
-    default: '0',
-    options: [
-      { value: '0', label: 'None' },
-      { value: '3600', label: 'Last Hour' },
-      { value: '86400', label: 'Last 24 Hours' },
-      { value: '604800', label: 'Last 7 Days' },
-    ],
   },
 } as const satisfies Fields;
