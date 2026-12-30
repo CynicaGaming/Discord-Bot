@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ChannelType, Collection, MessageType, PermissionFlagsBits as P, SnowflakeUtil } from 'discord.js';
-import { handleInteraction } from '../../core/interactions.ts';
 import { modules } from '../../core/modules.ts';
 import { withDefaults } from '../../core/store.ts';
-import { fakeServer, feature, openStore, staffIs, website } from '../../../test/fake.ts';
+import { fakeServer, feature, openStore, staffIs, website, handleInteraction } from '../../../test/fake.ts';
 import { check } from './automation.ts';
 import { typeOf } from './channel.ts';
 import { contents } from './content.ts';
@@ -136,8 +135,8 @@ test('buttons only work for the people they are meant for', async () => {
   }
   assert.equal(t.latest().status, 'open');
   assert.equal(t.latest().claimed_by, null);
-  assert.match((await t.press(HELPER, 'tickets:delete:1'))[0].content, /Close this ticket first/);
-  assert.match((await t.press(HELPER, 'tickets:claim:99'))[0].content, /no longer exists/);
+  assert.match((await t.press(HELPER, 'tickets:delete:1'))[0].content, /before you delete it/);
+  assert.match((await t.press(HELPER, 'tickets:claim:99'))[0].content, /was deleted/);
 
   const allowed = setup();
   await allowed.open();
@@ -163,7 +162,7 @@ test('/ticket assign without a name takes the ticket, and closing puts Reopen an
   assert.match(await assign(MEMBER), /Only administrators/);
   await assign(HELPER);
   assert.equal(t.latest().claimed_by, HELPER);
-  assert.match(await assign(HELPER), /has already claimed this ticket/);
+  assert.match(await assign(HELPER), /already claimed this ticket/);
   assert.match(await assign(HELPER, OUTSIDER), /isn't an administrator/);
   const channel = t.room();
   await t.press(HELPER, 'tickets:closed:1', { reason: '' });
@@ -185,9 +184,9 @@ test('limits are enforced, also against double clicks', async () => {
     assert.equal(s.data.open('1').length, 0);
     return answer.content;
   };
-  assert.match(await refused({ blockedRoles: ['12'] }, {}, (s) => s.members[MEMBER].roles.cache.set('12', {})), /You don't have permission to open tickets/);
-  assert.match(await refused({ allowedRoles: ['13'] }), /You don't have permission to open tickets/);
-  assert.match(await refused({ allowedRoles: ['12'], blockedRoles: ['12'] }, {}, (s) => s.members[MEMBER].roles.cache.set('12', {})), /You don't have permission to open tickets/);
+  assert.match(await refused({ blockedRoles: ['12'] }, {}, (s) => s.members[MEMBER].roles.cache.set('12', {})), /Your roles don't let you open tickets/);
+  assert.match(await refused({ allowedRoles: ['13'] }), /Your roles don't let you open tickets/);
+  assert.match(await refused({ allowedRoles: ['12'], blockedRoles: ['12'] }, {}, (s) => s.members[MEMBER].roles.cache.set('12', {})), /Your roles don't let you open tickets/);
   assert.match(await refused({ spam: true, accountAge: 7 }, {}, (s) => (s.members[MEMBER].user.createdTimestamp = Date.now())), /too new/);
   assert.match(await refused({ spam: true, memberAge: 7 }, {}, (s) => (s.members[MEMBER].joinedTimestamp = Date.now())), /too recently/);
 
@@ -218,7 +217,7 @@ test('a failed channel leaves no ticket behind, and a full category is no obstac
   const broken = setup();
   broken.guild.channels.create = async () => Promise.reject(new Error('Missing Permissions'));
   const [answer] = await broken.press(MEMBER, 'tickets:open:t');
-  assert.match(answer.content, /Something went wrong\. Try again\./);
+  assert.match(answer.content, /ran into a problem/);
   assert.equal(broken.data.since('1', 0).length, 0);
 });
 
@@ -238,14 +237,14 @@ test('a form can only be finished by whoever started it, and its answers are pos
   const [{ form }] = await t.press(MEMBER, 'tickets:open:t');
   assert.equal(form.components.length, 1);
   const draft = form.custom_id;
-  assert.match((await t.press(OUTSIDER, draft, { aa: 'mine now' }))[0].content, /expired/);
+  assert.match((await t.press(OUTSIDER, draft, { aa: 'mine now' }))[0].content, /no longer valid/);
   const [more] = await t.press(MEMBER, draft, { aa: 'Crash' });
   assert.equal(more.content, 'Continue to the remaining questions.');
   assert.equal(t.data.open('1').length, 0);
   await t.press(MEMBER, draft, { bb: '@everyone since today' });
   const texts = t.room().sent.map((m: any) => m.content);
   assert.ok(texts.includes('**What happened?**\n> Crash\n**Since when?**\n> @everyone since today'));
-  assert.match((await t.press(MEMBER, draft, { bb: 'again' }))[0].content, /expired/);
+  assert.match((await t.press(MEMBER, draft, { bb: 'again' }))[0].content, /no longer valid/);
 });
 
 test('long answers are split into messages Discord accepts', () => {
@@ -341,8 +340,8 @@ test('only the member can rate their ticket, from a private message', async () =
   await t.press(HELPER, 'tickets:closed:1', { reason: '' });
   const button = t.dms[0].components[0].toJSON().components[4].custom_id;
   assert.equal(button, 'tickets@1:rate:1:5');
-  assert.match((await t.press(OUTSIDER, button, undefined, false))[0].content, /can't rate/);
-  assert.match((await t.press(MEMBER, 'tickets@1:rate:1:9', undefined, false))[0].content, /can't rate/);
+  assert.match((await t.press(OUTSIDER, button, undefined, false))[0].content, /Only the member who opened/);
+  assert.match((await t.press(MEMBER, 'tickets@1:rate:1:9', undefined, false))[0].content, /Only the member who opened/);
   assert.match((await t.press(MEMBER, 'tickets@1:claim:1', undefined, false))[0].content, /in the server/);
   await t.press(MEMBER, button, undefined, false);
   assert.equal(t.latest().rating, 5);

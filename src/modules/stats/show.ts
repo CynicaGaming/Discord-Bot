@@ -1,7 +1,7 @@
 // The statistics, for /stats and for the website.
 import { AttachmentBuilder, EmbedBuilder, PermissionFlagsBits, type ChatInputCommandInteraction, type Guild, type GuildMember, type MessageCreateOptions } from 'discord.js';
 import { colorOf } from '../../core/embed.ts';
-import { FormError } from '../../core/form.ts';
+import { denied, FormError } from '../../core/form.ts';
 import type { Report } from '../../core/module.ts';
 import { isAllowed } from '../../core/roles.ts';
 import type { Store } from '../../core/store.ts';
@@ -70,13 +70,13 @@ function ofOne(store: Store, guild: Guild, kind: Kind, id: string, title: string
 
 export async function showStats(interaction: ChatInputCommandInteraction<'cached'>, { settings, store }: Desk) {
   const { guild, member, options } = interaction;
-  if (!isAllowed(settings, member)) throw new FormError("You don't have permission to view statistics.");
+  if (!isAllowed(settings, member)) throw denied('view statistics');
   const days = options.getInteger('days') ?? 30;
   const what = options.getSubcommand();
   const user = options.getUser('member') ?? interaction.user;
-  if (what === 'member' && user.bot) throw new FormError("Bots aren't counted.");
+  if (what === 'member' && user.bot) throw new FormError("Activity isn't counted for bots. Select a member instead.", 'Bot Selected');
   const channel = what === 'channel' ? options.getChannel('channel', true) : null;
-  if (channel && !channel.permissionsFor(member)?.has(PermissionFlagsBits.ViewChannel)) throw new FormError("You don't have permission to view this channel.");
+  if (channel && !channel.permissionsFor(member)?.has(PermissionFlagsBits.ViewChannel)) throw denied('view this channel');
   await interaction.deferReply();
   const message = channel ? ofOne(store, guild, 'channel', channel.id, `#${channel.name}`, days)
     : what === 'member' ? ofOne(store, guild, 'member', user.id, options.getMember('member')?.displayName ?? user.displayName, days)

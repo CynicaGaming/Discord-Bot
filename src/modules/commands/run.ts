@@ -16,7 +16,7 @@ import {
 } from 'discord.js';
 import { colorOf } from '../../core/embed.ts';
 import { harmless, isLink } from '../../core/fill.ts';
-import { FormError } from '../../core/form.ts';
+import { denied, FormError } from '../../core/form.ts';
 import { placeOf } from '../../core/messages.ts';
 import { fail } from '../../core/output.ts';
 import { givable, isAllowed } from '../../core/roles.ts';
@@ -99,15 +99,15 @@ const ready = new Map<string, number>();
 function requireAllowed({ ignoredChannels, ignoredRoles }: CommandSettings, command: Command, member: GuildMember, channelId: string) {
   const isFree = member.permissions.has(PermissionFlagsBits.Administrator);
   const has = (id: string) => member.roles.cache.has(id);
-  if (!isFree && ignoredRoles.some(has)) throw new FormError("You don't have permission to use this command.");
-  if (!isFree && ignoredChannels.includes(channelId)) throw new FormError("You can't use this command in this channel.");
+  if (!isFree && ignoredRoles.some(has)) throw denied('use this command');
+  if (!isFree && ignoredChannels.includes(channelId)) throw new FormError("You can't use this command in this channel.", 'Wrong Channel');
   if (command.limited && !isFree) {
     if (!isAllowed({ allowedRoles: command.allowedRoles, ignoredRoles: command.blockedRoles }, member)) {
-      throw new FormError("You don't have permission to use this command.");
+      throw denied('use this command');
     }
-    if (command.ignoredChannels.includes(channelId)) throw new FormError("You can't use this command in this channel.");
+    if (command.ignoredChannels.includes(channelId)) throw new FormError("You can't use this command in this channel.", 'Wrong Channel');
     if (command.channels.length && !command.channels.includes(channelId)) {
-      throw new FormError(`This command only works in ${command.channels.map((id) => `<#${id}>`).join(' or ')}.`);
+      throw new FormError(`Use this command in ${command.channels.map((id) => `<#${id}>`).join(' or ')}.`, 'Wrong Channel');
     }
   }
   if (!command.cools) return;
@@ -115,7 +115,7 @@ function requireAllowed({ ignoredChannels, ignoredRoles }: CommandSettings, comm
   for (const [key, at] of ready) if (at <= now) ready.delete(key);
   const key = `${command.id}:${command.cooldownFor === 'member' ? member.id : ''}`;
   const until = ready.get(key);
-  if (until) throw new FormError(`You can use this command again <t:${Math.ceil(until / 1000)}:R>.`);
+  if (until) throw new FormError(`You can use this command again <t:${Math.ceil(until / 1000)}:R>.`, 'Command on Cooldown');
   ready.set(key, now + command.cooldown * 1000);
 }
 
@@ -128,7 +128,7 @@ export async function runCommand(interaction: ChatInputCommandInteraction<'cache
   for (const input of inputsOf(command)) {
     if (input.kind === 'member') {
       const found = interaction.options.getMember(input.name);
-      if (!found && interaction.options.getUser(input.name)) throw new FormError("That member isn't in this server.");
+      if (!found && interaction.options.getUser(input.name)) throw new FormError("This person isn't a member of the server.", 'Member Not Found');
       entered ??= found;
       addMember(variables, input.name, found, store.facts(found ?? member));
     } else if (input.kind === 'role') {

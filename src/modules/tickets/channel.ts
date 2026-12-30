@@ -108,7 +108,7 @@ export function header(type: TicketType, ticket: Ticket) {
 /** Saves a change, then brings the channel's access and details in line. Throws if someone else got there first. */
 export async function change(desk: Desk, ticket: Ticket, changes: Partial<Ticket>, expect: Partial<Ticket>, taken: string) {
   const data = tickets(desk.store);
-  if (!data.update(ticket, changes, expect)) throw new FormError(taken);
+  if (!data.update(ticket, changes, expect)) throw new FormError(taken, 'Ticket Already Changed');
   const updated = data.get(ticket.guild_id, ticket.number)!;
   const channel = channelOf(desk.guild, updated);
   if (channel) {

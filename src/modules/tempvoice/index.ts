@@ -1,6 +1,6 @@
 import { ChannelType, EmbedBuilder, GatewayIntentBits, MessageFlags, SlashCommandBuilder, type MessageComponentInteraction, type ModalSubmitInteraction, type VoiceState } from 'discord.js';
 import { colorOf } from '../../core/embed.ts';
-import { FormError } from '../../core/form.ts';
+import { denied, FormError } from '../../core/form.ts';
 import { logFailure } from '../../core/log.ts';
 import { lacking } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
@@ -26,8 +26,8 @@ async function asked(desk: Desk, interaction: MessageComponentInteraction | Moda
   const { member } = interaction;
   const creator = desk.settings.creators.find((c) => c.id === creatorId);
   const home = channelOf(desk.guild, interaction.channelId ?? '');
-  if (!creator || home?.type !== ChannelType.GuildText) throw new FormError('This is no longer available.');
-  if (!isAllowed(desk.settings, member)) throw new FormError("You don't have permission to create a channel.");
+  if (!creator || home?.type !== ChannelType.GuildText) throw new FormError('This was removed from the settings. Contact an administrator if you need it.', 'No Longer Available');
+  if (!isAllowed(desk.settings, member)) throw denied('create a channel');
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   // Two quick presses make one channel.
   await interaction.editReply(await inTurn(`tempvoice ${desk.guild.id} ${member.id}`, () => openText(desk, creator, home, member)));

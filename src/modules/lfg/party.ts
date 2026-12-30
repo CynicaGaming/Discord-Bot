@@ -4,7 +4,7 @@ import {
 } from 'discord.js';
 import { defaultColor } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
-import { FormError } from '../../core/form.ts';
+import { denied, FormError } from '../../core/form.ts';
 import { fetchAvatar } from '../../core/image.ts';
 import { log, logFailure, named } from '../../core/log.ts';
 import { erase } from '../../core/messages.ts';
@@ -23,7 +23,7 @@ type Shown = Pick<Party, 'id' | 'name' | 'size' | 'members'>;
 const GONE = "This party is no longer open.";
 
 function requireMay({ settings }: Desk, member: GuildMember) {
-  if (!isAllowed(settings, member)) throw new FormError("You don't have permission to start or join parties.");
+  if (!isAllowed(settings, member)) throw denied('start or join parties');
 }
 
 /** A party as it is posted. Once it's full, there is nothing left to press. */
@@ -52,12 +52,12 @@ export async function start(desk: Desk, interaction: ChatInputCommandInteraction
   const typed = options.getString('name', true);
   // A picture can't show mentions or a server's own emoji.
   const name = named(guild, typed).replace(/<a?(:\w+:)\d+>/g, '$1').trim();
-  if (!name) throw new FormError('Enter a party name.');
+  if (!name) throw new FormError('Enter a name for your party.', 'Check Your Entry');
   const channelId = settings.channel ?? interaction.channelId;
   const refused = store.refusal(member, channelId, typed);
-  if (refused) throw new FormError(refused);
+  if (refused) throw new FormError(refused, 'Blocked by Auto Mod');
   const channel = channelId === interaction.channelId ? null : guild.channels.cache.get(channelId);
-  if (channel !== null && !channel?.isSendable()) throw new FormError('The party channel no longer exists. Contact an administrator.');
+  if (channel !== null && !channel?.isSendable()) throw new FormError('The party channel was deleted. Contact an administrator.', 'Channel Missing');
 
   await interaction.deferReply(channel ? { flags: MessageFlags.Ephemeral } : {});
   const data = parties(store);
@@ -71,7 +71,7 @@ export async function start(desk: Desk, interaction: ChatInputCommandInteraction
   } catch (error) {
     data.drop(party.id);
     logFailure(store, guild, 'lfg', error, { channelId });
-    throw new FormError("Your party couldn't be posted. Contact an administrator.");
+    throw new FormError("Discord didn't accept the post. Contact an administrator.", 'Party Not Posted');
   }
 }
 
@@ -82,9 +82,9 @@ export async function press(desk: Desk, interaction: ButtonInteraction<'cached'>
   if (action === 'join') requireMay(desk, member);
   // Nothing may be awaited until the change is saved, or two people could take the same place.
   const party = data.get(guild.id, id);
-  if (!party) throw new FormError(GONE);
+  if (!party) throw new FormError(GONE, 'Party Closed');
   const isIn = party.members.includes(member.id);
-  if (action === 'join' ? isIn : !isIn) throw new FormError(isIn ? "You're already in this party." : "You aren't in this party.");
+  if (action === 'join' ? isIn : !isIn) throw new FormError(isIn ? "You're already in this party." : "You aren't in this party.", isIn ? 'Already Joined' : 'Not in This Party');
   party.members = isIn ? party.members.filter((m) => m !== member.id) : [...party.members, member.id];
   const isReady = party.members.length >= party.size;
   if (isReady || !party.members.length) data.drop(id);

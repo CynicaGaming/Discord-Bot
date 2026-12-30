@@ -30,7 +30,7 @@ export const data = new SlashCommandBuilder()
   .toJSON();
 
 function requireStaff({ store }: Desk, member: GuildMember) {
-  if (!isStaff(store, member)) throw new FormError('Only administrators can do that.');
+  if (!isStaff(store, member)) throw new FormError('Only administrators can do this.', 'Administrators Only');
 }
 const picked = (winners: GuildMember[]) => `${winners.length === 1 ? 'Winner' : 'Winners'}: ${mentions(winners.map((m) => m.id))}`;
 const quietly = { flags: MessageFlags.Ephemeral } as const;
@@ -55,7 +55,7 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>, de
   const command = options.getSubcommand();
   const typed = options.getString('length');
   const length = typed ? parseLength(typed) : 0;
-  if (length === null) throw new FormError(`"${typed!.slice(0, 50)}" isn't a valid duration. Use a format such as 30m, 12h or 7d.`);
+  if (length === null) throw new FormError(`"${typed!.slice(0, 50)}" isn't a valid duration. Use a format such as 30m, 12h or 7d.`, 'Invalid Duration');
   await interaction.deferReply(quietly);
   if (command === 'start') {
     const g = await start(desk, member, {
@@ -92,7 +92,7 @@ export async function press(desk: Desk, interaction: MessageComponentInteraction
   // Asks first: the button is right next to Join, and winners are notified at once.
   if (action === 'pick') {
     const entries = data.count(guild.id, number);
-    if (!entries) throw new FormError('Nobody has joined yet.');
+    if (!entries) throw new FormError('Nobody has joined this giveaway yet, so there is nobody to pick.', 'No Entries Yet');
     const what = `Pick ${g.winners === 1 ? 'a winner' : `${g.winners} winners`} for **${g.prize}** from ${entries.toLocaleString('en-US')} ${entries === 1 ? 'entry' : 'entries'}?`;
     return interaction.reply({ content: `${what}${g.status === 'open' ? ' This closes entries.' : ''}`, components: [row(button(`draw:${number}`, g.winners === 1 ? 'Pick Winner' : 'Pick Winners', ButtonStyle.Success))], ...quietly });
   }

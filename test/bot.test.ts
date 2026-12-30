@@ -4,6 +4,8 @@ import { once } from 'node:events';
 import { globSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { PermissionsBitField } from 'discord.js';
+import { FormError } from '../src/core/form.ts';
+import { ERROR, handleInteraction } from '../src/core/interactions.ts';
 import { commandsOf } from '../src/core/commands.ts';
 import { contrast, dashboard } from '../src/core/dashboard.ts';
 import type { Fields } from '../src/core/module.ts';
@@ -282,4 +284,17 @@ test('a reason is only shown as optional while it is', () => {
   const reasons = (requireReason: boolean) => commandsOf(module, { ...withDefaults(module.settings, {}), requireReason }).map((c) => c.options.find((o) => o.name === 'reason')?.required);
   assert.deepEqual(reasons(false), [false, false, false, false, false, false, undefined]);
   assert.deepEqual(reasons(true), [true, true, false, true, true, false, undefined]);
+});
+
+test('errors are private embeds with a title, wherever they come from', async () => {
+  const store = openStore();
+  const said: any[] = [];
+  const ask = (more: any) => handleInteraction({ guild: { id: '1', name: 'Test' }, guildId: '1', isMessageComponent: () => true, isModalSubmit: () => false, isRepliable: () => true, customId: 'test:go', reply: async (m: any) => said.push(m), ...more } as any, [{ id: 'test', name: 'Test Module', settings: {}, component: async (i: any) => { throw i.error; } } as any], store);
+  await ask({});
+  store.save('1', { id: 'test' } as any, { enabled: true, settings: {} });
+  await ask({ error: new FormError('Enter a number.', 'Invalid Number') });
+  await ask({ error: new Error('secret detail') });
+  await ask({ customId: 'gone:go' });
+  assert.deepEqual(said.map(({ embeds: [e], flags, content }) => [e.data.title, e.data.color, flags, content]), ['Not Installed', 'Invalid Number', 'Something Went Wrong', 'No Longer Available'].map((title) => [title, ERROR, 64, undefined]));
+  assert.ok(!JSON.stringify(said).includes('secret detail'));
 });

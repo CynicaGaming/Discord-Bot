@@ -3,10 +3,9 @@ import { test } from 'node:test';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { Collection } from 'discord.js';
 import { syncCommands } from '../../core/commands.ts';
-import { handleInteraction } from '../../core/interactions.ts';
 import { modules } from '../../core/modules.ts';
 import { personOf, withDefaults } from '../../core/store.ts';
-import { fakeServer, feature, openStore, run, website } from '../../../test/fake.ts';
+import { fakeServer, feature, openStore, run, website, handleInteraction } from '../../../test/fake.ts';
 import { leaderboard, rankCard, showRank } from './command.ts';
 import { drawRank, STYLES } from './card.ts';
 import { levelAt, xpFor } from './curve.ts';
@@ -203,7 +202,7 @@ test('custom commands can use levels, and a clash of names breaks nothing', asyn
     } as any, modules, t.store);
   await use('rank');
   await use('leaderboard');
-  assert.deepEqual(said, ['mine', 'This feature is turned off in this server.']);
+  assert.deepEqual(said, ['mine', "Levels isn't installed in this server."]);
 });
 
 test('the website saves levels and previews them', async () => {

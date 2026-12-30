@@ -5,8 +5,16 @@ import type { AnyModule, Field, Fields } from './module.ts';
 import { outranks, roleProblem } from './roles.ts';
 import type { ModuleState, Settings, Store, Value } from './store.ts';
 
-/** A problem with what someone entered. Its message is shown to them. */
-export class FormError extends Error {}
+/** A problem with what someone did or entered. Its message is shown to them, in Discord below the title. The website shows the message alone. */
+export class FormError extends Error {
+  readonly title: string;
+  constructor(message: string, title = 'Check Your Entry') {
+    super(message);
+    this.title = title;
+  }
+}
+/** what: such as "roll dice". */
+export const denied = (what: string) => new FormError(`Your roles don't let you ${what} in this server. Contact an administrator if that's a mistake.`, 'Permission Required');
 
 const POSTING: PermissionsString[] = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles'];
 /** A list of ids longer than this isn't something a person picked. */

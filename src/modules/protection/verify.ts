@@ -89,7 +89,7 @@ function requireTries(key: string) {
   const now = Date.now();
   for (const [old, { until }] of codes) if (until < now) codes.delete(old);
   const found = codes.get(key);
-  if (found && found.wrong >= TRIES) throw new FormError('Too many incorrect codes. Try again in 10 minutes.');
+  if (found && found.wrong >= TRIES) throw new FormError('You entered too many incorrect codes. Try again in 10 minutes.', 'Too Many Attempts');
   return found;
 }
 
@@ -97,7 +97,7 @@ function requireTries(key: string) {
 export async function start(desk: Desk, interaction: MessageComponentInteraction<'cached'>) {
   requireOpen(desk, interaction.guildId);
   const { member } = interaction;
-  if (desk.settings.verifiedRoles.every((id) => member.roles.cache.has(id))) throw new FormError('You are already verified.');
+  if (desk.settings.verifiedRoles.every((id) => member.roles.cache.has(id))) throw new FormError('You already have access to this server.', 'Already Verified');
   if (!desk.settings.picture) return give(desk, interaction);
   const key = keyOf(interaction);
   const wrong = requireTries(key)?.wrong ?? 0;
@@ -122,11 +122,11 @@ export async function answer(desk: Desk, interaction: ModalSubmitInteraction<'ca
   requireOpen(desk, interaction.guildId);
   const key = keyOf(interaction);
   const found = requireTries(key);
-  if (!found?.code) throw new FormError('This code has expired. Select Verify for a new one.');
+  if (!found?.code) throw new FormError('Select **Verify** for a new code.', 'Code Expired');
   if (interaction.fields.getTextInputValue('code').replace(/\s/g, '').toUpperCase() !== found.code) {
     // Each code can be tried once.
     codes.set(key, { code: '', wrong: found.wrong + 1, until: Date.now() + WAIT });
-    throw new FormError('Incorrect code. Select Verify for a new one.');
+    throw new FormError("That didn't match the picture. Select **Verify** for a new code.", 'Incorrect Code');
   }
   codes.delete(key);
   await give(desk, interaction);
@@ -134,15 +134,15 @@ export async function answer(desk: Desk, interaction: ModalSubmitInteraction<'ca
 
 /** A button may have been there before the settings changed. */
 function requireOpen({ settings, store }: Desk, guildId: string) {
-  if (!settings.verify) throw new FormError('Verification is turned off in this server.');
+  if (!settings.verify) throw new FormError("This server doesn't use verification anymore.", 'Verification Off');
   const lockdown = lockdowns(store).get(guildId);
-  if (lockdown && !lockdown.dry) throw new FormError('Verification is paused during a raid. Try again later.');
+  if (lockdown && !lockdown.dry) throw new FormError('Verification is paused while the server is protected from a raid. Try again later.', 'Verification Paused');
 }
 
 async function give({ settings, store }: Desk, interaction: MessageComponentInteraction<'cached'> | ModalSubmitInteraction<'cached'>) {
   const { guild, member } = interaction;
   const roles = givable(guild, settings.verifiedRoles);
-  if (!roles.length) throw new FormError("Verification isn't available right now. Contact an administrator.");
+  if (!roles.length) throw new FormError("The bot can't give you the verified role. Contact an administrator.", 'Verification Unavailable');
   await member.roles.add(roles, 'Verified');
   log(store, guild, 'protection', { title: 'Member Verified', quiet: true, who: member });
   await interaction.reply({ content: 'You are now verified.', flags: MessageFlags.Ephemeral });

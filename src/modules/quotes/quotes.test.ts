@@ -2,10 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ApplicationCommandType, Collection, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 import { syncCommands } from '../../core/commands.ts';
-import { handleInteraction } from '../../core/interactions.ts';
 import { readLog } from '../../core/log.ts';
 import { modules } from '../../core/modules.ts';
-import { defaults, fakeServer, feature, openStore, staffIs, website, zoneIs } from '../../../test/fake.ts';
+import { defaults, fakeServer, feature, openStore, staffIs, website, zoneIs, handleInteraction } from '../../../test/fake.ts';
 import { quotes } from './data.ts';
 
 const [ADMIN, MEMBER] = ['101', '102'];
@@ -83,8 +82,8 @@ test('quotes are added for a member or for any name, and get a number', async ()
   assert.partialDeepStrictEqual(t.last(), { title: 'Quote Added', userId: MEMBER, text: 'I will be right back', channel: 'channel22' });
   assert.deepEqual(shown(await t.add('"Be yourself {user}"', '@Oscar')), ['"Be yourself {user}"\n— Oscar', 'Quote 2 | Quoted by: user102', false], 'quotation marks are not doubled, and variables in a quote stay text');
   assert.equal(shown(await t.add('Ask <@101> in <#21>', 'Oscar'))[0], '"Ask @user101 in #channel21"\n— Oscar', 'names outlive their codes');
-  assert.match((await t.add('  ', 'Oscar')).content, /Enter a quote/);
-  assert.match((await t.show(4)).content, /Quote 4 doesn't exist\./, 'that one was not kept');
+  assert.match((await t.add('  ', 'Oscar')).content, /The quote is empty/);
+  assert.match((await t.show(4)).content, /There is no quote 4/, 'that one was not kept');
 });
 
 test('a source is a member who was suggested or tagged, or any name', async () => {
@@ -93,7 +92,7 @@ test('a source is a member who was suggested or tagged, or any name', async () =
   assert.equal(await said('<@101>'), '"Hi"\n— <@101>');
   for (const name of ['user101', '@User101', '101_account']) assert.equal(await said(name), '"Hi"\n— <@101>', `${name} is a whole name`);
   assert.equal(await said('user1'), '"Hi"\n— user1', 'a part of one could be anyone');
-  assert.match((await t.add('Hi', '<@555>')).content, /That member isn't in this server\. Enter a name instead/);
+  assert.match((await t.add('Hi', '<@555>')).content, /isn't a member of the server\. Enter their name instead/);
   t.members[MEMBER].displayName = 'user101';
   assert.equal(await said('user101'), '"Hi"\n— user101', 'with two of the same name, it takes a pick');
   t.members[MEMBER].displayName = 'user102';
@@ -120,16 +119,16 @@ test('a form asks for whatever is missing', async () => {
   assert.equal(shown(await t.send('Hello', '', '', named.custom_id))[0], '"Hello"\n— Oscar: The Great');
   assert.equal(shown(await t.send('Hello', ADMIN, '', named.custom_id))[0], '"Hello"\n— <@101>', 'a member comes before the name');
 
-  assert.match((await t.send('A long story')).content, /^Select who said it\.\n\nYou wrote:\n>>> A long story$/);
+  assert.match((await t.send('A long story')).content, /^Select the member who said it, or enter a name\.\n\nYou wrote:\n>>> A long story$/);
   const strict = setup({ allowedRoles: ['11'] });
-  for (const answer of [await strict.add(), await strict.send('Hello', ADMIN)]) assert.match(answer.content, /You don't have permission to add quotes/);
+  for (const answer of [await strict.add(), await strict.send('Hello', ADMIN)]) assert.match(answer.content, /Your roles don't let you add quotes/);
 });
 
 test('the menu of a message opens the form with everything in it', async () => {
   const t = setup();
   const form = await t.pick({ content: 'Ask <@101>' });
   assert.deepEqual([form.custom_id, filled(form)], [`quotes:add:${SENT}:`, ['Ask @user101', ADMIN, dayOf(SENT)]]);
-  assert.match((await t.show()).content, /No quotes yet\. Add one with \/quote add, or right-click a message and select Apps > Quote/, 'nothing is added before it is sent');
+  assert.match((await t.show()).content, /Add the first one with `\/quote add`/, 'nothing is added before it is sent');
   const added = await t.send('Ask @user101', ADMIN, dayOf(SENT), form.custom_id);
   assert.deepEqual([...shown(added), dated(added)], ['"Ask @user101"\n— <@101>', 'Quote 1 | Quoted by: user102', true, SENT], 'to the second, as long as nobody changes the day');
   assert.equal(dated(await t.send('Hello', ADMIN, '2026-03-01', form.custom_id)), Date.UTC(2026, 2, 1, 12));
@@ -138,10 +137,10 @@ test('the menu of a message opens the form with everything in it', async () => {
   assert.ok(news.custom_id.length <= 100);
   assert.match(filled(news)[1], /^Leave empty for N{69}/, 'a webhook or someone who left has only a name');
   assert.match(shown(await t.send('Hello', '', dayOf(SENT), news.custom_id))[0] as string, /— N{69}/);
-  assert.match((await t.pick({ content: '' })).content, /no text to quote/);
+  assert.match((await t.pick({ content: '' })).content, /has no text/);
   assert.match(filled(await t.pick({ content: 'x'.repeat(4000) }))[0], /^x{1499}…$/);
-  assert.match((await setup({ allowedRoles: ['11'] }).pick({})).content, /You don't have permission to add quotes/);
-  assert.match((await setup({}, false).pick({})).content, /turned off/);
+  assert.match((await setup({ allowedRoles: ['11'] }).pick({})).content, /Your roles don't let you add quotes/);
+  assert.match((await setup({}, false).pick({})).content, /isn't installed/);
 });
 
 test('a date can be typed in many ways, and none means now', async () => {
@@ -183,7 +182,7 @@ test('a message from before there were dates gets one, unless it was changed', (
 
 test('/quote view shows one by its number, and /quote random any', async () => {
   const t = setup();
-  assert.match((await t.show()).content, /No quotes yet\. Add one with \/quote add, or right-click a message and select Apps > Quote/);
+  assert.match((await t.show()).content, /Add the first one with `\/quote add`/);
   await t.add('One', 'Oscar');
   await t.add('Two', ADMIN);
   assert.equal(shown(await t.show(1))[0], '"One"\n— Oscar');
@@ -213,7 +212,7 @@ test('anyone can go through the quotes, past the deleted ones', async () => {
   await drop(4);
   assert.deepEqual(at(await t.press('quotes:next:3', undefined, MEMBER)), ['Two', []], 'nothing is left on that side');
   await drop(2);
-  for (const answer of [await t.press('quotes:next:3'), await t.show(), await t.random()]) assert.match(answer.content, /No quotes yet/);
+  for (const answer of [await t.press('quotes:next:3'), await t.show(), await t.random()]) assert.match(answer.content, /Add the first one/);
 });
 
 test('only staff edit and delete, and its number goes to the next quote', async () => {
@@ -236,7 +235,7 @@ test('only staff edit and delete, and its number goes to the next quote', async 
   assert.ok((await t.show(2)).embeds, 'nothing is gone before it is confirmed');
   assert.match((await t.press('quotes:drop:2')).content, /Quote 2 deleted/);
   assert.partialDeepStrictEqual(t.last(), { title: 'Quote Deleted', text: 'Second' });
-  for (const answer of [await t.show(2), await t.edit(2), await t.save(2, 'x'), await t.drop(2), await t.press('quotes:drop:2'), await t.press('quotes:pick:edit', '2')]) assert.match(answer.content, /Quote 2 doesn't exist\./);
+  for (const answer of [await t.show(2), await t.edit(2), await t.save(2, 'x'), await t.drop(2), await t.press('quotes:drop:2'), await t.press('quotes:pick:edit', '2')]) assert.match(answer.content, /There is no quote 2/);
   assert.equal(shown(await t.add('Third', 'Oscar'))[1], 'Quote 2 | Quoted by: user102');
 });
 
@@ -253,7 +252,7 @@ test('without a number, staff pick a quote from a list', async () => {
   const t = setup();
   const [member] = [t.members[MEMBER]];
   member.permissions = t.members[ADMIN].permissions;
-  assert.match((await t.edit()).content, /No quotes yet\./);
+  assert.match((await t.edit()).content, /no quotes to change/);
   for (let i = 1; i <= 27; i++) await t.add(i === 27 ? `Long\n${'x'.repeat(200)}` : `Text ${i}`, 'Oscar', '2020-05-04');
 
   const first = await t.edit();
@@ -286,16 +285,16 @@ test('new quotes can have a channel of their own', async () => {
   t.guild.channels.cache.get('21').send = async () => Promise.reject(new Error('Missing Access'));
   assert.match(await t.add('Hello', 'Oscar'), /Quote 2 was added, but/);
   t.guild.channels.cache.delete('21');
-  assert.match((await t.add('Hello', 'Oscar')).content, /no longer exists/);
+  assert.match((await t.add('Hello', 'Oscar')).content, /was deleted/);
 });
 
 test('not everyone may add quotes, and Auto Mod has a say', async () => {
-  assert.match((await setup({ allowedRoles: ['11'] }).add('Hello', 'Oscar')).content, /You don't have permission to add quotes/);
+  assert.match((await setup({ allowedRoles: ['11'] }).add('Hello', 'Oscar')).content, /Your roles don't let you add quotes/);
   const t = setup({ allowedRoles: ['11'], ignoredRoles: ['12'] });
   t.members[MEMBER].roles.cache.set('11', {});
   assert.ok((await t.add('Hello', 'Oscar')).embeds);
   t.members[MEMBER].roles.cache.set('12', {});
-  assert.match((await t.pick({})).content, /You don't have permission to add quotes/);
+  assert.match((await t.pick({})).content, /Your roles don't let you add quotes/);
   assert.ok((await t.show()).embeds, 'everyone can read them');
 
   const strict = setup();
@@ -303,7 +302,7 @@ test('not everyone may add quotes, and Auto Mod has a say', async () => {
   strict.store.save('1', feature('automod'), { enabled: true, settings: { ...defaults('automod'), rules: [rule] } });
   const refused = await strict.add('join discord.gg/abc', 'Oscar');
   assert.ok(refused.content && !refused.embeds, 'the bot is no way around the rules');
-  assert.match((await strict.show()).content, /No quotes yet\. Add one with \/quote add, or right-click a message and select Apps > Quote/);
+  assert.match((await strict.show()).content, /Add the first one with `\/quote add`/);
 });
 
 test('the commands are only there while the module is on', async () => {

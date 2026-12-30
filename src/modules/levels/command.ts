@@ -34,8 +34,8 @@ export async function rankCard({ settings, store }: Desk, member: GuildMember, x
 
 export async function showRank(interaction: ChatInputCommandInteraction<'cached'>, desk: Desk) {
   const member = interaction.options.getMember('member') ?? (interaction.options.getUser('member') ? null : interaction.member);
-  if (!member) throw new FormError("That member isn't in this server.");
-  if (member.user.bot) throw new FormError("Bots don't earn XP.");
+  if (!member) throw new FormError("This person isn't a member of the server.", 'Member Not Found');
+  if (member.user.bot) throw new FormError("Bots don't earn XP. Select a member instead.", 'Bot Selected');
   // Fetching the picture can take longer than the 3 seconds Discord waits.
   await interaction.deferReply();
   const data = levels(desk.store);

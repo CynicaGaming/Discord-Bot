@@ -208,13 +208,13 @@ test('only the owner and staff can use the controls, and only those that are on'
   const t = await withChannel({ rename: false });
   t.members[101].permissions = new PermissionsBitField(0n);
   for (const [kind, action, input] of [['Button', 'invite'], ['Modal', 'limited', '5'], ['StringSelectMenu', 'access', ['hidden']], ['StringSelectMenu', 'given', ['101']]] as any) {
-    await assert.rejects(t.press('101', kind, action, t.id, input), /Only <@102>/, action);
+    await assert.rejects(t.press('101', kind, action, t.id, input), /belongs to <@102>/, action);
   }
   await t.press('100', 'Modal', 'limited', t.id, '5');
   assert.equal(t.channel.userLimit, 5);
   await assert.rejects(t.press('102', 'Modal', 'named', t.id, 'New'), /turned off/);
-  await assert.rejects(t.press('102', 'Modal', 'limited', t.id, '-1'), /from 0 to 99/);
-  await assert.rejects(t.press('102', 'Button', 'invite', '21'), /no longer exists/);
+  await assert.rejects(t.press('102', 'Modal', 'limited', t.id, '-1'), /from 1 to 99/);
+  await assert.rejects(t.press('102', 'Button', 'invite', '21'), /was deleted/);
   const labels = t.sent[0].components.flatMap((row: any) => row.components.map((c: any) => c.data.label ?? c.data.placeholder));
   assert.deepEqual(labels, ['Who Can Join', 'Invite', 'Kick', 'Block', 'Member Limit', 'Transfer']);
 });
@@ -234,12 +234,12 @@ test('a channel can be claimed once its owner has left, and given away', async (
   await assert.rejects(t.press('101', 'Button', 'claim', t.id), /<@102> is still in this channel/);
   await t.press('102', 'StringSelectMenu', 'access', t.id, ['locked']);
   await t.go('102', null);
-  await assert.rejects(t.press('100', 'Button', 'claim', t.id), /Join the channel first/);
+  await assert.rejects(t.press('100', 'Button', 'claim', t.id), /Join this channel first/);
   await t.press('101', 'Button', 'claim', t.id);
   assert.equal(t.data.get(t.id)!.owner_id, '101');
   assert.equal(t.can(t.id, '102'), 'see yes, join yes', 'the one before can come back');
-  await assert.rejects(t.press('102', 'Modal', 'limited', t.id, '3'), /Only <@101>/);
-  await assert.rejects(t.press('101', 'StringSelectMenu', 'given', t.id, ['102']), /That member is no longer in the channel/);
+  await assert.rejects(t.press('102', 'Modal', 'limited', t.id, '3'), /belongs to <@101>/);
+  await assert.rejects(t.press('101', 'StringSelectMenu', 'given', t.id, ['102']), /This member left the channel/);
   await t.go('102', t.id);
   await t.press('101', 'StringSelectMenu', 'given', t.id, ['102']);
   assert.equal(t.data.get(t.id)!.owner_id, '102');
@@ -248,18 +248,18 @@ test('a channel can be claimed once its owner has left, and given away', async (
 test('owners can kick, which is not the same as blocking', async () => {
   const t = await withChannel();
   t.members[101].permissions = new PermissionsBitField(0n);
-  await assert.rejects(t.press('102', 'Button', 'kick', t.id), /There is nobody to kick/);
+  await assert.rejects(t.press('102', 'Button', 'kick', t.id), /can be kicked/);
   await t.go('101', t.id);
   await t.go('100', t.id);
   const asked = await t.press('102', 'Button', 'kick', t.id);
   assert.deepEqual(asked.components[0].components[0].options.map((o: any) => o.data.label), ['user101'], 'neither themselves nor staff');
-  await assert.rejects(t.press('101', 'StringSelectMenu', 'kicked', t.id, ['102']), /Only <@102>/);
+  await assert.rejects(t.press('101', 'StringSelectMenu', 'kicked', t.id, ['102']), /belongs to <@102>/);
   assert.match((await t.press('102', 'StringSelectMenu', 'kicked', t.id, ['101', '100'])).content, /^Kicked <@101>\.$/);
   assert.equal(t.members[100].voice.channelId, t.id, 'staff stay, whatever the menu sends');
   assert.equal(t.members[101].voice.channelId, null);
   assert.equal(t.can(t.id, '101'), 'see -, join -', 'they can come back');
   assert.ok(t.lines().includes('Kicked From Voice Channel: @user101'));
-  await assert.rejects(t.press('102', 'StringSelectMenu', 'kicked', t.id, ['101']), /That member is no longer in the channel/);
+  await assert.rejects(t.press('102', 'StringSelectMenu', 'kicked', t.id, ['101']), /This member left the channel/);
 
   const strict = await withChannel({ kick: false });
   strict.members[101].permissions = new PermissionsBitField(0n);
@@ -391,10 +391,10 @@ test('the owner of a text channel decides who can write, and can give it away or
   assert.equal(t.can(t.id, '101'), 'see no, join -');
   for (const action of ['kick', 'limit', 'claim']) await assert.rejects(t.press('102', 'Button', action, t.id), /turned off/, action);
 
-  await assert.rejects(t.press('101', 'Button', 'delete', t.id), /Only <@102>/);
+  await assert.rejects(t.press('101', 'Button', 'delete', t.id), /belongs to <@102>/);
   await t.press('102', 'UserSelectMenu', 'given', t.id, ['101']);
   assert.equal(t.data.get(t.id)!.owner_id, '101');
-  await assert.rejects(t.press('102', 'Button', 'deleted', t.id), /Only <@101>/);
+  await assert.rejects(t.press('102', 'Button', 'deleted', t.id), /belongs to <@101>/);
   assert.match((await t.press('101', 'Button', 'delete', t.id)).content, /Delete this channel/);
   assert.ok(t.guild.channels.cache.has(t.id), 'not before it is confirmed');
   await t.press('101', 'Button', 'deleted', t.id);
@@ -404,7 +404,7 @@ test('the owner of a text channel decides who can write, and can give it away or
 test('roles decide who can make a text channel, and a creator channel can change its kind', async () => {
   const t = await withText();
   t.store.save('1', module, { enabled: true, settings: { ...t.settings(), allowedRoles: ['13'] } });
-  await assert.rejects(t.ask('101'), /You don't have permission to create a channel/);
+  await assert.rejects(t.ask('101'), /Your roles don't let you create a channel/);
   await t.publish();
   assert.equal(t.sent.at(-1).edited, true, 'the message with the button is kept');
   t.store.save('1', module, { enabled: true, settings: { ...t.settings(), allowedRoles: [], creators: [{ ...t.settings().creators[0], kind: 'voice' }] } });

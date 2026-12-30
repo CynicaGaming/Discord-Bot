@@ -28,14 +28,14 @@ import { fetchAll, makeTranscript, type File } from './transcript.ts';
 
 export function requireStaff(desk: Desk, ticket: Ticket, member: GuildMember): TicketType {
   const type = typeOf(desk.settings, ticket);
-  if (!isStaff(member, type)) throw new FormError('Only administrators for this ticket can do that.');
+  if (!isStaff(member, type)) throw new FormError('Only administrators for this ticket can do this.', 'Administrators Only');
   return type;
 }
 
 export function requireCloser(desk: Desk, ticket: Ticket, member: GuildMember) {
   const type = typeOf(desk.settings, ticket);
   if (member.id === ticket.opener_id && desk.settings.memberCloses) return;
-  if (!isStaff(member, type)) throw new FormError('Only administrators can close this ticket.');
+  if (!isStaff(member, type)) throw new FormError('Only administrators can close this ticket.', 'Administrators Only');
 }
 
 /** Whether the member is told about a decision. */
@@ -181,14 +181,14 @@ export async function claim(desk: Desk, ticket: Ticket, by: string, forId = by) 
 }
 
 export async function unclaim(desk: Desk, ticket: Ticket, by: string) {
-  if (!ticket.claimed_by) throw new FormError("This ticket isn't claimed.");
+  if (!ticket.claimed_by) throw new FormError('Nobody has claimed this ticket.', 'Not Claimed');
   await change(desk, ticket, { claimed_by: null }, { status: 'open', claimed_by: ticket.claimed_by }, 'This ticket was just changed by someone else.');
   note(desk, ticket, 'Released', by);
   await channelOf(desk.guild, ticket)?.send(`<@${by}> released this ticket.`);
 }
 
 export async function move(desk: Desk, ticket: Ticket, to: TicketType, by: string) {
-  if (to.id === ticket.type_id) throw new FormError(`This is already a ${to.name} ticket.`);
+  if (to.id === ticket.type_id) throw new FormError(`This is already a ${to.name} ticket.`, 'Nothing to Change');
   const moved = await change(
     desk,
     ticket,
@@ -208,7 +208,7 @@ export async function move(desk: Desk, ticket: Ticket, to: TicketType, by: strin
 }
 
 export async function setPriority(desk: Desk, ticket: Ticket, level: string, by: string) {
-  if (!Object.hasOwn(PRIORITIES, level)) throw new FormError('Select a priority from the list.');
+  if (!Object.hasOwn(PRIORITIES, level)) throw new FormError('Select one of the priorities in the list.', 'Priority Not Found');
   await change(desk, ticket, { priority: level }, {}, '');
   note(desk, ticket, 'Priority Changed', by, PRIORITIES[level as keyof typeof PRIORITIES]);
 }
@@ -224,8 +224,8 @@ export async function rename(desk: Desk, ticket: Ticket, name: string, by: strin
 
 export async function setMember(desk: Desk, ticket: Ticket, member: Pick<GuildMember, 'id' | 'displayName'>, add: boolean, by: string) {
   const added = JSON.parse(ticket.added) as string[];
-  if (add && (member.id === ticket.opener_id || added.includes(member.id))) throw new FormError('That member is already in this ticket.');
-  if (!add && !added.includes(member.id)) throw new FormError("That member wasn't added to this ticket.");
+  if (add && (member.id === ticket.opener_id || added.includes(member.id))) throw new FormError('This member is already in the ticket.', 'Already Added');
+  if (!add && !added.includes(member.id)) throw new FormError("This member wasn't added to the ticket, so they can't be removed.", 'Not Added');
   const next = add ? [...added, member.id] : added.filter((id) => id !== member.id);
   await change(desk, ticket, { added: JSON.stringify(next) }, { status: 'open', added: ticket.added }, 'This ticket was just changed by someone else.');
   note(desk, ticket, add ? 'Member Added' : 'Member Removed', by, member.displayName);
@@ -247,7 +247,7 @@ export function staffReplied(desk: Pick<Desk, 'store'>, ticket: Ticket, now = Da
 
 /** A star button in a private message. The comment form comes after the rating is already saved. */
 export async function rate(desk: Desk, interaction: MessageComponentInteraction, ticket: Ticket, stars: number) {
-  if (interaction.user.id !== ticket.opener_id || !(stars >= 1 && stars <= 5)) throw new FormError("You can't rate this ticket.");
+  if (interaction.user.id !== ticket.opener_id || !(stars >= 1 && stars <= 5)) throw new FormError('Only the member who opened this ticket can rate it, once it is closed.', "Can't Rate This Ticket");
   tickets(desk.store).update(ticket, { rating: stars });
   await interaction.showModal(
     new ModalBuilder()
@@ -262,7 +262,7 @@ export async function rate(desk: Desk, interaction: MessageComponentInteraction,
 }
 
 export async function comment(desk: Desk, interaction: ModalSubmitInteraction, ticket: Ticket) {
-  if (interaction.user.id !== ticket.opener_id) throw new FormError("You can't rate this ticket.");
+  if (interaction.user.id !== ticket.opener_id) throw new FormError('Only the member who opened this ticket can rate it, once it is closed.', "Can't Rate This Ticket");
   const text = interaction.fields.getTextInputValue('comment').trim();
   tickets(desk.store).update(ticket, { rating_comment: text || null });
   if (interaction.isFromMessage()) await interaction.update({ content: `${interaction.message.content}\nYour rating: ${ticket.rating} ★. Thank you.`, components: [] });

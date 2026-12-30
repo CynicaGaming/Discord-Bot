@@ -1,6 +1,6 @@
 import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, MessageFlags, type ButtonInteraction, type ChatInputCommandInteraction, type GuildMember } from 'discord.js';
 import { defaultColor } from '../../core/embed.ts';
-import { FormError } from '../../core/form.ts';
+import { denied, FormError } from '../../core/form.ts';
 import type { Context } from '../../core/module.ts';
 import { isAllowed } from '../../core/roles.ts';
 import { drawRoll } from './draw.ts';
@@ -26,12 +26,12 @@ export async function build({ settings, store }: Desk, member: GuildMember, plan
 
 async function send(desk: Desk, interaction: ChatInputCommandInteraction<'cached'> | ButtonInteraction<'cached'>, typed: string, isHidden: boolean, label?: string | null) {
   const { member } = interaction;
-  if (!isAllowed(desk.settings, member)) throw new FormError("You don't have permission to roll dice.");
+  if (!isAllowed(desk.settings, member)) throw denied('roll dice');
   const plan = read(typed, desk.settings.sides);
   if (label?.trim()) plan.label = label.trim();
   // Everything after a # is the label, even if it looks like dice.
   const again = [plan.text, plan.label].filter(Boolean).join(' # ');
-  if (again.length > LONGEST + 3) throw new FormError(`Enter up to ${LONGEST} characters for the dice and label together.`);
+  if (again.length > LONGEST + 3) throw new FormError(`Enter up to ${LONGEST} characters for the dice and label together.`, 'Roll Too Long');
   await interaction.deferReply({ ...(isHidden && { flags: MessageFlags.Ephemeral }) });
   const button = (id: string, label: string) => new ButtonBuilder().setCustomId(`roll:${id}`).setLabel(label).setStyle(ButtonStyle.Secondary);
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(button(`${isHidden ? 'hidden' : 'again'}:${again}`, 'Roll Again'));
@@ -46,7 +46,7 @@ export async function press(interaction: ButtonInteraction<'cached'>, desk: Desk
   if (action !== 'reveal') return send(desk, interaction, typed, action === 'hidden');
   const { attachments, components } = interaction.message;
   const picture = attachments.first();
-  if (!picture) throw new FormError('This roll is no longer available.');
+  if (!picture) throw new FormError('The picture of this roll is gone. Roll again with `/roll`.', 'No Longer Available');
   // Without this button, it can't be shown twice.
   await interaction.update({ components: components.slice(0, 0) });
   await interaction.followUp({ files: [new AttachmentBuilder(picture.url, { name: 'roll.png', description: picture.description ?? undefined })] });

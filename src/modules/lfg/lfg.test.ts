@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadImage } from '@napi-rs/canvas';
-import { handleInteraction } from '../../core/interactions.ts';
 import { modules } from '../../core/modules.ts';
-import { defaults, fakeServer, feature, openStore } from '../../../test/fake.ts';
+import { defaults, fakeServer, feature, openStore, handleInteraction } from '../../../test/fake.ts';
 import { drawParty } from './card.ts';
 import { parties } from './data.ts';
 import { closeOld } from './party.ts';
@@ -75,12 +74,12 @@ test('whoever joined next leads when the leader leaves, and the last one closes 
 
 test('servers pick who may take part and where parties go', async () => {
   const t = setup({ channel: '21', ignoredRoles: ['12'], allowedRoles: ['11'] });
-  assert.match((await t.start('100', 'Raid', 3, { channelId: '22' })).told[0], /You don't have permission to start or join parties/);
+  assert.match((await t.start('100', 'Raid', 3, { channelId: '22' })).told[0], /Your roles don't let you start or join parties/);
   t.members[100].roles.cache.set('11', {});
   assert.deepEqual((await t.start('100', 'Raid', 3, { channelId: '22' })).told, ['Your party was posted: https://discord.com/p']);
   assert.equal(t.sent.length, 1);
   t.members[101].roles.cache.set('11', {}).set('12', {});
-  assert.match((await t.press('101', 'join')).told[0], /You don't have permission to start or join parties/);
+  assert.match((await t.press('101', 'join')).told[0], /Your roles don't let you start or join parties/);
 });
 
 test('a party that cannot be posted is not kept, nor is one with a name that Auto Mod would not allow', async (c) => {

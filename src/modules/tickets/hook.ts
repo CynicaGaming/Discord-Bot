@@ -16,7 +16,7 @@ function hookOf(channel: TextChannel) {
 export const forgetHook = (channelId: string) => void hooks.delete(channelId);
 
 export function requireHook(channel: TextChannel) {
-  if (!channel.permissionsFor(channel.guild.members.me!)?.has(PermissionFlagsBits.ManageWebhooks)) throw new FormError('The bot needs the Manage Webhooks permission to post replies and notes.');
+  if (!channel.permissionsFor(channel.guild.members.me!)?.has(PermissionFlagsBits.ManageWebhooks)) throw new FormError('The bot needs the **Manage Webhooks** permission to post replies and notes. Contact an administrator.', 'Bot Permission Missing');
 }
 
 export async function sendAs(member: GuildMember, channel: TextChannel, message: WebhookMessageCreateOptions): Promise<Message> {

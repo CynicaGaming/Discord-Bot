@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { handleInteraction } from '../../core/interactions.ts';
 import { modules } from '../../core/modules.ts';
-import { defaults, fakeServer, feature, openStore, run } from '../../../test/fake.ts';
+import { defaults, fakeServer, feature, openStore, run, handleInteraction } from '../../../test/fake.ts';
 import { ago } from './index.ts';
 
 const MINUTE = 60_000;
@@ -76,12 +75,12 @@ test('writing a message ends it', async (c) => {
 
 test('servers pick who may use it and what it says', async () => {
   const t = setup({ allowedRoles: ['11'], ignoredRoles: ['12'], message: '{username} left {server}, {time}' });
-  assert.match((await t.leave('101', 0)).content, /You don't have permission to use \/afk/);
+  assert.match((await t.leave('101', 0)).content, /Your roles don't let you use `\/afk`/);
   t.members[101].roles.cache.set('11', {});
   await t.leave('101', 0);
   assert.deepEqual(await t.say('100', 2 * 1440, ['101']), ['user101 left Test Server, 2 Days Ago']);
   t.members[102].roles.cache.set('11', {}).set('12', {});
-  assert.match((await t.leave('102', 0)).content, /You don't have permission to use \/afk/, 'ignored wins');
+  assert.match((await t.leave('102', 0)).content, /Your roles don't let you use `\/afk`/, 'ignored wins');
 });
 
 test("a reason that Auto Mod wouldn't allow isn't kept", async () => {

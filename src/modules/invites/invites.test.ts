@@ -140,7 +140,7 @@ test('the commands show the count, and pages of the best', async () => {
   assert.equal(said[0].embeds[0].data.description, '<@911> has **12 invites**, rank 1.');
   await ask({ id: '1', bot: false });
   assert.equal(said[1].embeds[0].data.description, '<@1> has **0 invites**.');
-  await assert.rejects(async () => ask({ id: '7', bot: true }), /Bots/);
+  await assert.rejects(async () => ask({ id: '7', bot: true }), /counted for bots/);
 });
 
 test('a welcome message can name the inviter, and only then asks', async () => {

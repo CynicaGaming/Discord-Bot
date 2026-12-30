@@ -102,7 +102,7 @@ export async function run(interaction: Command, context: Context<typeof settings
   if (command === 'open') {
     const typeId = interaction.options.getString('type', true);
     const other = interaction.options.getMember('member');
-    if (interaction.options.getUser('member') && !other) throw new FormError("That member isn't in this server.");
+    if (interaction.options.getUser('member') && !other) throw new FormError("This person isn't a member of the server.", 'Member Not Found');
     if (other && other.id !== user.id) requireStaffFor(typeById(desk.settings, typeId), member);
     return start(desk, interaction, typeId, other ?? member, !!other && other.id !== user.id);
   }
@@ -113,7 +113,7 @@ export async function run(interaction: Command, context: Context<typeof settings
   if (command === 'list' || command === 'stats') {
     const mine = new Set(allTypes(desk.settings).filter((type) => isStaff(member, type)).map((type) => type.id));
     const admin = member.permissions.has(PermissionFlagsBits.Administrator);
-    if (!mine.size && !admin) throw new FormError('Only administrators can do that.');
+    if (!mine.size && !admin) throw new FormError('Only administrators can do this.', 'Administrators Only');
     const visible = (ticket: Ticket) => admin || mine.has(ticket.type_id);
 
     if (command === 'list') return interaction.editReply({ embeds: [listEmbed(db.open(guild.id).filter(visible), colorOf(desk.store, guild.id))] });
@@ -124,7 +124,7 @@ export async function run(interaction: Command, context: Context<typeof settings
 
   const ticket = db.inChannel(interaction.channelId);
   const channel = ticket && channelOf(guild, ticket);
-  if (!ticket || !channel) throw new FormError('This command only works in a ticket.');
+  if (!ticket || !channel) throw new FormError('Use this command in a ticket channel.', 'Not a Ticket');
 
   if (command === 'close') {
     requireCloser(desk, ticket, member);
@@ -134,21 +134,21 @@ export async function run(interaction: Command, context: Context<typeof settings
   const type = requireStaff(desk, ticket, member);
   const theMember = () => {
     const found = interaction.options.getMember('member') as GuildMember | null;
-    if (!found) throw new FormError("That member isn't in this server.");
+    if (!found) throw new FormError("This person isn't a member of the server.", 'Member Not Found');
     return found;
   };
 
   switch (command) {
     case 'assign': {
       const to = interaction.options.getUser('member') ? theMember() : member;
-      if (ticket.claimed_by === to.id) throw new FormError(`${to} has already claimed this ticket.`);
-      if (!isStaff(to, type)) throw new FormError(`${to} isn't an administrator for ${type.name} tickets.`);
+      if (ticket.claimed_by === to.id) throw new FormError(`${to} already claimed this ticket.`, 'Already Claimed');
+      if (!isStaff(to, type)) throw new FormError(`${to} isn't an administrator for ${type.name} tickets.`, "Can't Assign Ticket");
       await claim(desk, ticket, user.id, to.id);
       return answer(`Assigned to ${to}.`);
     }
     case 'move': {
       const to = typeById(desk.settings, interaction.options.getString('type', true));
-      if (!to) throw new FormError('Select a ticket type from the list.');
+      if (!to) throw new FormError('Select one of the ticket types in the list.', 'Ticket Type Not Found');
       await move(desk, ticket, to, user.id);
       return answer(`Moved to ${to.name}.`);
     }
@@ -171,8 +171,8 @@ export async function run(interaction: Command, context: Context<typeof settings
     }
     case 'reply': {
       const reply = desk.settings.replies.find((r) => r.id === interaction.options.getString('name', true));
-      if (!reply) throw new FormError('Select a saved reply from the list.');
-      if (ticket.status !== 'open') throw new FormError('This ticket is closed.');
+      if (!reply) throw new FormError('Select one of the saved replies in the list.', 'Saved Reply Not Found');
+      if (ticket.status !== 'open') throw new FormError('Reopen this ticket to reply.', 'Ticket Closed');
       await channel.send({
         content: `${fill(reply.message, names(guild, ticket), 1950)}\n-# ${member.displayName}`,
         allowedMentions: { users: [ticket.opener_id] },

@@ -19,7 +19,7 @@ import {
 } from 'discord.js';
 import { linkTo } from '../../core/address.ts';
 import { buildMessage } from '../../core/embed.ts';
-import { FormError } from '../../core/form.ts';
+import { denied, FormError } from '../../core/form.ts';
 import { log, logFailure, named } from '../../core/log.ts';
 import type { Context } from '../../core/module.ts';
 import { isAllowed } from '../../core/roles.ts';
@@ -57,7 +57,7 @@ const cut = (text: string) => (text.length > LONGEST ? `${text.slice(0, LONGEST 
 /** Without spaces around it, or the quotation marks that the message has already. */
 export function clean(guild: Guild, typed: string) {
   const text = named(guild, typed).trim().replace(/^["“](.+)["”]$/s, '$1');
-  if (!text) throw new FormError('Enter a quote.');
+  if (!text) throw new FormError('The quote is empty. Enter some text.', 'Check Your Entry');
   return cut(text);
 }
 
@@ -78,7 +78,7 @@ export async function sourceOf(guild: Guild, typed: string | null): Promise<Auth
   const [, id] = MENTION.exec(name) ?? [];
   if (id) {
     const member = await guild.members.fetch(id).catch(() => null);
-    if (!member) throw new FormError("That member isn't in this server. Enter a name instead.");
+    if (!member) throw new FormError("This person isn't a member of the server. Enter their name instead.", 'Member Not Found');
     return { author_id: id, author_name: member.displayName };
   }
   const found = await guild.members.search({ query: name, limit: 10 }).catch(() => null);
@@ -116,12 +116,12 @@ export function timeOf(zone: string, typed: string | null, known?: number) {
   const isReal = /\d{4}/.test(day) && new RegExp(`\\b0?${date.getUTCDate()}\\b`).test(day);
   // Noon in the server's time zone is the same day for most readers elsewhere too.
   const at = isReal ? asIfIn(zone, date.getTime()) : NaN;
-  if (!at || dayIn(zone, at) > dayIn(zone, Date.now())) throw new FormError("Enter a date such as 2026-12-28 or Dec 28, 2026. It can't be in the future.");
+  if (!at || dayIn(zone, at) > dayIn(zone, Date.now())) throw new FormError("Enter a date such as 2026-12-28 or Dec 28, 2026. It can't be in the future.", 'Invalid Date');
   return at;
 }
 
 function requireMay({ settings }: Desk, member: GuildMember) {
-  if (!isAllowed(settings, member)) throw new FormError("You don't have permission to add quotes.");
+  if (!isAllowed(settings, member)) throw denied('add quotes');
 }
 
 /** Keeps a new quote, and posts it in the channel, if any. here: that channel is where they are, so it is their answer instead. */
@@ -130,13 +130,13 @@ export async function save(desk: Desk, member: GuildMember, typed: string, autho
   const { guild } = member;
   requireMay(desk, member);
   const text = clean(guild, typed);
-  if (!author) throw new FormError('Select who said it.');
+  if (!author) throw new FormError('Select the member who said it, or enter a name.', 'Who Said It?');
   const refused = store.refusal(member, channelId ?? '', `${text}\n${author.author_name}`);
-  if (refused) throw new FormError(refused);
+  if (refused) throw new FormError(refused, 'Blocked by Auto Mod');
   const channel = here || !channelId ? null : guild.channels.cache.get(channelId);
-  if (channel !== null && !channel?.isSendable()) throw new FormError('The quote channel no longer exists. Contact an administrator.');
+  if (channel !== null && !channel?.isSendable()) throw new FormError('The quote channel was deleted. Contact an administrator.', 'Channel Missing');
   const data = quotes(store);
-  if (data.count(guild.id) >= MOST) throw new FormError('This server has reached the maximum number of quotes.');
+  if (data.count(guild.id) >= MOST) throw new FormError('This server has reached the maximum number of quotes. An administrator can delete some to make room.', 'Quotes Full');
 
   const quote = data.add(guild.id, { text, ...author, by_id: member.id, by_name: member.displayName, at });
   log(store, guild, 'quotes', { title: 'Quote Added', action: `Quote ${quote.number}, said by ${author.author_name}`, who: member, channelId: channelId ?? undefined, text });
@@ -181,7 +181,7 @@ export async function filledIn(interaction: ModalSubmitInteraction<'cached'>, us
   try {
     await use(text, fields.getSelectedUsers('member')?.first(), fields.getTextInputValue('date'));
   } catch (error) {
-    throw error instanceof FormError ? new FormError(`${error.message}\n\nYou wrote:\n>>> ${text}`.slice(0, 2000)) : error;
+    throw error instanceof FormError ? new FormError(`${error.message}\n\nYou wrote:\n>>> ${text}`.slice(0, 2000), error.title) : error;
   }
 }
 
@@ -203,7 +203,7 @@ export async function addMessage(desk: Desk, interaction: MessageContextMenuComm
   const { guild, targetMessage } = interaction;
   const { content, author, createdTimestamp } = targetMessage;
   requireMay(desk, interaction.member);
-  if (!content) throw new FormError('This message has no text to quote.');
+  if (!content) throw new FormError('This message has no text. Select one that does.', 'Nothing to Quote');
   // Only members can be picked, not webhooks or people who left.
   const member = await guild.members.fetch(author.id).catch(() => null);
   const who = member ? { memberId: member.id } : { name: author.displayName };
@@ -212,13 +212,13 @@ export async function addMessage(desk: Desk, interaction: MessageContextMenuComm
 
 export function find(desk: Desk, guild: Guild, number: number) {
   const quote = quotes(desk.store).get(guild.id, number);
-  if (!quote) throw new FormError(`Quote ${number} doesn't exist.`);
+  if (!quote) throw new FormError(`There is no quote ${number} in this server.`, 'Quote Not Found');
   return quote;
 }
 
 /** A quote with a link to all of them, after any other buttons. */
 async function reading(desk: Desk, guild: Guild, quote: Quote | undefined, turns: (quote: Quote) => ButtonBuilder[] = () => []) {
-  if (!quote) throw new FormError('No quotes yet. Add one with /quote add, or right-click a message and select Apps > Quote.');
+  if (!quote) throw new FormError('Add the first one with `/quote add`, or right-click a message and select **Apps > Quote**.', 'No Quotes Yet');
   const page = linkTo(`page/${guild.id}/quotes`);
   const buttons = [...turns(quote), ...(page ? [new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Quotes').setURL(page)] : [])];
   return { ...(await show(desk, guild, quote)), components: buttons.length ? [new ActionRowBuilder<ButtonBuilder>().addComponents(buttons)] : [] };

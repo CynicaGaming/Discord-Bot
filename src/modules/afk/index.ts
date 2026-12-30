@@ -1,6 +1,6 @@
 import { GatewayIntentBits, SlashCommandBuilder, type GuildMember } from 'discord.js';
 import { fill } from '../../core/fill.ts';
-import { FormError } from '../../core/form.ts';
+import { denied, FormError } from '../../core/form.ts';
 import { erase, lacking } from '../../core/messages.ts';
 import { defineModule, type Context } from '../../core/module.ts';
 import { fail } from '../../core/output.ts';
@@ -53,9 +53,9 @@ export default defineModule({
         const reason = interaction.options.getString('reason')?.trim() ?? '';
         // By itself, a second /afk ends it. Also for someone who may no longer start one.
         if (!reason && away(store).end(guildId, member.id, now)) return void (await interaction.reply({ content: BACK(member.id), allowedMentions: { parse: [] } }));
-        if (!isAllowed(settings, member)) throw new FormError("You don't have permission to use /afk.");
+        if (!isAllowed(settings, member)) throw denied('use `/afk`');
         const refused = reason && store.refusal(member, channelId, reason);
-        if (refused) throw new FormError(refused);
+        if (refused) throw new FormError(refused, 'Blocked by Auto Mod');
         away(store).set(guildId, member.id, { reason, since: now });
         await interaction.reply({ content: `<@${member.id}> is now AFK${reason && `: ${reason}`}`, allowedMentions: { parse: [] } });
       },

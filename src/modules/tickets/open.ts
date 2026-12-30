@@ -18,7 +18,7 @@ import {
   type StringSelectMenuInteraction,
 } from 'discord.js';
 import { fill } from '../../core/fill.ts';
-import { FormError } from '../../core/form.ts';
+import { denied, FormError } from '../../core/form.ts';
 import { isAllowed } from '../../core/roles.ts';
 import { DAY } from '../../core/time.ts';
 import { header, isStaff, names, note, overwrites, type Desk } from './channel.ts';
@@ -58,7 +58,7 @@ export const awayText = ({ settings, guild }: Desk, member: GuildMember, back: n
 export function refusal({ settings, store, guild }: Desk, member: GuildMember): string | null {
   const data = tickets(store);
   if (!isAllowed({ allowedRoles: settings.allowedRoles, ignoredRoles: settings.blockedRoles }, member)) {
-    return "You don't have permission to open tickets.";
+    return denied('open tickets').message;
   }
   const mine = data.ofMember(guild.id, member.id);
   const open = mine.filter((t) => t.status === 'open' && t.channel_id);
@@ -134,9 +134,9 @@ type Starter = ButtonInteraction | StringSelectMenuInteraction | ChatInputComman
 /** Someone picked a kind of ticket: checks they may, then asks the questions or opens it. */
 export async function start(desk: Desk, interaction: Starter, typeId: string, member: GuildMember, byStaff = false) {
   const type = typeById(desk.settings, typeId);
-  if (!type) throw new FormError('This ticket type is no longer available.');
+  if (!type) throw new FormError('This ticket type was removed. Select another one.', 'No Longer Available');
   const problem = byStaff ? null : refusal(desk, member);
-  if (problem) throw new FormError(problem);
+  if (problem) throw new FormError(problem, "Can't Open a Ticket");
 
   const now = Date.now();
   for (const [id, draft] of drafts) if (draft.expires < now) drafts.delete(id);
@@ -164,7 +164,7 @@ function findDraft(desk: Desk, draftId: string, userId: string) {
   const draft = drafts.get(draftId);
   const type = draft && typeById(desk.settings, draft.typeId);
   if (!draft || !type || draft.byId !== userId || draft.guildId !== desk.guild.id || draft.expires < Date.now()) {
-    throw new FormError('This form has expired. Start again.');
+    throw new FormError('This form is no longer valid. Start a new ticket.', 'Form Expired');
   }
   return { draft, type };
 }
@@ -173,7 +173,7 @@ function findDraft(desk: Desk, draftId: string, userId: string) {
 export async function continueForm(desk: Desk, interaction: ButtonInteraction, draftId: string) {
   const { draft, type } = findDraft(desk, draftId, interaction.user.id);
   const step = nextQuestions(type.questions, draft.answers);
-  if (!step.length) throw new FormError('This form was already submitted.');
+  if (!step.length) throw new FormError('Your answers were already sent.', 'Already Submitted');
   await interaction.showModal(form(type, draftId, step));
 }
 
@@ -183,7 +183,7 @@ export async function submitForm(desk: Desk, interaction: ModalSubmitInteraction
   // Only questions that were on the form, whatever was sent.
   for (const question of nextQuestions(type.questions, draft.answers)) {
     const answer: Answer = { label: question.label, text: '', files: [] };
-    if (!fields.fields.has(question.id)) throw new FormError('The questions have changed. Start again.');
+    if (!fields.fields.has(question.id)) throw new FormError('The questions changed while you were answering. Start a new ticket.', 'Form Changed');
     if (question.kind === 'files') {
       answer.files = [...(fields.getUploadedFiles(question.id)?.values() ?? [])].map((f) => ({ attachment: f.url, name: f.name }));
     } else if (question.kind === 'choice' && choices(question).length) {
@@ -206,10 +206,10 @@ export async function submitForm(desk: Desk, interaction: ModalSubmitInteraction
   if (fromMessage) await interaction.deferUpdate();
   else await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const member = await desk.guild.members.fetch(draft.memberId).catch(() => null);
-  if (!member) throw new FormError('That member is no longer in the server.');
+  if (!member) throw new FormError('This member left the server.', 'Member Not Found');
   // Checked again: the limits may have been reached while the form was open.
   const problem = draft.byId === draft.memberId ? refusal(desk, member) : null;
-  if (problem) throw new FormError(problem);
+  if (problem) throw new FormError(problem, "Can't Open a Ticket");
   const channel = await create(desk, type, member, [...draft.answers.values()]);
   await interaction.editReply({ content: `Your ticket is open: <#${channel.id}>`, components: [] });
 }
@@ -230,7 +230,7 @@ export function answerMessages(answers: Pick<Answer, 'label' | 'text'>[]) {
 async function create(desk: Desk, type: TicketType, member: GuildMember, answers: Answer[]) {
   const { store, guild } = desk;
   const key = `${guild.id}:${member.id}`;
-  if (opening.has(key)) throw new FormError('Your ticket is already being created.');
+  if (opening.has(key)) throw new FormError('Your ticket is being created. This takes a few seconds.', 'One Moment');
   opening.add(key);
   const data = tickets(store);
   const ticket = data.create(guild.id, type, { id: member.id, name: member.user.displayName });
@@ -280,5 +280,5 @@ async function create(desk: Desk, type: TicketType, member: GuildMember, answers
 
 /** Staff may open a ticket for someone else. */
 export function requireStaffFor(type: TicketType | undefined, by: GuildMember) {
-  if (!type || !isStaff(by, type)) throw new FormError('Only administrators for this ticket type can open one for another member.');
+  if (!type || !isStaff(by, type)) throw new FormError('Only administrators for this ticket type can open one for another member.', 'Administrators Only');
 }

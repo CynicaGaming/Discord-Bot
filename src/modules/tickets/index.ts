@@ -105,16 +105,16 @@ const module = defineModule({
     }
 
     const ticket = data.get(guild.id, Number(id));
-    if (!ticket) throw new FormError('This ticket no longer exists.');
+    if (!ticket) throw new FormError('This ticket was deleted.', 'No Longer Available');
     // From a private message, so there is no server member to check. Both check who opened the ticket.
     if (interaction.isMessageComponent() && action === 'rate') return rate(desk, interaction, ticket, Number(extra));
     if (interaction.isModalSubmit() && action === 'comment') return comment(desk, interaction, ticket);
 
     const member = interaction.inCachedGuild() ? interaction.member : null;
-    if (!member) throw new FormError('This only works in the server.');
+    if (!member) throw new FormError('Use this in the server instead of a private message.', 'Server Only');
     if (interaction.isModalSubmit()) {
       const decision = { approved: 'approved', denyd: 'denied' }[action] as 'approved' | 'denied' | undefined;
-      if (!decision && action !== 'closed') throw new FormError('This is no longer available.');
+      if (!decision && action !== 'closed') throw new FormError('This was removed from the settings. Contact an administrator if you need it.', 'No Longer Available');
       if (decision) requireStaff(desk, ticket, member);
       else requireCloser(desk, ticket, member);
       await interaction.deferUpdate();
@@ -128,13 +128,13 @@ const module = defineModule({
     if (action === 'approve' || action === 'deny') return interaction.showModal(reasonForm(action, ticket, isTold(typeOf(desk.settings, ticket), action === 'approve' ? 'approved' : 'denied')));
     await interaction.deferUpdate();
     if (action === 'claim') {
-      if (ticket.claimed_by) throw new FormError(`<@${ticket.claimed_by}> has already claimed this ticket.`);
+      if (ticket.claimed_by) throw new FormError(`<@${ticket.claimed_by}> already claimed this ticket.`, 'Already Claimed');
       return claim(desk, ticket, member.id);
     }
     if (action === 'unclaim') return unclaim(desk, ticket, member.id);
     if (action === 'reopen') return reopen(desk, ticket, member.id);
     if (action === 'delete') {
-      if (ticket.status === 'open') throw new FormError('Close this ticket first.');
+      if (ticket.status === 'open') throw new FormError('Close this ticket before you delete it.', 'Ticket Still Open');
       return remove(desk, ticket);
     }
   },

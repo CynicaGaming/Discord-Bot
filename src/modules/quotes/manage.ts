@@ -24,7 +24,7 @@ type Task = 'edit' | 'delete';
 const PAGE = 25;
 
 function requireStaff({ store }: Desk, member: GuildMember) {
-  if (!isStaff(store, member)) throw new FormError('Only administrators can edit or delete quotes.');
+  if (!isStaff(store, member)) throw new FormError('Only administrators can edit or delete quotes.', 'Administrators Only');
 }
 
 /** A quote with a line of our own above it. */
@@ -38,7 +38,7 @@ function list({ store }: Desk, guild: Guild, task: Task, wanted = 0) {
   const data = quotes(store);
   // Others may have been deleted while the list was open.
   const last = Math.ceil(data.count(guild.id) / PAGE) - 1;
-  if (last < 0) throw new FormError('No quotes yet.');
+  if (last < 0) throw new FormError('There are no quotes to change. Add one with `/quote add`.', 'No Quotes Yet');
   const page = Math.min(wanted, last);
   const zone = zoneOf(store, guild.id);
   const line = (text: string) => text.replace(/\s+/g, ' ').slice(0, 100).toWellFormed();

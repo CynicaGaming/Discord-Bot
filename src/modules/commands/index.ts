@@ -22,7 +22,7 @@ export default defineModule({
     commands: ({ commands }) => commands.map(register),
     async run(interaction, { settings, store }) {
       const command = settings.commands.find((c) => c.name === interaction.commandName);
-      if (!command) throw new FormError('This command is no longer available.');
+      if (!command) throw new FormError('This command was removed.', 'No Longer Available');
       await runCommand(interaction, settings, command, store);
       log(store, interaction.guild, 'commands', { title: 'Command Used', quiet: true, action: `/${command.name}`, who: interaction.member, channelId: interaction.channelId });
     },

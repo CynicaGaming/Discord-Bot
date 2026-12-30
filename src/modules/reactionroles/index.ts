@@ -106,11 +106,11 @@ export default defineModule({
 
   async component(interaction, { settings, store, guild }, action, postId, optionId) {
     const post = settings.posts.find((p) => p.id === postId);
-    if (!post || !interaction.inCachedGuild()) throw new FormError('These roles are no longer available.');
+    if (!post || !interaction.inCachedGuild()) throw new FormError('These roles were removed from the settings. Contact an administrator if you need one.', 'No Longer Available');
     const { member } = interaction;
     const note = (change: Promise<string> | string) => noted({ settings, store }, member, interaction.channelId!, change);
     const no = refusal(settings, post, member);
-    if (no) throw new FormError(no);
+    if (no) throw new FormError(no, "Can't Change Roles");
     if (action === 'open' && interaction.isButton()) {
       return interaction.reply({ components: [menu(post, member)], flags: MessageFlags.Ephemeral });
     }
@@ -120,7 +120,7 @@ export default defineModule({
       return interaction.editReply({ content, components: [menu(post, await guild.members.fetch({ user: member.id, force: true }))] });
     }
     const option = post.options.find((o) => o.id === optionId);
-    if (action !== 'pick' || !option) throw new FormError('This role is no longer available.');
+    if (action !== 'pick' || !option) throw new FormError('This role was removed from the settings. Contact an administrator if you need it.', 'No Longer Available');
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     await interaction.editReply({ content: await note(toggle(post, option, member)) });
   },

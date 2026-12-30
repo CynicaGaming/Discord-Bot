@@ -43,7 +43,7 @@ test('members join once, can leave, and need to be allowed', async () => {
   assert.throws(() => leave(t.desk, '201', number), /haven't joined/);
   assert.throws(() => join(t.desk, t.person('202', { user: { createdTimestamp: Date.now() - DAY } }), number), /at least 7 days old/);
   assert.throws(() => join(t.desk, t.person('203', { joinedTimestamp: Date.now() - DAY }), number), /server for at least 2 days/);
-  assert.throws(() => join(t.desk, t.person('204', { roles: { cache: new Map([['12', {}]]) } }), number), /permission/);
+  assert.throws(() => join(t.desk, t.person('204', { roles: { cache: new Map([['12', {}]]) } }), number), /roles don't let you/);
   assert.equal(t.data.count('1', number), 0);
 });
 
@@ -66,7 +66,7 @@ test('winners are drawn from those who are still here and allowed, and never twi
   const last = ['201', '202', '203'].find((id) => !first.includes(id))!;
   assert.deepEqual((await pick(t.desk, number, t.host, first[0])).map((m) => m.id), [last]);
   assert.deepEqual(new Set(t.data.winners('1', number)), new Set([first[1], last]));
-  await assert.rejects(pick(t.desk, number, t.host, first[0]), /no longer a winner/);
+  await assert.rejects(pick(t.desk, number, t.host, first[0]), /already replaced/);
   await assert.rejects(pick(t.desk, number, t.host, last), /Nobody else/);
   assert.ok(t.data.winners('1', number).includes(last), 'without someone new, the winner stays');
   await assert.rejects(cancel(t.desk, number, t.host), /already picked/);
@@ -188,7 +188,7 @@ test('joining can need a level and activity, which other modules know', async ()
   const { number } = await start(t.desk, t.host, NEW);
   assert.deepEqual(t.channel.sent[0].embeds[0].data.fields, [{ name: 'Requirements', value: 'Level 5\n100 messages in the last 30 days' }]);
   const a = t.person('201');
-  assert.throws(() => join(t.desk, a, number), /needs Levels, which isn't installed/);
+  assert.throws(() => join(t.desk, a, number), /depends on Levels, which isn't installed/);
   let facts: any = { level: '4', messages: '1,204' };
   t.desk.store = { ...t.store, facts: () => facts } as any;
   assert.throws(() => join(t.desk, a, number), /you need level 5\. You have 4\./);

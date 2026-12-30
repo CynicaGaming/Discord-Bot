@@ -6,7 +6,7 @@ import { linkTo } from '../../core/address.ts';
 import { cases, KINDS, type Case, type CaseKind } from '../../core/cases.ts';
 import { colorOf } from '../../core/embed.ts';
 import { fill } from '../../core/fill.ts';
-import { FormError } from '../../core/form.ts';
+import { denied, FormError } from '../../core/form.ts';
 import { log } from '../../core/log.ts';
 import type { Context } from '../../core/module.ts';
 import { fail } from '../../core/output.ts';
@@ -24,33 +24,33 @@ export const may = ({ settings }: Pick<Desk, 'settings'>, name: string, member: 
   member.permissions.has(COMMANDS[name].needs) || settings.allowedRoles.some((id) => member.roles.cache.has(id));
 export function requireMay(desk: Desk, name: string, member: GuildMember) {
   if (may(desk, name, member)) return;
-  throw new FormError("You don't have permission to use this command.");
+  throw denied('use this command');
 }
 
 /** Refuses what would let a moderator act on their equals or betters, or what the bot can't do anyway. */
 function requireTarget({ settings }: Desk, kind: CaseKind, by: GuildMember, user: User, target: GuildMember | null) {
   const { guild } = by;
-  if (user.id === by.id) throw new FormError("You can't use this on yourself.");
-  if (user.id === guild.client.user.id) throw new FormError("This can't be used on the bot.");
+  if (user.id === by.id) throw new FormError("You can't use this command on yourself.", "Can't Do That");
+  if (user.id === guild.client.user.id) throw new FormError("This command can't be used on the bot.", "Can't Do That");
   if (!target) {
     if (kind === 'ban') return;
-    throw new FormError(`${user.displayName} isn't in this server.`);
+    throw new FormError(`${user.displayName} isn't a member of the server.`, 'Member Not Found');
   }
-  if (target.id === guild.ownerId) throw new FormError("This can't be used on the server owner.");
+  if (target.id === guild.ownerId) throw new FormError("The server owner can't be punished.", "Can't Do That");
   if (kind === 'untimeout') return;
-  if (settings.protectedRoles.some((id) => target.roles.cache.has(id))) throw new FormError(`${target.displayName} has a protected role.`);
-  if (by.id !== guild.ownerId && by.roles.highest.comparePositionTo(target.roles.highest) <= 0) throw new FormError(`${target.displayName} has the same role as you or a higher one.`);
+  if (settings.protectedRoles.some((id) => target.roles.cache.has(id))) throw new FormError(`${target.displayName} has a protected role and can't be punished.`, 'Protected Member');
+  if (by.id !== guild.ownerId && by.roles.highest.comparePositionTo(target.roles.highest) <= 0) throw new FormError(`${target.displayName}'s highest role is the same as yours, or above it.`, 'Higher Role');
   if (kind === 'warn') return;
   const can = { timeout: target.moderatable, kick: target.kickable, ban: target.bannable }[kind as 'timeout'];
-  if (!can) throw new FormError(kind === 'timeout' ? `The bot can't time out ${target.displayName}. They are an administrator, or have a higher role than the bot.` : `The bot can't ${kind} ${target.displayName}. Check its permissions, and that its role is above theirs.`);
+  if (!can) throw new FormError(kind === 'timeout' ? `The bot can't time out ${target.displayName}. They are an administrator, or have a higher role than the bot.` : `The bot can't ${kind} ${target.displayName}. Check its permissions, and that its role is above theirs.`, 'Not Punished');
 }
 
 /** How long, in milliseconds, or null for good. */
 function lengthOf(text: string | null, most: number) {
   if (!text) return null;
   const length = parseLength(text);
-  if (!length) throw new FormError(`"${text.slice(0, 50)}" isn't a valid duration. Use a format such as 10m, 2h or 7d.`);
-  if (length > most) throw new FormError(`The maximum duration is ${inWords(most)}.`);
+  if (!length) throw new FormError(`"${text.slice(0, 50)}" isn't a valid duration. Use a format such as 10m, 2h or 7d.`, 'Invalid Duration');
+  if (length > most) throw new FormError(`Enter a duration of up to ${inWords(most)}.`, 'Duration Too Long');
   return length;
 }
 
@@ -85,8 +85,8 @@ export async function act(interaction: Command, desk: Desk) {
   const target = options.getMember('member');
   const reason = options.getString('reason')?.trim() ?? '';
   if (kind !== 'unban') requireTarget(desk, kind, by, user, target);
-  if (kind === 'untimeout' && !target!.isCommunicationDisabled()) throw new FormError(`${target!.displayName} isn't timed out.`);
-  if (settings.requireReason && !reason && PUNISHMENTS.includes(kind)) throw new FormError('This server requires a reason.');
+  if (kind === 'untimeout' && !target!.isCommunicationDisabled()) throw new FormError(`${target!.displayName} isn't timed out right now.`, 'Not Timed Out');
+  if (settings.requireReason && !reason && PUNISHMENTS.includes(kind)) throw new FormError('This server requires a reason. Add one with the `reason` option.', 'Reason Required');
   const length = kind === 'timeout' || kind === 'ban' ? lengthOf(options.getString('length'), kind === 'timeout' ? 28 * DAY : 3650 * DAY) : null;
 
   await interaction.deferReply({ flags: settings.hidden ? MessageFlags.Ephemeral : undefined });
@@ -195,8 +195,8 @@ export function history({ store }: Desk, guild: Guild, user: User, wanted = 0) {
 function correctable(desk: Desk, by: GuildMember, number: number) {
   requireMay(desk, 'history', by);
   const found = cases(desk.store).get(by.guild.id, number);
-  if (!found) throw new FormError(`Case ${number} no longer exists.`);
-  if (found.user_id === by.id) throw new FormError("You can't change your own history.");
+  if (!found) throw new FormError(`Case ${number} was deleted.`, 'No Longer Available');
+  if (found.user_id === by.id) throw new FormError('Another moderator has to change your history.', "Can't Do That");
   return found;
 }
 
@@ -223,7 +223,7 @@ export async function correct(interaction: MessageComponentInteraction<'cached'>
   }
   const isRemoval = action === 'remove';
   const reason = interaction.isModalSubmit() ? interaction.fields.getTextInputValue('reason').trim() : '';
-  if (!isRemoval && !reason) throw new FormError('Enter a reason.');
+  if (!isRemoval && !reason) throw new FormError('Enter a reason.', 'Reason Required');
   if (isRemoval) data.remove(guild.id, found.number);
   else data.setReason(guild.id, found.number, reason);
   log(desk.store, guild, 'moderation', {

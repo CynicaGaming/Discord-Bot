@@ -21,7 +21,7 @@ export const alert = ({ settings, store }: Desk, guild: Guild, entry: Entry) =>
 
 /** Administrator Roles aren't enough: whoever was stopped may have had one. */
 export function requireAdministrator(member: GuildMember) {
-  if (!member.permissions.has(PermissionFlagsBits.Administrator)) throw new FormError('Only members with the Administrator permission can do this.');
+  if (!member.permissions.has(PermissionFlagsBits.Administrator)) throw new FormError('Only members with the **Administrator** permission can do this.', 'Administrators Only');
 }
 
 /** Takes back what was done to each member, as far as that is possible. */
@@ -30,7 +30,7 @@ export async function undo(store: Store, interaction: MessageComponentInteractio
   requireAdministrator(by);
   const data = records(store);
   const all = data.isOf(guild.id, actId) ? data.of(actId).filter((d) => d.what !== 'none' && d.what !== 'kick') : [];
-  if (!all.length) throw new FormError('There is nothing left to undo.');
+  if (!all.length) throw new FormError('Everything here was already undone.', 'Nothing to Undo');
   await interaction.deferUpdate();
   const why = `Undone by ${by.user.username}`;
   let count = 0;

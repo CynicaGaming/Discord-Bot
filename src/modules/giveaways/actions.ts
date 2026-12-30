@@ -2,7 +2,7 @@
 import { randomInt } from 'node:crypto';
 import type { GuildMember } from 'discord.js';
 import { isLink } from '../../core/fill.ts';
-import { FormError, readSettings } from '../../core/form.ts';
+import { denied, FormError, readSettings } from '../../core/form.ts';
 import { log, logFailure } from '../../core/log.ts';
 import { lengthOf } from '../../core/messages.ts';
 import type { AnyModule } from '../../core/module.ts';
@@ -20,8 +20,8 @@ const form = { id: 'giveaways', settings: newFields } as unknown as AnyModule;
 /** Checks what someone entered for a new giveaway. Nothing in it is trusted. */
 export function readNew({ store }: Desk, member: GuildMember, input: unknown, enabled = true) {
   const read = readSettings(form, input, { member, before: { enabled, settings: {} }, store, enabled, isTaken: () => false }) as unknown as NewGiveaway;
-  if (read.image && !isLink(read.image)) throw new FormError('Image Link must start with https://.');
-  if (lengthOf(read.length, read.unit) > 365 * DAY) throw new FormError('A giveaway can last up to 365 days.');
+  if (read.image && !isLink(read.image)) throw new FormError('Image Link must start with https://.', 'Check Your Entry');
+  if (lengthOf(read.length, read.unit) > 365 * DAY) throw new FormError('A giveaway can last up to 365 days.', 'Check Your Entry');
   return read;
 }
 export const endOf = ({ length, unit }: NewGiveaway, now = Date.now()) => (length ? now + lengthOf(length, unit) : null);
@@ -30,13 +30,13 @@ export async function start(desk: Desk, host: GuildMember, input: unknown) {
   const { store, guild } = desk;
   const { prize, description, image, winners, channel: channelId, ...time } = readNew(desk, host, input);
   const channel = textChannel(guild, channelId ?? '');
-  if (!channelId || !channel) throw new FormError('Select a channel.');
+  if (!channelId || !channel) throw new FormError('Select a channel for the giveaway.', 'Check Your Entry');
   const data = giveaways(store);
   const g = data.add({ guild_id: guild.id, prize, description, image, winners, host_id: host.id, channel_id: channelId, created_at: Date.now(), ends_at: endOf(time as NewGiveaway) });
   const message = await channel.send(announcement(desk, g, 0)).catch((error) => {
     data.drop(guild.id, g.number);
     logFailure(store, guild, 'giveaways', error, { channelId });
-    throw new FormError("Discord rejected the announcement. Check the bot's permissions and the image link.");
+    throw new FormError("Discord rejected the announcement. Check the bot's permissions and the image link.", 'Giveaway Not Posted');
   });
   data.posted(guild.id, g.number, message.id);
   log(store, guild, 'giveaways', { title: 'Giveaway Started', action: `${prize}. ${winners} ${winners === 1 ? 'winner' : 'winners'}`, who: host, channelId, url: message.url });
@@ -45,7 +45,7 @@ export async function start(desk: Desk, host: GuildMember, input: unknown) {
 
 export function find({ store, guild }: Desk, number: number) {
   const g = giveaways(store).get(guild.id, number);
-  if (!g?.message_id) throw new FormError('This giveaway no longer exists.');
+  if (!g?.message_id) throw new FormError('This giveaway was deleted.', 'No Longer Available');
   return g;
 }
 export const urlOf = (g: Giveaway) => `https://discord.com/channels/${g.guild_id}/${g.channel_id}/${g.message_id}`;
@@ -74,7 +74,7 @@ function showSoon(desk: Desk, g: Giveaway) {
 }
 
 const requireOpen = (g: Giveaway) => {
-  if (g.status !== 'open' || (g.ends_at && g.ends_at <= Date.now())) throw new FormError(g.status === 'cancelled' ? 'This giveaway was cancelled.' : 'This giveaway has ended.');
+  if (g.status !== 'open' || (g.ends_at && g.ends_at <= Date.now())) throw new FormError(g.status === 'cancelled' ? 'This giveaway was cancelled.' : 'This giveaway has ended.', 'Giveaway Closed');
 };
 
 /** Returns false if they had joined before. */
@@ -82,15 +82,15 @@ export function join(desk: Desk, member: GuildMember, number: number) {
   const { settings, store, guild } = desk;
   const g = find(desk, number);
   requireOpen(g);
-  if (!isAllowed(settings, member)) throw new FormError("You don't have permission to join giveaways.");
-  if (Date.now() - member.user.createdTimestamp < settings.age * DAY) throw new FormError(`Your account must be at least ${inWords(settings.age * DAY)} old to join.`);
-  if (settings.stay && Date.now() - (member.joinedTimestamp ?? Date.now()) < settings.stay * DAY) throw new FormError(`You must have been in this server for at least ${inWords(settings.stay * DAY)} to join.`);
+  if (!isAllowed(settings, member)) throw denied('join giveaways');
+  if (Date.now() - member.user.createdTimestamp < settings.age * DAY) throw new FormError(`Your Discord account must be at least ${inWords(settings.age * DAY)} old to join.`, "Can't Join Yet");
+  if (settings.stay && Date.now() - (member.joinedTimestamp ?? Date.now()) < settings.stay * DAY) throw new FormError(`You must have been in this server for at least ${inWords(settings.stay * DAY)} to join.`, "Can't Join Yet");
   const facts = store.facts(member);
   for (const { key, least, module, what } of requirements(settings)) {
     // Shown rather than ignored, or a prize could go to someone who was never meant to get it.
-    if (!(key in facts)) throw new FormError(`Joining needs ${module}, which isn't installed. Tell an administrator.`);
+    if (!(key in facts)) throw new FormError(`This giveaway depends on ${module}, which isn't installed. Contact an administrator.`, "Can't Join Yet");
     const has = Number(facts[key].replaceAll(',', ''));
-    if (has < least) throw new FormError(`To join, you need ${what}. You have ${has.toLocaleString('en-US')}.`);
+    if (has < least) throw new FormError(`To join, you need ${what}. You have ${has.toLocaleString('en-US')}.`, "Can't Join Yet");
   }
   const isNew = giveaways(store).join(guild.id, number, member.id);
   if (isNew) showSoon(desk, g);
@@ -100,7 +100,7 @@ export function join(desk: Desk, member: GuildMember, number: number) {
 export function leave(desk: Desk, userId: string, number: number) {
   const g = find(desk, number);
   requireOpen(g);
-  if (!giveaways(desk.store).leave(desk.guild.id, number, userId)) throw new FormError("You haven't joined this giveaway.");
+  if (!giveaways(desk.store).leave(desk.guild.id, number, userId)) throw new FormError("You haven't joined this giveaway, so there is nothing to leave.", 'Not Joined');
   showSoon(desk, g);
 }
 
@@ -142,9 +142,9 @@ export const pick = (desk: Desk, number: number, by: GuildMember | null, instead
     const { settings, store, guild } = desk;
     const data = giveaways(store);
     const g = find(desk, number);
-    if (g.status === 'cancelled') throw new FormError('This giveaway was cancelled.');
-    if (!instead && g.status === 'done') throw new FormError('A winner was already picked. Use Pick Again to replace one.');
-    if (instead && !data.winners(guild.id, number).includes(instead)) throw new FormError('This member is no longer a winner.');
+    if (g.status === 'cancelled') throw new FormError('This giveaway was cancelled.', 'Giveaway Closed');
+    if (!instead && g.status === 'done') throw new FormError('A winner was already picked. Select **Pick Again** to replace one.', 'Already Picked');
+    if (instead && !data.winners(guild.id, number).includes(instead)) throw new FormError('This member was already replaced as a winner.', 'Already Replaced');
     // Nobody can join while it is being drawn.
     const endsAt = Math.min(g.ends_at ?? Infinity, Date.now());
     if (g.status === 'open') data.setStatus(guild.id, number, 'closed', endsAt);
@@ -152,11 +152,11 @@ export const pick = (desk: Desk, number: number, by: GuildMember | null, instead
     const picked = await draw(desk, number, instead ? 1 : g.winners).catch((error) => {
       back();
       logFailure(store, guild, 'giveaways', error);
-      throw new FormError("Discord didn't answer, so nobody was picked. Try again.");
+      throw new FormError("Discord didn't respond, so nobody was picked. Try again in a moment.", 'No Winner Picked');
     });
     if (!picked.length) {
       back();
-      throw new FormError(instead ? 'Nobody else who joined can win.' : 'Nobody who joined can win.');
+      throw new FormError(`Nobody ${instead ? 'else ' : ''}who joined can win. They may have left the server or no longer meet the requirements.`, 'No Winner Picked');
     }
     if (instead) data.mark(guild.id, number, instead, 2);
     for (const { id } of picked) data.mark(guild.id, number, id, 1);
@@ -176,7 +176,7 @@ export const pick = (desk: Desk, number: number, by: GuildMember | null, instead
 export async function end(desk: Desk, number: number, by: GuildMember | null) {
   const { settings, store, guild } = desk;
   const g = find(desk, number);
-  if (g.status !== 'open') throw new FormError('This giveaway has already ended.');
+  if (g.status !== 'open') throw new FormError('This giveaway has already ended.', 'Giveaway Closed');
   giveaways(store).setStatus(guild.id, number, 'closed', Math.min(g.ends_at ?? Infinity, Date.now()));
   log(store, guild, 'giveaways', { title: 'Giveaway Ended', action: [g.prize, byWhom(by)].filter(Boolean).join('\n'), who: by, channelId: g.channel_id, url: urlOf(g) });
   if (settings.autoPick) {
@@ -195,7 +195,7 @@ export const cancel = (desk: Desk, number: number, by: GuildMember) =>
   turn(desk, number, async () => {
     const { store, guild } = desk;
     const g = find(desk, number);
-    if (!WAITING.includes(g.status)) throw new FormError(g.status === 'done' ? "A winner was already picked, so it can't be cancelled." : 'This giveaway was already cancelled.');
+    if (!WAITING.includes(g.status)) throw new FormError(g.status === 'done' ? "A winner was already picked, so this giveaway can't be cancelled." : 'This giveaway was already cancelled.', 'Giveaway Closed');
     giveaways(store).setStatus(guild.id, number, 'cancelled', g.ends_at);
     log(store, guild, 'giveaways', { title: 'Giveaway Cancelled', action: [g.prize, byWhom(by)].join('\n'), who: by, channelId: g.channel_id, url: urlOf(g) });
     await showOrLog(desk, g);

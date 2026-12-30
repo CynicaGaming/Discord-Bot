@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Collection } from 'discord.js';
-import { handleInteraction } from '../../core/interactions.ts';
 import { modules } from '../../core/modules.ts';
 import { withDefaults } from '../../core/store.ts';
-import { fakeServer, feature, openStore, website } from '../../../test/fake.ts';
+import { fakeServer, feature, openStore, website, handleInteraction } from '../../../test/fake.ts';
 import { register } from './run.ts';
 import { settings as fields } from './settings.ts';
 import { render } from './variables.ts';
@@ -59,7 +58,7 @@ test('variables, emoji and members are filled in', async () => {
   });
   const [answer] = await use(MEMBER, { who: OTHER });
   assert.equal(answer.content, '<@102> waves at <@103> (user103) in Test Server <:pog:7> {nope}');
-  assert.match((await use(MEMBER, { who: '999' }))[0].content, /That member isn't in this server/);
+  assert.match((await use(MEMBER, { who: '999' }))[0].content, /isn't a member of the server/);
 
   const none = new Map<string, string>();
   for (let i = 0; i < 50; i++) {
@@ -107,12 +106,12 @@ test('roles are given, taken and toggled, but never ones with power', async () =
 test('limits and cooldowns hold', async () => {
   const t = setup({ message: 'hi', limited: true, allowedRoles: ['11'], blockedRoles: ['12'], channels: ['21'] });
   const said = async (who: string, channel?: string) => (await t.use(who, {}, channel))[0].content;
-  assert.match(await said(MEMBER), /You don't have permission to use this command/);
+  assert.match(await said(MEMBER), /Your roles don't let you use this command/);
   t.members[MEMBER].roles.cache.set('11', {});
   assert.equal(await said(MEMBER), 'hi');
-  assert.match(await said(MEMBER, '22'), /This command only works in <#21>\./);
+  assert.match(await said(MEMBER, '22'), /Use this command in <#21>\./);
   t.members[MEMBER].roles.cache.set('12', {});
-  assert.match(await said(MEMBER), /You don't have permission to use this command/);
+  assert.match(await said(MEMBER), /Your roles don't let you use this command/);
   assert.equal(await said(ADMIN, '22'), 'hi', 'administrators are not limited');
 
   const ignored = setup({ message: 'hi', limited: true, ignoredChannels: ['22'] });
@@ -136,7 +135,7 @@ test('ignored channels and roles count for every command, but not for administra
   assert.match(await said(MEMBER, '30'), /in this channel/, 'a thread belongs to its channel');
   assert.equal(await said(ADMIN, '22'), 'hi');
   t.members[MEMBER].roles.cache.set('12', {});
-  assert.match(await said(MEMBER), /You don't have permission to use this command/);
+  assert.match(await said(MEMBER), /Your roles don't let you use this command/);
 });
 
 test('messages are posted and sent, and one failed action does not stop the next', async () => {

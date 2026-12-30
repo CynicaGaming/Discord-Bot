@@ -1,6 +1,6 @@
 import { EmbedBuilder, GatewayIntentBits, MessageFlags, SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js';
 import { colorOf } from '../../core/embed.ts';
-import { FormError } from '../../core/form.ts';
+import { denied, FormError } from '../../core/form.ts';
 import { lacking } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
 import { isAllowed } from '../../core/roles.ts';
@@ -17,23 +17,23 @@ const SHOWN = 50;
 
 const tasks = {
   async set({ settings, store }: Desk, { guildId, member, options }: Command, answer: (content: string) => Promise<unknown>) {
-    if (!isAllowed(settings, member)) throw new FormError("You don't have permission to add a birthday.");
+    if (!isAllowed(settings, member)) throw denied('add a birthday');
     const birthday = { userId: member.id, month: options.getInteger('month', true), day: options.getInteger('day', true) };
     const last = new Date(Date.UTC(2024, birthday.month, 0)).getUTCDate();
-    if (birthday.day > last) throw new FormError(`Select a day from 1 to ${last} for ${MONTHS[birthday.month - 1]}.`);
+    if (birthday.day > last) throw new FormError(`${MONTHS[birthday.month - 1]} has ${last} days. Enter a day from 1 to ${last}.`, 'Invalid Date');
     birthdays(store).set(guildId, birthday);
     await answer(`Your birthday is set to ${nameOf(birthday)}.`);
   },
 
   async remove({ store }: Desk, { guildId, member }: Command, answer: (content: string) => Promise<unknown>) {
-    if (!birthdays(store).remove(guildId, member.id)) throw new FormError("You haven't set a birthday.");
+    if (!birthdays(store).remove(guildId, member.id)) throw new FormError("You haven't set a birthday, so there is nothing to remove.", 'No Birthday Set');
     await answer('Your birthday was removed.');
   },
 
   async view({ store }: Desk, interaction: Command) {
     const { id } = interaction.options.getUser('member') ?? interaction.user;
     const found = birthdays(store).get(interaction.guildId, id);
-    if (!found) throw new FormError(id === interaction.user.id ? "You haven't set a birthday. Add it with /birthday set." : "That member hasn't set a birthday.");
+    if (!found) throw new FormError(id === interaction.user.id ? "You haven't set a birthday. Add it with `/birthday set`." : `<@${id}> hasn't set a birthday.`, 'No Birthday Set');
     await interaction.reply({ content: `<@${id}>'s birthday is ${nameOf(found)}.`, allowedMentions: { parse: [] } });
   },
 
@@ -44,7 +44,7 @@ const tasks = {
       const date = nameOf(found);
       days.set(date, [...(days.get(date) ?? []), `<@${found.userId}>`]);
     }
-    if (!days.size) throw new FormError('No birthdays yet. Add yours with /birthday set.');
+    if (!days.size) throw new FormError('Nobody has set a birthday. Add yours with `/birthday set`.', 'No Birthdays Yet');
     const lines = [...days].map(([date, who]) => `**${date}:** ${who.join(', ')}`);
     await interaction.reply({ embeds: [new EmbedBuilder().setTitle('Upcoming Birthdays').setColor(colorOf(store, interaction.guildId)).setDescription(lines.join('\n'))] });
   },

@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AuditLogEvent as A, Collection, PermissionFlagsBits as P, PermissionsBitField } from 'discord.js';
-import { handleInteraction } from '../../core/interactions.ts';
 import { cases } from '../../core/cases.ts';
 import { readLog } from '../../core/log.ts';
 import { modules } from '../../core/modules.ts';
-import { defaults, fakeServer, feature, logTo, openStore, staffIs, website } from '../../../test/fake.ts';
+import { defaults, fakeServer, feature, logTo, openStore, staffIs, website, handleInteraction } from '../../../test/fake.ts';
 import { lockdowns } from './data.ts';
 import { endOld, joined } from './raid.ts';
 import { patience, watch } from './staff.ts';
@@ -109,15 +108,15 @@ test('an administrator ends a lockdown and undoes its punishments, and nobody el
   for (const id of ['1', '2', '3']) await t.join(id, Date.now());
   const [endIt, undoIt] = buttons(t.alerts[0]);
   t.members[102].roles.cache.set('13', {});
-  assert.match((await t.press(endIt, '102')).content, /Only members with the Administrator permission/);
-  assert.match((await t.press(undoIt, '102')).content, /Only members with the Administrator permission/);
+  assert.match((await t.press(endIt, '102')).content, /Only members with the \*\*Administrator\*\* permission/);
+  assert.match((await t.press(undoIt, '102')).content, /Only members with the \*\*Administrator\*\* permission/);
   assert.deepEqual(await t.press(endIt, '101'), { components: [] });
   assert.equal(lockdowns(t.store).get(t.guild.id), undefined);
   assert.equal(t.invites.at(-1), null);
   await t.press(undoIt, '101');
   assert.deepEqual(t.did.slice(3), ['unban 1', 'unban 2', 'unban 3']);
-  assert.match((await t.press(undoIt, '101')).content, /nothing left to undo/);
-  assert.match((await t.press('protection:undo:12345', '101')).content, /nothing left to undo/, 'of another server');
+  assert.match((await t.press(undoIt, '101')).content, /already undone/);
+  assert.match((await t.press('protection:undo:12345', '101')).content, /already undone/, 'of another server');
 });
 
 test('Log Only reports a raid or a person once, and does nothing', async () => {
@@ -200,28 +199,28 @@ test('Verify gives the roles, but not during a lockdown', async () => {
   assert.deepEqual([...t.members[102].roles.cache.keys()], ['11'], 'not one with powers');
   t.now.verifiedRoles = ['11'];
   t.save();
-  assert.match((await t.press('protection:verify', '102')).content, /already verified/);
+  assert.match((await t.press('protection:verify', '102')).content, /already have access/);
   for (const id of ['1', '2', '3']) await t.join(id, Date.now());
-  assert.match((await t.press('protection:verify', '101')).content, /paused during a raid/);
+  assert.match((await t.press('protection:verify', '101')).content, /paused while the server/);
   t.now.verify = false;
   t.save();
-  assert.match((await t.press('protection:verify', '101')).content, /turned off/);
+  assert.match((await t.press('protection:verify', '101')).content, /doesn't use verification/);
 });
 
 test('a picture code works once, and five wrong ones make someone wait', async () => {
   const t = setup({ verify: true, channel: '21', verifiedRoles: ['11'], picture: true });
-  assert.match((await t.press('protection:answer', '102', 'AAAAA')).content, /expired/);
+  assert.match((await t.press('protection:answer', '102', 'AAAAA')).content, /for a new code/);
   const asked = await t.press('protection:verify', '102');
   assert.equal(asked.files.length, 1);
   assert.deepEqual(buttons(asked), ['protection:code']);
   // 1 is never in a code.
-  assert.match((await t.press('protection:answer', '102', '11111')).content, /Incorrect code/);
-  assert.match((await t.press('protection:answer', '102', '11111')).content, /expired/);
+  assert.match((await t.press('protection:answer', '102', '11111')).content, /didn't match/);
+  assert.match((await t.press('protection:answer', '102', '11111')).content, /for a new code/);
   for (let i = 0; i < 4; i++) {
     await t.press('protection:verify', '102');
     await t.press('protection:answer', '102', '11111');
   }
-  assert.match((await t.press('protection:verify', '102')).content, /Too many incorrect codes/);
+  assert.match((await t.press('protection:verify', '102')).content, /too many incorrect codes/);
   assert.equal(t.members[102].roles.cache.size, 0);
   assert.equal((await drawCode('ACDEF')).subarray(1, 4).toString(), 'PNG');
 });

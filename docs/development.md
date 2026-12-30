@@ -42,7 +42,8 @@ it is, and the website is plain JavaScript.
 - A module's commands are listed on its page by themselves, in a tab called Commands that comes last. Its own page and its statistics come first, before the settings. Its description doesn't name them. `SHIELD` starts the description of a command or option that isn't for every member. An option whose name says it all is described by just that word, and words like optional, only or staff stay out.
 - A single line that ends up in Discord says which emojis it takes: `emoji: 'any'`, or `'standard'` where Discord shows a server's own as code.
 - A command that does the same as a button isn't needed.
-- The bot's replies share their wording: "You don't have permission to …", "… no longer exists", "Contact an administrator", "Select …". The bot calls itself "the bot", not "I".
+- Errors are a `FormError(message, title)`, shown as a private embed. The title says what happened, the message what to do about it, and it makes sense without the title, since the website shows it alone. `denied('roll dice')` is for missing roles.
+- The bot's replies share their wording: "Your roles don't let you …", "… was deleted", "Contact an administrator", "Select …". The bot calls itself "the bot", not "I".
 - A switch that replaces the usual with something else is called **Custom**, such as **Custom Message** or **Custom Colors**.
 
 ## Where Things Are

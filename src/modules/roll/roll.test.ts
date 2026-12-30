@@ -94,6 +94,6 @@ test('a roll can be hidden, revealed and repeated, by those who may', async () =
 
   settings.ignoredRoles = ['12'];
   members['102'].roles.cache.set('12', {});
-  await assert.rejects(run({ dice: '1d6' }), /permission/);
-  await assert.rejects(run({}, ['again', '1d6']), /permission/);
+  await assert.rejects(run({ dice: '1d6' }), /roles don't let you/);
+  await assert.rejects(run({}, ['again', '1d6']), /roles don't let you/);
 });

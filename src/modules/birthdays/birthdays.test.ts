@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Collection } from 'discord.js';
-import { handleInteraction } from '../../core/interactions.ts';
 import { readLog } from '../../core/log.ts';
 import { modules } from '../../core/modules.ts';
-import { defaults, fakeServer, feature, openStore, zoneIs } from '../../../test/fake.ts';
+import { defaults, fakeServer, feature, openStore, zoneIs, handleInteraction } from '../../../test/fake.ts';
 import { look } from './celebrate.ts';
 import { birthdays } from './data.ts';
 
@@ -115,10 +114,10 @@ test('an embed notifies the member too', async () => {
 
 test('members set, view, list and remove birthdays', async () => {
   const t = setup({ allowedRoles: ['11'] });
-  assert.match(await t.use('102', 'set', { month: 3, day: 5 }), /don't have permission/);
+  assert.match(await t.use('102', 'set', { month: 3, day: 5 }), /Your roles don't let you/);
   t.members[102].roles.cache.set('11', {});
-  assert.match(await t.use('102', 'list'), /No birthdays yet/);
-  assert.equal(await t.use('102', 'set', { month: 2, day: 30 }), 'Select a day from 1 to 29 for February.');
+  assert.match(await t.use('102', 'list'), /Nobody has set a birthday/);
+  assert.equal(await t.use('102', 'set', { month: 2, day: 30 }), 'February has 29 days. Enter a day from 1 to 29.');
   assert.equal(await t.use('102', 'set', { month: 2, day: 29 }), 'Your birthday is set to February 29.');
   assert.equal(await t.use('100', 'view', { member: '102' }), "<@102>'s birthday is February 29.");
   assert.match(await t.use('100', 'view'), /You haven't set a birthday/);

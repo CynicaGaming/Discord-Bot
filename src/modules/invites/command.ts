@@ -34,7 +34,7 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>, de
     return interaction.editReply(await leaderboard(desk, guild, 0, options.getInteger('days') ?? 0));
   }
   const who = options.getUser('member') ?? user;
-  if (who.bot) throw new FormError("Bots don't earn invites.");
+  if (who.bot) throw new FormError("Invites aren't counted for bots. Select a member instead.", 'Bot Selected');
   const scores = await ranking(desk, guild);
   const at = scores.findIndex((s) => s.id === who.id);
   const { counted, waiting, left, young } = scores[at] ?? { counted: 0, waiting: 0, left: 0, young: 0 };

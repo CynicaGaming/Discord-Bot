@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { after } from 'node:test';
 import { ChannelType, Collection, IntentsBitField, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
+import { ERROR, handleInteraction as handle } from '../src/core/interactions.ts';
 import type { AnyModule } from '../src/core/module.ts';
 import { modules } from '../src/core/modules.ts';
 import { openStore as open } from '../src/core/store.ts';
@@ -137,3 +138,12 @@ export async function website() {
   return { base, realFetch, store, guild, members, logIn, call };
 }
 
+
+/** The bot's own, but tests get to read an error as { content, flags }. How it looks is tested in bot.test.ts. */
+export async function handleInteraction(interaction: any, modules: any, store: any) {
+  for (const way of ['reply', 'editReply', 'followUp']) {
+    const send = interaction[way];
+    if (send) interaction[way] = (m: any) => send.call(interaction, m?.embeds?.[0]?.data?.color === ERROR ? { content: m.embeds[0].data.description, ...(m.flags && { flags: m.flags }) } : m);
+  }
+  return handle(interaction, modules, store);
+}

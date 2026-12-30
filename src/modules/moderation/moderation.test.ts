@@ -3,11 +3,10 @@ import { test } from 'node:test';
 import { AuditLogEvent as A, PermissionsBitField } from 'discord.js';
 import { cases } from '../../core/cases.ts';
 import { syncCommands } from '../../core/commands.ts';
-import { handleInteraction } from '../../core/interactions.ts';
 import { readLog } from '../../core/log.ts';
 import { modules } from '../../core/modules.ts';
 import { parseLength } from '../../core/time.ts';
-import { defaults, fakeServer, feature, openStore, run, website } from '../../../test/fake.ts';
+import { defaults, fakeServer, feature, openStore, run, website, handleInteraction } from '../../../test/fake.ts';
 import { bans, liftBans } from './bans.ts';
 
 const [ADMIN, MEMBER, OTHER] = ['101', '102', '103'];
@@ -83,22 +82,22 @@ test('each command does its job, tells the member and is put on record', async (
 
 test('moderators need permission, and can not touch their equals, betters or the protected', async () => {
   const t = setup({ allowedRoles: ['50'], protectedRoles: ['60'] });
-  assert.match(await t.use(MEMBER, 'warn', { member: OTHER }), /You don't have permission to use this command/);
+  assert.match(await t.use(MEMBER, 'warn', { member: OTHER }), /Your roles don't let you use this command/);
   t.members[MEMBER].permissions = new PermissionsBitField('KickMembers');
-  assert.match(await t.use(MEMBER, 'ban', { member: OTHER }), /You don't have permission to use this command/, 'each command has its own permission');
-  assert.match(await t.use(MEMBER, 'kick', { member: OTHER }), /same role as you/);
+  assert.match(await t.use(MEMBER, 'ban', { member: OTHER }), /Your roles don't let you use this command/, 'each command has its own permission');
+  assert.match(await t.use(MEMBER, 'kick', { member: OTHER }), /same as yours, or above/);
   t.members[MEMBER].roles.cache.set('50', {});
-  assert.match(await t.use(MEMBER, 'ban', { member: ADMIN }), /has the same role as you or a higher one/);
-  assert.match(await t.use(ADMIN, 'ban', { member: ADMIN }), /You can't use this on yourself/);
-  assert.match(await t.use(ADMIN, 'ban', { member: '999' }), /This can't be used on the bot/);
-  assert.match(await t.use(ADMIN, 'ban', { member: '100' }), /This can't be used on the server owner/);
-  assert.match(await t.use(ADMIN, 'kick', { member: '555' }), /isn't in this server/);
+  assert.match(await t.use(MEMBER, 'ban', { member: ADMIN }), /same as yours, or above/);
+  assert.match(await t.use(ADMIN, 'ban', { member: ADMIN }), /You can't use this command on yourself/);
+  assert.match(await t.use(ADMIN, 'ban', { member: '999' }), /This command can't be used on the bot/);
+  assert.match(await t.use(ADMIN, 'ban', { member: '100' }), /The server owner can't be punished/);
+  assert.match(await t.use(ADMIN, 'kick', { member: '555' }), /isn't a member of the server/);
   t.members[OTHER].roles.cache.set('60', {});
   assert.match(await t.use(ADMIN, 'warn', { member: OTHER }), /protected role/);
   t.members[MEMBER].bannable = false;
   assert.match(await t.use(ADMIN, 'ban', { member: MEMBER }), /can't ban user102/);
   assert.match(await t.use(ADMIN, 'timeout', { member: MEMBER, length: 'soon' }), /isn't a valid duration\. Use a format such as 10m, 2h or 7d/);
-  assert.match(await t.use(ADMIN, 'timeout', { member: MEMBER, length: '29d' }), /The maximum duration is 28 days\./);
+  assert.match(await t.use(ADMIN, 'timeout', { member: MEMBER, length: '29d' }), /Enter a duration of up to 28 days\./);
   assert.deepEqual([t.did, t.dms, t.all()], [[], [], []], 'nothing was done or said');
   await t.use(ADMIN, 'ban', { member: '555' });
   assert.deepEqual(t.did, [['ban', '555', 0]], 'someone who is not here can be banned');
@@ -169,11 +168,11 @@ test('what others do goes on record, and mistakes can be corrected', async () =>
   assert.match((await t.press(ADMIN, 'moderation:reason:1', { reason: 'Raid' }))[0].content, /Case 1 updated\./);
   assert.equal(cases(t.store).get('1', 1)!.reason, 'Raid');
   assert.match((await t.press(ADMIN, 'moderation:remove:2'))[0].content, /Case 2 removed\. The action itself wasn't reversed\./);
-  assert.match((await t.press(ADMIN, 'moderation:remove:2'))[0].content, /no longer exists/);
+  assert.match((await t.press(ADMIN, 'moderation:remove:2'))[0].content, /was deleted/);
 
-  assert.match((await t.press(OTHER, 'moderation:remove:1'))[0].content, /You don't have permission to use this command/);
+  assert.match((await t.press(OTHER, 'moderation:remove:1'))[0].content, /Your roles don't let you use this command/);
   t.members[MEMBER].permissions = new PermissionsBitField('ModerateMembers');
-  for (const id of ['moderation:remove:1', 'moderation:reason:1']) assert.match((await t.press(MEMBER, id))[0].content, /your own history/);
+  for (const id of ['moderation:remove:1', 'moderation:reason:1']) assert.match((await t.press(MEMBER, id))[0].content, /Another moderator/);
   assert.equal(t.all().length, 1);
   await t.use(ADMIN, 'warn', { member: MEMBER });
   assert.deepEqual(t.all().map((c) => c.number), [3, 1], 'a number is never used twice');

@@ -2,10 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Collection } from 'discord.js';
-import { handleInteraction } from '../../core/interactions.ts';
 import { modules } from '../../core/modules.ts';
 import { withDefaults } from '../../core/store.ts';
-import { fakeServer, feature, openStore, run, website } from '../../../test/fake.ts';
+import { fakeServer, feature, openStore, run, website, handleInteraction } from '../../../test/fake.ts';
 import { places } from './data.ts';
 import { emojiKey, emojiOf } from '../../core/emoji.ts';
 
