@@ -315,6 +315,7 @@ export function modulePage(module, path, base) {
   const more = isEntry ? [] : [keeps && { tab: keeps, element: keptView(module) }, module.report && { tab: module.report, element: reportView(module) }, module.commands?.length && { tab: 'Commands', element: commandList(module.commands, module.shieldedFor) }].filter(Boolean);
   if (more.length) sections = [...sections.map((s) => ({ ...s, tab: s.tab ?? 'General' })), ...more];
   const names = isEntry ? [] : [...new Set(sections.map((s) => s.tab).filter(Boolean))];
+  if (module.pageBefore && names.includes(module.page)) names.splice(names.indexOf(module.pageBefore), 0, ...names.splice(names.indexOf(module.page), 1));
   if (!names.includes(tab)) tab = names[0];
   const form = h('div', { className: 'form', 'data-in': '' });
   const fill = () => form.replaceChildren(...sections.filter((s) => !names.length || s.tab === tab).map((s) => s.element));

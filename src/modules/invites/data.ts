@@ -5,6 +5,7 @@ import type { InviteSettings } from './settings.ts';
 /**
  * invited: everyone who joined, once. Whoever comes back is still the one who left, so nobody counts twice.
  * invite_total: how many counted when the rewards were last looked at. is_checked: 0 when they have to be looked at again.
+ * invite_made: who made an invite on the website. To Discord it is the bot's.
  */
 export const tables = `
   CREATE TABLE IF NOT EXISTS invited (
@@ -18,6 +19,12 @@ export const tables = `
     PRIMARY KEY (guild_id, user_id)
   );
   CREATE INDEX IF NOT EXISTS invited_by ON invited (guild_id, inviter_id);
+  CREATE TABLE IF NOT EXISTS invite_made (
+    guild_id TEXT NOT NULL,
+    code     TEXT NOT NULL,
+    user_id  TEXT NOT NULL,
+    PRIMARY KEY (guild_id, code)
+  );
   CREATE TABLE IF NOT EXISTS invite_total (
     guild_id   TEXT NOT NULL,
     user_id    TEXT NOT NULL,
@@ -61,6 +68,9 @@ export const invites = ({ db }: Store) => {
     stayed: (guildId: string) =>
       new Map((db.prepare('SELECT code, COUNT(*) AS n FROM invited WHERE guild_id = ? AND code IS NOT NULL AND left_at IS NULL GROUP BY code').all(guildId) as { code: string; n: number }[]).map(({ code, n }) => [code, n])),
     present: (guildId: string) => (db.prepare('SELECT user_id AS id FROM invited WHERE guild_id = ? AND left_at IS NULL').all(guildId) as { id: string }[]).map(({ id }) => id),
+
+    made: (guildId: string, code: string, userId: string) => void db.prepare('INSERT OR REPLACE INTO invite_made VALUES (?, ?, ?)').run(guildId, code, userId),
+    makerOf: (guildId: string, code: string | null) => (db.prepare('SELECT user_id AS id FROM invite_made WHERE guild_id = ? AND code = ?').get(guildId, code)?.id as string | undefined) ?? null,
 
     totals: (guildId: string) =>
       new Map((db.prepare('SELECT user_id AS id, total, is_checked FROM invite_total WHERE guild_id = ?').all(guildId) as { id: string; total: number; is_checked: number }[]).map((t) => [t.id, t])),

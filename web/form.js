@@ -130,7 +130,7 @@ function drawField(key, field, value, set, context, values) {
     case 'emoji':
       return inline(heading, picker({ id, field, set, get: () => values[key], options: loadEmoji, emoji: true, empty: '', tool: toneButton, title: 'Pick an Emoji' }));
     case 'channel':
-      return block(heading, picker({ id, field, set, get: () => values[key], empty: null, none: field.category ? 'Pick a Category' : 'Pick a Channel', options: field.category ? server.categories.map((c) => ({ value: c.id, label: c.name, icon: 'folder' })) : channels() }));
+      return block(heading, picker({ id, field, set, get: () => values[key], empty: null, none: field.category ? 'Pick a Category' : 'Pick a Channel', options: field.category ? server.categories.map((c) => ({ value: c.id, label: c.name, icon: 'folder' })) : channels(field.voice) }));
     case 'channels':
       return block(heading, tokens({ id, field, get: () => values[key], set, options: channels(field.voice), what: 'Channels' }));
     case 'roles':

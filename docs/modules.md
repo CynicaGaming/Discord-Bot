@@ -301,11 +301,11 @@ An invited member counts once they stayed long enough, and only the first time t
 - **Minimum Account Age:** 7 days unless you change it. Newer accounts never count.
 - **Ignored Roles:** left off the leaderboard, without rewards.
 - **Rewards:** roles for a number of invites, all kept or only the highest. A reward that is no longer earned is removed, unless you turn that off.
-- **Invites**, a tab on the website, has the leaderboard with whom each member invited, and every active invite with its creator, uses and how many who used it are still in the server. Administrators can delete invites there.
+- **Invites**, a tab on the website, has every active invite with its creator, uses and how many who used it are still in the server, and the leaderboard with whom each member invited. Administrators can create and delete invites there. One they create counts for them.
 - **Announcements** can name the inviter of a new member, and how many they invited.
 
-The bot needs the **Manage Server** and **View Audit Log** permissions. Members who joined before the module was installed aren't on the leaderboard. When it can't
-be certain which invite was used, the invite is listed as unknown. The server's custom link and invites made by bots count for nobody.
+The bot needs the **Manage Server** and **View Audit Log** permissions, and **Create Invite** to create invites from the website. Members who joined before the module was installed aren't on the leaderboard. When it can't
+be certain which invite was used, the invite is listed as unknown. The server's custom link and invites made by other bots count for nobody.
 
 ## Giveaways
 

@@ -27,7 +27,7 @@ const module = defineModule({
   },
   // Moderation: the audit log, which says when invites are made and deleted.
   intents: [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildModeration],
-  permissions: ['ManageGuild', 'ViewAuditLog', 'ManageRoles'],
+  permissions: ['ManageGuild', 'ViewAuditLog', 'ManageRoles', 'CreateInstantInvite'],
   tables,
   settings,
   commands: [{ data, run }],
@@ -48,6 +48,7 @@ const module = defineModule({
   joined,
   page: {
     name: 'Invites',
+    before: 'Rewards',
     mayOpen: ({ store }, member) => hasAccess(store, member),
     answer,
   },

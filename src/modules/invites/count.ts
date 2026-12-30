@@ -20,8 +20,9 @@ export function record({ store }: Desk, member: GuildMember) {
   const job = (async () => {
     const { guild, user } = member;
     const used = (await usedInvite(member)) ?? { code: null, by: null };
-    // Invites by bots, this one included, have no person behind them.
-    const by = used.by && !(await guild.client.users.fetch(used.by).catch(() => null))?.bot ? used.by : null;
+    // Invites by bots have no person behind them, except those someone made on the website.
+    const maker = invites(store).makerOf(guild.id, used.code);
+    const by = maker ?? (used.by && !(await guild.client.users.fetch(used.by).catch(() => null))?.bot ? used.by : null);
     invites(store).join(guild.id, user.id, { code: used.code, by }, user.createdTimestamp);
     return by === user.id ? null : by;
   })();

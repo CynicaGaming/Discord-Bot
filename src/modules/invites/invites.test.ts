@@ -40,7 +40,7 @@ async function setUp(id: string, changes: any = {}, site: any = fakeServer(), st
   };
   const leave = (member: any) => fire('invites', 'guildMemberRemove', settings, store, member);
   const score = async (days = 0) => Object.fromEntries((await ranking(desk, guild, days)).map((s) => [s.id, [s.counted, s.waiting, s.left, s.young]]));
-  return { guild, members, store, desk, settings, join, leave, score, data: invites(store) };
+  return { uses, by, guild, members, store, desk, settings, join, leave, score, data: invites(store) };
 }
 
 test('whoever joins counts once, and no longer after leaving, also when they come back', async () => {
@@ -172,9 +172,24 @@ test('the page is for those with dashboard access, and only administrators delet
   const [, top] = await get(admin);
   assert.deepEqual([top.total, top.entries], [1, [{ id: HELPER, counted: 1, waiting: 0, left: 0, young: 0, name: 'name101' }]]);
   assert.partialDeepStrictEqual((await get(admin, `/by/${HELPER}`))[1].people, [{ code: 'help', status: 'counted' }]);
-  assert.partialDeepStrictEqual((await get(admin, '/links'))[1], { canDelete: true, links: [{ code: 'help', by: 'name101', uses: 1, stayed: 1 }, { code: 'robot' }] });
+  assert.partialDeepStrictEqual((await get(admin, '/links'))[1], { canManage: true, links: [{ code: 'help', by: 'name101', uses: 1, stayed: 1 }, { code: 'robot' }] });
+
+  const channel = t.guild.channels.cache.get('21');
+  const asked: any[] = [];
+  channel.createInvite = async (options: any) => (asked.push(options), { code: 'fresh' });
+  const make = (who: string, body: any) => site.call(who, 'POST', 'page/1/invites/links', { channel: '21', age: 3600, uses: 5, ...body });
+  for (const bad of [{ channel: '404' }, { age: -1 }, { age: 604_801 }, { uses: 1.5 }]) assert.equal((await make(admin, bad)).status, 400);
+  t.guild.channels.cache.get('22').createInvite = channel.createInvite;
+  assert.equal((await make(admin, { channel: '22' })).status, 403);
+  assert.deepEqual(await (await make(admin, {})).json().then((r: any) => r.code), 'fresh');
+  assert.partialDeepStrictEqual(asked, [{ maxAge: 3600, maxUses: 5, unique: true }]);
+  // Discord says the bot made it. It counts for the administrator.
+  t.uses.fresh = 0;
+  t.by.fresh = '7';
+  await t.join('fresh');
+  assert.equal((await t.score())[ADMIN][0], 1);
 
   site.store.save('1', { id: 'dashboard' }, { enabled: true, settings: { ...site.store.get('1', { id: 'dashboard', settings: {} } as any).settings, members: [MEMBER] } as any });
-  assert.deepEqual([(await get(member))[0], (await get(member, '/links'))[1].canDelete, (await get(member, '/links/help', 'DELETE'))[0]], [200, false, 403]);
+  assert.deepEqual([(await get(member))[0], (await get(member, '/links'))[1].canManage, (await get(member, '/links/help', 'DELETE'))[0], (await make(member, {})).status], [200, false, 403, 403]);
   assert.deepEqual([(await get(admin, '/links/a%2Fb', 'DELETE'))[0], (await get(admin, '/links/help', 'DELETE'))[0], t.guild.invites.deleted], [404, 200, ['help']]);
 });
