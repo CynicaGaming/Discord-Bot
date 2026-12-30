@@ -138,7 +138,7 @@ export function landingPage() {
 export function loginPage(to) {
   const mark = face();
   // Discord's own page comes next, so this only says what is happening until then.
-  const go = h('a', { className: 'button large wide', href: /^(\d+|me|appeal\/\d+|page\/\d+\/[a-z]+(\/\d+)?)$/.test(to ?? '') ? `/login?to=${to}` : '/login', onclick: () => {
+  const go = h('a', { className: 'button large wide', href: /^(\d+|me|appeal\/\d+|sso\/\d+\/[\w-]{43}|page\/\d+\/[a-z]+(\/\d+)?)$/.test(to ?? '') ? `/login?to=${to}` : '/login', onclick: () => {
     const line = h('li', { className: 'busy' }, h('span', { className: 'step' }), 'Waiting for Discord');
     setTimeout(() => (under.replaceChildren(h('ol', { className: 'steps', 'aria-live': 'polite' }, line)), stagger([line], { y: 12 })), 80);
     // Coming back with the browser's own button finds the page as it was left.

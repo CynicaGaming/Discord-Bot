@@ -158,6 +158,14 @@ export interface PageRequest {
   form(most: number): Promise<FormData>;
 }
 
+export interface OpenRequest {
+  method: string;
+  path: string[];
+  query: URLSearchParams;
+  headers: { authorization?: string };
+  form(): Promise<URLSearchParams>;
+}
+
 /** What a preview shows instead of a message: voice channels that nobody can join. isOpen: the one being edited. */
 export interface ChannelList {
   category: string | null;
@@ -271,8 +279,12 @@ export interface Module<S extends Fields> {
   /** A page at #<path>/<server> for people who may not be members, such as those who are banned. It decides for itself who gets an answer. */
   visitor?: {
     path: string;
-    answer(context: Context<S> & { guild: Guild }, user: { id: string }, request: Pick<PageRequest, 'method' | 'body'>): Promise<unknown>;
+    answer(context: Context<S> & { guild: Guild }, user: { id: string }, request: Pick<PageRequest, 'method' | 'body' | 'path'>): Promise<unknown>;
   };
+  /** Answers other programs at /<path>/<server>/…, where nobody is logged in. */
+  open?: { path: string; answer(context: Context<S> & { guild: Guild }, request: OpenRequest): Promise<{ status: number; to?: string; body?: unknown; headers?: Record<string, string> }> };
+  /** Only administrators can see and change it, and not everyone with dashboard access. */
+  adminOnly?: true;
   /** Numbers and charts that those with dashboard access can read, in a tab of the module's page. */
   report?: { name: string; read(store: Store, guild: Guild, days: number): Promise<Report> };
   /** What people set for themselves, in their profile. Reached with store.get(personOf(userId), page). */

@@ -65,7 +65,7 @@ export function createLogin(client: Client<true>, { publicUrl, clientSecret }: {
 
   function login(url: URL, res: ServerResponse) {
     const state = randomBytes(24).toString('base64url');
-    const to = /^(\d+|me|appeal\/\d+|page\/\d+\/[a-z]+(\/\d+)?)$/.exec(url.searchParams.get('to') ?? '')?.[0] ?? '';
+    const to = /^(\d+|me|appeal\/\d+|sso\/\d+\/[\w-]{43}|page\/\d+\/[a-z]+(\/\d+)?)$/.exec(url.searchParams.get('to') ?? '')?.[0] ?? '';
     const query = new URLSearchParams({
       client_id: client.application.id,
       response_type: 'code',

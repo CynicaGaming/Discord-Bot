@@ -24,7 +24,7 @@ import { FormError, readSettings, spaced } from './form.ts';
 import { headers, HttpError, json, newCounter, requireWithin, type Counter } from './http.ts';
 import { redraw } from './image.ts';
 import { countLog, findInLog, log, logFailure, searchLog } from './log.ts';
-import { createLogin, type Session } from './login.ts';
+import { addressOf, createLogin, type Session } from './login.ts';
 import type { AnyModule, Field, Fields, Personal, ChannelList } from './module.ts';
 import { modules } from './modules.ts';
 import { defaultColor } from './embed.ts';
@@ -38,6 +38,8 @@ const MAX_BODY = 4 * 1024 * 1024;
 const MAX_SEARCHES = 20;
 /** Visits of a secret link per minute. A spreadsheet comes once an hour, for each formula. */
 const MAX_SHARED = 30;
+/** Requests per minute from one address by programs that nobody is logged in to. */
+const MAX_OPEN = 120;
 
 export interface WebOptions {
   /** Where people reach the website, without a trailing slash. */
@@ -134,7 +136,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   }
 
   /** What this person can open. Someone who was let in must not be able to let in others. */
-  const pagesFor = (member: GuildMember) => (isAdmin(member) ? [...modules, dashboard, customize] : modules);
+  const pagesFor = (member: GuildMember) => (isAdmin(member) ? [...modules, dashboard, customize] : modules.filter((m) => !m.adminOnly));
 
   const introduce = ({ id, name, description, look, settings }: AnyModule | Personal<any>) => ({ id, name, description, look: look && { hue: look.hue, icon: look.icon }, fields: settings });
 
@@ -291,14 +293,31 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   }
 
   /** A page for someone who may not be in the server. */
-  async function answerVisitor(module: AnyModule, guildId: string, req: IncomingMessage, session: Session) {
+  async function answerVisitor(module: AnyModule, guildId: string, path: string[], req: IncomingMessage, session: Session) {
     // Each one may ask Discord something.
     requireWithin(MAX_SEARCHES, session.searches, 'requests');
     const guild = client.guilds.cache.get(guildId);
     const { enabled, settings } = guild ? store.get(guildId, module) : { enabled: false, settings: {} };
     if (!guild || !enabled) throw new HttpError(404, 'Not found.');
-    const found = await module.visitor!.answer({ settings, store, guild }, session.user, { method: req.method!, body: () => readJson(req) });
+    const found = await module.visitor!.answer({ settings, store, guild }, session.user, { method: req.method!, path, body: () => readJson(req) });
     return { server: { id: guild.id, name: guild.name, icon: guild.icon }, ...(found as object) };
+  }
+
+  let callers = { minute: 0, by: new Map<string, Counter>() };
+  /** What a module answers other programs. */
+  async function answerProgram(module: AnyModule, url: URL, req: IncomingMessage, res: ServerResponse) {
+    const minute = Math.floor(Date.now() / 60_000);
+    if (callers.minute !== minute) callers = { minute, by: new Map() };
+    const caller = callers.by.get(addressOf(req)) ?? newCounter();
+    callers.by.set(addressOf(req), caller);
+    requireWithin(MAX_OPEN, caller, 'requests');
+    const [, , guildId, ...path] = url.pathname.split('/');
+    const guild = client.guilds.cache.get(guildId);
+    const { enabled, settings } = guild ? store.get(guildId, module) : { enabled: false, settings: {} };
+    if (!guild || !enabled) throw new HttpError(404, 'Not found.');
+    const form = async () => new URLSearchParams((await readBody(req, 64 * 1024)).toString());
+    const { status, to, body, headers: more } = await module.open!.answer({ settings, store, guild }, { method: req.method!, path: path.filter(Boolean), query: url.searchParams, headers: { authorization: req.headers.authorization }, form });
+    res.writeHead(status, { ...headers, ...(to ? { Location: to, 'Cache-Control': 'no-store' } : { 'Content-Type': 'application/json' }), ...more }).end(to ? undefined : JSON.stringify(body));
   }
 
   const visits = new Map<string, Counter>();
@@ -374,7 +393,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     }
     if (root === 'page') return answerPage(url, req, res, session);
     const visited = modules.find((m) => m.visitor?.path === root);
-    if (visited) return json(res, 200, await answerVisitor(visited, guildId, req, session));
+    if (visited) return json(res, 200, await answerVisitor(visited, guildId, [what, moduleId, action].filter(Boolean), req, session));
     if (root !== 'servers' || !guildId) throw new HttpError(404, 'Not found.');
 
     if (guildId === 'me' && req.method === 'GET' && action === 'images') return sendImage(personOf(session.user.id), key, res);
@@ -485,6 +504,8 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
     try {
       const url = new URL(req.url ?? '/', publicUrl);
       if (url.pathname.startsWith('/api/')) return await handleApi(url, req, res);
+      const opened = modules.find((m) => m.open && url.pathname.startsWith(`/${m.open.path}/`));
+      if (opened) return await answerProgram(opened, url, req, res);
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Not allowed.');
       if (url.pathname.startsWith('/export/')) return await sendShared(url, res);
       if (url.pathname === '/login') return access.login(url, res);

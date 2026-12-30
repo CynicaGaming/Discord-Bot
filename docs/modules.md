@@ -9,7 +9,7 @@ modules it installs.
 
 **Engagement:** [Levels](#levels), [Invite Tracker](#invite-tracker), [Giveaways](#giveaways), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Looking for Group](#looking-for-group), [Birthdays](#birthdays), [Starboard](#starboard)
 
-**Utilities:** [Custom Commands](#custom-commands), [Social Alerts](#social-alerts), [AFK Status](#afk-status), [Dice Roller](#dice-roller)
+**Utilities:** [Custom Commands](#custom-commands), [Social Alerts](#social-alerts), [AFK Status](#afk-status), [Dice Roller](#dice-roller), [Single Sign-On](#single-sign-on)
 
 ## The Same Everywhere
 
@@ -498,3 +498,31 @@ Up to 100 dice at once, with 2 to 1,000 sides. **Roll Again** repeats a roll for
 - **Hidden:** only you see the result, until you press **Reveal**.
 - **Dice Color**, or else the server's **Default Embed Color**.
 - **Allowed Roles** and **Ignored Roles:** who can use the command.
+
+## Single Sign-On
+
+<img src="images/modules/sso.svg" alt="" width="44">
+
+Members log in to your own apps and websites with Discord, and roles decide who gets in. It works with any app that has a login called **OpenID Connect**, **OIDC** or **Generic OAuth**, either built in or as a plugin. Examples are Immich, Nextcloud, Grafana, Proxmox and Jellyfin.
+
+**Connect an app:**
+
+1. Under **General**, press **Add App**. Enter its name and its **Redirect URLs**, which the app shows on its own login settings page.
+2. Select the **Allowed Roles**. Without any, every member of the server can log in.
+3. If the app already has accounts, add each of them under **Existing Accounts**, with the member it belongs to.
+4. Save. Under **Connections**, open the app and press **Create Secret**.
+5. Enter the **Issuer URL**, **Client ID** and **Client Secret** in the app. Some apps ask for the **Discovery URL** or the other addresses instead, found under **More Addresses**.
+
+| The app receives | |
+|---|---|
+| `sub` | The member's Discord ID. It never changes, so let the app recognize people by it where you can choose |
+| `preferred_username` | The Discord username from their first login. It stays the same after a rename |
+| `name`, `picture` | Their name and picture in the server |
+| `groups` | The **Groups** they are in, for apps that give rights by group |
+| `email` | The one under **Existing Accounts**, or else a placeholder. Discord addresses are never requested |
+
+- **Names are protected.** A username that belongs to another member, to an account under **Existing Accounts**, or that is common for administrators (such as `admin`) gets digits added.
+- **Losing a role** stops new logins at once. Whoever is already logged in stays so until the app asks again, so remove them there too when it matters.
+- **Keep a password login for yourself** in every app. Nobody can log in with Discord while the bot is off.
+- Only administrators can change this module, not everyone with access to the dashboard.
+- The website has to be [online](setup.md#put-the-website-online), and the app has to reach it.

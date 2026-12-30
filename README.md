@@ -10,7 +10,7 @@ One bot for many servers, including what other bots charge for. Each server sets
   <a href="docs/development.md"><img src="docs/images/button-development.webp" alt="Development" height="46"></a>
 </p>
 
-- **24 modules, each with its own switch.** Install what a server needs. The rest stays out of the way.
+- **25 modules, each with its own switch.** Install what a server needs. The rest stays out of the way.
 - **Set up on a website.** Every message is previewed while you type it, on phones and computers.
 - **Nothing is tied to one server.** Every choice is saved per server, down to the bot's own name, avatar, banner and bio.
 - **Updates itself.** Every start installs the newest version, tests it, and keeps the last good one if anything fails.
@@ -62,6 +62,7 @@ One bot for many servers, including what other bots charge for. Each server sets
 | <img src="docs/images/modules/alerts.svg" alt="" width="32"> | **[Social&nbsp;Alerts](docs/modules.md#social-alerts)** | Posts when someone goes live on Twitch, Kick or YouTube, uploads a video, or posts on Bluesky or in an RSS feed. |
 | <img src="docs/images/modules/afk.svg" alt="" width="32"> | **[AFK&nbsp;Status](docs/modules.md#afk-status)** | Tells people that someone they mention is away, why, and for how long.<br>`/afk` |
 | <img src="docs/images/modules/roll.svg" alt="" width="32"> | **[Dice&nbsp;Roller](docs/modules.md#dice-roller)** | Rolls dice of any kind, and draws them.<br>`/roll` |
+| <img src="docs/images/modules/sso.svg" alt="" width="32"> | **[Single&nbsp;Sign-On](docs/modules.md#single-sign-on)** | Members log in to your own apps and websites with Discord, and roles decide who gets in. |
 
 ## Add It to Your Server
 

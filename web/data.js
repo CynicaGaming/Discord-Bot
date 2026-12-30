@@ -54,7 +54,7 @@ const GROUPS = [
   ['Server Management', ['welcome', 'autorole', 'reactionroles', 'tickets', 'tempvoice', 'stats']],
   ['Moderation and Safety', ['moderation', 'automod', 'protection', 'honeypot', 'autopurge', 'activity']],
   ['Engagement', ['levels', 'invites', 'giveaways', 'quotes', 'suggestions', 'lfg', 'birthdays', 'starboard']],
-  ['Utilities', ['commands', 'alerts', 'afk', 'roll']],
+  ['Utilities', ['commands', 'alerts', 'afk', 'roll', 'sso']],
 ];
 /** Modules by what they are for: [[name, modules]]. One that isn't in a group yet comes last. */
 export function groupsOf(list) {
