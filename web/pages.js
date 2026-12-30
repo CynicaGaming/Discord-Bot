@@ -313,13 +313,13 @@ export function modulePage(module, path, base) {
 
   let sections = drawForm(fields, values, { path: isEntry ? crumbs.at(-1).href : base, changed, module, isDirty: () => isDirty(module) }, parent);
   const keeps = module.page;
-  // Something to look up, not to set, so it comes last. Settings without a tab get one to come back to.
-  const more = isEntry ? [] : [keeps && { tab: keeps, element: keptView(module) }, module.report && { tab: module.report, element: reportView(module) }, module.commands?.length && { tab: 'Commands', element: commandList(module.commands, module.shieldedFor) }].filter(Boolean);
-  if (more.length) sections = [...sections.map((s) => ({ ...s, tab: s.tab ?? 'General' })), ...more];
+  // What there is to look up comes before what can be set, and the commands last. Settings without a tab get one to come back to.
+  const views = isEntry ? [] : [keeps && { tab: keeps, element: keptView(module) }, module.report && { tab: module.report, element: reportView(module) }].filter(Boolean);
+  const commands = !isEntry && module.commands?.length > 0 && { tab: 'Commands', element: commandList(module.commands, module.shieldedFor) };
+  if (views.length || commands) sections = [...views, ...sections.map((s) => ({ ...s, tab: s.tab ?? 'General' })), commands].filter(Boolean);
   const names = isEntry ? [] : [...new Set(sections.map((s) => s.tab).filter(Boolean))];
-  // What a module keeps comes right after General, before the rest of its settings.
-  for (const name of [module.report, module.page]) if (names.includes(name)) names.splice(1, 0, ...names.splice(names.indexOf(name), 1));
-  if (!names.includes(tab)) tab = names[0];
+  // There is nothing to look up before the module is installed.
+  if (!names.includes(tab)) tab = names[module.enabled ? 0 : views.length];
   const form = h('div', { className: 'form', 'data-in': '' });
   const fill = () => form.replaceChildren(...sections.filter((s) => !names.length || s.tab === tab).map((s) => s.element));
   fill();
