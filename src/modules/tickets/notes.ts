@@ -5,6 +5,7 @@ import { inTurn } from '../../core/turns.ts';
 import { channelOf, typeOf, type Desk } from './channel.ts';
 import { viewOf, type Said } from './content.ts';
 import { tickets, type Ticket } from './data.ts';
+import { requireHook, sendAs } from './hook.ts';
 import { fetchAll, isWritten } from './transcript.ts';
 
 export async function threadOf(desk: Desk, ticket: Ticket) {
@@ -26,16 +27,18 @@ const openThread = (desk: Desk, ticket: Ticket) =>
     return thread as PrivateThreadChannel;
   });
 
-const signed = (member: GuildMember, text: string) => `**${member.displayName}:** ${text}`.trimEnd();
-/** How long a note can be, next to the name of whoever writes it. */
-export const roomFor = (member: GuildMember) => 2000 - signed(member, '').length - 1;
-
 export async function addNote(desk: Desk, ticket: Ticket, member: GuildMember, text: string, files: { attachment: Buffer; name: string }[] = []) {
-  const sent = await (await openThread(desk, ticket)).send({ content: signed(member, text), files });
+  const channel = channelOf(desk.guild, ticket)!;
+  // Before the thread is made, so that it never stays empty.
+  requireHook(channel);
+  const { id: threadId } = await openThread(desk, ticket);
+  // Nobody is mentioned: it could let the ticket's member into the thread.
+  const sent = await sendAs(member, channel, { ...(text && { content: text }), files, threadId, allowedMentions: { parse: [] } });
   tickets(desk.store).saveReply(sent.id, member.id);
   return sent;
 }
 
+// Until December 2026, the bot posted them itself, with the name in front.
 const SIGNATURE = /^\*\*([^\n]{1,100}?):\*\* ?/;
 /** What administrators wrote, there or through the bot. What the bot says by itself isn't a note. */
 export function notesFrom(desk: Desk, ticket: Ticket, messages: Message[]): Said[] {

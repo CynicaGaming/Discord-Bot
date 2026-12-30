@@ -170,7 +170,7 @@ async function withChannel(more: any = {}) {
     return m;
   };
   const calls: any[] = [];
-  const hook = { owner: { id: '999' }, token: 'x', send: async (m: any) => (calls.push(m), say({ id: '77', bot: true, username: m.username }, m.content, [], { webhookId: '77', applicationId: '999' })) };
+  const hook = { owner: { id: '999' }, token: 'x', send: async (m: any) => m.threadId ? thread.write({ id: '77', bot: true, username: m.username }, m.content, [], { webhookId: '77', applicationId: '999' }) : (calls.push(m), say({ id: '77', bot: true, username: m.username }, m.content, [], { webhookId: '77', applicationId: '999' })) };
   let asked = 0;
   /** The thread with the notes, once there is one. */
   const notes: any[] = [];
@@ -178,8 +178,8 @@ async function withChannel(more: any = {}) {
     id: '88', lastMessageId: null, made: 0,
     messages: { fetch: async ({ after = '0' }: any) => new Collection(notes.filter((m) => BigInt(m.id) > BigInt(after)).reverse().map((m) => [m.id, m])) },
     send: async (m: any) => thread.write(bot, m.content, (m.files ?? []).map((f: any, i: number) => attachment(`7${notes.length}${i}`, f.name, 'text/plain'))),
-    write: (author: any, content: string, files: any[] = []) => {
-      const m = { id: String(9000 + notes.length), channelId: '88', content, author, type: 0, webhookId: null, member: null, createdTimestamp: 100 + notes.length, stickers: new Map(), embeds: [], attachments: new Collection(files.map((f) => [f.id, f])) };
+    write: (author: any, content: string, files: any[] = [], more: any = {}) => {
+      const m = { id: String(9000 + notes.length), channelId: '88', content, author, type: 0, webhookId: null, member: null, createdTimestamp: 100 + notes.length, stickers: new Map(), embeds: [], attachments: new Collection(files.map((f) => [f.id, f])), ...more };
       notes.push(m);
       thread.lastMessageId = m.id;
       return m;
@@ -187,7 +187,7 @@ async function withChannel(more: any = {}) {
   };
   const channel: any = {
     threads: { create: async () => (thread.made++, thread), fetch: async () => (thread.made ? thread : Promise.reject(new Error('Unknown Channel'))) },
-    id: '55', name: 'support-0004', client: t.guild.client, lastMessageId: null, isTextBased: () => true, isThread: () => false, isSendable: () => true, sent: [],
+    id: '55', name: 'support-0004', guild: t.guild, client: t.guild.client, lastMessageId: null, isTextBased: () => true, isThread: () => false, isSendable: () => true, sent: [],
     messages: { fetch: async ({ after = '0' }: any) => (asked++, new Collection(messages.filter((m) => BigInt(m.id) > BigInt(after)).reverse().map((m) => [m.id, m]))), edit: async () => {} },
     permissionsFor: () => ({ has: () => more.mayHook !== false }), permissionOverwrites: { set: async () => {} },
     fetchWebhooks: async () => new Collection([['77', hook]]), send: async (m: any) => void channel.sent.push(m), delete: async () => void t.guild.channels.cache.delete('55'),
@@ -327,7 +327,7 @@ test('notes stand in the conversation for administrators, and nowhere else', asy
   t.say(t.people['901'], 'Hello');
   const write = (path: string, text: string, who = t.admin) => t.get(who, `/4/${path}`, 'POST', form(text));
   assert.equal((await write('note', 'x', t.member)).status, 404);
-  assert.equal((await write('note', 'x'.repeat(2000))).status, 400, 'with the name it would be too long for Discord');
+  assert.equal((await write('note', 'x'.repeat(2001))).status, 400);
   const [one] = (await Promise.all([write('note', 'Looks *odd*'), write('note', 'Me too')])).map((r) => r.body.messages[0]);
   assert.equal(t.thread.made, 1, 'one thread for two first notes');
   assert.partialDeepStrictEqual(one, { name: 'name100', by: 'member', text: 'Looks *odd*', isNote: true });
@@ -336,6 +336,9 @@ test('notes stand in the conversation for administrators, and nowhere else', asy
 
   const page = (await t.get(t.admin, '/4')).body;
   assert.deepEqual(page.messages.map((m: any) => [m.name, m.text, !!m.isNote]), [['mia', 'Hello', false], ['name100', 'Looks *odd*', true], ['name100', 'Me too', true]], 'the ping of the roles is no note');
+  t.thread.write(t.bot, '**Ana:** From before');
+  assert.deepEqual((await t.get(t.admin, `/4/new?after=${page.last}&note=${page.lastNote}`)).body.messages.map((m: any) => [m.name, m.text]), [['Ana', 'From before']], 'older notes have the name in the text');
+  page.lastNote = t.thread.lastMessageId;
   t.thread.write(t.people['901'], 'Written in Discord');
   const news = (await t.get(t.admin, `/4/new?after=${page.last}&note=${page.lastNote}`)).body;
   assert.deepEqual(news.messages.map((m: any) => [m.text, m.isNote]), [['Written in Discord', true]]);
@@ -343,7 +346,7 @@ test('notes stand in the conversation for administrators, and nowhere else', asy
 
   assert.equal((await t.get(t.admin, '/4/do', 'POST', { what: 'close' })).status, 200);
   t.guild.channels.cache.delete('55');
-  assert.equal((await t.get(t.admin, '/4')).body.messages.filter((m: any) => m.isNote).length, 3, 'they are kept with the conversation');
+  assert.equal((await t.get(t.admin, '/4')).body.messages.filter((m: any) => m.isNote).length, 4, 'they are kept with the conversation');
   await t.get(t.admin, '/link', 'POST', {});
   const { path } = (await t.get(t.admin, '/link', 'POST', { isFull: true })).body;
   const files = [await t.get(t.admin, '/4/transcript'), await t.get(t.admin, '/export?as=csv&table=messages'), await t.get(t.admin, '/export?as=postgres')].map((f) => f.text);

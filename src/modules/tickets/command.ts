@@ -65,7 +65,7 @@ export const data = new SlashCommandBuilder()
   )
   .addSubcommand((s) =>
     s.setName('note').setDescription(`${SHIELD}Add a note, hidden from the member`)
-      .addStringOption((o) => text(1500)(o.setName('text').setDescription('Text').setRequired(true))),
+      .addStringOption((o) => text(2000)(o.setName('text').setDescription('Text').setRequired(true))),
   )
   .addSubcommand((s) =>
     s.setName('reply').setDescription(`${SHIELD}Send a saved reply`)

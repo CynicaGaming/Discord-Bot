@@ -97,7 +97,7 @@ details, form answers, rating and conversation.
   a server boosted to level 2. Replies count like those in Discord, and can't be edited from your account.
 - **Keys:** <kbd>Enter</kbd> sends, <kbd>Shift</kbd> <kbd>Enter</kbd> starts a new line. On phones and tablets, use the **Send** button.
 - **Notes:** switch from **Reply** to **Note** to write something only for those who handle the ticket. Notes are in the same private thread
-  in Discord as those of `/ticket note`, and are saved with the conversation. They are never in transcripts or exports.
+  in Discord as those of `/ticket note`, under your name and picture, and are saved with the conversation. They are never in transcripts or exports.
 - **Details:** click the channel's name, the type or the priority to change it, and add or remove members.
 - **Buttons:** claim a ticket or reassign it, close and reopen it, delete its channel, or approve and reject an application, as in Discord. This works as long as the
   ticket's channel exists.

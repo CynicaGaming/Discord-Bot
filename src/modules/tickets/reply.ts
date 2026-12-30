@@ -1,11 +1,12 @@
 // The conversation of an open ticket on the website, and replies from there. They carry the name and picture of whoever wrote them.
-import { GuildPremiumTier, PermissionFlagsBits, type Guild, type GuildMember, type Message, type PrivateThreadChannel, type TextChannel, type Webhook } from 'discord.js';
+import { GuildPremiumTier, type Guild, type GuildMember, type Message, type PrivateThreadChannel, type TextChannel } from 'discord.js';
 import { HttpError } from '../../core/http.ts';
 import { staffReplied } from './actions.ts';
 import { channelOf, type Desk } from './channel.ts';
 import { contents, viewOf } from './content.ts';
 import { tickets, type Ticket } from './data.ts';
-import { addNote, inOrder, notesFrom, readNotes, roomFor, threadOf } from './notes.ts';
+import { requireHook, sendAs } from './hook.ts';
+import { addNote, inOrder, notesFrom, readNotes, threadOf } from './notes.ts';
 import { fetchAll, isWritten } from './transcript.ts';
 
 // shortcut: the newest 1000 messages, load older ones on demand if open tickets ever get longer.
@@ -36,26 +37,16 @@ export async function newMessages(desk: Desk, ticket: Ticket, after: string, aft
   return { messages: inOrder([...viewOf(desk, ticket, talk.found, []).messages, ...notesFrom(desk, ticket, notes.found)]), last: talk.last, lastNote: notes.last };
 }
 
-const hooks = new Map<string, Promise<Webhook>>();
-function hookOf(channel: TextChannel) {
-  const known = hooks.get(channel.id);
-  if (known) return known;
-  const me = channel.client.user.id;
-  const found = channel.fetchWebhooks().then((all) => all.find((hook) => hook.owner?.id === me && !!hook.token) ?? channel.createWebhook({ name: 'Ticket Replies' }));
-  hooks.set(channel.id, found);
-  found.catch(() => hooks.delete(channel.id));
-  return found;
-}
-
 const MB = 1024 * 1024;
 const MOST_FILES = 10;
+const LONGEST = 2000;
 /** What Discord takes in a message here. each: per file, from how much the server is boosted. all: so that it fits in memory, and through a tunnel. */
 export const limitsOf = ({ premiumTier }: Guild) => ({ files: MOST_FILES, each: (premiumTier === GuildPremiumTier.Tier3 ? 100 : premiumTier === GuildPremiumTier.Tier2 ? 50 : 20) * MB, all: 100 * MB });
 
 /** read: gets the form, up to so many bytes. */
 type Read = (most: number) => Promise<FormData>;
 /** What someone typed and attached on the website. */
-async function readForm(desk: Desk, read: Read, longest: number) {
+async function readForm(desk: Desk, read: Read) {
   const { each, all } = limitsOf(desk.guild);
   // The text and what stands between the files take some room too.
   const form = await read(all + MB);
@@ -63,7 +54,7 @@ async function readForm(desk: Desk, read: Read, longest: number) {
   const content = String(form.get('text') ?? '').replace(/\r\n/g, '\n').trim();
   const uploads = form.getAll('files').filter((f) => typeof f !== 'string');
   if (!content && !uploads.length) throw new HttpError(400, 'Enter a text or attach a file.');
-  if (content.length > longest) throw new HttpError(400, `Enter up to ${longest.toLocaleString('en-US')} characters.`);
+  if (content.length > LONGEST) throw new HttpError(400, 'Enter up to 2,000 characters.');
   if (uploads.length > MOST_FILES) throw new HttpError(400, `Attach up to ${MOST_FILES} files.`);
   const large = uploads.find((f) => f.size > each);
   if (large) throw new HttpError(413, `${large.name} is larger than ${each / MB} MB.`);
@@ -84,31 +75,16 @@ function tooLarge(error: any): never {
 /** Only for those who handle the ticket. */
 export async function writeNote(desk: Desk, ticket: Ticket, member: GuildMember, read: Read) {
   channelToWrite(desk, ticket);
-  const { content, files } = await readForm(desk, read, roomFor(member));
+  const { content, files } = await readForm(desk, read);
   return notesFrom(desk, ticket, [await addNote(desk, ticket, member, content, files).catch(tooLarge)]);
 }
 
 export async function reply(desk: Desk, ticket: Ticket, member: GuildMember, read: Read) {
   const channel = channelToWrite(desk, ticket);
-  if (!channel.permissionsFor(desk.guild.members.me!)?.has(PermissionFlagsBits.ManageWebhooks)) throw new HttpError(403, 'The bot needs the Manage Webhooks permission to post replies.');
-  const { content, files } = await readForm(desk, read, 2000);
-  const send = async (): Promise<Message> => (await hookOf(channel)).send({
-    ...(content && { content }),
-    files,
-    // Discord refuses names with these in them.
-    username: /discord|clyde/i.test(member.displayName) ? 'Administrator' : member.displayName.slice(0, 80),
-    avatarURL: member.displayAvatarURL({ extension: 'png', size: 256 }),
-    allowedMentions: { parse: ['users'] },
-  });
-  const sent = await send().catch((error) => {
-    // Someone deleted it in the channel's settings.
-    if (error?.code !== 10015) return tooLarge(error);
-    hooks.delete(channel.id);
-    return send();
-  });
+  requireHook(channel);
+  const { content, files } = await readForm(desk, read);
+  const sent = await sendAs(member, channel, { ...(content && { content }), files, allowedMentions: { parse: ['users'] } }).catch(tooLarge);
   tickets(desk.store).saveReply(sent.id, member.id);
   if (member.id !== ticket.opener_id) staffReplied(desk, ticket, sent.createdTimestamp);
   return viewOf(desk, ticket, [sent], []).messages;
 }
-/** Its webhook goes with the channel. */
-export const forgetHook = (channelId: string) => void hooks.delete(channelId);

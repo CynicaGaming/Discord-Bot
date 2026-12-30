@@ -16,7 +16,6 @@ import { fill } from '../../core/fill.ts';
 import { answerText, contents, filesOf, textOf, type Answered, type FileInfo, type Said } from './content.ts';
 import { tickets, type Ticket } from './data.ts';
 import { placeOf, whenKept } from './keep.ts';
-import { roomFor } from './notes.ts';
 import { limitsOf, liveConversation, newMessages, reply, writeNote } from './reply.ts';
 import { allTypes, typeById } from './settings.ts';
 import { savedTranscript } from './transcript.ts';
@@ -119,7 +118,6 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
       // Where to go on reading. Without it, nothing new can come.
       last: isOpen ? live?.last : undefined,
       lastNote: live?.lastNote,
-      roomForNote: roomFor(member),
       state: stateOf(desk, ticket),
       // Nothing can be done without the channel. told: whether the member sees the reason of a decision.
       can: channel ? (isOpen ? [...(type.application ? ['approve', 'deny'] : []), ticket.claimed_by ? 'reassign' : 'claim', 'close'] : ['reopen', 'delete']) : [],
