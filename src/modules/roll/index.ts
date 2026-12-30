@@ -1,6 +1,6 @@
 import { SlashCommandBuilder } from 'discord.js';
 import { defineModule } from '../../core/module.ts';
-import { build, press, rollDice, suggest } from './actions.ts';
+import { build, press, rollDice } from './actions.ts';
 import { LONGEST, read, type Outcome } from './notation.ts';
 import { settings } from './settings.ts';
 
@@ -25,11 +25,11 @@ export default defineModule({
       data: new SlashCommandBuilder()
         .setName('roll')
         .setDescription('Roll dice')
-        .addStringOption((o) => o.setName('dice').setDescription('Any dice you like, such as 5d6, 3d3+2 or 1d20 adv').setMaxLength(LONGEST).setAutocomplete(true))
+        .addStringOption((o) => o.setName('dice').setDescription('Any dice you like, such as 5d6, 3d3+2 or 1d20 adv').setMaxLength(LONGEST))
+        .addStringOption((o) => o.setName('label').setDescription('What the roll is for, such as Stealth').setMaxLength(50))
         .addBooleanOption((o) => o.setName('hidden').setDescription('Shows the result to nobody else, until you reveal it'))
         .toJSON(),
       run: rollDice,
-      autocomplete: suggest,
     },
   ],
   async component(interaction, desk, action, ...typed) {

@@ -491,10 +491,10 @@ Rolls dice of any kind, and draws them.
 | `8d10>=7` | Counts how many dice reach 7. Also with `>`, `<`, `<=` and `=` |
 | `4dF`, `d%` | Fate dice, and a die with 100 sides |
 | `6x 4d6kh3` | The same roll six times, up to ten |
-| `1d20+5 Stealth` | Any text after the dice is shown as a label |
 
 Up to 100 dice at once, with 2 to 1,000 sides. **Roll Again** repeats a roll for whoever presses it.
 
+- **Label:** what the roll is for, such as Stealth. It is shown on the picture.
 - **Hidden:** only you see the result, until you press **Reveal**.
 - **Dice Color**, or else the server's **Default Embed Color**.
 - **Allowed Roles** and **Ignored Roles:** who can use the command.

@@ -40,7 +40,8 @@ const both = (which: string) => ({ count: 2, keep: { best: which.toLowerCase() =
 
 export function read(typed: string, sides: number): Roll {
   const all = typed.trim();
-  if (all.length > LONGEST) throw new FormError(`Enter up to ${LONGEST} characters.`);
+  // Roll Again adds a separator to what was typed.
+  if (all.length > LONGEST + 3) throw new FormError(`Enter up to ${LONGEST} characters.`);
   // A number by itself is a die with so many sides.
   const text = !all ? `1d${sides}` : /^\d+$/.test(all) ? `1d${all}` : all;
   const invalid = (why = 'Enter dice such as `2d6+3`, `4d6kh3` or `1d20 adv`.') => new FormError(why);

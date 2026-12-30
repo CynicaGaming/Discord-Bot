@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { defaults, fakeServer, feature, openStore } from '../../../test/fake.ts';
 import { drawRoll } from './draw.ts';
-import { suggest } from './actions.ts';
 import { read, roll } from './notation.ts';
 
 /** Rolls with dice that show these numbers, one after the other. */
@@ -68,7 +67,7 @@ test('a roll can be hidden, revealed and repeated, by those who may', async () =
     const did: any = {};
     const interaction = {
       member: Object.assign(members['102'], { guild, displayName: 'Robin' }), guild, inCachedGuild: () => true, isButton: () => true,
-      options: { getString: () => what.dice ?? null, getBoolean: () => what.hidden ?? null }, message: what.message,
+      options: { getString: (name: string) => what[name] ?? null, getBoolean: () => what.hidden ?? null }, message: what.message,
       deferReply: async (m: any) => (did.flags = m.flags), editReply: async (m: any) => (did.reply = m), update: async (m: any) => (did.update = m), followUp: async (m: any) => (did.followUp = m),
     } as any;
     await (action ? module.component!(interaction, { settings, store, guild }, ...action) : module.commands![0].run(interaction, { settings, store }));
@@ -76,8 +75,15 @@ test('a roll can be hidden, revealed and repeated, by those who may', async () =
   };
   const ids = (m: any) => m.components[0].components.map((b: any) => b.data.custom_id);
   const open = await run({ dice: '1d20+5 Stealth: now' });
-  assert.deepEqual([open.flags, ids(open.reply)], [undefined, ['roll:again:1d20+5 Stealth: now']]);
+  assert.deepEqual([open.flags, ids(open.reply)], [undefined, ['roll:again:1d20+5 # Stealth: now']]);
   assert.match(open.reply.files[0].description, /^Robin rolled 1d20\+5 for Stealth: now: \d+( \(natural \d+\))? from \d+$/);
+
+  // A label that looks like dice changes nothing, now or when rolled again.
+  const labeled = await run({ dice: '20', label: '+5 adv 2d6' });
+  assert.match(labeled.reply.files[0].description, /^Robin rolled 1d20 for \+5 adv 2d6: /);
+  assert.match((await run({}, ids(labeled.reply)[0].split(':').slice(1))).reply.files[0].description, /^Robin rolled 1d20 for \+5 adv 2d6: /);
+  assert.match((await run({ label: 'Luck' })).reply.files[0].description, /^Robin rolled 1d\d+ for Luck: /, 'without dice');
+  await assert.rejects(run({ dice: `1d20 ${'x'.repeat(70)}+1d6`.replace(/x+/, '+1d4'.repeat(10)), label: 'y'.repeat(50) }), /together/);
 
   const hidden = await run({ dice: `1d20 ${'x'.repeat(75)}`, hidden: true });
   assert.ok(hidden.flags);
@@ -90,17 +96,4 @@ test('a roll can be hidden, revealed and repeated, by those who may', async () =
   members['102'].roles.cache.set('12', {});
   await assert.rejects(run({ dice: '1d6' }), /permission/);
   await assert.rejects(run({}, ['again', '1d6']), /permission/);
-});
-
-test('whatever is typed can be picked, before any example', async () => {
-  const offered = async (typed: string) => {
-    let found: any[] = [];
-    await suggest({ options: { getFocused: () => typed }, respond: async (all: any[]) => void (found = all) } as any);
-    return found.map(({ value }) => value);
-  };
-  assert.deepEqual(await offered('5d6'), ['5d6']);
-  assert.deepEqual(await offered('4d6'), ['4d6', '4d6kh3'], 'Enter picks the first');
-  assert.deepEqual(await offered('1d20'), ['1d20', '1d20+5 adv', '1d20+5 Stealth']);
-  assert.ok((await offered('')).length > 5);
-  assert.equal((await offered('x'.repeat(200)))[0].length, 80);
 });

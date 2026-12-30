@@ -1,4 +1,4 @@
-import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, MessageFlags, type AutocompleteInteraction, type ButtonInteraction, type ChatInputCommandInteraction, type GuildMember } from 'discord.js';
+import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, MessageFlags, type ButtonInteraction, type ChatInputCommandInteraction, type GuildMember } from 'discord.js';
 import { defaultColor } from '../../core/embed.ts';
 import { FormError } from '../../core/form.ts';
 import type { Context } from '../../core/module.ts';
@@ -24,20 +24,23 @@ export async function build({ settings, store }: Desk, member: GuildMember, plan
   return new AttachmentBuilder(picture, { name: 'roll.png', description: describe(plan, outcomes, name) });
 }
 
-async function send(desk: Desk, interaction: ChatInputCommandInteraction<'cached'> | ButtonInteraction<'cached'>, typed: string, isHidden: boolean) {
+async function send(desk: Desk, interaction: ChatInputCommandInteraction<'cached'> | ButtonInteraction<'cached'>, typed: string, isHidden: boolean, label?: string | null) {
   const { member } = interaction;
   if (!isAllowed(desk.settings, member)) throw new FormError("You don't have permission to roll dice.");
   const plan = read(typed, desk.settings.sides);
+  if (label?.trim()) plan.label = label.trim();
+  // Everything after a # is the label, even if it looks like dice.
+  const again = [plan.text, plan.label].filter(Boolean).join(' # ');
+  if (again.length > LONGEST + 3) throw new FormError(`Enter up to ${LONGEST} characters for the dice and label together.`);
   await interaction.deferReply({ ...(isHidden && { flags: MessageFlags.Ephemeral }) });
   const button = (id: string, label: string) => new ButtonBuilder().setCustomId(`roll:${id}`).setLabel(label).setStyle(ButtonStyle.Secondary);
-  // Fits: what was typed has at most 80 characters, and an id 100.
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(button(`${isHidden ? 'hidden' : 'again'}:${[plan.text, plan.label].filter(Boolean).join(' ')}`, 'Roll Again'));
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(button(`${isHidden ? 'hidden' : 'again'}:${again}`, 'Roll Again'));
   if (isHidden) row.addComponents(button('reveal', 'Reveal'));
   await interaction.editReply({ files: [await build(desk, member, plan)], components: [row] });
 }
 
 export const rollDice = (interaction: ChatInputCommandInteraction<'cached'>, desk: Desk) =>
-  send(desk, interaction, interaction.options.getString('dice') ?? '', interaction.options.getBoolean('hidden') ?? false);
+  send(desk, interaction, interaction.options.getString('dice') ?? '', interaction.options.getBoolean('hidden') ?? false, interaction.options.getString('label'));
 
 export async function press(interaction: ButtonInteraction<'cached'>, desk: Desk, action: string, typed: string) {
   if (action !== 'reveal') return send(desk, interaction, typed, action === 'hidden');
@@ -47,22 +50,4 @@ export async function press(interaction: ButtonInteraction<'cached'>, desk: Desk
   // Without this button, it can't be shown twice.
   await interaction.update({ components: components.slice(0, 0) });
   await interaction.followUp({ files: [new AttachmentBuilder(picture.url, { name: 'roll.png', description: picture.description ?? undefined })] });
-}
-
-const EXAMPLES = [
-  ['1d20', 'One d20'],
-  ['2d6+3', 'Two d6, plus 3'],
-  ['1d20+5 adv', 'Advantage. Use dis for disadvantage'],
-  ['4d6kh3', 'Four d6, keep the highest 3'],
-  ['6x 4d6kh3', 'The same, six times'],
-  ['3d6!', 'Every 6 adds another die'],
-  ['8d10>=7', 'Count the dice that reach 7'],
-  ['4dF', 'Fate dice'],
-  ['1d20+5 Stealth', 'With a label'],
-];
-/** What was typed comes first, since Discord picks the first one on Enter. The rest are examples. */
-export async function suggest(interaction: AutocompleteInteraction<'cached'>) {
-  const typed = interaction.options.getFocused().trim().slice(0, LONGEST);
-  const examples = EXAMPLES.filter(([dice]) => dice !== typed && dice.toLowerCase().startsWith(typed.toLowerCase()));
-  await interaction.respond([...(typed ? [{ name: `Roll ${typed}`, value: typed }] : []), ...examples.map(([value, help]) => ({ name: `Example: ${value} (${help})`, value }))]);
 }
