@@ -166,7 +166,7 @@ export function drawNav() {
 
 const lookOption = () => !isOwn() && { label: isLightNow() ? 'Dark Mode' : 'Light Mode', icon: isLightNow() ? 'moon' : 'sun', run: switchLook };
 /** What everyone sets for themselves, all of it in the account settings: [name, icon, part of the address]. */
-export const ownPages = () => [...me.pages.map(({ id, name }) => [name, MODULE_ICONS[`me-${id}`] ? `me-${id}` : 'user', `me/${id}`]), ['Account Settings', 'settings', 'me/account']];
+const ownPages = () => [...me.pages.map(({ id, name }) => [name, MODULE_ICONS[`me-${id}`] ? `me-${id}` : 'user', `me/${id}`]), ['Account Settings', 'settings', 'me/account']];
 export function account(anchor) {
   openMenu({ anchor, title: server.name, search: false, options: [{ run: () => (location.hash = 'servers'), label: 'All Servers', icon: 'swap' }, { run: () => (location.hash = 'me/account'), label: 'Account Settings', icon: 'settings' }, lookOption(), { run: leave, label: 'Log Out', icon: 'leave' }].filter(Boolean).map(({ run, ...o }) => ({ ...o, value: run })), onpick: (run) => run() });
 }

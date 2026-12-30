@@ -1,5 +1,5 @@
 // The pages of one server: the overview, the list of modules, and the settings of a module.
-import { account, dock, drawNav, moduleActions, ownPages, refresh } from './app.js';
+import { account, dock, drawNav, moduleActions, refresh } from './app.js';
 import { ask, features, groupsOf, iconOf, isAdmin, isProfile, link, moduleOf, nameOf, server, settingsPage } from './data.js';
 import { clamp, h, mine, own, pickSize, rectOf, sizePicked, words } from './dom.js';
 import { dayChart, reportView } from './chart.js';
@@ -338,8 +338,6 @@ export function modulePage(module, path, base) {
     openSheet({ title: 'Preview', content: panel.element, foot: test && [h('button', { type: 'button', className: 'button plain', onclick: () => test.click() }, icon('send'), 'Send Test')] });
   };
   const back = crumbs.length > 1 ? crumbs.at(-2) : isProfile() ? { name: 'Your Servers', href: '#servers' } : module.id === 'bot' ? { name: 'Settings', href: link('dashboard') } : !module.alwaysOn && { name: 'Modules', href: link('modules') };
-  // What members set for themselves is on a page of their own, which is easy to miss from here.
-  const ownPage = !isEntry && !isProfile() && ownPages().find(([, , path]) => path === `me/${module.id}`);
   const power = !isEntry && !module.alwaysOn && !isProfile() && toggle({ checked: draft.enabled, label: `Install ${module.name}`, onchange: (on) => {
     draft.enabled = on;
     const fresh = chip(module, 'big', on);
@@ -373,7 +371,7 @@ export function modulePage(module, path, base) {
   grid.append(...[
     h('div', { className: 'column' },
       back && h('nav', { className: `crumbs${isEntry ? '' : ' only-phone'}`, 'aria-label': 'Breadcrumb' }, isEntry && crumbs.length > 2 && h('ol', {}, crumbs.slice(0, -2).map((c) => h('li', {}, h('a', { href: c.href }, c.name)))), h('a', { className: 'back', href: back.href }, icon('back'), h('span', {}, back.name))),
-      h('header', { className: 'head', 'data-in': '' }, !isEntry && !isProfile() && sign, h('div', {}, heading, !isEntry && h('p', { className: 'soft' }, words(module.description))), h('div', { className: 'head-tools' }, ownPage && h('a', { className: 'button plain small', href: `#${ownPage[2]}` }, icon(ownPage[1]), ownPage[0]), isSettings && h('a', { className: 'button plain small only-phone', href: link('bot') }, icon('bot'), 'Customize Bot'), module.canPreview && h('button', { type: 'button', className: 'button plain small preview-button', onclick: showPreview }, icon('eye'), 'Preview'), power && h('label', { className: 'power' }, word, power))),
+      h('header', { className: 'head', 'data-in': '' }, !isEntry && !isProfile() && sign, h('div', {}, heading, !isEntry && h('p', { className: 'soft' }, words(module.description))), h('div', { className: 'head-tools' }, isSettings && h('a', { className: 'button plain small only-phone', href: link('bot') }, icon('bot'), 'Customize Bot'), module.canPreview && h('button', { type: 'button', className: 'button plain small preview-button', onclick: showPreview }, icon('eye'), 'Preview'), power && h('label', { className: 'power' }, word, power))),
       module.missing && !isEntry && h('div', { className: 'alert', 'data-in': '' }, icon('warning'), h('div', {}, h('strong', {}, 'Missing permissions'), h('p', {}, module.missing)), grant('Grant Permissions')),
       isProfile() && !isEntry && accountTabs(module.name),
       tabBar && h('div', { className: 'tabs-row', 'data-in': '' }, tabBar),
