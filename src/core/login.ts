@@ -1,7 +1,9 @@
 // Logging in with Discord, and who is logged in.
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { BlockList, isIP } from 'node:net';
 import { PermissionFlagsBits, type Client } from 'discord.js';
+import { isPublic } from './outside.ts';
 import { headers, HttpError, isWithin, newCounter, requireWithin, type Counter } from './http.ts';
 import { fail } from './output.ts';
 
@@ -20,13 +22,23 @@ export interface Session {
   searches: Counter;
 }
 
+/** Where Cloudflare connects from, as listed at cloudflare.com/ips. shortcut: if they add one, its visitors share a limit until it is added here. */
+const cloudflare = new BlockList();
+for (const range of ['173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22', '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32']) {
+  const [address, bits] = range.split('/');
+  cloudflare.addSubnet(address, Number(bits), isIP(address) === 6 ? 'ipv6' : 'ipv4');
+}
+
 /**
- * Who is asking, as the web server in front says it. Whoever reaches that server past Cloudflare can make up the first one, which the
- * limit for everyone is for. One home has many IPv6 addresses, which start the same.
+ * Who is asking. Headers can be made up, so each is only believed from whoever would really set it: the web server in front, which is on
+ * the same network, and Cloudflare. One home has many IPv6 addresses, which start the same.
  */
 export function addressOf({ headers, socket }: Pick<IncomingMessage, 'headers' | 'socket'>) {
-  const address = headers['cf-connecting-ip']?.toString() ?? headers['x-forwarded-for']?.toString().split(',').at(-1)!.trim() ?? socket.remoteAddress ?? '';
-  return address.includes(':') && !address.includes('.') ? address.split(':').slice(0, 4).join(':') : address;
+  const plain = (address = '') => address.trim().replace(/^::ffff:(?=\d+\.)/i, '');
+  let address = plain(socket.remoteAddress);
+  if (!isPublic(address)) address = plain(headers['x-forwarded-for']?.toString().split(',').at(-1)) || address;
+  if (isIP(address) && cloudflare.check(address, isIP(address) === 6 ? 'ipv6' : 'ipv4')) address = plain(headers['cf-connecting-ip']?.toString()) || address;
+  return address.includes(':') ? address.split(':').slice(0, 4).join(':') : address;
 }
 
 export function createLogin(client: Client<true>, { publicUrl, clientSecret }: { publicUrl: string; clientSecret: string }) {

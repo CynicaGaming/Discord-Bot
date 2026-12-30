@@ -135,7 +135,18 @@ A new image is published only when `Dockerfile` or `start.sh` changes, and once 
 offers it.
 
 > [!IMPORTANT]
-> Anything on `main` runs on your machine with the bot's token, so only give push access to people you trust with both.
+> Anything on `main` runs on your machine with the bot's token, so only give push access to people you trust with both, and protect
+> the GitHub account with a passkey or two-factor authentication.
+
+### Only Install Signed Updates
+
+With this on, nobody can update the bot without a key that isn't on GitHub, not even with the GitHub account.
+
+1. On your computer, run `node test/sign.ts new bot-update.key` in the project's folder. Keep the file private and back it up.
+2. Set the variable `UPDATE_KEY` of the container to the value it shows. This needs an image from January 2027 or later.
+3. For every update, run `node test/sign.ts bot-update.key` and commit `release.sig` along with it.
+
+A version without the right signature isn't installed, and the last good one keeps running.
 
 ## When Something Is Wrong
 

@@ -141,7 +141,7 @@ export function card(name, heading, ...content) {
   return page(name, 'login', h('header', { className: 'landing-top' }, wordmark('#')), box);
 }
 /** What an app gets to know, as [icon, what, why]. The last is what it never does. */
-export const reads = (...lines) => h('ul', { className: 'reads' }, lines.map(([sign, what, why], i) => h('li', { className: i === lines.length - 1 ? 'not' : '' }, icon(sign), h('div', {}, h('strong', {}, what), h('small', {}, why)))));
+export const reads = (...all) => h('ul', { className: 'reads' }, all.filter(Boolean).map(([sign, what, why], i, lines) => h('li', { className: i === lines.length - 1 ? 'not' : '' }, icon(sign), h('div', {}, h('strong', {}, what), h('small', {}, why)))));
 export const busy = (text) => h('ol', { className: 'steps', 'aria-live': 'polite' }, h('li', { className: 'busy' }, h('span', { className: 'step' }), text));
 
 /** to: the server to open afterwards, "me" for the profile, or the path of a list. */

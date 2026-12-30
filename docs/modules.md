@@ -510,19 +510,21 @@ Members log in to your own apps and websites with Discord, and roles decide who 
 1. Press **Add App**. Enter its name and its **Redirect URLs**, which the app shows on its own login settings page.
 2. Select the **Allowed Roles**. Without any, every member of the server can log in.
 3. If the app already has accounts, add each of them under **Existing Accounts**, with the member it belongs to.
-4. Save. Under **Connection**, press **Create Client Secret**.
-5. Enter the **Issuer URL**, **Client ID** and **Client Secret** in the app. Some apps ask for the **Discovery URL** or the other addresses instead, found under **More Addresses**.
+4. Enter its **Logout URL** if it has one, so that the bot can log members out of it when they lose access.
+5. Save. Under **Connection**, press **Create Client Secret**.
+6. Enter the **Issuer URL**, **Client ID** and **Client Secret** in the app. Some apps ask for the **Discovery URL** or the other addresses instead, found under **More Addresses**.
 
-| The app receives | |
-|---|---|
-| `sub` | The member's Discord ID. It never changes, so let the app recognize people by it where you can choose |
-| `preferred_username` | The Discord username from their first login. It stays the same after a rename |
-| `name`, `picture` | Their name and picture in the server |
-| `groups` | The **Groups** they are in, for apps that give rights by group |
-| `email` | The one under **Existing Accounts**, or else a placeholder. Discord addresses are never requested |
+| The app receives | If it asks for | |
+|---|---|---|
+| `sub` | `openid` | The member's Discord ID. It never changes, so let the app recognize people by it where you can choose |
+| `preferred_username` | `profile` | The Discord username from their first login. It stays the same after a rename |
+| `name`, `picture` | `profile` | Their name and picture in the server |
+| `groups` | `groups` | The **Groups** they are in, for apps that give rights by group |
+| `email` | `email` | The one under **Existing Accounts**, or else a placeholder. Discord addresses are never requested |
 
+- **An app doesn't get groups?** Add `groups` to its scopes. The bot only sends what an app asks for, and members see what that is.
 - **Names are protected.** A username that belongs to another member, to an account under **Existing Accounts**, or that is common for administrators (such as `admin`) gets digits added.
-- **Losing a role** stops new logins at once. Whoever is already logged in stays so until the app asks again, so remove them there too when it matters.
+- **Losing access** stops new logins at once. An app with a **Logout URL** (also called back-channel logout) is told within a minute, and logs them out. It has to be reachable at an `https://` address on the internet or on the bot's own domain. In any other app they stay logged in until it asks again, so remove them there too when it matters.
 - **Keep a password login for yourself** in every app. Nobody can log in with Discord while the bot is off.
 - Only administrators can change this module, not everyone with access to the dashboard.
 - The website has to be [online](setup.md#put-the-website-online), and the app has to reach it.

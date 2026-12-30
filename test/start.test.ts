@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, ut
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { newKey, publicHalf, signFiles } from './sign.ts';
 
 const WORKS = "require('node:fs').writeFileSync(process.env.WORKS_FILE, '');";
 
@@ -72,4 +73,42 @@ test('the log stays short, unless an update fails', (t) => {
   assert.match(start('exit 0'), /🟢 Update {14}Up to date\n$/);
   assert.match(start('echo no space left; exit 1'), /🔴 Update {14}The update couldn't be installed.*\n {6}no space left\n$/);
   assert.match(start("printf 'ok 1\\nfailing tests:\\nlevels\\n'; exit 1"), /tests\. .*\n {6}levels\n$/, 'only the tests that failed');
+});
+
+test('with a key, only signed updates are installed', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'start-'));
+  t.after(() => rmSync(root, { recursive: true }));
+  const [data, image, bin, main] = ['data', 'image', 'bin', 'main'].map((name) => join(root, name));
+  for (const folder of [data, join(image, 'src'), bin, join(main, 'src')]) mkdirSync(folder, { recursive: true });
+  writeFileSync(join(image, 'src/index.ts'), "console.log('IMAGE')");
+  for (const [name, text] of [['wget', `cp ${root}/main.tgz new.tgz`], ['npm', 'exit 0'], ['sleep', 'exit 0']]) {
+    writeFileSync(join(bin, name), `#!/bin/sh\n${text}\n`);
+    chmodSync(join(bin, name), 0o755);
+  }
+  const script = readFileSync(new URL('../start.sh', import.meta.url), 'utf8').replaceAll('/data', data).replaceAll('/app', image);
+  const [mine, other] = [newKey(), newKey()];
+  const { NODE_TEST_CONTEXT, ...env } = process.env;
+  const start = () => {
+    execFileSync('tar', ['czf', join(root, 'main.tgz'), '-C', root, 'main']);
+    return /^[A-Z]$|^IMAGE$/m.exec(spawnSync('sh', ['-c', script], { env: { ...env, PATH: `${bin}:${dirname(process.execPath)}:${env.PATH}`, UPDATE_URL: 'x', UPDATE_KEY: publicHalf(mine) }, encoding: 'utf8' }).stdout)?.[0];
+  };
+  const write = (name: string) => writeFileSync(join(main, 'src/index.ts'), `console.log('${name}'); ${WORKS}`);
+  const files = ['src/index.ts'];
+
+  write('A');
+  assert.equal(start(), 'IMAGE', 'no signature');
+  signFiles(main, files, other);
+  assert.equal(start(), 'IMAGE', 'the key of someone else');
+  signFiles(main, files, mine, 1000);
+  assert.equal(start(), 'A');
+  write('B');
+  assert.equal(start(), 'A', 'changed after it was signed');
+  signFiles(main, files, mine, 2000);
+  writeFileSync(join(main, 'extra.test.ts'), '');
+  assert.equal(start(), 'A', 'a file that was added');
+  rmSync(join(main, 'extra.test.ts'));
+  assert.equal(start(), 'B');
+  write('A');
+  signFiles(main, files, mine, 1000);
+  assert.equal(start(), 'B', 'an old one with an old mistake');
 });

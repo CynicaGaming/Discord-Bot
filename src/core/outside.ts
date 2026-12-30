@@ -33,6 +33,23 @@ const lookUp: LookupFunction = (name, options, done) =>
     done(null, found[0].address, found[0].family);
   });
 
+/**
+ * Sends a form to an address that someone typed, and returns the status of the answer. Always encrypted and never redirected, so nothing
+ * but the server that owns the name can receive it. isOurs: names that may lead into the bot's own network.
+ */
+export function sendForm(address: string, form: Record<string, string>, isOurs: (host: string) => boolean): Promise<number> {
+  const url = new URL(address);
+  if (url.protocol !== 'https:' || isIP(url.hostname.replace(/^\[|\]$/g, ''))) return Promise.reject(new NotPublic());
+  const body = new URLSearchParams(form).toString();
+  return new Promise((resolve, reject) => {
+    const req = https(url, { method: 'POST', agent: false, signal: AbortSignal.timeout(10_000), ...(!isOurs(url.hostname) && { lookup: lookUp }), headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body), 'User-Agent': 'Discord-Bot' } }, (res) => {
+      res.destroy();
+      resolve(res.statusCode ?? 0);
+    });
+    req.on('error', reject).end(body);
+  });
+}
+
 /** A web address without a port or a login, or null. */
 export function webAddress(text: string) {
   const typed = text.trim();

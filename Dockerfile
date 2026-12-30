@@ -13,6 +13,7 @@ ENV DISCORD_TOKEN= \
     YOUTUBE_API_KEY= \
     NODE_ENV=production \
     DATABASE_PATH=/data/bot.db \
+    UPDATE_KEY= \
     UPDATE_URL=https://github.com/CynicaGaming/Discord-Bot/archive/refs/heads/main.tar.gz
 WORKDIR /app
 COPY package*.json ./

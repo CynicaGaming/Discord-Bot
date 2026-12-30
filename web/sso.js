@@ -19,6 +19,7 @@ export async function visitPage(path) {
     const page = (name, ...more) => card(name, name, h('p', { className: 'soft appeal-server' }, avatar(found.server.name, 'square tiny', iconOf(found.server)), found.server.name), ...more);
     if (found.isRejected) return page(`No Access to ${found.app}`, h('p', {}, `Your roles in this server don't allow you to log in to ${found.app}.`), h('a', { className: 'button large wide', href: found.cancel }, 'Go Back'));
     if (found.isKnown) return page(`Logging In to ${found.app}`, busy(`Taking you to ${found.host}`));
+    const asks = (one) => found.scope.split(' ').includes(one);
     const yes = h('button', { type: 'button', className: 'button large wide', onclick: async () => {
       yes.disabled = true;
       await go().catch((error) => {
@@ -27,8 +28,9 @@ export async function visitPage(path) {
       });
     } }, 'Continue');
     return page(`Log In to ${found.app}`, reads(
-      ['user', 'Your username and picture', `Sent to ${found.host}.`],
-      ['role', 'Your groups', 'Decide what you can do there.'],
+      ['user', asks('profile') ? 'Your names, picture and Discord ID' : 'Your Discord ID', `Sent to ${found.host}.`],
+      asks('email') && ['send', 'An email address', 'The one an administrator entered for you, or a placeholder. Never the one you use for Discord.'],
+      asks('groups') && ['role', 'Your groups', 'Decide what you can do there.'],
       ['hide', 'Never your messages or password', "The app can't see these."],
     ), yes, h('a', { className: 'button plain large wide', href: found.cancel }, 'Cancel'));
   };
