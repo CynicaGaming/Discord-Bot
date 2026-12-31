@@ -84,7 +84,7 @@ function listOf(home, address, query, first) {
     const numbers = [...chosen];
     const isOne = numbers.length === 1;
     ask({ title: isOne ? `Delete Ticket ${numberOf({ number: numbers[0] })}?` : `Delete ${numbers.length} Tickets?`, yes: isOne ? 'Delete' : 'Delete All', sign: 'trash',
-      text: `This deletes ${isOne ? 'its' : 'their'} answers, conversation, files and rating, and the channel in Discord if it is still there. This can't be undone. New tickets continue after the highest number that is left.`,
+      text: `This deletes ${isOne ? 'its' : 'their'} answers, conversation, files and rating, and the channel in Discord if it is still there. This can't be undone.`,
       onyes: async () => {
         deleting.disabled = true;
         try {
