@@ -54,6 +54,23 @@ function pick(guildId: string, types: string[] | null, query: URLSearchParams) {
   return { where: parts.join(' AND '), values };
 }
 
+const usernameOf = (column: string) => `(SELECT username FROM person WHERE id = ${column})`;
+/** What the list can be sorted by, as SQL. Words and people are in the order of what the page shows. */
+const SORTS: Record<string, string> = {
+  number: 'number', type: 'type_name COLLATE NOCASE', opened: 'opened_at', rating: 'rating',
+  channel: '(SELECT name FROM ticket_channel_name AS c WHERE c.guild_id = ticket.guild_id AND c.number = ticket.number) COLLATE NOCASE',
+  member: `COALESCE(${usernameOf('opener_id')}, opener_name) COLLATE NOCASE`,
+  assigned: `${usernameOf('claimed_by')} COLLATE NOCASE`,
+  status: "CASE COALESCE(decision, status) WHEN 'open' THEN 0 WHEN 'closed' THEN 1 WHEN 'approved' THEN 2 ELSE 3 END",
+  priority: "CASE priority WHEN 'low' THEN 0 WHEN 'high' THEN 2 WHEN 'urgent' THEN 3 ELSE 1 END",
+};
+/** A minus in front: descending. Those without a value come last either way, and the newest first among equals. */
+function sortOf(order: string) {
+  const name = order.replace(/^-/, '');
+  const column = SORTS[Object.hasOwn(SORTS, name) ? name : 'number'];
+  return `(${column}) IS NULL, ${column} ${order === name ? 'ASC' : 'DESC'}, number DESC`;
+}
+
 /** As it is now, or as it was before the channel was deleted. */
 const channelName = ({ guild, store }: Desk, ticket: Ticket) => channelOf(guild, ticket)?.name ?? tickets(store).channelName(ticket) ?? null;
 /** What an open page looks at to know whether something changed. */
@@ -142,7 +159,7 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
   const names = await namesOf(desk, people.map(({ id }) => id));
   const { where, values } = pick(guild.id, types, query);
   const skip = Math.max(0, Math.trunc(Number(query.get('skip')) || 0));
-  const found = db.prepare(`SELECT * FROM ticket WHERE ${where} ORDER BY number ${query.get('order') === 'asc' ? 'ASC' : 'DESC'} LIMIT ${TAKE} OFFSET ?`).all(...values, skip) as unknown as Ticket[];
+  const found = db.prepare(`SELECT * FROM ticket WHERE ${where} ORDER BY ${sortOf(query.get('order') ?? '-number')} LIMIT ${TAKE} OFFSET ?`).all(...values, skip) as unknown as Ticket[];
   const claimed = db.prepare(`SELECT DISTINCT claimed_by AS id FROM ticket WHERE ${all.where} AND claimed_by IS NOT NULL`).all(...all.values) as { id: string }[];
   return {
     total: db.prepare(`SELECT COUNT(*) AS n FROM ticket WHERE ${where}`).get(...values)!.n,

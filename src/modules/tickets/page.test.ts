@@ -70,9 +70,21 @@ test('tickets are found by number, words and filters', async () => {
   t.store.db.exec("UPDATE ticket SET decision = 'denied' WHERE number = 2; UPDATE ticket SET decision = 'approved' WHERE number = 3");
   assert.deepEqual([await find('status=denied'), await find('status=approved,open'), await find('status=closed')], [[2], [4, 3], [1]], 'as the list calls them');
   assert.deepEqual(await find('assigned=100'), [4]);
-  assert.deepEqual(await find('assigned=none&order=asc'), [1, 2, 3]);
+  assert.deepEqual(await find('assigned=none&order=number'), [1, 2, 3]);
   assert.deepEqual(await find('type=b'), [2]);
   assert.deepEqual(await find('days=7'), []);
+});
+
+test('the list is sorted by any column, with empty ones last', async () => {
+  const t = await setup();
+  t.store.db.exec(`INSERT INTO person VALUES ('901', 'zed'), ('902', 'Anna'), ('100', 'robin');
+    UPDATE ticket SET priority = 'urgent', rating = 3 WHERE number = 2; UPDATE ticket SET priority = 'low', decision = 'denied' WHERE number = 3; UPDATE ticket SET claimed_by = '902' WHERE number = 1;
+    INSERT INTO ticket_channel_name VALUES ('1', 1, 'b-one'), ('1', 3, 'A-three')`);
+  for (const [order, up, down] of [
+    ['number', [1, 2, 3, 4], [4, 3, 2, 1]], ['opened', [1, 2, 3, 4], [4, 3, 2, 1]], ['type', [2, 3, 4, 1], [4, 1, 3, 2]], ['member', [2, 4, 3, 1], [1, 4, 3, 2]], ['priority', [3, 4, 1, 2], [2, 4, 1, 3]],
+    ['status', [4, 2, 1, 3], [3, 2, 1, 4]], ['assigned', [1, 4, 3, 2], [4, 1, 3, 2]], ['rating', [2, 1, 4, 3], [1, 2, 4, 3]], ['channel', [3, 1, 4, 2], [1, 3, 4, 2]],
+  ] as const) assert.deepEqual([numbers(await t.get(t.admin, `?order=${order}`)), numbers(await t.get(t.admin, `?order=-${order}`))], [up, down], order);
+  for (const order of ['', 'x', 'constructor', 'number;DROP TABLE ticket']) assert.equal((await t.get(t.admin, `?order=${encodeURIComponent(order)}`)).body.total, 4);
 });
 
 test('people go by their usernames, also once they left', async () => {

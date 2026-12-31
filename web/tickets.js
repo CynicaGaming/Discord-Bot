@@ -25,7 +25,9 @@ const badge = (t) => h('span', { className: `badge ${t.decision ?? t.status}` },
 /** As in the names of the channels. */
 const numberOf = (t) => `#${String(t.number).padStart(4, '0')}`;
 
-const usual = () => ({ q: '', status: [], type: [], assigned: [], days: 0, order: 'desc' });
+/** The columns, and how each is sorted at the first click: a minus is descending. */
+const COLUMNS = [['Number', '-number'], ['Type', 'type'], ['Channel', 'channel'], ['Username', 'member'], ['Status', 'status'], ['Priority', '-priority'], ['Assigned To', 'assigned'], ['Rating', '-rating'], ['Opened', '-opened']];
+const usual = () => ({ q: '', status: [], type: [], assigned: [], days: 0, order: '-number' });
 /** What the list was set to, by page, so that it is still so after a look at a ticket. */
 const kept = new Map();
 const paramsOf = (query) => new URLSearchParams(Object.entries(query).filter(([, v]) => v !== 0 && String(v)));
@@ -118,6 +120,7 @@ function listOf(home, address, query, first) {
   async function load(skip = 0) {
     const id = ++run;
     for (const button of filters) button.show();
+    drawHead();
     try {
       const found = await api(`${home}?${paramsOf({ ...query, skip })}`);
       if (id === run) draw(found, skip);
@@ -136,7 +139,7 @@ function listOf(home, address, query, first) {
     button.show = () => {
       const count = multiple ? query[key].length : 0;
       button.classList.toggle('set', multiple ? count > 0 : query[key] !== options[0].value);
-      button.replaceChildren(h('span', {}, multiple ? name : options.find((o) => o.value === query[key]).label), count ? h('b', {}, count) : '', icon('down'));
+      button.replaceChildren(h('span', {}, multiple ? name : options.find((o) => o.value === query[key])?.label ?? name), count ? h('b', {}, count) : '', icon('down'));
     };
     button.show();
     return button;
@@ -147,8 +150,25 @@ function listOf(home, address, query, first) {
     filter('Type', 'type', first.types.map(({ id, name }) => ({ value: id, label: name }))),
     filter('Assigned To', 'assigned', [{ value: 'none', label: 'Nobody' }, ...first.people.map(({ id, name }) => ({ value: id, label: name }))]),
     filter('Opened', 'days', choices(DAYS), false),
-    filter('Sort', 'order', choices([['desc', 'Newest First'], ['asc', 'Oldest First']]), false),
+    // Only where there is no room for the headers.
+    filter('Sort', 'order', choices([['-number', 'Newest First'], ['number', 'Oldest First'], ['-priority', 'Most Urgent First'], ['member', 'Username, A to Z'], ['type', 'Type, A to Z'], ['-rating', 'Best Rated First']]), false),
   ];
+  filters.at(-1).classList.add('ticket-sort');
+  const head = h('div', { className: 'ticket-row ticket-head' });
+  function drawHead() {
+    const by = query.order.replace(/^-/, '');
+    head.replaceChildren(...COLUMNS.map(([name, start]) => {
+      const isSorted = start.replace(/^-/, '') === by;
+      const now = isSorted ? (query.order === by ? 'ascending' : 'descending') : 'none';
+      const next = isSorted ? (query.order === by ? `-${by}` : by) : start;
+      return h('div', { 'data-sort': now }, h('button', { type: 'button', 'aria-label': `Sort by ${name}${isSorted ? `, now ${now}` : ''}`, onclick: async () => {
+        query.order = next;
+        await load();
+        head.children[COLUMNS.findIndex(([n]) => n === name)].firstChild.focus({ preventScroll: true });
+      } }, name, icon('down')));
+    }));
+  }
+  drawHead();
   const input = h('input', { type: 'search', placeholder: 'Number, username, channel or reason', 'aria-label': 'Search Tickets', value: query.q, oninput: () => ((query.q = input.value.trim()), clearTimeout(timer), (timer = setTimeout(load, 300))) });
   const exporting = first.canExport && h('button', { type: 'button', className: 'button', 'aria-haspopup': 'listbox', onclick: () => openMenu({ anchor: exporting, title: 'Export', options: FILES, search: false, onpick: (v) => {
     if (v === 'link') return openLink(home);
@@ -159,7 +179,7 @@ function listOf(home, address, query, first) {
   return { status, tools: (deleting || exporting) && h('div', { className: 'link-buttons' }, deleting, exporting), body: h('div', { className: 'tickets-view' },
     h('div', { className: 'tools ticket-tools' }, h('span', { className: 'search-box' }, icon('search'), input), filters),
     h('div', { className: 'tickets' },
-      h('div', { className: 'ticket-pick ticket-top' }, everyone, h('div', { className: 'ticket-row ticket-head', 'aria-hidden': 'true' }, ['Number', 'Type', 'Channel', 'Username', 'Status', 'Priority', 'Assigned To', 'Rating', 'Opened'].map((name) => h('span', {}, name)))), rows), more) };
+      h('div', { className: 'ticket-pick ticket-top' }, everyone, head), rows), more) };
 }
 
 // ---------- The link for Google Sheets ----------
