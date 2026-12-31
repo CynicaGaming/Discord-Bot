@@ -201,7 +201,7 @@ export function logsPage() {
       upTo = found.upTo;
       const { logDays } = settingsPage.settings;
       status.textContent = `${found.total.toLocaleString()} ${found.total === 1 ? 'entry' : 'entries'}${query.days ? ` in the ${DAYS.find(([d]) => d === query.days)[1].toLowerCase()}` : ''}. Kept for ${logDays} ${logDays === 1 ? 'day' : 'days'}.`;
-      const isFiltered = query.search || query.levels.length || query.modules.length || query.users.length || query.days;
+      const isFiltered = !!(query.search || query.levels.length || query.modules.length || query.users.length || query.days);
       if (found.total) empty.hidden = true;
       else if (isFiltered) showEmpty('search', 'No results', 'Remove a filter or extend the time range.', 'Clear Filters', clear);
       else showEmpty('logs', 'No log entries yet', 'Bot activity and website changes appear here.', 'Refresh', start);

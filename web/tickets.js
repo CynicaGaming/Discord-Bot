@@ -72,18 +72,17 @@ function listOf(home, address, query, first) {
     for (const box of boxes()) (box.checked = e.target.checked, chosen[box.checked ? 'add' : 'delete'](Number(box.value)));
     count();
   } });
-  const deleting = first.canDelete && h('button', { type: 'button', className: 'button danger', hidden: true, onclick: askDelete }, icon('trash'), h('span', {}));
+  const deleting = first.canDelete && h('button', { type: 'button', className: 'button danger', hidden: true, onclick: askDelete }, icon('trash'), 'Delete');
   function count() {
     if (!deleting) return;
     const [all, box] = [boxes(), everyone.firstChild];
     deleting.hidden = !chosen.size;
-    deleting.lastChild.textContent = chosen.size > 1 ? `Delete All ${chosen.size}` : 'Delete';
     Object.assign(box, { checked: chosen.size > 0 && chosen.size === all.length, indeterminate: chosen.size > 0 && chosen.size < all.length, disabled: !all.length });
   }
   function askDelete() {
     const numbers = [...chosen];
     const isOne = numbers.length === 1;
-    ask({ title: isOne ? `Delete Ticket ${numberOf({ number: numbers[0] })}?` : `Delete ${numbers.length} Tickets?`, yes: isOne ? 'Delete' : 'Delete All', sign: 'trash',
+    ask({ title: isOne ? `Delete Ticket ${numberOf({ number: numbers[0] })}?` : `Delete ${numbers.length} Tickets?`, yes: 'Delete', sign: 'trash',
       text: `This deletes ${isOne ? 'its' : 'their'} answers, conversation, files and rating, and the channel in Discord if it is still there. This can't be undone.`,
       onyes: async () => {
         deleting.disabled = true;
@@ -103,7 +102,7 @@ function listOf(home, address, query, first) {
     h('strong', { className: 't-number' }, numberOf(t)), h('span', { className: 't-type' }, t.type), h('span', { className: 't-channel' }, t.channelName && `#${t.channelName}`), h('span', { className: 't-member' }, t.member), badge(t),
     cell('priority', 'Priority', PRIORITY[t.priority] ?? t.priority), cell('assigned', 'Assigned To', t.assigned), cell('rating', 'Rating', t.rating && `${t.rating} / 5`),
     h('time', { className: 't-opened', dateTime: new Date(t.openedAt).toISOString() }, day.format(t.openedAt)));
-  const isFiltered = () => query.q || query.status.length || query.type.length || query.assigned.length || query.days;
+  const isFiltered = () => !!(query.q || query.status.length || query.type.length || query.assigned.length || query.days);
 
   function draw({ total, entries }, skip) {
     shown = skip + entries.length;
