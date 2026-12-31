@@ -1003,7 +1003,8 @@ a.ticket-row + .ticket-row { border-top: 1px solid var(--line); }
 .ticket .answers { margin-bottom: 0; } .ticket .answers > div { display: block; }
 .ticket .talk-title + p { margin-top: 12px; } .talk-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .talk { margin-top: 6px; --d-embed: var(--field); --d-line: var(--field); --d-soft: var(--soft); --d-mention: color-mix(in oklab, transparent, var(--accent) 22%); --d-on-mention: var(--text); }
-.talk li { display: grid; gap: 6px; padding: 16px 0; overflow-wrap: anywhere; line-height: 1.5; content-visibility: auto; contain-intrinsic-size: auto 60px; } .talk li + li { border-top: 1px solid var(--line); } .talk li:last-child { padding-bottom: 0; }
+.talk-body { display: grid; gap: 6px; min-width: 0; }
+.talk li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; padding: 16px 0; overflow-wrap: anywhere; line-height: 1.5; content-visibility: auto; contain-intrinsic-size: auto 60px; } .talk li + li { border-top: 1px solid var(--line); } .talk li:last-child { padding-bottom: 0; }
 .talk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; } .talk-head strong { font-weight: 680; } .talk-head .badge { padding: 1px 8px; font-size: 0.75rem; }
 .talk-head time, .talk small { color: var(--soft); font-size: 0.8125rem; } .talk-head time { margin-left: auto; }
 .talk p, .talk pre { white-space: pre-wrap; } .talk .big { font-weight: 720; } .talk .link { color: var(--mark); }

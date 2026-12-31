@@ -36,6 +36,10 @@ export interface Said {
   isNote?: true;
   at: number;
   name: string;
+  /** Their ID, for their picture. Missing for webhooks, and in tickets that closed before January 2027. */
+  who?: string;
+  /** Only for webhooks, which have one for each message and can't be looked up later. */
+  picture?: string;
   /** Whether this bot wrote it, or another one. */
   by: 'member' | 'bot' | 'app';
   text: string;
@@ -43,6 +47,8 @@ export interface Said {
   /** Only names in tickets that were closed before files were saved. */
   files?: (FileInfo | string)[];
 }
+
+export const PICTURE = { extension: 'png', size: 128, forceStatic: true } as const;
 
 type Key = Pick<Ticket, 'guild_id' | 'number'>;
 export const contents = ({ db, seal, unseal, files }: Store) => {
@@ -99,6 +105,8 @@ export function viewOf({ guild, store }: { guild: Guild; store: Store }, ticket:
         id: m.id,
         at: m.createdTimestamp,
         name: (writer && userOf(writer)?.username) || m.author.username,
+        // What was written on the website has someone behind it. Other webhooks are nobody.
+        ...(writer || !m.webhookId ? { who: writer ?? m.author.id } : { picture: m.author.displayAvatarURL(PICTURE) }),
         by: isBot(m) ? 'bot' : m.author.bot && !writer ? 'app' : 'member',
         text: m.content ? words(m.content) : m.stickers.size ? `[Sticker: ${m.stickers.first()!.name}]` : m.embeds.length || m.attachments.size ? '' : '[Text not available]',
         ...(m.embeds.length && {

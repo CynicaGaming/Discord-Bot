@@ -48,7 +48,7 @@ export function notesFrom(desk: Desk, ticket: Ticket, messages: Message[]): Said
     const [signature, name] = SIGNATURE.exec(m.text) ?? [];
     if (!signature) return [];
     const writer = replyBy(m.id!);
-    return [{ ...m, isNote: true, by: 'member', text: m.text.slice(signature.length), name: (writer && desk.guild.members.cache.get(writer)?.user.username) || name }];
+    return [{ ...m, who: writer, isNote: true, by: 'member', text: m.text.slice(signature.length), name: (writer && desk.guild.members.cache.get(writer)?.user.username) || name }];
   });
 }
 

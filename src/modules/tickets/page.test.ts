@@ -77,7 +77,7 @@ test('tickets are found by number, words and filters', async () => {
 test('people go by their usernames, also once they left', async () => {
   const t = await setup();
   const asked: string[] = [];
-  t.guild.client.users.fetch = async (id: string) => (asked.push(id), id === '901' ? { username: 'mia.rose' } : null);
+  t.guild.client.users.fetch = async (id: string) => (asked.push(id), id === '901' ? { username: 'mia.rose', displayAvatarURL: () => '' } : null);
   t.guild.members.cache.set('100', t.members[OWNER]);
   const { entries } = (await t.get(t.admin, '')).body;
   assert.deepEqual([entries[0].assigned, entries[3].member, entries[2].member], ['name100', 'mia.rose', "O'Neil"], 'without one, the name from back then');
@@ -193,7 +193,7 @@ async function withChannel(more: any = {}) {
     fetchWebhooks: async () => new Collection([['77', hook]]), send: async (m: any) => void channel.sent.push(m), delete: async () => void t.guild.channels.cache.delete('55'),
   };
   t.guild.channels.cache.set('55', channel);
-  t.guild.members.cache = new Map([['100', t.members[OWNER]], ['901', { user: people['901'] }]] as any);
+  t.guild.members.cache = new Map([['100', t.members[OWNER]], ['901', { user: people['901'], displayAvatarURL: () => '' }]] as any);
   t.store.db.exec("UPDATE ticket SET channel_id = '55', opener_id = '901', opened_at = 1 WHERE number = 4");
   return { ...t, bot, people, say, calls, channel, thread, messages, asked: () => asked };
 }
@@ -366,4 +366,23 @@ test('members can be added to a ticket and taken out again, also after they left
   delete t.members[MEMBER];
   assert.deepEqual([await act('remove', '102'), await act('remove', '102')], [200, 400]);
   assert.deepEqual((await t.get(t.admin, '/4')).body.members, []);
+});
+
+test('messages come with the picture of whoever wrote them, as it is today', async () => {
+  const t = await setup();
+  const person = (id: string, username: string) => ({ id, username, displayAvatarURL: () => `https://cdn.fake/${id}` });
+  const users: any = { 901: person('901', 'mia'), 55: person('55', 'gone'), 999: person('999', 'bot') };
+  const asked: string[] = [];
+  t.guild.client.users.fetch = async (id: string) => (asked.push(id), users[id] ?? Promise.reject(new Error('Unknown User')));
+  t.guild.members.cache = new Map([['7', { user: { username: 'zoe' }, displayAvatarURL: () => 'https://cdn.fake/server/7' }]]);
+  const say = (name: string, by: string, more = {}) => ({ at: 5, name, by, text: 'x', ...more }) as any;
+  contents(t.store).saveMessages({ guild_id: '1', number: 1 }, [
+    say('mia', 'member'), say('zoe', 'member'), say('zoe', 'app'), say('Uptime', 'app', { picture: 'https://cdn.fake/hook' }), say('nobody', 'member'), say('gone', 'member', { who: '55' }), say('gone', 'member', { who: '55' }), say('old name', 'member', { who: '7' }), say('deleted', 'member', { who: '66' }), say('bot', 'bot', { who: '999' }),
+  ]);
+  const { messages } = (await t.get(t.admin, '/1')).body;
+  assert.deepEqual(messages.map((m: any) => m.picture), [
+    'https://cdn.fake/901', 'https://cdn.fake/server/7', undefined, 'https://cdn.fake/hook', undefined, 'https://cdn.fake/55', 'https://cdn.fake/55', 'https://cdn.fake/server/7', undefined, 'https://cdn.fake/999',
+  ], 'a webhook has its own, and never that of the member with its name');
+  assert.equal(asked.filter((id) => id === '55').length, 1);
+  assert.ok(messages.every((m: any) => !('who' in m)));
 });

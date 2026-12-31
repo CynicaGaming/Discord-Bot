@@ -9,7 +9,7 @@ import { isQuiet, stagger } from './motion.js';
 import { page } from './pages.js';
 import { outside, title } from './start.js';
 import { openTabs } from './state.js';
-import { ask, openMenu, openSheet, say, segments, toggle } from './ui.js';
+import { ask, avatar, openMenu, openSheet, say, segments, toggle } from './ui.js';
 
 const STATUS = [['open', 'Open'], ['closed', 'Closed'], ['approved', 'Approved'], ['denied', 'Rejected']];
 const PRIORITY = { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent' };
@@ -168,9 +168,9 @@ const filesOf = (files) => files?.length > 0 && h('div', { className: 'talk-file
     image({ loading: 'lazy', onerror: () => small.replaceWith(h('span', { className: 'talk-file' }, icon('image'), f.name)) }));
   return small;
 }));
-const said = (m) => h('li', { className: m.isNote ? 'note-item' : '' }, h('div', { className: 'talk-head' }, h('strong', {}, m.name), m.isNote && h('span', { className: 'badge' }, 'Note'), m.by !== 'member' && h('span', { className: 'badge' }, 'Bot'), h('time', { dateTime: new Date(m.at).toISOString() }, when.format(m.at))), text(m.text),
+const said = (m) => h('li', { className: m.isNote ? 'note-item' : '' }, avatar(m.name, '', m.picture), h('div', { className: 'talk-body' }, h('div', { className: 'talk-head' }, h('strong', {}, m.name), m.isNote && h('span', { className: 'badge' }, 'Note'), m.by !== 'member' && h('span', { className: 'badge' }, 'Bot'), h('time', { dateTime: new Date(m.at).toISOString() }, when.format(m.at))), text(m.text),
   m.embeds?.map((e) => h('div', { className: 'talk-box' }, e.title && h('strong', {}, text(e.title)), text(e.description), e.fields?.map((f) => [h('strong', {}, text(f.name)), text(f.value)]), e.footer && h('small', {}, e.footer))),
-  filesOf(m.files));
+  filesOf(m.files)));
 
 /** What was typed but not sent, by ticket, so that it is still there after a look elsewhere. The same for files. */
 const drafts = new Map();

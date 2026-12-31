@@ -13,7 +13,7 @@ import { dayIn, zoneOf } from '../../core/zone.ts';
 import { claim, close, isTold, move, remove, rename, reopen, setMember, setPriority, unclaim } from './actions.ts';
 import { channelOf, isStaff, names as variables, note, typeOf, type Desk } from './channel.ts';
 import { fill } from '../../core/fill.ts';
-import { answerText, contents, filesOf, textOf, type Answered, type FileInfo, type Said } from './content.ts';
+import { PICTURE, answerText, contents, filesOf, textOf, type Answered, type FileInfo, type Said } from './content.ts';
 import { tickets, type Ticket } from './data.ts';
 import { placeOf, whenKept } from './keep.ts';
 import { limitsOf, liveConversation, newMessages, reply, writeNote } from './reply.ts';
@@ -82,8 +82,8 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
     if (!ticket) throw new HttpError(404, 'Not found.');
     const saved = contents(store).get(ticket);
     if (action === 'file') return sendFile(desk, ticket, filesOf(saved).find((f) => f.id === id));
-    if (action === 'reply') return { messages: showFiles(desk, ticket, await reply(desk, ticket, member, request.form)) };
-    if (action === 'note') return { messages: showFiles(desk, ticket, await writeNote(desk, ticket, member, request.form)) };
+    if (action === 'reply') return { messages: await show(desk, ticket, await reply(desk, ticket, member, request.form)) };
+    if (action === 'note') return { messages: await show(desk, ticket, await writeNote(desk, ticket, member, request.form)) };
     if (action === 'do') {
       const { what, value } = await request.body();
       const said = await act(desk, ticket, member, what, typeof value === 'string' ? value.trim().slice(0, 500) : '');
@@ -94,7 +94,7 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
     if (action === 'people') return { people: await handlersOf(desk, ticket, query.get('q')?.trim().slice(0, 100) ?? '') };
     if (action === 'new') {
       const { messages, ...read } = await newMessages(desk, ticket, query.get('after') ?? '', query.get('note') ?? '');
-      return { state: stateOf(desk, ticket), messages: showFiles(desk, ticket, messages), ...read };
+      return { state: stateOf(desk, ticket), messages: await show(desk, ticket, messages), ...read };
     }
     const added = JSON.parse(ticket.added) as string[];
     const names = await namesOf(desk, [ticket.opener_id, ticket.claimed_by, ticket.closed_by, ...added]);
@@ -113,7 +113,7 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
       ...sumUp(desk, ticket, names), firstReplyAt: ticket.first_reply_at, closedBy: nameOf(names, ticket.closed_by), closeReason: ticket.close_reason, comment: ticket.rating_comment,
       channel: channel ? { name: channel.name, url: `https://discord.com/channels/${guild.id}/${channel.id}` } : null,
       answers: showFiles(desk, ticket, live?.answers ?? saved.answers ?? []),
-      messages: live || !isOpen ? (live?.messages ?? saved.messages) && showFiles(desk, ticket, (live?.messages ?? saved.messages)!) : null,
+      messages: live || !isOpen ? (live?.messages ?? saved.messages) && (await show(desk, ticket, (live?.messages ?? saved.messages)!)) : null,
       canDownload: !!saved.messages && !isOpen,
       // Where to go on reading. Without it, nothing new can come.
       last: isOpen ? live?.last : undefined,
@@ -228,6 +228,22 @@ const showFiles = <T extends Answered | Said>({ store }: Desk, ticket: Ticket, l
     const url = file.url ?? (store.files.has(placeOf(ticket, file.id)) ? `/api/page/${ticket.guild_id}/tickets/${ticket.number}/file/${file.id}` : undefined);
     return { ...file, url, isPicture: isPicture(file) };
   }) }));
+
+/** Messages with their files and the pictures of whoever wrote them, as they look today: Discord drops old ones. */
+async function show(desk: Desk, ticket: Ticket, messages: Said[]) {
+  const { members, client } = desk.guild;
+  const find = async (id: string) => members.cache.get(id) ?? client.users.cache.get(id) ?? (await client.users.fetch(id).catch(() => null));
+  // Older conversations only have usernames. Whoever they are is likely to be in the server, or to have had a part in the ticket.
+  // Webhooks can call themselves anything, so they never get the picture of a member with that name.
+  const older = [...new Set(messages.filter((m) => !m.who && m.by !== 'app').map((m) => m.name))];
+  const known = older.length ? (await Promise.all([ticket.opener_id, ticket.claimed_by, ticket.closed_by].filter((id) => id != null).map(find))).filter((one) => one != null) : [];
+  const usernameOf = (one: (typeof known)[number]) => ('user' in one ? one.user.username : one.username);
+  const pictures = new Map<string, string | undefined>();
+  const add = (key: string, one?: (typeof known)[number] | null) => void pictures.set(key, one?.displayAvatarURL(PICTURE));
+  for (const name of older) add(`@${name}`, known.find((one) => usernameOf(one) === name) ?? [...members.cache.values()].find((one) => one.user.username === name));
+  await Promise.all([...new Set(messages.map((m) => m.who))].map(async (id) => id && add(id, await find(id))));
+  return showFiles(desk, ticket, messages).map(({ who, ...m }) => ({ ...m, picture: m.picture ?? pictures.get(who ?? (m.by === 'app' ? '' : `@${m.name}`)) }));
+}
 
 async function sendFile({ store }: Desk, ticket: Ticket, file?: FileInfo) {
   const found = file && (await store.files.read(placeOf(ticket, file.id)));
