@@ -221,7 +221,7 @@ function search() {
     { value: '!out', label: 'Log Out', detail: 'Action', group: 'Actions', quiet: true, icon: 'leave' },
     ...server.modules.flatMap(inside),
   ];
-  const lately = mine.get('searched', []).map((v) => all.find((o) => o.value === v)).filter(Boolean).map((o) => ({ ...o, group: 'Lately', quiet: false }));
+  const lately = mine.get('searched', []).map((v) => all.find((o) => o.value === v)).filter(Boolean).map((o) => ({ ...o, group: 'Recent', quiet: false }));
   openMenu({ title: 'Search Everything', placeholder: 'Search pages, settings and actions', wide: true, search: true, options: [...lately, ...all.filter((o) => !lately.some((l) => l.value === o.value))], onpick: (v) => {
     mine.set('searched', [v, ...mine.get('searched', []).filter((o) => o !== v)].slice(0, 4));
     if (run[v]) return run[v]();
