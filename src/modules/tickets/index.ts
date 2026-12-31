@@ -105,7 +105,9 @@ const module = defineModule({
     }
 
     const ticket = data.get(guild.id, Number(id));
-    if (!ticket) throw new FormError('This ticket was deleted.', 'No Longer Available');
+    // Private messages outlive a ticket, and another one may have its number by now. A minute: clocks differ.
+    const isOlder = ticket && 'message' in interaction && interaction.message && interaction.message.createdTimestamp < ticket.opened_at - 60_000;
+    if (!ticket || isOlder) throw new FormError('This ticket was deleted.', 'No Longer Available');
     // From a private message, so there is no server member to check. Both check who opened the ticket.
     if (interaction.isMessageComponent() && action === 'rate') return rate(desk, interaction, ticket, Number(extra));
     if (interaction.isModalSubmit() && action === 'comment') return comment(desk, interaction, ticket);

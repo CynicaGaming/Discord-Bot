@@ -10,7 +10,7 @@ import type { PageRequest } from '../../core/module.ts';
 import { nameOf, namesOf, type Names } from '../../core/people.ts';
 import { DAY } from '../../core/time.ts';
 import { dayIn, zoneOf } from '../../core/zone.ts';
-import { claim, close, isTold, move, remove, rename, reopen, setMember, setPriority, unclaim } from './actions.ts';
+import { claim, close, erase, isTold, move, remove, rename, reopen, setMember, setPriority, unclaim } from './actions.ts';
 import { channelOf, isStaff, names as variables, note, typeOf, type Desk } from './channel.ts';
 import { fill } from '../../core/fill.ts';
 import { PICTURE, answerText, contents, filesOf, textOf, type Answered, type FileInfo, type Said } from './content.ts';
@@ -23,6 +23,7 @@ import { savedTranscript } from './transcript.ts';
 const TAKE = 50;
 /** How long the website waits for a ticket to close. */
 const PATIENCE = 8000;
+const MOST_AT_ONCE = 500;
 const NAMES = { status: { open: 'Open', closed: 'Closed' }, priority: { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent' }, decision: { approved: 'Approved', denied: 'Rejected' } } as const;
 
 /** The types whose tickets someone handles. null: all of them, and those of types that are gone. */
@@ -72,6 +73,10 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
   if (first === 'export' || first === 'link') {
     if (!isAdmin(member)) throw new HttpError(403, 'Only administrators can export tickets.');
     return first === 'link' ? changeLink(desk, request, action) : exportAs(desk, member, query);
+  }
+  if (first === 'delete' && method === 'POST') {
+    if (!isAdmin(member)) throw new HttpError(403, 'Only administrators can delete tickets.');
+    return deleteAll(desk, member, (await request.body()).numbers);
   }
   const isChange = ['reply', 'note', 'do'].includes(action);
   if (method !== (isChange ? 'POST' : 'GET')) throw new HttpError(404, 'Not found.');
@@ -146,7 +151,26 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
     types: db.prepare(`SELECT type_id AS id, type_name AS name, MAX(number) AS last FROM ticket WHERE ${all.where} GROUP BY type_id ORDER BY type_name`).all(...all.values).map(({ id, name }) => ({ id, name })),
     people: claimed.map(({ id }) => ({ id, name: nameOf(names, id) })),
     canExport: isAdmin(member),
+    canDelete: isAdmin(member),
   };
+}
+
+/** Closed ones only, so that nobody is cut off in the middle of a conversation. */
+async function deleteAll(desk: Desk, member: GuildMember, numbers: unknown) {
+  if (!Array.isArray(numbers) || !numbers.length || numbers.length > MOST_AT_ONCE || !numbers.every(Number.isSafeInteger)) throw new HttpError(400, `Select up to ${MOST_AT_ONCE} tickets.`);
+  const done: number[] = [];
+  for (const number of new Set<number>(numbers)) {
+    const ticket = tickets(desk.store).get(desk.guild.id, number);
+    if (ticket?.status !== 'closed') continue;
+    try {
+      await erase(desk, ticket);
+      done.push(number);
+    } catch (error) {
+      fail('tickets', `Couldn't delete ticket #${number} in ${desk.guild.name}`, error);
+    }
+  }
+  if (done.length) log(desk.store, desk.guild, 'tickets', { title: done.length === 1 ? 'Ticket Deleted' : 'Tickets Deleted', action: done.map((number) => `#${number}`).join(', ').slice(0, 1000), who: member });
+  return { deleted: done.length };
 }
 
 /** The same as the buttons in Discord. Whoever gets here may use them, since they see the ticket. */

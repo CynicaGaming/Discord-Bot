@@ -249,6 +249,15 @@ export function staffReplied(desk: Pick<Desk, 'store'>, ticket: Ticket, now = Da
   });
 }
 
+/** Deletes everything about a closed ticket, its channel included. */
+export async function erase(desk: Desk, ticket: Ticket) {
+  await remove(desk, ticket);
+  const [data, saved] = [tickets(desk.store), contents(desk.store)];
+  data.forgetReplies(saved.get(ticket).messages?.flatMap((m) => m.id ?? []) ?? []);
+  saved.drop(ticket.guild_id, ticket.number);
+  data.discard(ticket);
+}
+
 /** A star button in a private message. The comment form comes after the rating is already saved. */
 export async function rate(desk: Desk, interaction: MessageComponentInteraction, ticket: Ticket, stars: number) {
   if (interaction.user.id !== ticket.opener_id || !(stars >= 1 && stars <= 5)) throw new FormError('Only the member who opened this ticket can rate it, once it is closed.', "Can't Rate This Ticket");

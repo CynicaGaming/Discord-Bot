@@ -102,6 +102,7 @@ Members open a ticket from a panel you design, with buttons or a menu for each t
 - **Spam Protection:** a wait between tickets, and a minimum account age or time in the server.
 - **Transcripts** in a channel and for the member, and a rating of up to five stars.
 - **Tickets page:** every ticket on the website with its form answers, conversation and files, replies from there, and exports as CSV, SQL or a live Google
+- **Deleting tickets:** administrators can select closed tickets there and delete them with everything in them. New tickets continue after the highest number that is left, so after deleting all of them, the next one is #1.
   Sheets link. See [Website](website.md#tickets).
 
 ## Temporary Channels

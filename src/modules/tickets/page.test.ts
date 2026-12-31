@@ -5,6 +5,7 @@ import { toCsv, toSql, type Table } from '../../core/export.ts';
 import { defaults, feature, staffIs, website } from '../../../test/fake.ts';
 import { close } from './actions.ts';
 import { contents } from './content.ts';
+import { tickets } from './data.ts';
 import { withStaff } from './settings.ts';
 
 const [OWNER, MEMBER] = ['100', '102'];
@@ -385,4 +386,39 @@ test('messages come with the picture of whoever wrote them, as it is today', asy
   ], 'a webhook has its own, and never that of the member with its name');
   assert.equal(asked.filter((id) => id === '55').length, 1);
   assert.ok(messages.every((m: any) => !('who' in m)));
+});
+
+test('administrators delete closed tickets, and their numbers are free again', async () => {
+  const t = await setup();
+  const { db, files } = t.store;
+  const remove = (who: string, numbers: any) => t.get(who, '/delete', 'POST', { numbers });
+  t.members[MEMBER].roles.cache.set('11', {});
+  assert.equal((await remove(t.member, [1])).status, 403);
+  for (const numbers of [undefined, [], ['1'], [1.5], Array(501).fill(1)]) assert.equal((await remove(t.admin, numbers)).status, 400);
+  assert.equal((await t.get(t.admin, '/delete')).status, 404);
+
+  contents(t.store).saveMessages({ guild_id: '1', number: 1 }, [{ id: '70', at: 5, name: 'mia', by: 'member', text: 'x', files: [{ id: '61', name: 'x', type: '', size: 1 }] }]);
+  await files.save(['1', '1', '61'], new Blob(['a']).stream() as any, 1);
+  db.exec("INSERT INTO ticket_reply VALUES ('70', '100'), ('71', '100'); INSERT INTO ticket_channel_name VALUES ('1', 1, 'one'), ('1', 2, 'two')");
+  assert.deepEqual((await remove(t.admin, [1, 3, 4, 99, 1])).body.deleted, 2, 'neither the open one nor one that is not there');
+  assert.deepEqual(numbers(await t.get(t.admin, '')), [4, 2]);
+  assert.deepEqual([contents(t.store).get({ guild_id: '1', number: 1 }), files.has(['1', '1', '61'])], [{ answers: null, messages: null }, false]);
+  assert.deepEqual(db.prepare('SELECT message_id AS id FROM ticket_reply').all().map((r) => r.id), ['71']);
+  assert.deepEqual(db.prepare('SELECT number FROM ticket_channel_name').all().map((r) => r.number), [2]);
+
+  const next = () => tickets(t.store).create('1', { id: 'a', name: 'Support' }, { id: '901', name: 'mia' }).number;
+  assert.equal(next(), 5, 'after the highest that is left');
+  db.exec("UPDATE ticket SET status = 'closed'");
+  assert.deepEqual((await remove(t.admin, [2, 4, 5])).body.deleted, 3);
+  assert.equal(next(), 1);
+});
+
+test('a rating button of a deleted ticket does not reach the one that has its number now', async () => {
+  const t = await setup();
+  const press = (createdTimestamp: number) => (feature('tickets') as any).component({ isModalSubmit: () => false, isButton: () => true, isMessageComponent: () => true, inCachedGuild: () => false, user: { id: '901' }, message: { createdTimestamp }, showModal: async () => {} }, { settings: t.store.get('1', feature('tickets')).settings, store: t.store, guild: t.guild }, 'rate', '1', '2');
+  const rating = () => tickets(t.store).get('1', 1)!.rating;
+  await assert.rejects(press(DAY - 120_000), /was deleted/);
+  assert.equal(rating(), 5);
+  await press(DAY + 5);
+  assert.equal(rating(), 2);
 });

@@ -985,6 +985,10 @@ body:has(.saver:not([inert])) #toast { bottom: calc(92px + env(safe-area-inset-b
 .tickets { margin-bottom: 18px; border-radius: var(--r-card); background: var(--panel); box-shadow: var(--lift); overflow: hidden; }
 .ticket-row { position: relative; display: grid; grid-template-columns: 66px minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1fr) 90px 64px minmax(0, 0.9fr) 50px 98px; gap: 14px; align-items: center; min-height: 56px; padding: 8px 22px; color: inherit; transition: background-color 0.15s; }
 a.ticket-row:hover { background: var(--raised); }
+.ticket-pick { display: flex; align-items: stretch; transition: background-color 0.15s; } .ticket-pick + .ticket-pick { border-top: 1px solid var(--line); } .ticket-pick > .ticket-row { flex: 1; min-width: 0; }
+.ticket-pick:has(> .ticket-tick) > .ticket-row { padding-left: 4px; } .ticket-pick:has(input:checked):not(.ticket-top) { background: color-mix(in oklab, transparent, var(--accent) 14%); }
+.ticket-top { background: var(--line); } .ticket-top > .ticket-head { background: none; }
+.ticket-tick { flex: none; display: grid; place-items: center; width: 54px; cursor: pointer; } .ticket-tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: inherit; } .ticket-tick:has(:disabled) { cursor: default; } .ticket-tick :disabled { opacity: 0.4; }
 a.ticket-row:focus-visible { outline-offset: -3px; border-radius: var(--r-control); }
 a.ticket-row + .ticket-row { border-top: 1px solid var(--line); }
 .ticket-row > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1110,7 +1114,7 @@ a.talk-file:hover { background: var(--hover); } .talk-file span { overflow-wrap:
   .invite-list .i-more { display: none; }
 }
 @container tickets (max-width: 860px) {
-  .ticket-head { display: none; }
+  .ticket-head { display: none; } .ticket-top > .ticket-tick { display: flex; justify-content: flex-start; gap: 18px; width: 100%; min-height: 46px; padding-left: 18px; color: var(--soft); font-size: 0.875rem; font-weight: 640; } .ticket-top > .ticket-tick::after { content: 'Select All'; }
   .ticket-tools .search-box { flex-basis: 100%; }
   a.ticket-row { grid-template: 'number type badge' auto 'member member opened' auto / auto minmax(0, 1fr) auto; gap: 4px 10px; padding: 12px 18px; }
   .t-number { grid-area: number; } .t-type { grid-area: type; } .t-member { grid-area: member; color: var(--soft); font-size: 0.875rem; }

@@ -121,8 +121,11 @@ export const tickets = ({ db }: Store) => {
       const values = [...Object.values(changes), ticket.guild_id, ticket.number, ...Object.values(expect)];
       return run(`UPDATE ticket SET ${set} WHERE guild_id = ? AND number = ?${where}`, ...values) > 0;
     },
-    /** Forgets a ticket whose channel could not be created. */
-    discard: (ticket: Ticket) => run('DELETE FROM ticket WHERE guild_id = ? AND number = ?', ticket.guild_id, ticket.number),
+    /** Forgets a ticket: one whose channel could not be created, or that nobody needs anymore. The next new one follows the highest number that is left. */
+    discard({ guild_id, number }: Ticket) {
+      for (const table of ['ticket_channel_name', 'ticket_warning', 'ticket']) run(`DELETE FROM ${table} WHERE guild_id = ? AND number = ?`, guild_id, number);
+    },
+    forgetReplies: (messageIds: string[]) => run('DELETE FROM ticket_reply WHERE message_id IN (SELECT value FROM json_each(?))', JSON.stringify(messageIds)),
 
     open: (guildId: string) => many("SELECT * FROM ticket WHERE guild_id = ? AND status = 'open' AND channel_id IS NOT NULL ORDER BY number", guildId),
     /** Everything the automation has to look at, in every server. */

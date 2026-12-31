@@ -64,6 +64,41 @@ function listOf(home, address, query, first) {
   const rows = h('div', { className: 'ticket-rows' });
   const more = h('button', { type: 'button', className: 'button plain', onclick: () => load(shown) }, 'Show More');
   const cell = (name, label, value) => h('span', { className: `t-${name}` }, value && h('span', { className: 'unseen' }, `${label}: `), value);
+  /** The numbers of those that are selected. Only what is shown can be, so nothing is deleted unseen. */
+  const chosen = new Set();
+  const boxes = () => [...rows.querySelectorAll('input:not(:disabled)')];
+  const tick = (label, props) => h('label', { className: 'ticket-tick', ...(props.disabled && { 'data-tip': 'Only closed tickets can be deleted' }) }, h('input', { type: 'checkbox', 'aria-label': label, ...props }));
+  const everyone = first.canDelete && tick('Select All', { onchange: (e) => {
+    for (const box of boxes()) (box.checked = e.target.checked, chosen[box.checked ? 'add' : 'delete'](Number(box.value)));
+    count();
+  } });
+  const deleting = first.canDelete && h('button', { type: 'button', className: 'button danger', hidden: true, onclick: askDelete }, icon('trash'), h('span', {}));
+  function count() {
+    if (!deleting) return;
+    const [all, box] = [boxes(), everyone.firstChild];
+    deleting.hidden = !chosen.size;
+    deleting.lastChild.textContent = chosen.size > 1 ? `Delete All ${chosen.size}` : 'Delete';
+    Object.assign(box, { checked: chosen.size > 0 && chosen.size === all.length, indeterminate: chosen.size > 0 && chosen.size < all.length, disabled: !all.length });
+  }
+  function askDelete() {
+    const numbers = [...chosen];
+    const isOne = numbers.length === 1;
+    ask({ title: isOne ? `Delete Ticket ${numberOf({ number: numbers[0] })}?` : `Delete ${numbers.length} Tickets?`, yes: isOne ? 'Delete' : 'Delete All', sign: 'trash',
+      text: `This deletes ${isOne ? 'its' : 'their'} answers, conversation, files and rating, and the channel in Discord if it is still there. This can't be undone. New tickets continue after the highest number that is left.`,
+      onyes: async () => {
+        deleting.disabled = true;
+        try {
+          const { deleted } = await api(`${home}/delete`, 'POST', { numbers });
+          const left = numbers.length - deleted;
+          say(isOne && deleted ? 'Ticket Deleted' : `${deleted} ${deleted === 1 ? 'Ticket' : 'Tickets'} Deleted`, left ? { detail: `${left} couldn't be deleted. They may have been reopened.`, bad: true } : undefined);
+        } catch (error) {
+          say('Not Deleted', { detail: error.message, bad: true });
+        }
+        deleting.disabled = false;
+        load();
+      } });
+  }
+  const line = (t) => first.canDelete ? h('div', { className: 'ticket-pick' }, tick(`Select ${numberOf(t)}`, { value: t.number, disabled: t.status === 'open', onchange: (e) => (chosen[e.target.checked ? 'add' : 'delete'](t.number), count()) }), row(t)) : row(t);
   const row = (t) => h('a', { className: 'ticket-row', href: `${address}/${t.number}` },
     h('strong', { className: 't-number' }, numberOf(t)), h('span', { className: 't-type' }, t.type), h('span', { className: 't-channel' }, t.channelName && `#${t.channelName}`), h('span', { className: 't-member' }, t.member), badge(t),
     cell('priority', 'Priority', PRIORITY[t.priority] ?? t.priority), cell('assigned', 'Assigned To', t.assigned), cell('rating', 'Rating', t.rating && `${t.rating} / 5`),
@@ -73,11 +108,13 @@ function listOf(home, address, query, first) {
   function draw({ total, entries }, skip) {
     shown = skip + entries.length;
     status.textContent = `${total.toLocaleString()} ${total === 1 ? 'ticket' : 'tickets'} in ${first.server.name}`;
-    const fresh = entries.map(row);
+    if (!skip) chosen.clear();
+    const fresh = entries.map(line);
     if (skip) rows.append(...fresh);
     else rows.replaceChildren(...(total ? fresh : [h('div', { className: 'empty' }, icon(isFiltered() ? 'search' : 'tickets'), h('strong', {}, isFiltered() ? 'No results' : 'No tickets yet'), isFiltered() && h('button', { type: 'button', className: 'button plain small', onclick: clear }, 'Clear Filters'))]));
     if (skip) stagger(fresh, { y: 16, kind: 'soft' });
     more.hidden = shown >= total;
+    count();
   }
   async function load(skip = 0) {
     const id = ++run;
@@ -120,10 +157,10 @@ function listOf(home, address, query, first) {
     h('a', { href: `/api/${home}/export?${v}&${wanted}`, download: '' }).click();
   } }) }, 'Export', icon('down'));
   draw(first, 0);
-  return { status, tools: exporting, body: h('div', { className: 'tickets-view' },
+  return { status, tools: (deleting || exporting) && h('div', { className: 'link-buttons' }, deleting, exporting), body: h('div', { className: 'tickets-view' },
     h('div', { className: 'tools ticket-tools' }, h('span', { className: 'search-box' }, icon('search'), input), filters),
     h('div', { className: 'tickets' },
-      h('div', { className: 'ticket-row ticket-head', 'aria-hidden': 'true' }, ['Number', 'Type', 'Channel', 'Username', 'Status', 'Priority', 'Assigned To', 'Rating', 'Opened'].map((name) => h('span', {}, name))), rows), more) };
+      h('div', { className: 'ticket-pick ticket-top' }, everyone, h('div', { className: 'ticket-row ticket-head', 'aria-hidden': 'true' }, ['Number', 'Type', 'Channel', 'Username', 'Status', 'Priority', 'Assigned To', 'Rating', 'Opened'].map((name) => h('span', {}, name)))), rows), more) };
 }
 
 // ---------- The link for Google Sheets ----------

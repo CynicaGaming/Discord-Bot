@@ -55,7 +55,12 @@ export const contents = ({ db, seal, unseal, files }: Store) => {
   const save = (what: 'answers' | 'messages', { guild_id, number }: Key, list: unknown[]) =>
     void db.prepare(`INSERT INTO ticket_content (guild_id, number, ${what}) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET ${what} = excluded.${what}`).run(guild_id, number, seal(JSON.stringify(list, (key, value) => (key === 'url' ? undefined : value))));
   const open = (sealed: unknown) => JSON.parse(unseal(sealed as Uint8Array | null) ?? 'null');
+  const drop = (guildId: string, number: number) => {
+    files.drop([guildId, String(number)]);
+    db.prepare('DELETE FROM ticket_content WHERE guild_id = ? AND number = ?').run(guildId, number);
+  };
   return {
+    drop,
     saveAnswers: (ticket: Key, answers: Answered[]) => save('answers', ticket, answers),
     saveMessages: (ticket: Key, messages: Said[]) => save('messages', ticket, messages),
     /** null: never saved, or no longer kept. */
@@ -67,10 +72,7 @@ export const contents = ({ db, seal, unseal, files }: Store) => {
     /** Throws out what was written in tickets that closed before then, and their files. Returns how many. */
     prune(guildId: string, before: number) {
       const old = db.prepare('SELECT number FROM ticket_content WHERE guild_id = ?1 AND number IN (SELECT number FROM ticket WHERE guild_id = ?1 AND closed_at < ?2)').all(guildId, before) as { number: number }[];
-      for (const { number } of old) {
-        files.drop([guildId, String(number)]);
-        db.prepare('DELETE FROM ticket_content WHERE guild_id = ? AND number = ?').run(guildId, number);
-      }
+      for (const { number } of old) drop(guildId, number);
       return old.length;
     },
   };
