@@ -83,3 +83,17 @@ export function buildMessage({ store, settings }: { store: Store; settings: Reco
   if (own('Footer')) embed.setFooter({ text: fill(own('Footer'), plain) });
   return { embeds: [embed] };
 }
+
+/** The buttons or menus under a message, for the website to draw. */
+export function describeButtons(message: Pick<MessageCreateOptions, 'components'>) {
+  const emoji = (c: any) => (c.emoji?.id ? `<:${c.emoji.name}:${c.emoji.id}>` : (c.emoji?.name ?? null));
+  return (message.components ?? []).flatMap((row) => {
+    const { components = [] } = ('toJSON' in row ? row.toJSON() : row) as { components?: any[] };
+    return components.map((c) => ({
+      label: c.label ?? c.placeholder,
+      emoji: emoji(c),
+      style: c.style ?? 0,
+      options: c.options?.map((o: any) => ({ label: o.label, emoji: emoji(o) ?? undefined, description: o.description })),
+    }));
+  });
+}

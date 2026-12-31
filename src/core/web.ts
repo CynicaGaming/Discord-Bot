@@ -27,7 +27,7 @@ import { countLog, findInLog, log, logFailure, searchLog } from './log.ts';
 import { addressOf, createLogin, type Session } from './login.ts';
 import type { AnyModule, Field, Fields, Personal, ChannelList } from './module.ts';
 import { modules } from './modules.ts';
-import { defaultColor } from './embed.ts';
+import { defaultColor, describeButtons } from './embed.ts';
 import { caution, fail, say } from './output.ts';
 import { customize, dressBot, usualLook } from './profile.ts';
 import { outranks, roleProblem } from './roles.ts';
@@ -225,19 +225,6 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       channels,
       image: image ? `data:image/png;base64,${image.toString('base64')}` : null,
     };
-  }
-
-  /** The buttons or menus under a message. */
-  function describeButtons(message: MessageCreateOptions) {
-    return (message.components ?? []).flatMap((row) => {
-      const { components = [] } = ('toJSON' in row ? row.toJSON() : row) as { components?: any[] };
-      return components.map((c) => ({
-        label: c.label ?? c.placeholder,
-        emoji: c.emoji?.id ? `<:${c.emoji.name}:${c.emoji.id}>` : (c.emoji?.name ?? null),
-        style: c.style ?? 0,
-        options: c.options?.map((o: any) => ({ label: o.label, description: o.description })),
-      }));
-    });
   }
 
   /** What is open on the website: the position of a list entry, and the tab. */

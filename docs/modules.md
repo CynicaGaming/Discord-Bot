@@ -7,7 +7,7 @@ modules it installs.
 
 **Moderation and Safety:** [Moderation](#moderation), [Auto Mod](#auto-mod), [Server Protection](#server-protection), [Honeypot](#honeypot), [Auto Purge](#auto-purge), [Activity Logs](#activity-logs)
 
-**Engagement:** [Levels](#levels), [Invite Tracker](#invite-tracker), [Giveaways](#giveaways), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Looking for Group](#looking-for-group), [Birthdays](#birthdays), [Starboard](#starboard)
+**Engagement:** [Levels](#levels), [Invite Tracker](#invite-tracker), [Giveaways](#giveaways), [Polls](#polls), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Looking for Group](#looking-for-group), [Birthdays](#birthdays), [Starboard](#starboard)
 
 **Utilities:** [Custom Commands](#custom-commands), [Social Alerts](#social-alerts), [AFK Status](#afk-status), [Dice Roller](#dice-roller), [Single Sign-On](#single-sign-on)
 
@@ -340,6 +340,29 @@ Administrators start a giveaway with `/giveaway start` or on the website, which 
 - **Bonus Entries:** more entries for members with certain roles.
 - **Messages:** the announcement, the winners and a private message to each winner can all be changed.
 - **Giveaways**, a tab on the website, has every giveaway with its entries and winners, and the same actions as in Discord.
+
+## Polls
+
+<img src="images/modules/polls.svg" alt="" width="44">
+
+Asks members to vote, with one or several choices, anonymous votes and a time limit.
+
+Administrators start a poll with `/poll start` or on the website, which shows a preview. Members vote with a menu under it, and can change or remove their vote until the poll ends.
+
+| Command | What It Does |
+|---|---|
+| `/poll start` 🛡️ `<question> <choices> [length] [multiple] [anonymous] [hidden] [allowed] [ignored] [description]` | Start a poll |
+| `/poll end` 🛡️ `<poll>` | End a poll now |
+| `/poll delete` 🛡️ `<poll>` | Delete a poll and its votes |
+
+- **Choices:** 2 to 20, each with an emoji in front if you like.
+- **Multiple Choices:** members can select more than one. The percentages are of everyone who voted, so together they can be more than 100%.
+- **Anonymous Votes:** neither members nor administrators can see who voted for what. The bot still stores it, so that everyone votes once.
+- **Hide Results Until It Ends:** members see the results when the poll ends, and administrators can see them on the website before that.
+- **Allowed Roles** and **Ignored Roles** say who can vote.
+- **Defaults for New Polls:** what each poll starts with. A poll keeps the options it was started with when the defaults change.
+- **Messages:** the announcement and the results can be changed.
+- **Polls**, a tab on the website, has every poll with its results.
 
 ## Quotes
 

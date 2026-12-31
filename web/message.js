@@ -10,7 +10,7 @@ import { segments } from './ui.js';
 export const sampleOf = (name) => ({
   user: `@${me?.user.name ?? 'You'}`, username: me?.user.name ?? 'You', 'user.account': 'you_123', 'user.id': me?.user.id, 'user.joined': 'February 10, 2025', 'user.created': 'June 1, 2020', 'user.level': '5', 'user.rank': '4', 'user.xp': '1,240',
   server: server?.name ?? 'your server', 'server.id': server?.id, 'server.boosts': '7', count: '1,204', level: '5', rank: '4', xp: '1,240', number: '0001', type: 'Support',
-  channel: '#general', 'channel.name': 'general', posting: 'banned', reacting: 'warned', action: 'timed out', length: '10 minutes', reason: 'Breaking the rules', title: 'Movie Night on Fridays', name: 'Tidepool', quote: 'I only meant to stay for one game.', prize: 'Gaming Headset', description: 'Thank you for 1,000 members!', winnercount: '1', winners: '@Robin', entries: '128', ends: 'in 3 days', host: '@Robin', image: 'https://example.com/headset.png', inviter: '@Robin', invitername: 'Robin', invites: '12', author: '@Robin', authorname: 'Robin', game: 'Celeste', link: 'https://example.com',
+  channel: '#general', 'channel.name': 'general', posting: 'banned', reacting: 'warned', action: 'timed out', length: '10 minutes', reason: 'Breaking the rules', title: 'Movie Night on Fridays', name: 'Tidepool', quote: 'I only meant to stay for one game.', prize: 'Gaming Headset', description: 'Thank you for 1,000 members!', winnercount: '1', winners: '@Robin', entries: '128', question: 'What should we play on Friday?', votes: '20', result: 'Minecraft won with 11 votes (55%).', ends: 'in 3 days', host: '@Robin', image: 'https://example.com/headset.png', inviter: '@Robin', invitername: 'Robin', invites: '12', author: '@Robin', authorname: 'Robin', game: 'Celeste', link: 'https://example.com',
   date: new Date().toLocaleDateString(undefined, { dateStyle: 'long' }), time: new Date().toLocaleTimeString(undefined, { timeStyle: 'short' }),
 }[name]);
 
@@ -90,7 +90,7 @@ export function message({ content = '', embed, buttons = [], reactions = [], ima
     buttons.length > 0 && h('div', { className: 'fake-buttons' }, buttons.map(({ label, emoji, style, options }) => [
       h('span', { className: STYLES[style] ?? 'gray' }, emoji && emojiMark(emoji), label, style === 0 && icon('down')),
       // Menus are drawn open, so their choices can be seen.
-      options && h('ul', { className: 'choices' }, options.map((o) => h('li', {}, o.label, o.description && h('small', {}, o.description))))])),
+      options && h('ul', { className: 'choices' }, options.map((o) => h('li', {}, o.emoji && [emojiMark(o.emoji), ' '], o.label, o.description && h('small', {}, o.description))))])),
     reactions.length > 0 && h('div', { className: 'fake-buttons reactions' }, reactions.map((r) => h('span', {}, emojiMark(r), '1')))));
 }
 

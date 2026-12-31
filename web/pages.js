@@ -9,6 +9,7 @@ import { previewPanel } from './message.js';
 import { enter, exit, flip, isQuiet, stagger } from './motion.js';
 import { problemPage } from './start.js';
 import * as giveaways from './giveaways.js';
+import * as polls from './polls.js';
 import * as invites from './invites.js';
 import * as levels from './levels.js';
 import * as moderation from './appeals.js';
@@ -177,7 +178,7 @@ export function libraryPage(only) {
 // ---------- One module ----------
 
 /** Modules with a page of their own. openPage(path, isInside) asks the bot and returns what draws the page, tab(module) promises the parts of its tab. */
-export const OWN = { tickets, invites, giveaways, levels, quotes, moderation };
+export const OWN = { tickets, invites, giveaways, polls, levels, quotes, moderation };
 
 /** What the bot adds to the settings of a list entry. Returns a section, and draws it again after saving. */
 const PARTS = { sso: sso.connection };

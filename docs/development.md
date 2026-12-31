@@ -61,7 +61,7 @@ it is, and the website is plain JavaScript.
 |---|---|
 | `app.js` | Which page is shown, the menu, saving |
 | `pages.js`, `start.js`, `logs.js` | The pages: a server's, those before one is open, and the logs |
-| `tickets.js`, `invites.js`, `giveaways.js`, `levels.js`, `quotes.js`, `appeals.js` | The Tickets, Invites, Giveaways, Leaderboard, Quotes and Appeals pages |
+| `tickets.js`, `invites.js`, `giveaways.js`, `polls.js`, `levels.js`, `quotes.js`, `appeals.js` | The Tickets, Invites, Giveaways, Polls, Leaderboard, Quotes and Appeals pages |
 | `sso.js` | The page where a member logs in to another app, and what administrators enter there |
 | `chart.js` | The chart on the overview, and a module's `report` |
 | `form.js`, `editor.js`, `curve.js`, `card.js`, `color.js` | The controls for settings |
