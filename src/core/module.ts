@@ -28,6 +28,8 @@ export type Field = {
   help?: string;
   /** Half as wide, so two in a row sit side by side. */
   half?: true;
+  /** Seldom needed, so while it is empty the website only shows a button that adds it. */
+  extra?: true;
   /** Another name for it while a choice around the list it is in has one of these values. */
   relabel?: { parent: string; is: string[]; label: string };
   /** The setting next to it that the website draws this one as a part of, instead of on a row of its own. */
@@ -37,7 +39,7 @@ export type Field = {
   /** Starts a new titled group on the website. */
   section?: string;
   /**
-   * The field is hidden, and may be empty, unless this holds. A key means that toggle is there and on.
+   * The field is hidden, and may be empty, unless this holds. A key means that toggle is there and on, or that text isn't empty.
    * A pair means that choice, or a toggle around the list, has one of those values. Both look among the field's neighbors, and `parent` looks
    * around the list the field is in. Of several, one is enough.
    */
@@ -86,8 +88,8 @@ export type Field = {
   // The website crops uploads to exactly this size.
   | { type: 'image'; width: number; height: number }
   // Any number of entries with settings of their own. Each gets a lasting id. titleKey names the field that titles it,
-  // and prefix goes in front of that title.
-  | { type: 'list'; item: string; titleKey: string; prefix?: string; max: number; fields: Fields }
+  // and prefix goes in front of that title. open: they are edited right there instead of on pages of their own. first: a new list starts with one.
+  | { type: 'list'; open?: true; first?: true; item: string; titleKey: string; prefix?: string; max: number; fields: Fields }
 );
 
 export interface Fields {

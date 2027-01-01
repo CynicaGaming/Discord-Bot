@@ -1,4 +1,4 @@
-// The settings of a module, or of one entry in a list. Lists open as a page of their own, so nothing nests on screen.
+// The settings of a module, or of one entry in a list. Most lists open as a page of their own, so little nests on screen.
 import { drawCard } from './card.js';
 import { colorButton } from './color.js';
 import { curveEditor } from './curve.js';
@@ -43,14 +43,32 @@ export function drawForm(fields, values, context, parent = {}) {
   const isShown = ({ showIf }) => !showIf || [showIf].flat().some(holds);
   const holds = (c) => (typeof c === 'string' ? values[c] && isShown(fields[c]) : 'parent' in c ? c.is.includes(parent[c.parent]) : c.is.includes(values[c.field]) && isShown(fields[c.field]));
   function update(isFirst) {
-    for (const { field, row } of rows) {
+    for (const { key, field, row } of rows) {
       if (field.relabel) row.querySelector('label, .label').textContent = field.relabel.is.includes(parent[field.relabel.parent]) ? field.relabel.label : field.label;
-      const show = isShown(field);
+      const show = isShown(field) && (!field.extra || added.has(key));
       if (row.hidden === !show) continue;
       row.hidden = !show;
       if (show && !isFirst) enter(row, { y: -14, kind: 'slide' });
     }
-    for (const { element, body } of sections) body.hidden = ![...body.querySelectorAll('.row')].some((row) => !row.hidden && !row.parentElement.closest('[hidden]:not(.body)'));
+    for (const { extras } of sections) {
+      // Of a list, one more can always be added.
+      const more = rows.filter(({ extras: at, field, key }) => at === extras && isShown(field) && (field.open ? values[key].length < field.max : field.extra && !added.has(key)));
+      // Redrawn only when it changes, so that a button keeps the focus.
+      const keys = String(more.map((r) => r.key));
+      if (extras.dataset.keys === keys) continue;
+      extras.dataset.keys = keys;
+      extras.hidden = !more.length;
+      extras.replaceChildren(...more.map((r) => h('button', { type: 'button', className: 'extra', 'aria-label': `Add ${r.field.item ?? r.field.label}`, onclick: () => add(r) }, icon('plus'), r.field.item ?? r.field.label)));
+    }
+    for (const { element, body } of sections) body.hidden = body.querySelector(':scope > .extras:not([hidden])') === null && ![...body.querySelectorAll('.row')].some((row) => !row.hidden && !row.parentElement.closest('[hidden]:not(.body)'));
+  }
+  /** Extras that are on screen: those in use, and those that were just added. */
+  const added = new Set(Object.entries(fields).filter(([key, f]) => f.extra && (Array.isArray(values[key]) ? values[key].length : values[key] && values[key] !== f.default)).map(([key]) => key));
+  function add({ key, field, row }) {
+    added.add(key);
+    if (field.open) row.firstElementChild.add();
+    update();
+    (field.open ? row.firstElementChild.lastElementChild : row).querySelector('input, textarea, .pick')?.focus();
   }
   const sections = [];
   let tab;
@@ -59,6 +77,7 @@ export function drawForm(fields, values, context, parent = {}) {
     if (field.entry || field.partOf) continue;
     const set = (value) => {
       values[key] = value;
+      if (field.extra && Array.isArray(value) && !value.length) added.delete(key);
       update();
       // The numbers under the curve follow the other settings.
       if (field.type !== 'curve') for (const { row } of rows) row.querySelector('.curve-box')?.refresh();
@@ -70,18 +89,40 @@ export function drawForm(fields, values, context, parent = {}) {
       const head = field.header
         ? h('label', { className: 'section-head flip', 'data-setting': key }, h('h2', {}, field.section ?? field.label), toggle({ checked: values[key], label: field.section ?? field.label, onchange: set }))
         : field.section && h('div', { className: 'section-head' }, h('h2', {}, field.section));
-      sections.push({ tab, body, element: h('section', { className: 'group' }, head, body) });
+      const extras = h('div', { className: 'extras', hidden: true });
+      body.append(extras);
+      sections.push({ tab, body, extras, element: h('section', { className: 'group' }, head, body) });
       if (field.header) {
         if (field.help) head.after(h('p', { className: 'section-help' }, words(field.help)));
         continue;
       }
     }
-    const row = drawField(key, field, values[key], set, context, values);
-    row.dataset.setting = key;
-    if (field.half) row.classList.add(field.type === 'toggle' ? 'side-by-side' : 'half');
-    rows.push({ field, row });
-    sections.at(-1).body.append(row);
+    const { extras } = sections.at(-1);
+    const entry = { key, field, extras };
+    const draw = () => {
+      const row = drawField(key, field, values[key], set, context, values);
+      row.dataset.setting = key;
+      if (field.half) row.classList.add(field.type === 'toggle' ? 'side-by-side' : 'half');
+      if (field.extra && field.type !== 'list') {
+        row.classList.add('with-remove');
+        row.append(h('button', { type: 'button', className: 'icon-button', 'aria-label': `Remove ${field.label}`, 'data-tip': 'Remove', onclick: () => {
+          added.delete(key);
+          values[key] = field.default;
+          const old = entry.row;
+          entry.row = draw();
+          entry.row.hidden = true;
+          old.replaceWith(entry.row);
+          set(field.default);
+        } }, icon('trash')));
+      }
+      return row;
+    };
+    entry.row = draw();
+    rows.push(entry);
+    extras.before(entry.row);
   }
+  // Most sections have nothing to add.
+  for (const { extras } of sections) if (!rows.some((r) => r.extras === extras && (r.field.extra || r.field.open))) extras.remove();
   update(true);
   return sections;
 }
@@ -158,6 +199,7 @@ function drawField(key, field, value, set, context, values) {
     case 'image':
       return block(heading, imagePicker(key, field, value, set, context.module));
     case 'list':
+      if (field.open) return h('div', { className: 'row list' }, openEntries(key, field, value, set, context));
       return h('div', { className: 'row list' }, field.label !== field.section && heading, help, entries(key, field, value, set, context));
   }
 }
@@ -289,6 +331,45 @@ function twinOf(item) {
   const strip = (entry) => (delete entry.id, Object.values(entry).forEach((v) => Array.isArray(v) && v.forEach((e) => e && typeof e === 'object' && !Array.isArray(e) && strip(e))));
   strip(twin);
   return twin;
+}
+
+/** Entries with all their settings right here, one below the other. The button that adds one is among the extras. */
+function openEntries(key, field, items, set, context) {
+  const box = h('div', { className: 'entries-open', role: 'group', 'aria-label': field.label });
+  function change(next) {
+    items = next;
+    set(items);
+    draw();
+  }
+  box.add = () => {
+    change([...items, newItem(field.fields)]);
+    enter(box.lastElementChild, { y: -14, kind: 'slide' });
+  };
+  const tint = Object.keys(field.fields).find((k) => field.fields[k].embed);
+  function draw() {
+    box.replaceChildren(
+      ...items.map((item, i) => {
+        const title = `${field.item}${items.length > 1 ? ` ${i + 1}` : ''}`;
+        const card = h('div', { className: 'entry-open', role: 'group', 'aria-label': title });
+        // An embed has its color at the side, as in Discord.
+        const paint = () => tint && card.style.setProperty('--side', item[tint] || server.embedColor);
+        const form = drawForm(field.fields, item, { ...context, path: `${context.path}/${key}/${i}`, changed: () => (paint(), context.changed()) });
+        card.append(
+          h('div', { className: 'entry-head' }, h('strong', {}, title),
+            i > 0 && h('button', { type: 'button', className: 'icon-button', 'aria-label': `Move ${title} Up`, 'data-tip': 'Move Up', onclick: () => change(items.toSpliced(i - 1, 2, item, items[i - 1])) }, icon('up')),
+            h('button', { type: 'button', className: 'icon-button', 'aria-label': `Remove ${title}`, 'data-tip': 'Remove', onclick: () => {
+              const before = items;
+              change(items.filter((_, n) => n !== i));
+              say(`${title} Removed`, { action: ['Undo', () => change(before)] });
+            } }, icon('trash'))),
+          ...form.map((s) => s.element));
+        paint();
+        return card;
+      }),
+    );
+  }
+  draw();
+  return box;
 }
 
 const ENTRY = 72;

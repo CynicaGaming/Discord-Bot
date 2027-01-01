@@ -1,7 +1,10 @@
+import { MessageFlags } from 'discord.js';
+import { notice } from '../../core/embed.ts';
+import { FormError } from '../../core/form.ts';
 import { lacking } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
 import { build, publish, senderOf, tables } from './publish.ts';
-import { check, settings } from './settings.ts';
+import { check, settings, upgrade } from './settings.ts';
 
 const NEEDED = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'ReadMessageHistory'] as const;
 
@@ -19,15 +22,22 @@ export default defineModule({
   stays: true,
   noTest: true,
   check,
+  upgrade,
+
+  async component(interaction, { settings, store, guild }, _action, postId, buttonId) {
+    const button = settings.posts.find((p) => p.id === postId && p.enabled)?.links.find((l) => l.id === buttonId && l.kind === 'reply');
+    if (!button) throw new FormError('This button was removed.', 'No Longer Available');
+    await interaction.reply({ ...notice(store, guild.id, button.reply), flags: MessageFlags.Ephemeral });
+  },
 
   async saved({ settings, store, enabled }, guild, by) {
     if (!enabled) return;
     const isLoud = settings.posts.some((p) => p.notify !== 'nobody');
-    return (await publish(guild, settings.posts, store, by)) ?? lacking(guild, [...NEEDED, ...(settings.posts.some((p) => p.enabled && p.sender === 'member') ? (['ManageWebhooks'] as const) : []), ...(isLoud ? (['MentionEveryone'] as const) : [])]);
+    return (await publish(guild, settings.posts, store, by)) ?? lacking(guild, [...NEEDED, ...(settings.posts.some((p) => p.enabled && p.asMember) ? (['ManageWebhooks'] as const) : []), ...(isLoud ? (['MentionEveryone'] as const) : [])]);
   },
 
   async messages({ settings, store }, member, focus = 0) {
     const post = settings.posts[focus] ?? settings.posts[0];
-    return post ? [{ label: post.name || 'Message', channel: post.channel ?? '', message: build(store, member.guild.id, post), as: await senderOf(store, post, member) }] : [];
+    return post ? [{ label: post.name || 'Message', channel: post.channel ?? '', message: build(store, member.guild, post), as: await senderOf(store, post, member) }] : [];
   },
 });

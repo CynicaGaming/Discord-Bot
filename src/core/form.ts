@@ -27,7 +27,7 @@ type Raw = Record<string, unknown>;
 function isVisible({ showIf }: Pick<Field, 'showIf'>, raw: Raw, parent: Raw, fields: Fields): boolean {
   if (!showIf) return true;
   if (Array.isArray(showIf)) return showIf.some((one) => isVisible({ showIf: one }, raw, parent, fields));
-  if (typeof showIf === 'string') return raw[showIf] === true && isVisible(fields[showIf], raw, parent, fields);
+  if (typeof showIf === 'string') return (raw[showIf] === true || (typeof raw[showIf] === 'string' && raw[showIf] !== '')) && isVisible(fields[showIf], raw, parent, fields);
   const { is }: { is: unknown[] } = showIf;
   if ('parent' in showIf) return is.includes(parent[showIf.parent]);
   return is.includes(raw[showIf.field]) && isVisible(fields[showIf.field], raw, parent, fields);

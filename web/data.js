@@ -67,7 +67,7 @@ export const iconOf = ({ id, icon }) => icon && cdn('icons', id, icon);
 export const pictureOf = ({ id, avatar }) => avatar && cdn('avatars', id, avatar);
 
 const emptyValue = (field) => ('default' in field ? field.default : ['roles', 'channels', 'members', 'list', 'curve'].includes(field.type) ? [] : null);
-export const newItem = (fields) => Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, structuredClone(emptyValue(field))]));
+export const newItem = (fields) => Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.first ? [newItem(field.fields)] : structuredClone(emptyValue(field))]));
 
 // ---------- Emoji ----------
 

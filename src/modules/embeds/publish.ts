@@ -1,11 +1,12 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type Guild, type GuildMember, type MessageMentionOptions, type TextChannel } from 'discord.js';
 import { colorOf } from '../../core/embed.ts';
+import { emojiOf } from '../../core/emoji.ts';
 import { harmless, isLink } from '../../core/fill.ts';
 import { deleteAs, editAs, sendAs } from '../../core/hook.ts';
 import { fail } from '../../core/output.ts';
 import type { Store } from '../../core/store.ts';
 import { inTurn } from '../../core/turns.ts';
-import type { Post } from './settings.ts';
+import { isEmpty, isPosted, type Post } from './settings.ts';
 
 /** Where each message is in Discord. */
 export const tables = `
@@ -37,15 +38,20 @@ const places = ({ db }: Store) => ({
 });
 
 /** The message as Discord wants it. Also drawn while someone is still typing, so what Discord would refuse is left out. */
-export function build(store: Store, guildId: string, p: Post) {
+export function build(store: Store, guild: Guild, p: Post) {
   const picture = (url: string) => (isLink(url) ? url : null);
-  const embeds = p.embeds.map((e) => {
-    const embed = new EmbedBuilder().setColor(colorOf(store, guildId, e.color)).setTitle(e.title || null).setDescription(e.text || null).setURL(picture(e.url)).setImage(picture(e.image)).setThumbnail(picture(e.thumbnail));
+  const embeds = p.embeds.filter((e) => !isEmpty(e)).map((e) => {
+    const embed = new EmbedBuilder().setColor(colorOf(store, guild.id, e.color)).setTitle(e.title || null).setDescription(e.text || null).setURL(e.title ? picture(e.url) : null).setImage(picture(e.image)).setThumbnail(picture(e.thumbnail));
     if (e.author) embed.setAuthor({ name: e.author, iconURL: picture(e.authorIcon) ?? undefined });
     if (e.footer) embed.setFooter({ text: e.footer, iconURL: picture(e.footerIcon) ?? undefined });
     return embed.addFields(e.fields.filter((f) => f.name && f.value).map(({ name, value, inline }) => ({ name, value, inline })));
   });
-  const buttons = p.links.filter((l) => l.label && isLink(l.url)).map((l) => new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(l.label).setURL(l.url));
+  const buttons = p.links.filter((l) => l.label && (l.kind === 'reply' || isLink(l.url))).map((l) => {
+    const button = new ButtonBuilder().setLabel(l.label);
+    const emoji = l.emoji && emojiOf(guild, l.emoji);
+    if (emoji) button.setEmoji(emoji);
+    return l.kind === 'reply' ? button.setStyle(Number(l.color) as ButtonStyle.Primary).setCustomId(`embeds:reply:${p.id}:${l.id}`) : button.setStyle(ButtonStyle.Link).setURL(l.url);
+  });
   const rows = Array.from({ length: Math.ceil(buttons.length / 5) }, (_, i) => new ActionRowBuilder<ButtonBuilder>().addComponents(buttons.slice(i * 5, i * 5 + 5)));
   const loud = { nobody: '', roles: p.roles.map((id) => `<@&${id}>`).join(' '), here: '@here', everyone: '@everyone' }[p.notify] ?? '';
   // Only who is picked under Notify is notified, whatever the text mentions.
@@ -61,9 +67,9 @@ const isGone = (error: any) => error?.code === 10008 || error?.code === 10003;
 
 /** Whose name a message has or would get. undefined: the bot's. */
 export async function senderOf(store: Store, post: Post, by: GuildMember) {
-  if (post.sender !== 'member') return;
+  if (!post.asMember) return;
   const place = places(store).all(by.guild.id).find((p) => p.post_id === post.id);
-  if (!post.enabled || !place?.user_id || place.channel_id !== post.channel) return by;
+  if (!isPosted(post) || !place?.user_id || place.channel_id !== post.channel) return by;
   return by.guild.members.fetch(place.user_id).catch(() => by);
 }
 
@@ -88,7 +94,7 @@ export const publish = (guild: Guild, posts: Post[], store: Store, by: GuildMemb
       const { post_id, channel_id } = place;
       const post = posts.find((p) => p.id === post_id);
       // Discord can't change who posted a message, so it is posted anew.
-      if (post?.enabled && post.channel === channel_id && (post.sender === 'member') === !!place.user_id) continue;
+      if (post && isPosted(post) && post.channel === channel_id && post.asMember === !!place.user_id) continue;
       try {
         await remove(textChannel(guild, channel_id), place);
         data.drop(guild.id, post_id);
@@ -101,11 +107,11 @@ export const publish = (guild: Guild, posts: Post[], store: Store, by: GuildMemb
     for (const post of posts) {
       const place = at.get(post.id);
       // One that couldn't be deleted elsewhere isn't posted a second time.
-      if (!post.enabled || (place && (place.channel_id !== post.channel || (post.sender === 'member') !== !!place.user_id))) continue;
+      if (!isPosted(post) || (place && (place.channel_id !== post.channel || post.asMember !== !!place.user_id))) continue;
       try {
         const channel = textChannel(guild, post.channel);
         if (!channel) throw new Error('No such channel');
-        const message = build(store, guild.id, post);
+        const message = build(store, guild, post);
         const edit = (id: string) => (place?.user_id ? editAs(channel, id, message) : channel.messages.edit(id, message));
         const edited = place && (await edit(place.message_id).catch((error) => {
           if (!isGone(error)) throw error;
@@ -113,12 +119,13 @@ export const publish = (guild: Guild, posts: Post[], store: Store, by: GuildMemb
         if (edited) continue;
         // It may only be its webhook that is gone. Then the message is still there, and would be there twice.
         if (place?.user_id) await remove(channel, place);
-        const isTheirs = post.sender === 'member';
-        const { id } = isTheirs ? await sendAs(by, channel, message) : await channel.send(message);
-        data.save(guild.id, post.id, channel.id, id, isTheirs ? by.id : null);
+        const { id } = post.asMember ? await sendAs(by, channel, message) : await channel.send(message);
+        data.save(guild.id, post.id, channel.id, id, post.asMember ? by.id : null);
       } catch (error) {
         couldnt('post', nameOf(post), error);
       }
     }
+    const empty = posts.filter((p) => p.enabled && !isPosted(p)).map(nameOf);
+    if (!failed.length && empty.length) return `Saved, but these messages are empty, so they aren't posted: ${empty.join(', ')}.`;
     if (failed.length) return `Saved, but these messages failed: ${failed.join(', ')}. Check the bot's permissions in their channels, and the image links.`;
   });

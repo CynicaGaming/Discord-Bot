@@ -192,7 +192,7 @@ test('module ids, command names and showIf keys are sound', () => {
     const check = (fields: Fields, parent: Fields = {}) => {
       for (const field of Object.values(fields)) {
         for (const showIf of [field.showIf ?? []].flat()) {
-          if (typeof showIf === 'string') assert.equal(fields[showIf]?.type, 'toggle');
+          if (typeof showIf === 'string') assert.ok(['toggle', 'text'].includes(fields[showIf]?.type));
           else assert.equal(('parent' in showIf ? parent[showIf.parent] : fields[showIf.field])?.type, typeof showIf.is[0] === 'boolean' ? 'toggle' : 'choice');
         }
         if (field.partOf) assert.ok(field.partOf in fields);
