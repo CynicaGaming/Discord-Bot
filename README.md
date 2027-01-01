@@ -61,6 +61,7 @@ One bot for many servers, including what other bots charge for. Each server sets
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Module | What It Does |
 |---|---|---|
 | <img src="docs/images/modules/commands.svg" alt="" width="32"> | **[Custom&nbsp;Commands](docs/modules.md#custom-commands)** | Slash commands you make yourself, with inputs, buttons, random replies and actions. |
+| <img src="docs/images/modules/responder.svg" alt="" width="32"> | **[Auto&nbsp;Responder](docs/modules.md#auto-responder)** | Responds when a message contains certain words, with a message, a reaction or both. |
 | <img src="docs/images/modules/alerts.svg" alt="" width="32"> | **[Social&nbsp;Alerts](docs/modules.md#social-alerts)** | Posts when someone goes live on Twitch, Kick or YouTube, uploads a video, or posts on Bluesky or in an RSS feed. |
 | <img src="docs/images/modules/afk.svg" alt="" width="32"> | **[AFK&nbsp;Status](docs/modules.md#afk-status)** | Tells people that someone they mention is away, why, and for how long.<br>`/afk` |
 | <img src="docs/images/modules/roll.svg" alt="" width="32"> | **[Dice&nbsp;Roller](docs/modules.md#dice-roller)** | Rolls dice of any kind, and draws them.<br>`/roll` |

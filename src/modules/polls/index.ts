@@ -17,6 +17,7 @@ const module = defineModule({
   name: 'Polls',
   description: 'Asks members to vote, with one or several choices, anonymous votes and a time limit.',
   look: {
+    hue: 170,
     icon: ['M3 5h12', 'M3 12h18', 'M3 19h7'],
     sample: { embed: { title: 'What should we play on Friday?', description: '**Votes:** 20', color: 0xf2b84b, fields: [{ name: 'Minecraft', value: '▰▰▰▰▰▰▱▱▱▱ 60%' }, { name: 'Overwatch', value: '▰▰▰▰▱▱▱▱▱▱ 40%' }] }, buttons: [{ label: 'View Votes', style: 2 }] },
   },

@@ -9,7 +9,7 @@ modules it installs.
 
 **Engagement:** [Levels](#levels), [Invite Tracker](#invite-tracker), [Giveaways](#giveaways), [Polls](#polls), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Looking for Group](#looking-for-group), [Birthdays](#birthdays), [Starboard](#starboard)
 
-**Utilities:** [Custom Commands](#custom-commands), [Social Alerts](#social-alerts), [AFK Status](#afk-status), [Dice Roller](#dice-roller), [Single Sign-On](#single-sign-on)
+**Utilities:** [Custom Commands](#custom-commands), [Auto Responder](#auto-responder), [Social Alerts](#social-alerts), [AFK Status](#afk-status), [Dice Roller](#dice-roller), [Single Sign-On](#single-sign-on)
 
 ## The Same Everywhere
 
@@ -492,6 +492,20 @@ Up to 90 slash commands of your own.
 - **Inputs:** text, a number, a member, a role, a channel, or a choice from a list.
 - **Actions:** give or remove roles, post in a channel, or send a private message.
 - **Permissions and Cooldown** for each command.
+
+## Auto Responder
+
+<img src="images/modules/responder.svg" alt="" width="44">
+
+Responds when a message contains certain words, with a message, a reaction or both.
+
+Up to 100 responses, each with its own words.
+
+- **Words:** whole words and phrases, ignoring case. `*` at the end or the start also finds parts of words.
+- **Where:** anywhere in the message, at the start, or only when it is the entire message.
+- **Response:** plain or as an embed, as a reply or on its own, and a reaction.
+- **Limits:** in which channels, and a cooldown for each channel.
+- The first response that matches is used. Bots and messages that Auto Mod blocks get none, and nobody but whoever wrote the message can be notified.
 
 ## Social Alerts
 

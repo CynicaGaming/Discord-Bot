@@ -12,6 +12,7 @@ const module = defineModule({
   name: 'Looking for Group',
   description: 'Lets members form parties and notifies everyone when a party is full.',
   look: {
+    hue: 65,
     icon: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M5 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0', 'M19 8v6', 'M22 11h-6'],
     sample: { content: '<@0> is looking for a group: **Raid Night**, 2 places left', buttons: [{ label: 'Join Party', style: 3 }, { label: 'Leave Party', style: 2 }] },
   },

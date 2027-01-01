@@ -49,6 +49,7 @@ const module = defineModule({
   name: 'Server Stats',
   description: 'Tracks messages, voice activity and member growth, and shows live numbers in channel names.',
   look: {
+    hue: 140,
     icon: ['M3 3v16a2 2 0 0 0 2 2h16', 'M18 17V9', 'M13 17V5', 'M8 17v-3'],
     sample: { embed: { title: 'Last 30 Days', description: '12,480 messages, 312 h in voice and 86 new members', color: 0xf2b84b } },
   },

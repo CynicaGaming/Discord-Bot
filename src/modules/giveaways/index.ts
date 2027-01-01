@@ -17,6 +17,7 @@ const module = defineModule({
   name: 'Giveaways',
   description: 'Members join with a button, and winners are picked at random.',
   look: {
+    hue: 315,
     icon: ['M12 7v14', 'M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8', 'M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5', 'M3 7h18a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z'],
     sample: { embed: { title: 'Gaming Headset', description: '**Winners:** 1\n**Entries:** 128', color: 0xf2b84b }, buttons: [{ label: 'Join', style: 3 }, { label: 'Pick Winner', style: 2 }] },
   },

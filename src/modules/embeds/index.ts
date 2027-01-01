@@ -10,6 +10,7 @@ export default defineModule({
   name: 'Embed Messages',
   description: 'Messages you design on the website, such as rules and announcements, and can change after they are posted.',
   look: {
+    hue: 255,
     icon: ['M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'M7 4v16', 'M11 9h6', 'M11 14h4'],
     sample: { embed: { title: 'Server Rules', description: '**1.** Be kind to each other.\n**2.** No spam or advertising.', color: 0xf2b84b, footer: { text: 'Thank you for reading' } } },
   },

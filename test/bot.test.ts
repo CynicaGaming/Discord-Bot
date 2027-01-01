@@ -253,8 +253,12 @@ test('the front page gets every module, and no two keys look alike', async () =>
   const { modules: shown } = (await (await realFetch(`${base}/api/brand`)).json()) as any;
   assert.deepEqual(shown.map((m: any) => m.id), modules.map((m) => m.id));
   assert.deepEqual(Object.keys(shown[0]).sort(), ['commands', 'description', 'id', 'look', 'name'], 'nothing about any server');
-  const hues = shown.flatMap((m: any) => m.look?.hue ?? []).sort((a: number, b: number) => a - b);
-  hues.forEach((hue: number, i: number) => assert.ok(i === 0 || hue - hues[i - 1] >= 20, `${hue} is too close to ${hues[i - 1]}`));
+  // Without a color of its own, a module would be as yellow as the website.
+  assert.deepEqual(shown.filter((m: any) => m.look?.hue === undefined).map((m: any) => m.id), []);
+  const apart = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+  shown.forEach((m: any, i: number) => shown.slice(0, i).forEach((o: any) => assert.ok(apart(m.look.hue, o.look.hue) >= 10, `${m.name} and ${o.name} look the same`)));
+  // They stand next to each other in the sidebar.
+  shown.slice(1).forEach((m: any, i: number) => assert.ok(apart(m.look.hue, shown[i].look.hue) >= 20, `${m.name} looks like ${shown[i].name}`));
   for (const { look } of shown) for (const path of look?.icon ?? []) assert.match(path, /^[Mm][\dMmLlHhVvCcSsQqTtAaZz .,-]+$/);
 });
 

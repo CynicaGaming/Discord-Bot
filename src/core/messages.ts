@@ -81,16 +81,20 @@ export const filters = {
 const linesOf = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean);
 /** Evens out capitals, accents, look-alike letters and invisible characters, which people use to slip past a filter. */
 const plain = (text: string) => text.normalize('NFKD').replace(/[\p{M}\p{Cf}]/gu, '').toLowerCase();
+const hasLetters = (text: string) => /[\p{L}\p{N}]/u.test(text);
 const isLetter = (character: string | undefined) => !!character && /[\p{L}\p{N}]/u.test(character);
 
-/** Whether a text has one of the words. Searches by hand, so no list an admin writes can make it slow. */
-export function hasWords(text: string, words: string) {
+/** Whether a text has one of the words: anywhere, at the start, or with nothing else but punctuation. Searches by hand, so no list an admin writes can make it slow. */
+export function hasWords(text: string, words: string, where: 'anywhere' | 'start' | 'all' = 'anywhere') {
   const inside = plain(text);
   return linesOf(plain(words)).some((entry) => {
     const word = entry.replace(/^\*+|\*+$/g, '').trim();
     if (!word) return false;
     for (let at = inside.indexOf(word); at >= 0; at = inside.indexOf(word, at + 1)) {
       const starts = entry.startsWith('*') || !isLetter(inside[at - 1]);
+      // Later ones aren't at the start either.
+      if (where !== 'anywhere' && !entry.startsWith('*') && hasLetters(inside.slice(0, at))) break;
+      if (where === 'all' && !entry.endsWith('*') && hasLetters(inside.slice(at + word.length))) continue;
       if (starts && (entry.endsWith('*') || !isLetter(inside[at + word.length]))) return true;
     }
     return false;

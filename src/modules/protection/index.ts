@@ -39,6 +39,7 @@ export default defineModule({
   name: 'Server Protection',
   description: 'Stops raids and mass deletions, and verifies new members.',
   look: {
+    hue: 215,
     icon: ['M20 13c0 5-3.500 7.500-7.660 8.950a1 1 0 0 1-.670-.010C7.500 20.500 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.500-1.200 6.240-2.720a1.170 1.170 0 0 1 1.520 0C14.510 3.810 17 5 19 5a1 1 0 0 1 1 1z', 'M12 8v4', 'M12 16h.01'],
     sample: { embed: { title: 'Raid Detected', description: '24 joins within 30 seconds\nInvites are paused', color: 0xf07a6a }, buttons: [{ label: 'End Lockdown', style: 4 }, { label: 'Undo', style: 2 }] },
   },
