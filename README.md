@@ -28,13 +28,14 @@ One bot for many servers, including what other bots charge for. Each server sets
 | <img src="docs/images/modules/reactionroles.svg" alt="" width="32"> | **[Reaction&nbsp;Roles](docs/modules.md#reaction-roles)** | Members pick their own roles with reactions, buttons or a menu. |
 | <img src="docs/images/modules/tickets.svg" alt="" width="32"> | **[Ticketing](docs/modules.md#ticketing)** | Private channels between a member and your administrators, with forms, transcripts, reminders and ratings.<br>`/ticket` |
 | <img src="docs/images/modules/tempvoice.svg" alt="" width="32"> | **[Temporary&nbsp;Channels](docs/modules.md#temporary-channels)** | Members get a voice or text channel of their own. It is deleted when nobody uses it anymore.<br>`/channel` |
+| <img src="docs/images/modules/embeds.svg" alt="" width="32"> | **[Embed&nbsp;Messages](docs/modules.md#embed-messages)** | Messages you design on the website, such as rules and announcements, and can change after they are posted. |
 | <img src="docs/images/modules/stats.svg" alt="" width="32"> | **[Server&nbsp;Stats](docs/modules.md#server-stats)** | Messages, voice activity and member growth in charts, and channels with live numbers in their names.<br>`/stats` |
 
 ### Moderation and Safety
 
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Module | What It Does |
 |---|---|---|
-| <img src="docs/images/modules/moderation.svg" alt="" width="32"> | **[Moderation](docs/modules.md#moderation)** | Warn, time out, kick and ban, with a history for every member.<br>`/warn` `/timeout` `/untimeout` `/kick` `/ban` `/unban` `/history` |
+| <img src="docs/images/modules/moderation.svg" alt="" width="32"> | **[Moderation](docs/modules.md#moderation)** | Warn, time out, kick and ban, delete messages and lock channels, with a history for every member.<br>`/warn` `/timeout` `/untimeout` `/kick` `/ban` `/unban` `/purge` `/lock` `/unlock` `/slowmode` `/history` |
 | <img src="docs/images/modules/automod.svg" alt="" width="32"> | **[Auto&nbsp;Mod](docs/modules.md#auto-mod)** | Rules for messages and new members, and what happens to those who break them. |
 | <img src="docs/images/modules/protection.svg" alt="" width="32"> | **[Server&nbsp;Protection](docs/modules.md#server-protection)** | Stops raids and mass deletions, and verifies new members. |
 | <img src="docs/images/modules/honeypot.svg" alt="" width="32"> | **[Honeypot](docs/modules.md#honeypot)** | A channel that catches spam bots: whoever posts or reacts there is punished. |

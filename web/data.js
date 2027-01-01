@@ -51,7 +51,7 @@ export const link = (path = '') => `#${server.id}${path && `/${path}`}`;
 export const nameOf = (m) => (m.id === 'dashboard' ? 'Settings' : m.name);
 
 const GROUPS = [
-  ['Server Management', ['welcome', 'autorole', 'reactionroles', 'tickets', 'tempvoice', 'stats']],
+  ['Server Management', ['welcome', 'autorole', 'reactionroles', 'tickets', 'tempvoice', 'embeds', 'stats']],
   ['Moderation and Safety', ['moderation', 'automod', 'protection', 'honeypot', 'autopurge', 'activity']],
   ['Engagement', ['levels', 'invites', 'giveaways', 'polls', 'quotes', 'suggestions', 'lfg', 'birthdays', 'starboard']],
   ['Utilities', ['commands', 'alerts', 'afk', 'roll', 'sso']],

@@ -214,12 +214,13 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   /** Turns a message into something the website can draw. Files become data URLs. */
   function describeMessage({ label, channel, message, reactions = [], channels }: { label: string; channel?: string | null; message: MessageCreateOptions; reactions?: string[]; channels?: ChannelList }) {
     const image = (message.files ?? []).find((f) => f instanceof AttachmentBuilder)?.attachment as Buffer | undefined;
-    const embed = message.embeds?.[0];
+    const embeds = (message.embeds ?? []).flatMap((e) => ('toJSON' in e ? [e.toJSON()] : []));
     return {
       label,
       channel,
       content: message.content ?? '',
-      embed: embed && 'toJSON' in embed ? embed.toJSON() : null,
+      embed: embeds[0] ?? null,
+      moreEmbeds: embeds.slice(1),
       buttons: describeButtons(message),
       reactions,
       channels,

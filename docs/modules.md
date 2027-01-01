@@ -3,7 +3,7 @@
 What each module does, its commands and what you can change. All of it is set up on the website, and a server only has the
 modules it installs.
 
-**Server Management:** [Announcements](#announcements), [Auto Roles](#auto-roles), [Reaction Roles](#reaction-roles), [Ticketing](#ticketing), [Temporary Channels](#temporary-channels), [Server Stats](#server-stats)
+**Server Management:** [Announcements](#announcements), [Auto Roles](#auto-roles), [Reaction Roles](#reaction-roles), [Ticketing](#ticketing), [Temporary Channels](#temporary-channels), [Embed Messages](#embed-messages), [Server Stats](#server-stats)
 
 **Moderation and Safety:** [Moderation](#moderation), [Auto Mod](#auto-mod), [Server Protection](#server-protection), [Honeypot](#honeypot), [Auto Purge](#auto-purge), [Activity Logs](#activity-logs)
 
@@ -125,6 +125,21 @@ Members start from a creator channel. Their new channel has controls in it, whic
 > [!CAUTION]
 > Everything written in a temporary channel is deleted with it.
 
+## Embed Messages
+
+<img src="images/modules/embeds.svg" alt="" width="44">
+
+Messages you design on the website, such as rules and announcements, and can change after they are posted.
+
+Up to 50 messages, each with a live preview. Saving posts a new one and edits those that are in Discord already.
+
+- **Embeds:** up to ten in a message, with a title, text, color, images, author, footer and up to 25 fields.
+- **Link Buttons:** up to 25 under a message.
+- **Notify:** nobody, roles, online members or everyone, when a message is first posted.
+- **Switched off or removed:** the message is deleted in Discord. Switched off, it stays here as a draft.
+- **Another channel:** the message moves there.
+- A message that was deleted in Discord is posted again with the next save, so switch it off or remove it here.
+
 ## Server Stats
 
 <img src="images/modules/stats.svg" alt="" width="44">
@@ -162,7 +177,7 @@ never what someone wrote or in which channel a member wrote it. Days follow the 
 
 <img src="images/modules/moderation.svg" alt="" width="44">
 
-Warn, time out, kick and ban, with a history for every member.
+Warn, time out, kick and ban, delete messages and lock channels, with a history for every member.
 
 | Command | What It Does |
 |---|---|
@@ -172,9 +187,18 @@ Warn, time out, kick and ban, with a history for every member.
 | `/kick` 🛡️ `<member> [reason]` | Kick a member |
 | `/ban` 🛡️ `<member> [reason] [length] [delete]` | Ban a user, also by user ID. Permanent without a length |
 | `/unban` 🛡️ `<member> [reason]` | Unban a user |
+| `/purge messages` 🛡️ `[amount] [since] [until] [channel]` | Delete a channel's latest messages, up to 1,000. Pinned ones stay |
+| `/purge member` 🛡️ `<member> [since] [until] [channel]` | Delete what a member wrote, in every channel and of all time unless you narrow it down |
+| `/lock` 🛡️ `[channel] [length] [reason]` | Stop members from writing in a channel |
+| `/unlock` 🛡️ `[channel]` | Let them write again |
+| `/slowmode` 🛡️ `<length> [channel]` | Set how long members wait between messages, up to 6 hours. `off` turns it off |
 | `/history` 🛡️ `<member>` | View a member's moderation history. Pick an entry to edit its reason or remove it |
 
 - **Allowed Roles** can use every command. So can anyone with Discord's own permission for it, such as Ban Members for `/ban`.
+- **Purging a member** asks first and shows how many messages it found. It also works by user ID for someone who left. **since** and **until** take a time such as
+  `12h` or `7d`, or a date such as `2026-12-25`. Only channels that the moderator can see are touched.
+- **Old messages are slow:** Discord only lets bots delete messages older than two weeks one at a time. A purge shows how far it is and can be stopped. If the bot restarts, use the command again.
+- **Locking** keeps administrators and moderators able to write, and `/unlock` puts every permission back as it was. With a **length**, the channel opens by itself.
 - **Warning Punishments:** a timeout, a kick or a ban when a member reaches a number of warnings. Warnings can expire.
 - **Ban Appeals:** a banned user logs in on the website and asks to be unbanned. The private message about the ban has the link, and the
   **Appeals** tab has it to copy, for your rules or for bans by other modules. Whoever may use `/unban` approves or rejects, there or with buttons in the **Appeal Channel**.

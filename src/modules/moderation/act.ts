@@ -47,7 +47,7 @@ function requireTarget({ settings }: Desk, kind: CaseKind, by: GuildMember, user
 }
 
 /** How long, in milliseconds, or null for good. */
-function lengthOf(text: string | null, most: number) {
+export function lengthOf(text: string | null, most: number) {
   if (!text) return null;
   const length = parseLength(text);
   if (!length) throw new FormError(`"${text.slice(0, 50)}" isn't a valid duration. Use a format such as 10m, 2h or 7d.`, 'Invalid Duration');

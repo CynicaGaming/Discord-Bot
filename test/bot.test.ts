@@ -272,7 +272,7 @@ test('the website lists every command, with its options', () => {
 
 test('commands say who they are for with a shield, and what is optional with brackets, not with words', () => {
   const shielded = modules.flatMap((m) => commandsOf(m).flatMap((c) => [...(c.isShielded ? [c.name] : []), ...c.options.filter((o) => o.isShielded).map((o) => `${c.name} ${o.name}`)]));
-  assert.deepEqual(shielded.filter((name) => !name.startsWith('/ticket ')), ['/giveaway start', '/giveaway pick', '/giveaway end', '/giveaway cancel', '/warn', '/timeout', '/untimeout', '/kick', '/ban', '/unban', '/history', '/poll start', '/poll end', '/poll delete', '/quote edit', '/quote delete']);
+  assert.deepEqual(shielded.filter((name) => !name.startsWith('/ticket ')), ['/giveaway start', '/giveaway pick', '/giveaway end', '/giveaway cancel', '/warn', '/timeout', '/untimeout', '/kick', '/ban', '/unban', '/purge messages', '/purge member', '/lock', '/unlock', '/slowmode', '/history', '/poll start', '/poll end', '/poll delete', '/quote edit', '/quote delete']);
   assert.deepEqual(commandsOf(feature('tickets')).filter((c) => !c.isShielded).map((c) => c.name), ['/ticket open', '/ticket close']);
   assert.ok(shielded.includes('/ticket open member'));
   for (const m of modules) {
@@ -282,9 +282,9 @@ test('commands say who they are for with a shield, and what is optional with bra
 
 test('a reason is only shown as optional while it is', () => {
   const module = feature('moderation');
-  const reasons = (requireReason: boolean) => commandsOf(module, { ...withDefaults(module.settings, {}), requireReason }).map((c) => c.options.find((o) => o.name === 'reason')?.required);
-  assert.deepEqual(reasons(false), [false, false, false, false, false, false, undefined]);
-  assert.deepEqual(reasons(true), [true, true, false, true, true, false, undefined]);
+  const reasons = (requireReason: boolean) => commandsOf(module, { ...withDefaults(module.settings, {}), requireReason }).map((c) => c.options.find((o) => o.name === 'reason')?.required).filter((required) => required !== undefined);
+  assert.deepEqual(reasons(false), [false, false, false, false, false, false, false]);
+  assert.deepEqual(reasons(true), [true, true, false, true, true, false, false]);
 });
 
 test('errors are private embeds with a title, wherever they come from', async () => {
