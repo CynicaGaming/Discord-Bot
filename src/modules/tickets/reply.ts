@@ -5,7 +5,7 @@ import { staffReplied } from './actions.ts';
 import { channelOf, type Desk } from './channel.ts';
 import { contents, viewOf } from './content.ts';
 import { tickets, type Ticket } from './data.ts';
-import { requireHook, sendAs } from './hook.ts';
+import { requireHook, sendAs } from '../../core/hook.ts';
 import { addNote, inOrder, notesFrom, readNotes, threadOf } from './notes.ts';
 import { fetchAll, isWritten } from './transcript.ts';
 

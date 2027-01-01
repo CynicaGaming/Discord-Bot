@@ -135,6 +135,7 @@ Up to 50 messages, each with a live preview. Saving posts a new one and edits th
 
 - **Embeds:** up to ten in a message, with a title, text, color, images, author, footer and up to 25 fields.
 - **Link Buttons:** up to 25 under a message.
+- **Post As:** the bot, or the administrator who posts it, with their server name and picture. Discord puts an APP tag next to the name, which stays when someone else edits the message. This needs the **Manage Webhooks** permission.
 - **Notify:** nobody, roles, online members or everyone, when a message is first posted.
 - **Switched off or removed:** the message is deleted in Discord. Switched off, it stays here as a draft.
 - **Another channel:** the message moves there.

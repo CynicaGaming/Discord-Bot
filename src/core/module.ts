@@ -251,7 +251,7 @@ export interface Module<S extends Fields> {
   /** What the buttons in the settings do, by their key. Returns what to tell the admin. */
   actions?: { [key: string]: (context: Context<S>, member: GuildMember) => Promise<string> };
   /** Runs after an admin saves. Returns a warning for them if something didn't work. */
-  saved?(context: Context<S> & { enabled: boolean }, guild: Guild): Promise<string | undefined>;
+  saved?(context: Context<S> & { enabled: boolean }, guild: Guild, by: GuildMember): Promise<string | undefined>;
   /** Runs when the server's staff roles change, for access that was given to them. */
   staffChanged?(context: Context<S>, guild: Guild): Promise<unknown>;
   /** What it posts stays in a channel, so saved() also runs when the server's default embed color changes. */
@@ -266,7 +266,7 @@ export interface Module<S extends Fields> {
     focus?: number,
     /** The tab that is open on the website. */
     tab?: string,
-  ): Promise<{ label: string; channel: string | null; message: MessageCreateOptions; reactions?: string[]; channels?: ChannelList }[]>;
+  ): Promise<{ label: string; channel: string | null; message: MessageCreateOptions; reactions?: string[]; channels?: ChannelList; /** Whose name and picture it has, if not the bot's. */ as?: GuildMember }[]>;
   /** A page of its own on the website, at #page/<server>/<module>. It decides for itself who may see what, whether or not they may open the dashboard. */
   page?: {
     /** Without one it has no tab, and only answers what the website draws among its settings. See PARTS in web/pages.js. */

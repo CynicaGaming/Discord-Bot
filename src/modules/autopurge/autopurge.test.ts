@@ -50,7 +50,7 @@ test('an interval starts when it is saved, and starts over when it is changed', 
 test('turning it off forgets the clocks', async () => {
   const t = setup({ every: 1, unit: 'hours' }, 3);
   await t.at(0);
-  await feature('autopurge').saved!({ settings: t.settings, store: t.store, enabled: false } as any, t.guild);
+  await feature('autopurge').saved!({ settings: t.settings, store: t.store, enabled: false } as any, t.guild, {} as any);
   await t.at(100 * HOUR);
   assert.equal(t.gone.length, 0);
 });
@@ -59,7 +59,7 @@ test('a purge that was off starts its clock over', async () => {
   const t = setup({ every: 1, unit: 'hours' }, 3);
   await t.at(0);
   t.settings.rules[0].enabled = false;
-  await feature('autopurge').saved!({ settings: t.settings, store: t.store, enabled: true } as any, t.guild);
+  await feature('autopurge').saved!({ settings: t.settings, store: t.store, enabled: true } as any, t.guild, {} as any);
   await t.at(100 * HOUR);
   t.settings.rules[0].enabled = true;
   await t.at(200 * HOUR);

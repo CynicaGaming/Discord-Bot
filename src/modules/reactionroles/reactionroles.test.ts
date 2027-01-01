@@ -45,7 +45,7 @@ function setup(post: any = {}, more: any = {}) {
     channel.send = async (c: any) => add(channel.id, c);
     channel.messages = { fetch: async ({ message }: any) => messages.get(message) ?? Promise.reject(new Error('Unknown Message')) };
   }
-  const save = () => feature('reactionroles').saved!({ settings, store, enabled: true } as any, guild);
+  const save = () => feature('reactionroles').saved!({ settings, store, enabled: true } as any, guild, {} as any);
   const only = () => [...messages.values()].at(-1);
   const event = (name: string) => (emoji: string) => run('reactionroles', name, settings, store, reaction(only(), emojiOf(guild, emoji)!), { id: ID });
   const said: any[] = [];

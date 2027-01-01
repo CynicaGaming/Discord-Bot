@@ -1,6 +1,7 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type Guild, type MessageMentionOptions, type TextChannel } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type Guild, type GuildMember, type MessageMentionOptions, type TextChannel } from 'discord.js';
 import { colorOf } from '../../core/embed.ts';
 import { harmless, isLink } from '../../core/fill.ts';
+import { deleteAs, editAs, sendAs } from '../../core/hook.ts';
 import { fail } from '../../core/output.ts';
 import type { Store } from '../../core/store.ts';
 import { inTurn } from '../../core/turns.ts';
@@ -14,12 +15,25 @@ export const tables = `
     channel_id TEXT NOT NULL,
     message_id TEXT NOT NULL,
     PRIMARY KEY (guild_id, post_id)
+  );
+  -- Messages with someone's name and picture. The others are the bot's own.
+  CREATE TABLE IF NOT EXISTS embed_author (
+    message_id TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL
   )`;
-type Place = { post_id: string; channel_id: string; message_id: string };
+type Place = { post_id: string; channel_id: string; message_id: string; user_id: string | null };
 const places = ({ db }: Store) => ({
-  all: (guildId: string) => db.prepare('SELECT post_id, channel_id, message_id FROM embed_post WHERE guild_id = ?').all(guildId) as Place[],
-  save: (guildId: string, postId: string, channelId: string, messageId: string) => void db.prepare('INSERT OR REPLACE INTO embed_post VALUES (?, ?, ?, ?)').run(guildId, postId, channelId, messageId),
-  drop: (guildId: string, postId: string) => void db.prepare('DELETE FROM embed_post WHERE guild_id = ? AND post_id = ?').run(guildId, postId),
+  all: (guildId: string) => db.prepare('SELECT post_id, channel_id, message_id, user_id FROM embed_post LEFT JOIN embed_author USING (message_id) WHERE guild_id = ?').all(guildId) as Place[],
+  /** userId: whose name it has, or null for the bot's own. */
+  save(guildId: string, postId: string, channelId: string, messageId: string, userId: string | null) {
+    this.drop(guildId, postId);
+    db.prepare('INSERT INTO embed_post VALUES (?, ?, ?, ?)').run(guildId, postId, channelId, messageId);
+    if (userId) db.prepare('INSERT INTO embed_author VALUES (?, ?)').run(messageId, userId);
+  },
+  drop(guildId: string, postId: string) {
+    db.prepare('DELETE FROM embed_author WHERE message_id = (SELECT message_id FROM embed_post WHERE guild_id = ? AND post_id = ?)').run(guildId, postId);
+    db.prepare('DELETE FROM embed_post WHERE guild_id = ? AND post_id = ?').run(guildId, postId);
+  },
 });
 
 /** The message as Discord wants it. Also drawn while someone is still typing, so what Discord would refuse is left out. */
@@ -45,21 +59,38 @@ const textChannel = (guild: Guild, id: string | null) => {
 };
 const isGone = (error: any) => error?.code === 10008 || error?.code === 10003;
 
-/** Makes the messages in Discord match the settings. */
-export const publish = (guild: Guild, posts: Post[], store: Store) =>
+/** Whose name a message has or would get. undefined: the bot's. */
+export async function senderOf(store: Store, post: Post, by: GuildMember) {
+  if (post.sender !== 'member') return;
+  const place = places(store).all(by.guild.id).find((p) => p.post_id === post.id);
+  if (!post.enabled || !place?.user_id || place.channel_id !== post.channel) return by;
+  return by.guild.members.fetch(place.user_id).catch(() => by);
+}
+
+async function remove(channel: TextChannel | undefined, { message_id, user_id }: Place) {
+  if (!channel) return;
+  const byBot = () => channel.messages.delete(message_id).catch((error) => {
+    if (!isGone(error)) throw error;
+  });
+  // Without its webhook, the bot deletes it like anyone else's message.
+  await (user_id ? deleteAs(channel, message_id).catch((error) => (isGone(error) ? byBot() : Promise.reject(error))) : byBot());
+}
+
+/** Makes the messages in Discord match the settings. by: whose name new ones get, if that is asked for. */
+export const publish = (guild: Guild, posts: Post[], store: Store, by: GuildMember) =>
   inTurn(`embeds ${guild.id}`, async () => {
     const data = places(store);
     const at = new Map(data.all(guild.id).map((place) => [place.post_id, place]));
     const failed: string[] = [];
     const nameOf = (post: Post) => post.name || `Message ${posts.indexOf(post) + 1}`;
     const couldnt = (what: string, name: string, error: unknown) => (fail('embeds', `Couldn't ${what} a message in ${guild.name}`, error), void failed.push(name));
-    for (const { post_id, channel_id, message_id } of at.values()) {
+    for (const place of at.values()) {
+      const { post_id, channel_id } = place;
       const post = posts.find((p) => p.id === post_id);
-      if (post?.enabled && post.channel === channel_id) continue;
+      // Discord can't change who posted a message, so it is posted anew.
+      if (post?.enabled && post.channel === channel_id && (post.sender === 'member') === !!place.user_id) continue;
       try {
-        await textChannel(guild, channel_id)?.messages.delete(message_id).catch((error) => {
-          if (!isGone(error)) throw error;
-        });
+        await remove(textChannel(guild, channel_id), place);
         data.drop(guild.id, post_id);
         at.delete(post_id);
       } catch (error) {
@@ -70,15 +101,21 @@ export const publish = (guild: Guild, posts: Post[], store: Store) =>
     for (const post of posts) {
       const place = at.get(post.id);
       // One that couldn't be deleted elsewhere isn't posted a second time.
-      if (!post.enabled || (place && place.channel_id !== post.channel)) continue;
+      if (!post.enabled || (place && (place.channel_id !== post.channel || (post.sender === 'member') !== !!place.user_id))) continue;
       try {
         const channel = textChannel(guild, post.channel);
         if (!channel) throw new Error('No such channel');
         const message = build(store, guild.id, post);
-        const edited = place && (await channel.messages.edit(place.message_id, message).catch((error) => {
+        const edit = (id: string) => (place?.user_id ? editAs(channel, id, message) : channel.messages.edit(id, message));
+        const edited = place && (await edit(place.message_id).catch((error) => {
           if (!isGone(error)) throw error;
         }));
-        if (!edited) data.save(guild.id, post.id, channel.id, (await channel.send(message)).id);
+        if (edited) continue;
+        // It may only be its webhook that is gone. Then the message is still there, and would be there twice.
+        if (place?.user_id) await remove(channel, place);
+        const isTheirs = post.sender === 'member';
+        const { id } = isTheirs ? await sendAs(by, channel, message) : await channel.send(message);
+        data.save(guild.id, post.id, channel.id, id, isTheirs ? by.id : null);
       } catch (error) {
         couldnt('post', nameOf(post), error);
       }

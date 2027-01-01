@@ -51,7 +51,7 @@ async function setup(more: any = {}) {
   const save = async (changes: any, enabled = true) => {
     const settings: any = withDefaults(module.settings, { ...(store.get(guild.id, module).settings as any), ...changes });
     store.save(guild.id, module, { enabled, settings });
-    return module.saved!({ settings, store, enabled } as any, guild);
+    return module.saved!({ settings, store, enabled } as any, guild, {} as any);
   };
   const context = () => ({ settings: store.get(guild.id, module).settings, store }) as any;
   const said = await save(more);

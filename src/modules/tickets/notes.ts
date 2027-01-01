@@ -5,7 +5,7 @@ import { inTurn } from '../../core/turns.ts';
 import { channelOf, typeOf, type Desk } from './channel.ts';
 import { viewOf, type Said } from './content.ts';
 import { tickets, type Ticket } from './data.ts';
-import { requireHook, sendAs } from './hook.ts';
+import { requireHook, sendAs } from '../../core/hook.ts';
 import { fetchAll, isWritten } from './transcript.ts';
 
 export async function threadOf(desk: Desk, ticket: Ticket) {

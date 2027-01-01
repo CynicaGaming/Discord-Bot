@@ -92,7 +92,7 @@ function setup(more: any = {}, creators: any[] = [CREATOR]) {
     return said.at(-1);
   };
   const tick = () => module.tick!(guild.client, store);
-  const publish = (enabled = true) => module.saved!({ settings: settings(), store, enabled } as any, guild);
+  const publish = (enabled = true) => module.saved!({ settings: settings(), store, enabled } as any, guild, {} as any);
   const can = (channelId: string, id: string) => {
     const { allow, deny } = guild.channels.cache.get(channelId).permissionOverwrites.cache.get(id) ?? { allow: new PermissionsBitField(), deny: new PermissionsBitField() };
     const say = (bit: bigint) => (allow.has(bit) ? 'yes' : deny.has(bit) ? 'no' : '-');

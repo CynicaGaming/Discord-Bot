@@ -86,11 +86,11 @@ function embedBox(embed, names, picture) {
   return box;
 }
 /** One message, as the bot's server describes it. card: an element to put in it. Nothing in it can be clicked for real, except spoilers. */
-export function message({ content = '', embed, moreEmbeds = [], buttons = [], reactions = [], image, card, author }, names) {
+export function message({ content = '', embed, moreEmbeds = [], buttons = [], reactions = [], image, card, author, as }, names) {
   const picture = image ? h('img', { src: image, alt: 'Image card', className: 'card' }) : card;
   const box = embed && embedBox(embed, names, picture);
-  return h('div', { className: 'message' }, author ? h('span', { className: 'person' }, author[0]) : h('span', { className: 'bot' }, face()), h('div', {},
-    h('div', { className: 'author' }, h('strong', {}, author ?? brand.name), !author && h('span', {}, 'APP'), h('time', {}, now.format(Date.now()))),
+  return h('div', { className: 'message' }, as ? h('img', { className: 'person', src: as.picture, alt: '' }) : author ? h('span', { className: 'person' }, author[0]) : h('span', { className: 'bot' }, face()), h('div', {},
+    h('div', { className: 'author' }, h('strong', {}, as?.name ?? author ?? brand.name), !author && h('span', {}, 'APP'), h('time', {}, now.format(Date.now()))),
     content && format(content, names), box, moreEmbeds.map((e) => embedBox(e, names)), !box && picture,
     buttons.length > 0 && h('div', { className: 'fake-buttons' }, buttons.map(({ label, emoji, style, options }) => [
       h('span', { className: STYLES[style] ?? 'gray' }, emoji && emojiMark(emoji), label, style === 0 && icon('down')),

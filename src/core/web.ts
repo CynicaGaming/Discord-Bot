@@ -212,7 +212,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
   }
 
   /** Turns a message into something the website can draw. Files become data URLs. */
-  function describeMessage({ label, channel, message, reactions = [], channels }: { label: string; channel?: string | null; message: MessageCreateOptions; reactions?: string[]; channels?: ChannelList }) {
+  function describeMessage({ label, channel, message, reactions = [], channels, as }: { label: string; channel?: string | null; message: MessageCreateOptions; reactions?: string[]; channels?: ChannelList; as?: GuildMember }) {
     const image = (message.files ?? []).find((f) => f instanceof AttachmentBuilder)?.attachment as Buffer | undefined;
     const embeds = (message.embeds ?? []).flatMap((e) => ('toJSON' in e ? [e.toJSON()] : []));
     return {
@@ -224,6 +224,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       buttons: describeButtons(message),
       reactions,
       channels,
+      as: as && { name: as.displayName, picture: as.displayAvatarURL({ extension: 'png', size: 128 }) },
       image: image ? `data:image/png;base64,${image.toString('base64')}` : null,
     };
   }
@@ -435,7 +436,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
         log(store, member.guild, module.id, { title, action, who: member });
         say(module === dashboard ? 'Settings' : module.name, `${session.user.name} ${isSwitched ? `${enabled ? 'installed' : 'uninstalled'} it` : `changed ${action}`} in ${member.guild.name}`);
       }
-      let warning = await module.saved?.({ settings, store, enabled }, member.guild).catch((error) => {
+      let warning = await module.saved?.({ settings, store, enabled }, member.guild, member).catch((error) => {
         fail(module.name, `Saved, but something went wrong in ${member.guild.name}`, error);
         return "Saved, but an error occurred. Check the bot's permissions and save again.";
       });
@@ -448,7 +449,7 @@ export function createWeb(client: Client<true>, store: Store, { publicUrl, clien
       if (module === dashboard && before.settings.embedColor !== settings.embedColor) {
         for (const other of modules) {
           const state = store.get(guildId, other);
-          if (state.enabled && other.stays) void other.saved?.({ settings: state.settings, store, enabled: true }, member.guild).catch((error) => logFailure(store, member.guild, other.id, error));
+          if (state.enabled && other.stays) void other.saved?.({ settings: state.settings, store, enabled: true }, member.guild, member).catch((error) => logFailure(store, member.guild, other.id, error));
         }
       }
       if (module.custom || module.commands?.some((c) => c.adapt) || (module.commands && enabled !== before.enabled)) {

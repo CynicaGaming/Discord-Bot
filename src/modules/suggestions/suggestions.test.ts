@@ -41,7 +41,7 @@ async function setup(more: any = {}) {
   const save = async (changes: any, enabled = true) => {
     const settings: any = withDefaults(module.settings, { channel: '21', ...more, ...changes });
     store.save('1', module, { enabled, settings });
-    return module.saved!({ settings, store, enabled } as any, guild);
+    return module.saved!({ settings, store, enabled } as any, guild, {} as any);
   };
   await save({});
   /** Uses a button, menu, form or the command. Returns what the person was told or shown. */

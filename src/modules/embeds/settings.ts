@@ -32,6 +32,10 @@ const post = {
   enabled: { type: 'toggle', entry: true, label: 'Posted', default: true },
   name: { type: 'text', label: 'Name', help: 'Only visible here.', default: '', maxLength: 60, optional: true, section: 'General' },
   channel: { type: 'channel', label: 'Channel' },
+  sender: {
+    type: 'choice', label: 'Post As', help: 'The name and picture on the message, which stay when someone else edits it.', default: 'bot',
+    options: [{ value: 'bot', label: 'Bot' }, { value: 'member', label: 'Administrator Who Posts It' }],
+  },
   notify: {
     type: 'choice', label: 'Notify', help: 'When the message is first posted. Changes notify nobody.', default: 'nobody',
     options: [{ value: 'nobody', label: 'Nobody' }, { value: 'roles', label: 'Roles' }, { value: 'here', label: 'Online Members' }, { value: 'everyone', label: 'Everyone' }],
