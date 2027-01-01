@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { forgetHook } from '../../core/hook.ts';
 import { withDefaults } from '../../core/store.ts';
-import { feature, handleInteraction, openStore, website } from '../../../test/fake.ts';
+import { feature, openStore, website } from '../../../test/fake.ts';
 import { build } from './publish.ts';
 import { upgrade } from './settings.ts';
 
 const EMBED = { title: '', text: '', color: '', url: '', image: '', thumbnail: '', fields: [], author: '', authorIcon: '', footer: '', footerIcon: '' };
 const POST = { enabled: true, name: 'Rules', channel: '21', asMember: false, notify: 'nobody', roles: [], text: 'Hello', embeds: [], links: [] };
-const BUTTON = { label: 'Go', emoji: '', kind: 'link', url: '', reply: '', color: '1' };
+const BUTTON = { label: 'Go', emoji: '', url: '' };
 const gone = () => Promise.reject(Object.assign(new Error('Unknown Message'), { code: 10008 }));
 
 async function setUp() {
@@ -140,23 +140,8 @@ test('a message can have the name of who posts it, and keeps it when someone els
   assert.deepEqual(t.did, ['hook delete m5']);
 });
 
-test('a button that replies has a color, and answers only whoever clicked it', async () => {
-  const t = await setUp();
-  const links = [{ ...BUTTON, kind: 'reply', reply: 'Friday at 8', color: '4', emoji: '🎉' }, { ...BUTTON, url: 'https://a.b' }];
-  await t.save([{ ...POST, links }]);
-  const [red, link] = t.messages.get('m1').components[0].toJSON().components;
-  assert.partialDeepStrictEqual([red, link], [{ style: 4, emoji: { name: '🎉' } }, { style: 5, url: 'https://a.b' }]);
-  const said: any[] = [];
-  const click = () => handleInteraction({ customId: red.custom_id, guild: t.guild, guildId: '1', member: t.members[102], user: { id: '102' }, inCachedGuild: () => true, isMessageComponent: () => true, isModalSubmit: () => false, isRepliable: () => true, reply: async (m: any) => void said.push(m) }, [feature('embeds')], t.store);
-  await click();
-  assert.deepEqual([said[0].embeds[0].data.description, said[0].flags], ['Friday at 8', 64]);
-  await t.save([]);
-  await click();
-  assert.match(said[1].content || said[1].embeds[0].data.description, /was removed/);
-});
-
 test('messages saved with the first version keep their sender', () => {
-  assert.deepEqual(upgrade({ posts: [{ name: 'a', sender: 'member' }, { name: 'b', sender: 'bot' }] }), { posts: [{ name: 'a', asMember: true }, { name: 'b' }] });
+  assert.deepEqual(upgrade({ posts: [{ name: 'a', sender: 'member' }, { name: 'b', sender: 'bot', links: [{ label: 'x', kind: 'reply' }, { label: 'y', kind: 'link' }] }] }), { posts: [{ name: 'a', asMember: true }, { name: 'b', links: [{ label: 'y', kind: 'link' }] }] });
   assert.deepEqual(upgrade({}), {});
 });
 

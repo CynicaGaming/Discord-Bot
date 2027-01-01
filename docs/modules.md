@@ -134,8 +134,8 @@ Messages you design on the website, such as rules and announcements, and can cha
 Up to 50 messages, each with a live preview. Saving posts a new one and edits those that are in Discord already.
 
 - **One page for each message:** it starts with a title, a text and a color. Buttons below add the rest, such as an image, an author, a footer, up to 25 fields, a text above, or more embeds, up to ten.
-- **Buttons:** up to 25 under a message, each with an emoji if you like. They open a link, or reply with a text that only the member who clicked can see. Discord draws link buttons gray, and the others can be blue, gray, green or red.
-- **Post as Yourself:** the message has the server name and picture of the administrator who posts it, instead of the bot's. Discord puts an APP tag next to the name, which stays when someone else edits the message. This needs the **Manage Webhooks** permission.
+- **Buttons:** up to 25 under a message, each with a link and an emoji if you like. Discord draws link buttons gray.
+- **Impersonate User:** the message has the server name and picture of the administrator who posts it, instead of the bot's. Discord puts an APP tag next to the name, which stays when someone else edits the message. This needs the **Manage Webhooks** permission.
 - **Notify:** nobody, roles, online members or everyone, when a message is first posted.
 - **Switched off or removed:** the message is deleted in Discord. Switched off, it stays here as a draft.
 - **Another channel:** the message moves there.

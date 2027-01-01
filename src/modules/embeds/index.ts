@@ -1,6 +1,3 @@
-import { MessageFlags } from 'discord.js';
-import { notice } from '../../core/embed.ts';
-import { FormError } from '../../core/form.ts';
 import { lacking } from '../../core/messages.ts';
 import { defineModule } from '../../core/module.ts';
 import { build, publish, senderOf, tables } from './publish.ts';
@@ -23,12 +20,6 @@ export default defineModule({
   noTest: true,
   check,
   upgrade,
-
-  async component(interaction, { settings, store, guild }, _action, postId, buttonId) {
-    const button = settings.posts.find((p) => p.id === postId && p.enabled)?.links.find((l) => l.id === buttonId && l.kind === 'reply');
-    if (!button) throw new FormError('This button was removed.', 'No Longer Available');
-    await interaction.reply({ ...notice(store, guild.id, button.reply), flags: MessageFlags.Ephemeral });
-  },
 
   async saved({ settings, store, enabled }, guild, by) {
     if (!enabled) return;

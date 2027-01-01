@@ -29,16 +29,7 @@ const embed = {
 const button = {
   label: { type: 'text', emoji: 'standard', label: 'Text', default: '', maxLength: 80 },
   emoji: { type: 'emoji', label: 'Emoji', default: '', extra: true },
-  kind: {
-    type: 'choice', label: 'When Clicked', help: 'Discord only allows colors on buttons that reply.', default: 'link',
-    options: [{ value: 'link', label: 'Open a Link' }, { value: 'reply', label: 'Reply Privately' }],
-  },
-  url: { type: 'text', label: 'Link', default: '', maxLength: 500, showIf: { field: 'kind', is: ['link'] } },
-  reply: { type: 'text', label: 'Reply', help: 'Only visible to the member who clicked.', default: '', maxLength: 2000, multiline: true, mentions: true, showIf: { field: 'kind', is: ['reply'] } },
-  color: {
-    type: 'choice', label: 'Button Color', default: '1', showIf: { field: 'kind', is: ['reply'] },
-    options: [{ value: '1', label: 'Blue' }, { value: '2', label: 'Gray' }, { value: '3', label: 'Green' }, { value: '4', label: 'Red' }],
-  },
+  url: { type: 'text', label: 'Link', default: '', maxLength: 500 },
 } as const satisfies Fields;
 
 const post = {
@@ -48,7 +39,7 @@ const post = {
   text: { type: 'text', label: 'Text Above', default: '', maxLength: 1500, multiline: true, optional: true, mentions: true, extra: true },
   embeds: { type: 'list', open: true, first: true, item: 'Embed', titleKey: 'title', label: 'Embeds', max: 10, fields: embed },
   links: { type: 'list', open: true, item: 'Button', titleKey: 'label', label: 'Buttons', max: 25, fields: button },
-  asMember: { type: 'toggle', label: 'Post as Yourself', help: "Uses your name and picture instead of the bot's.", default: false, section: 'Posting' },
+  asMember: { type: 'toggle', label: 'Impersonate User', help: "Uses your name and picture instead of the bot's.", default: false, section: 'Posting' },
   notify: {
     type: 'choice', label: 'Notify', help: 'When the message is first posted.', default: 'nobody',
     options: [{ value: 'nobody', label: 'Nobody' }, { value: 'roles', label: 'Roles' }, { value: 'here', label: 'Online Members' }, { value: 'everyone', label: 'Everyone' }],
@@ -61,9 +52,14 @@ export const settings = {
 } as const satisfies Fields;
 export type Post = Item<typeof post>;
 
-/** Who posts it was a choice of two at first. */
+/** At first, who posts it was a choice of two. For an hour, buttons could also reply, and those have no link. */
 export const upgrade = ({ posts, ...rest }: Settings): Settings => ({
-  ...rest, ...(Array.isArray(posts) && { posts: (posts as Settings[]).map(({ sender, ...p }) => ({ ...p, ...(sender === 'member' && { asMember: true }) })) }),
+  ...rest,
+  ...(Array.isArray(posts) && {
+    posts: (posts as Settings[]).map(({ sender, links, ...p }) => ({
+      ...p, ...(sender === 'member' && { asMember: true }), ...(Array.isArray(links) && { links: (links as Settings[]).filter((l) => l.kind !== 'reply') }),
+    })),
+  }),
 });
 
 /** One that was added but not filled in is left out. */
@@ -81,7 +77,7 @@ export function check({ posts }: Values<typeof settings>) {
       for (const [key, label] of Object.entries(PICTURES)) if (e[key as keyof typeof PICTURES] && !isLink(e[key as keyof typeof PICTURES])) throw wrong(`Embed ${i + 1}: ${label} must start with https://.`);
     });
     p.links.forEach((l, i) => {
-      if (l.kind === 'link' && !isLink(l.url)) throw wrong(`Button ${i + 1}: Link must start with https://.`);
+      if (!isLink(l.url)) throw wrong(`Button ${i + 1}: Link must start with https://.`);
     });
     const size = p.embeds.reduce((sum, e) => sum + [e.title, e.text, e.author, e.footer, ...e.fields.flatMap((f) => [f.name, f.value])].join('').length, 0);
     if (size > 6000) throw wrong(`The embeds have ${size.toLocaleString('en-US')} characters, and Discord allows 6,000 in one message.`);

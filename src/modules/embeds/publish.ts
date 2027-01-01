@@ -46,11 +46,11 @@ export function build(store: Store, guild: Guild, p: Post) {
     if (e.footer) embed.setFooter({ text: e.footer, iconURL: picture(e.footerIcon) ?? undefined });
     return embed.addFields(e.fields.filter((f) => f.name && f.value).map(({ name, value, inline }) => ({ name, value, inline })));
   });
-  const buttons = p.links.filter((l) => l.label && (l.kind === 'reply' || isLink(l.url))).map((l) => {
-    const button = new ButtonBuilder().setLabel(l.label);
+  const buttons = p.links.filter((l) => l.label && isLink(l.url)).map((l) => {
+    const button = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(l.label).setURL(l.url);
     const emoji = l.emoji && emojiOf(guild, l.emoji);
     if (emoji) button.setEmoji(emoji);
-    return l.kind === 'reply' ? button.setStyle(Number(l.color) as ButtonStyle.Primary).setCustomId(`embeds:reply:${p.id}:${l.id}`) : button.setStyle(ButtonStyle.Link).setURL(l.url);
+    return button;
   });
   const rows = Array.from({ length: Math.ceil(buttons.length / 5) }, (_, i) => new ActionRowBuilder<ButtonBuilder>().addComponents(buttons.slice(i * 5, i * 5 + 5)));
   const loud = { nobody: '', roles: p.roles.map((id) => `<@&${id}>`).join(' '), here: '@here', everyone: '@everyone' }[p.notify] ?? '';
