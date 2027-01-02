@@ -19,7 +19,7 @@ export const zoneSettings = {
     type: 'choice',
     label: 'Time Zone',
     section: 'General',
-    help: 'Used for typed dates, ticket transcripts, support hours, birthdays, XP boosts and statistics.',
+    help: 'Used for typed dates, ticket transcripts, support hours, birthdays, events, XP boosts and statistics.',
     default: 'UTC',
     options: [{ value: 'UTC', label: 'UTC' }, ...zones],
   },
@@ -49,4 +49,8 @@ export const clockIn = (zone: string, at: number) => new Date(`${new Date(at).to
 export const dayIn = (zone: string, at: number) => new Date(at).toLocaleDateString('sv', { timeZone: zone });
 export const minuteIn = (zone: string, at: number) => new Date(at).toLocaleString('sv', { timeZone: zone, dateStyle: 'short', timeStyle: 'short' });
 /** When the clocks there show what this time is in UTC. */
-export const asIfIn = (zone: string, utc: number) => 2 * utc - Date.parse(`${new Date(utc).toLocaleString('sv', { timeZone: zone })}Z`);
+export function asIfIn(zone: string, utc: number) {
+  const ahead = (at: number) => clockIn(zone, at).getTime() - Math.floor(at / 1000) * 1000;
+  // Twice, because the clocks may have changed between the two.
+  return utc - ahead(utc - ahead(utc));
+}

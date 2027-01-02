@@ -62,7 +62,7 @@ columns to resize them, or hide them.
 
 | Setting | What It Does |
 |---|---|
-| **Time Zone** | For dates that people type, birthdays, statistics, and ticket transcripts. Discord shows all others in each reader's own time zone |
+| **Time Zone** | For dates that people type, birthdays, events, statistics, and ticket transcripts. Discord shows all others in each reader's own time zone |
 | **Roles** and **Members** | Who can use this website besides those with Discord's Administrator permission. They can change every module, but not this page |
 | **Administrator Roles** | Who answers tickets, decides on suggestions and looks after quotes in Discord. This doesn't let them use the website |
 | **Keep Logs For** | 30 days, unless you pick something else |

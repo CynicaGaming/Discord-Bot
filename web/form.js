@@ -165,7 +165,7 @@ function drawField(key, field, value, set, context, values) {
     }
     case 'text': {
       const isRich = field.multiline || field.placeholders || field.mentions;
-      const input = isRich ? editor({ id, field, value, set, values, describe }) : h(field.lines ? 'textarea' : 'input', { id, ...(field.lines ? { className: 'lines', rows: 3, spellcheck: false } : { type: 'text' }), value, maxLength: field.maxLength, 'data-emoji': field.emoji, autocomplete: 'off', ...describe, oninput: (e) => set(e.target.value) });
+      const input = isRich ? editor({ id, field, value, set, values, describe }) : h(field.lines ? 'textarea' : 'input', { id, ...(field.lines ? { className: 'lines', rows: 3, spellcheck: false } : { type: field.clock ? 'datetime-local' : 'text' }), value, maxLength: field.maxLength, 'data-emoji': field.emoji, autocomplete: 'off', ...describe, oninput: (e) => set(e.target.value) });
       return block(name, input);
     }
     case 'emoji':

@@ -52,6 +52,8 @@ export type Field = {
       multiline?: boolean;
       /** One entry on each line, as plain text that Discord never formats. */
       lines?: boolean;
+      /** A date and time on the server's clocks, such as 2026-12-31T20:00. */
+      clock?: boolean;
       optional?: boolean;
       /** Names usable as {name}. The website offers them in a list to search. */
       placeholders?: Placeholders;

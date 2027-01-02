@@ -7,7 +7,7 @@ modules it installs.
 
 **Moderation and Safety:** [Moderation](#moderation), [Auto Mod](#auto-mod), [Server Protection](#server-protection), [Honeypot](#honeypot), [Auto Purge](#auto-purge), [Activity Logs](#activity-logs)
 
-**Engagement:** [Levels](#levels), [Invite Tracker](#invite-tracker), [Giveaways](#giveaways), [Polls](#polls), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Looking for Group](#looking-for-group), [Birthdays](#birthdays), [Starboard](#starboard)
+**Engagement:** [Levels](#levels), [Invite Tracker](#invite-tracker), [Giveaways](#giveaways), [Polls](#polls), [Events](#events), [Quotes](#quotes), [Suggestion Box](#suggestion-box), [Looking for Group](#looking-for-group), [Birthdays](#birthdays), [Starboard](#starboard)
 
 **Utilities:** [Custom Commands](#custom-commands), [Auto Responder](#auto-responder), [Social Alerts](#social-alerts), [AFK Status](#afk-status), [Dice Roller](#dice-roller), [Single Sign-On](#single-sign-on)
 
@@ -388,6 +388,31 @@ Administrators start a poll with `/poll start` or on the website, which shows a 
 - **Defaults for New Polls:** what each poll starts with. A poll keeps the options it was started with when the defaults change.
 - **Messages:** the announcement and the results can be changed.
 - **Polls**, a tab on the website, has every poll with its results.
+
+## Events
+
+<img src="images/modules/events.svg" alt="" width="44">
+
+Plan events that members sign up for, with reminders, waitlists and repeating dates.
+
+Administrators create an event with `/event create` or on the website, which shows a preview. Members answer with the buttons under it: **Going**, **Maybe** or **Can't Go**.
+
+| Command | What It Does |
+|---|---|
+| `/event create` 🛡️ `<name> <starts> [length] [repeats] [limit] [positions] [location] [description]` | Create an event |
+| `/event skip` 🛡️ `<event>` | Cancel the next date of an event that repeats |
+| `/event cancel` 🛡️ `<event>` | Cancel an event for good |
+| `/event list` | View upcoming events |
+
+- **Time:** typed as `friday 8pm`, `tomorrow 20:00`, `2026-12-31 20:00` or `2h`, in the server's **Time Zone**. Everyone sees it in their own.
+- **Repeats:** every day, week, two weeks or month, at the same time of day even when the clocks change. When one is over, the next one is posted with an empty list.
+- **Limit:** once it is full, members go on a waitlist and move up when someone leaves.
+- **Positions:** what members sign up as, such as `Tank: 2` and `Healer: 2`. The number is the limit for that position.
+- **Reminder:** mentions everyone who is going, 15 minutes before the start unless you change it.
+- **Changes:** everyone who is going is mentioned when an event moves to another time or is cancelled.
+- **List in Discord's Events:** also shows them at the top of the server. This needs **Create Events** and **Manage Events**.
+- **Allowed Roles** and **Ignored Roles** say who can sign up.
+- **Events**, a tab on the website, has every event with its sign-ups, and is where you edit one.
 
 ## Quotes
 

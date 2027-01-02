@@ -9,7 +9,7 @@ export const staffSettings = {
     type: 'roles',
     label: 'Administrator Roles',
     section: 'Administrators',
-    help: "Can manage tickets, suggestions, quotes, giveaways, polls and temporary channels. Doesn't grant website access or Discord's Administrator permission.",
+    help: "Can manage tickets, suggestions, quotes, giveaways, polls, events and temporary channels. Doesn't grant website access or Discord's Administrator permission.",
   },
 } as const satisfies Fields;
 

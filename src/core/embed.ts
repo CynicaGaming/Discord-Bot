@@ -78,9 +78,12 @@ export function buildMessage({ store, settings }: { store: Store; settings: Reco
     const url = fill(own(key), names);
     return isLink(url) ? url : null;
   };
-  const embed = new EmbedBuilder().setDescription(text).setColor(colorOf(store, guildId, own('Color'))).setImage(link('Image')).setThumbnail(link('Thumbnail'));
-  if (own('Title')) embed.setTitle(fill(own('Title'), plain, 256));
-  if (own('Footer')) embed.setFooter({ text: fill(own('Footer'), plain) });
+  // Discord refuses empty texts, which is what a placeholder without a value leaves behind.
+  const line = (key: string, max?: number) => fill(own(key) ?? '', plain, max).trim();
+  const [title, footer] = [line('Title', 256), line('Footer')];
+  const embed = new EmbedBuilder().setDescription(text.trim() ? text : null).setColor(colorOf(store, guildId, own('Color'))).setImage(link('Image')).setThumbnail(link('Thumbnail'));
+  if (title) embed.setTitle(title);
+  if (footer) embed.setFooter({ text: footer });
   return { embeds: [embed] };
 }
 

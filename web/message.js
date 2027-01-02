@@ -4,6 +4,7 @@ import { ask, brand, me, server } from './data.js';
 import { h, mine } from './dom.js';
 import { emojiMark, face, icon } from './icons.js';
 import { enter } from './motion.js';
+import { relative } from './time.js';
 import { segments } from './ui.js';
 
 /** What a variable might become, for the list of variables and the front page. */
@@ -15,7 +16,7 @@ export const sampleOf = (name) => ({
 }[name]);
 
 const INLINE = /```(?:\w+\n)?([\s\S]+?)```|`([^`\n]+)`|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([\s\S]+?)~~|\|\|([\s\S]+?)\|\||\*([^*\n]+)\*|(?<!\w)_([^_\n]+)_(?!\w)|\[([^\]\n]+)\]\((https?:[^)\s]+)\)|\{([@#]?[\w.][^}\n]*)\}|(https?:\/\/[^\s<]+)|(?<![\w/.<])(\/[a-z][\w-]*)|(<a?:\w+:\d+>)|<t:(\d+)(?::(\w))?>|<(@&?|#)!?(\d+)>|<\/([\w -]+):\d+>|(@everyone|@here)|\p{Extended_Pictographic}\uFE0F?/gu;
-const showTime = (ms, look) => new Intl.DateTimeFormat(undefined, look === 't' ? { timeStyle: 'short' } : look === 'D' ? { dateStyle: 'long' } : { dateStyle: 'long', timeStyle: 'short' }).format(ms);
+const showTime = (ms, look) => look === 'R' ? relative(ms) : new Intl.DateTimeFormat(undefined, look === 't' ? { timeStyle: 'short' } : look === 'D' ? { dateStyle: 'long' } : { dateStyle: 'long', timeStyle: 'short' }).format(ms);
 /** Text as Discord shows it. names maps ids of people, roles and channels to their names. Without it, variables are filled in with samples. */
 function inline(text, names) {
   const parts = [];
