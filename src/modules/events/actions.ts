@@ -39,12 +39,12 @@ export function readEvent({ store, guild }: Desk, member: GuildMember, input: un
   const read = readSettings(form, input, { member, before: { enabled, settings: {} }, store, enabled, isTaken: () => false }) as unknown as EventInput;
   const zone = zoneOf(store, guild.id);
   const starts_at = readClock(read.starts, zone);
-  if (!starts_at) throw wrong('Enter the date and time it starts.');
-  if (starts_at !== before?.starts_at && starts_at <= Date.now()) throw wrong('It has to start in the future.');
-  if (starts_at > Date.now() + 730 * DAY) throw wrong('It can start up to two years from now.');
+  if (!starts_at) throw wrong('Starts must be a date and time.');
+  if (starts_at !== before?.starts_at && starts_at <= Date.now()) throw wrong('Starts must be in the future.');
+  if (starts_at > Date.now() + 730 * DAY) throw wrong('Starts can be up to two years from now.');
   const length = durationOf(read);
-  if (length > 30 * DAY) throw wrong('An event can last up to 30 days.');
-  if (read.repeats !== 'never' && length >= GAP[read.repeats]) throw wrong('It has to end before it repeats.');
+  if (length > 30 * DAY) throw wrong('Duration can be up to 30 days.');
+  if (read.repeats !== 'never' && length >= GAP[read.repeats]) throw wrong('Duration must be shorter than the time until it repeats.');
   if (read.image && !isLink(read.image)) throw wrong('Image Link must start with https://.');
   const { name, description, location, image, unit, repeats, channel, limit: limited } = read;
   return { name, description, location, image, unit, repeats, channel, limited, positions: readPositions(read.positions), starts_at, length: read.length, ends_at: starts_at + length, month_day: clockIn(zone, starts_at).getUTCDate() };
@@ -119,7 +119,7 @@ async function post(desk: Desk, e: Event) {
 }
 
 const requireChannel = ({ guild }: Desk, id: string | null) => {
-  if (!id || !textChannel(guild, id)) throw wrong('Select a channel for the event.');
+  if (!id || !textChannel(guild, id)) throw wrong('Channel can\'t be empty.');
   return id;
 };
 /** The time for its reminder has passed already. Nobody has signed up by then. */

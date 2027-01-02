@@ -10,7 +10,7 @@ const Server = common('server');
 /** What every new poll starts with, and what can be changed for each. */
 const rules = {
   length: { type: 'number', label: 'Ends After', help: '0 to keep it open until an administrator ends it.', default: 1, min: 0, max: 525_600 },
-  unit: { type: 'choice', label: 'Unit', default: 'days', options: units.slice(1) },
+  unit: { type: 'choice', partOf: 'length', label: 'Unit', default: 'days', options: units.slice(1) },
   multiple: { type: 'toggle', label: 'Multiple Choices', help: 'Members can select more than one choice.', default: false },
   anonymous: { type: 'toggle', label: 'Anonymous Votes', help: 'Nobody can see who voted for what, including administrators.', default: false },
   hidden: { type: 'toggle', label: 'Hide Results Until It Ends', help: 'Administrators can still see them on the website.', default: false },

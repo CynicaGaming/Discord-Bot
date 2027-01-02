@@ -91,7 +91,7 @@ export function reportView(module) {
       dayChart(label, unit, points.map(({ from, to, value }) => ({ at: dayOf(from), ...(to !== from && { to: dayOf(to) }), count: value })), { isLevel }),
       since > points[0].from && h('p', { className: 'soft since' }, `Counting since ${new Date(dayOf(since)).toLocaleDateString(undefined, { dateStyle: 'long' })}.`),
       tops.length > 0 && h('div', { className: 'tops' }, tops.map(({ title, rows }) => h('section', { className: 'group' }, h('div', { className: 'section-head' }, h('h2', {}, title)),
-        rows.length ? h('ol', {}, rows.map(({ name, value, share }) => h('li', { style: `--share: ${share}` }, h('span', { 'data-clip': '' }, name), h('b', {}, value)))) : h('p', { className: 'nothing' }, 'Nothing yet.')))),
+        rows.length ? h('ol', {}, rows.map(({ name, value, share }) => h('li', { style: `--share: ${share}` }, h('span', { 'data-clip': '' }, name), h('b', {}, value)))) : h('p', { className: 'nothing' }, 'No data yet')))),
     ].filter(Boolean));
   }
   async function load() {
@@ -100,7 +100,7 @@ export function reportView(module) {
     try {
       const found = await ask(`modules/${module.id}/report?days=${days}`);
       if (turn !== asked) return;
-      if (!found.since) return box.replaceChildren(h('p', { className: 'nothing' }, module.enabled ? 'Nothing yet.' : `Install ${module.name} to start counting.`));
+      if (!found.since) return box.replaceChildren(h('p', { className: 'nothing' }, module.enabled ? 'No data yet' : `Install ${module.name} to start counting.`));
       draw(found);
       enter(box, { y: 0 });
     } catch (error) {

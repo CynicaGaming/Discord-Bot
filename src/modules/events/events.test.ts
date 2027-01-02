@@ -174,8 +174,8 @@ test('moving an event tells who is going, and another channel takes the message 
 
 test('what makes no sense is refused, and an event that Discord refuses is not kept', async () => {
   const t = setUp();
-  for (const [bad, why] of [[{ starts: '' }, /Starts/], [{ starts: 'soon' }, /date and time/], [{ starts: inDays(-1) }, /in the future/], [{ starts: inDays(900) }, /two years/], [{ name: '' }, /Name/], [{ length: 40, unit: 'days' }, /30 days/], [{ length: 25, repeats: 'daily' }, /before it repeats/],
-    [{ image: 'x.png' }, /Image Link/], [{ positions: 'Tank\ntank' }, /different/], [{ positions: ': 2' }, /needs a name/], [{ positions: Array.from({ length: 11 }, (_, i) => `P${i}`).join('\n') }, /up to 10/], [{ channel: null }, /Select a channel/]] as [any, RegExp][]) await assert.rejects(create(t.desk, t.host, { ...NEW, ...bad }), why);
+  for (const [bad, why] of [[{ starts: '' }, /Starts/], [{ starts: 'soon' }, /date and time/], [{ starts: inDays(-1) }, /in the future/], [{ starts: inDays(900) }, /two years/], [{ name: '' }, /Name/], [{ length: 40, unit: 'days' }, /30 days/], [{ length: 25, repeats: 'daily' }, /until it repeats/],
+    [{ image: 'x.png' }, /Image Link/], [{ positions: 'Tank\ntank' }, /different/], [{ positions: ': 2' }, /needs a name/], [{ positions: Array.from({ length: 11 }, (_, i) => `P${i}`).join('\n') }, /up to 10/], [{ channel: null }, /Channel can't be empty/]] as [any, RegExp][]) await assert.rejects(create(t.desk, t.host, { ...NEW, ...bad }), why);
   t.guild.channels.cache.get('21').send = async () => Promise.reject(new Error('no'));
   await assert.rejects(create(t.desk, t.host, NEW), /rejected the event/);
   assert.deepEqual(events(t.store).list('1', 10), []);

@@ -110,7 +110,7 @@ function notch(dialog, low) {
   skin(dialog, (w, tall) => bitten(w, tall, { r: BITE, radius: 10, flat: low }));
 }
 /** A panel over the page: from the bottom on phones, from the right on anything larger, in the middle if asked. Returns how to close it. */
-export function openSheet({ title, content, className = '', middle = false, foot, onclose }) {
+export function openSheet({ title, content, className = '', middle = false, foot, isDirty, onclose }) {
   const low = isPhone();
   const away = low ? { y: 600 } : middle ? { y: 24, scale: 0.95 } : { x: 460 };
   let closing = false;
@@ -121,17 +121,19 @@ export function openSheet({ title, content, className = '', middle = false, foot
     dialog.classList.add('closing');
     exit(dialog, { ...away, duration: middle && !low ? 90 : 120 }).then(() => dialog.close());
   };
+  /** Closed by the person. What they typed isn't thrown away unasked. */
+  const leave = () => (isDirty?.() ? ask({ title: 'Discard Changes?', text: "What you entered isn't saved.", yes: 'Discard', sign: 'trash', onyes: close }) : close());
   const head = h('header', { className: 'sheet-head' }, low && h('span', { className: 'handle' }), h('h2', {}, title));
-  const dialog = h('dialog', { className: `sheet ${low ? 'low' : middle ? 'middle' : 'side'} ${className}`, 'aria-label': title, onclose: () => (dialog.remove(), onclose?.()), oncancel: (e) => (e.preventDefault(), close()), onclick: (e) => e.target === dialog && close() },
+  const dialog = h('dialog', { className: `sheet ${low ? 'low' : middle ? 'middle' : 'side'} ${className}`, 'aria-label': title, onclose: () => (dialog.remove(), onclose?.()), oncancel: (e) => (e.preventDefault(), leave()), onclick: (e) => e.target === dialog && leave() },
     h('div', { className: 'sheet-body' }, head, h('div', { className: 'sheet-content' }, content), foot && h('footer', { className: 'sheet-foot' }, foot)),
-    h('button', { type: 'button', className: 'bite-button', 'aria-label': 'Close', onclick: close }, icon('close')));
+    h('button', { type: 'button', className: 'bite-button', 'aria-label': 'Close', onclick: leave }, icon('close')));
   document.body.append(dialog);
   overlays.add(close);
   dialog.showModal();
   notch(dialog, low);
   enter(dialog, low ? { y: 320, kind: 'soft' } : middle ? { y: 36, scale: 0.92, kind: 'pop' } : { x: 320, kind: 'soft' });
   enter(dialog.querySelector('.bite-button'), { scale: 0.2, delay: 50, kind: 'pop' });
-  if (low) dragDown(dialog, head, close);
+  if (low) dragDown(dialog, head, leave, () => !isDirty?.());
   return close;
 }
 /** Asks before something that can't be taken back. */
@@ -174,7 +176,7 @@ export function openPop({ anchor, title, content, width = 300, onclose }) {
 }
 
 /** Follows the finger, and closes when it's let go far enough down. The close button does the same without dragging. */
-function dragDown(dialog, grip, close) {
+function dragDown(dialog, grip, close, mayGo) {
   let start = null;
   let by = 0;
   grip.addEventListener('pointerdown', (e) => {
@@ -193,7 +195,8 @@ function dragDown(dialog, grip, close) {
   const end = () => {
     if (start === null) return;
     start = null;
-    if (by > 110) return close();
+    if (by > 110 && mayGo()) return close();
+    if (by > 110) close();
     const from = dialog.style.translate;
     dialog.style.translate = '';
     if (!isQuiet()) dialog.animate([{ translate: from }, { translate: '0 0' }], { duration: 280, easing: getComputedStyle(document.documentElement).getPropertyValue('--spring') });

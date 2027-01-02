@@ -63,6 +63,7 @@ it is, and the website is plain JavaScript.
 | `pages.js`, `start.js`, `logs.js` | The pages: a server's, those before one is open, and the logs |
 | `tickets.js`, `invites.js`, `giveaways.js`, `polls.js`, `events.js`, `levels.js`, `quotes.js`, `appeals.js` | The Tickets, Invites, Giveaways, Polls, Events, Leaderboard, Quotes and Appeals pages |
 | `sso.js` | The page where a member logs in to another app, and what administrators enter there |
+| `sheetform.js` | A form in a side sheet: what is wrong next to its field, and a question before unsaved work is thrown away |
 | `picking.js` | The checkboxes in front of a list, and deleting what is selected |
 | `chart.js` | The chart on the overview, and a module's `report` |
 | `form.js`, `editor.js`, `curve.js`, `card.js`, `color.js` | The controls for settings |
@@ -115,3 +116,25 @@ The bot itself is under [All Rights Reserved](../LICENSE). Parts made by others 
 
 The website uses Mona Sans, three.js for the scene on the front page, symbols from Lucide, and Discord's emoji. Its filled icons
 are its own. The image cards use Bricolage Grotesque. Each license is in the file next to it that ends in `-LICENSE.txt`.
+
+## Design
+
+What the website looks like is decided once, at the top of `style.css`, and used everywhere:
+
+- **Text:** the sizes `--t-tiny` to `--t-huge` and the weights `--w-medium` to `--w-title`. A test refuses any other.
+- **Corners:** `--r-card` for what lies on the page, `--r-control` for what can be pressed or filled in, `--r-small` inside of that.
+- **Distances:** 4, 8, 12, 16, 24 or 32 pixels. Cards and tables have 24 at the sides.
+- **Color:** `--accent` is the color of the open module. Green means open or approved, red means rejected or deleting, gray means over.
+
+The same thing looks the same on every page:
+
+| What | How |
+|---|---|
+| Top of a page | Icon, title and one line of description |
+| A list | How many there are on the left, its buttons on the right, then the list |
+| Nothing in a list | The icon of the module and "No events yet", without a period |
+| Creating something | The one button in the module's color. Everything else is gray, and deleting is red |
+| A number with a unit | One control, with the unit inside. A choice of units is `partOf` the number |
+| A form in a sheet | `formSheet`. An error starts with the name of its field, which puts it there |
+
+The previews of Discord are the exception. They copy Discord.

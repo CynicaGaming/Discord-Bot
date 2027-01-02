@@ -5,6 +5,7 @@ import { icon } from './icons.js';
 import { format } from './message.js';
 import { stagger } from './motion.js';
 import { picker } from './picking.js';
+import { formSheet } from './sheetform.js';
 import { outside, title } from './start.js';
 import { ask, openSheet, say } from './ui.js';
 
@@ -82,20 +83,13 @@ function view(path, first) {
     source.setAttribute('list', names.id);
     const date = h('input', { id: 'quote-date', type: 'date', value: q?.day ?? '' });
     const help = (words) => h('p', { className: 'help' }, words);
-    const send = h('button', { type: 'button', className: 'button', onclick: async () => {
-      send.disabled = true;
-      try {
-        const { number, problem } = await api(q ? `${path}/${q.number}` : path, q ? 'PUT' : 'POST', { text: text.value, source: source.value, date: date.value });
-        close();
-        say(q ? 'Quote Saved' : `Quote ${number} Added`, problem ? { detail: problem, bad: true } : {});
-        load();
-      } catch (error) {
-        say(q ? 'Not Saved' : 'Not Added', { detail: error.message, bad: true });
-      }
-      send.disabled = false;
-    } }, q ? 'Save' : 'Add Quote');
-    const close = openSheet({ title: q ? `Edit Quote ${q.number}` : 'New Quote', middle: !isPhone(), foot: send, content: h('div', { className: 'quote-form' },
-      h('label', { htmlFor: text.id }, 'Quote'), text, h('label', { htmlFor: source.id }, 'Source'), help(q ? `Member or name. Leave empty for ${q.source}.` : 'Member or name.'), source, names, h('label', { htmlFor: date.id }, 'Date'), !q && help('Today if empty.'), date) });
+    const read = () => ({ text: text.value, source: source.value, date: date.value });
+    formSheet({
+      title: q ? `Edit Quote ${q.number}` : 'New Quote', yes: q ? 'Save Quote' : 'Add Quote', middle: !isPhone(), read, submit: () => api(q ? `${path}/${q.number}` : path, q ? 'PUT' : 'POST', read()),
+      done: ({ number, problem }) => (say(q ? 'Quote Saved' : `Quote ${number} Added`, problem ? { detail: problem, bad: true } : {}), load()),
+      content: h('div', { className: 'quote-form' },
+      h('label', { htmlFor: text.id }, 'Quote'), text, h('label', { htmlFor: source.id }, 'Source'), help(q ? `Member or name. Leave empty for ${q.source}.` : 'Member or name.'), source, names, h('label', { htmlFor: date.id }, 'Date'), !q && help('Today if empty.'), date),
+    });
     text.focus();
   }
 

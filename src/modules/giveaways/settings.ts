@@ -63,7 +63,7 @@ export const newFields = {
   image: { type: 'text', label: 'Image Link', default: '', maxLength: 500, optional: true },
   winners: { type: 'number', label: 'Number of Winners', default: 1, min: 1, max: 20 },
   length: { type: 'number', label: 'Ends After', help: '0 to keep it open until a winner is picked.', default: 1, min: 0, max: 525_600 },
-  unit: { type: 'choice', label: 'Unit', default: 'days', options: units.slice(1) },
+  unit: { type: 'choice', partOf: 'length', label: 'Unit', default: 'days', options: units.slice(1) },
   channel: { type: 'channel', optional: true, label: 'Channel' },
 } as const satisfies Fields;
 export type NewGiveaway = Values<typeof newFields>;

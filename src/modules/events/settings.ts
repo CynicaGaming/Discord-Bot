@@ -41,7 +41,7 @@ export const eventFields = {
   description: { type: 'text', label: 'Description', default: '', maxLength: 1000, multiline: true, optional: true },
   starts: { type: 'text', clock: true, label: 'Starts', default: '', maxLength: 16, section: 'Time' },
   length: { type: 'number', label: 'Duration', default: 1, min: 1, max: 1000 },
-  unit: { type: 'choice', label: 'Unit', default: 'hours', options: [{ value: 'minutes', label: 'Minutes' }, { value: 'hours', label: 'Hours' }, { value: 'days', label: 'Days' }] },
+  unit: { type: 'choice', partOf: 'length', label: 'Unit', default: 'hours', options: [{ value: 'minutes', label: 'Minutes' }, { value: 'hours', label: 'Hours' }, { value: 'days', label: 'Days' }] },
   repeats: { type: 'choice', label: 'Repeats', help: 'The next one is posted when the last one is over.', default: 'never', options: REPEATS },
   limit: { type: 'number', label: 'Limit', help: 'More members go on a waitlist. 0 for no limit.', default: 0, min: 0, max: 1000, section: 'Sign-Ups' },
   positions: { type: 'text', lines: true, label: 'Positions, One per Line', help: 'What members sign up as, each with its own limit if you like: Tank: 2', default: '', maxLength: 600, optional: true },

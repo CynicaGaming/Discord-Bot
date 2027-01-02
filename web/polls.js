@@ -6,6 +6,7 @@ import { icon } from './icons.js';
 import { format, message } from './message.js';
 import { enter } from './motion.js';
 import { farewell, picker } from './picking.js';
+import { formSheet } from './sheetform.js';
 import { outside, title } from './start.js';
 import { ask, openSheet, say } from './ui.js';
 
@@ -107,19 +108,7 @@ function view(path, first) {
     }
     const form = drawForm(first.fields, values, { changed: () => (clearTimeout(timer), (timer = setTimeout(preview, 300))) }).map((s) => s.element);
     preview();
-    const button = h('button', { type: 'button', className: 'button', onclick: async () => {
-      button.disabled = true;
-      try {
-        await api(path, 'POST', values);
-        close();
-        say('Poll Started');
-        load();
-      } catch (error) {
-        say('Not Started', { detail: error.message, bad: true });
-      }
-      button.disabled = false;
-    } }, 'Start Poll');
-    const close = openSheet({ title: 'New Poll', className: 'new-giveaway', content: [...form, h('h3', {}, 'Preview'), h('div', { className: 'discord' }, feed)], foot: button });
+    formSheet({ yes: 'Start Poll', title: 'New Poll', className: 'new-giveaway', content: [...form, h('h3', {}, 'Preview'), h('div', { className: 'discord' }, feed)], read: () => values, submit: () => api(path, 'POST', values), done: () => (say('Poll Started'), load()) });
   }
 
   draw(first);

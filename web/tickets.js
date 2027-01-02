@@ -22,7 +22,7 @@ const FILES = [
 ];
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const badge = (t) => h('span', { className: `badge ${t.decision ?? t.status}` }, STATUS.find(([id]) => id === (t.decision ?? t.status))[1]);
+const badge = (t) => h('span', { className: `badge ${t.decision ?? (t.status === 'open' ? 'counted' : '')}` }, STATUS.find(([id]) => id === (t.decision ?? t.status))[1]);
 /** As in the names of the channels. */
 const numberOf = (t) => `#${String(t.number).padStart(4, '0')}`;
 
@@ -143,7 +143,7 @@ function listOf(home, address, query, first) {
   }
   drawHead();
   const input = h('input', { type: 'search', placeholder: 'Number, username, channel or reason', 'aria-label': 'Search Tickets', value: query.q, oninput: () => ((query.q = input.value.trim()), clearTimeout(timer), (timer = setTimeout(load, 300))) });
-  const exporting = first.canExport && h('button', { type: 'button', className: 'button', 'aria-haspopup': 'listbox', onclick: () => openMenu({ anchor: exporting, title: 'Export', options: FILES, search: false, onpick: (v) => {
+  const exporting = first.canExport && h('button', { type: 'button', className: 'button plain', 'aria-haspopup': 'listbox', onclick: () => openMenu({ anchor: exporting, title: 'Export', options: FILES, search: false, onpick: (v) => {
     if (v === 'link') return openLink(home);
     const wanted = paramsOf(query);
     h('a', { href: `/api/${home}/export?${v}&${wanted}`, download: '' }).click();

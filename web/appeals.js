@@ -8,7 +8,7 @@ import { avatar, openSheet, say } from './ui.js';
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const time = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const STATUS = { open: 'Waiting', approved: 'Approved', rejected: 'Rejected' };
-const badge = (status) => h('span', { className: `badge ${{ open: 'open', approved: 'approved', rejected: 'denied' }[status]}` }, STATUS[status]);
+const badge = (status) => h('span', { className: `badge ${{ open: 'waiting', approved: 'approved', rejected: 'denied' }[status]}` }, STATUS[status]);
 const facts = (rows) => h('dl', { className: 'facts' }, rows.filter(([, value]) => value).map(([name, value]) => h('div', {}, h('dt', {}, name), h('dd', {}, value))));
 
 /** For a banned user, at #appeal/<server>. */

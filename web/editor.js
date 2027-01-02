@@ -234,9 +234,12 @@ export function editor({ id, field, value, set, values, describe = {}, attach })
     const tool = TOOLS.find((t) => t?.[3] === `Ctrl ${e.key.toUpperCase()}`);
     if (tool) e.preventDefault(), tool[2]();
   }
-  const button = ([sign, name, run, key]) => h('button', { type: 'button', className: 'tool', 'aria-label': name, 'data-tip': name, 'data-key': key, onpointerdown: (e) => e.preventDefault(), onclick: run }, icon(sign));
+  // On a phone only the usual ones are shown, and the rest behind a button.
+  const USUAL = ['bold', 'italic', 'rows', 'link'];
+  const button = ([sign, name, run, key]) => h('button', { type: 'button', className: `tool${USUAL.includes(sign) || sign === 'clip' ? '' : ' rare'}`, 'aria-label': name, 'data-tip': name, 'data-key': key, onpointerdown: (e) => e.preventDefault(), onclick: run }, icon(sign));
   const library = variables.length > 0 && h('button', { type: 'button', className: 'tool wide', 'aria-label': 'Insert Variable', 'data-tip': 'All Variables', 'data-key': '{', 'aria-haspopup': 'dialog', onclick: () => openLibrary(field, values, insert) }, icon('braces'), field.multiline && h('span', {}, 'Variables'));
   const smile = field.multiline && h('button', { type: 'button', className: 'tool', 'aria-label': 'Emoji', 'data-tip': 'Emoji', 'data-key': ':', 'aria-haspopup': 'dialog', onpointerdown: (e) => e.preventDefault(), onclick: () => openEmoji(smile, input) }, icon('smile'));
+  const more = field.multiline && h('button', { type: 'button', className: 'tool more', 'aria-label': 'More Formatting', 'aria-expanded': 'false', onpointerdown: (e) => e.preventDefault(), onclick: () => more.setAttribute('aria-expanded', more.parentElement.classList.toggle('all')) }, icon('more'));
   const area = h('div', { className: 'editor-area' }, paint, input);
   const root = h('div', { className: `editor${field.multiline ? ' tall' : ''}`, oncontextmenu: (e) => {
     // Shift opens the browser's own menu, which has the spelling suggestions.
@@ -250,7 +253,7 @@ export function editor({ id, field, value, set, values, describe = {}, attach })
       ...(has ? TOOLS.slice(0, 4).map(([sign, label, run, keys]) => ({ value: run, label, icon: sign, keys, group: 'Format' })) : []),
       ...(variables.length ? [{ value: () => openLibrary(field, values, insert), label: 'Insert Variable', icon: 'braces', group: 'Insert' }] : []),
     ].map((o) => ({ group: 'Edit', ...o })), onpick: (run) => setTimeout(run, 160) });
-  } }, field.multiline && h('div', { className: 'toolbar', role: 'toolbar', 'aria-label': 'Formatting' }, TOOLS.map((t) => (t ? button(t) : h('i', {}))), attach && button(['clip', 'Attach Files', attach]), smile, h('span', { className: 'push' }), library), h('div', { className: 'editor-line' }, area, !field.multiline && library), counter, hint);
+  } }, field.multiline && h('div', { className: 'toolbar', role: 'toolbar', 'aria-label': 'Formatting' }, TOOLS.map((t) => (t ? button(t) : h('i', {}))), attach && button(['clip', 'Attach Files', attach]), smile, more, h('span', { className: 'push' }), library), h('div', { className: 'editor-line' }, area, !field.multiline && library), counter, hint);
   draw();
   root.insert = insert;
   return root;

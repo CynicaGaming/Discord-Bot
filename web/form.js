@@ -12,6 +12,22 @@ import { ask, contextMenu, openMenu, say, segments, toggle, toneButton } from '.
 
 let count = 0;
 
+/** Puts what is wrong under the field that it starts with, and goes there. False if it names none that is on screen. */
+export function markProblem(root, text) {
+  for (const old of root.querySelectorAll('.row-problem')) old.clear();
+  const nameOf = (row) => row.querySelector('.label, label')?.textContent ?? '';
+  const row = [...root.querySelectorAll('.row')].filter((r) => r.checkVisibility() && nameOf(r) && text.startsWith(`${nameOf(r)} `)).sort((a, b) => nameOf(b).length - nameOf(a).length)[0];
+  if (!row) return false;
+  const control = row.querySelector('input, textarea, .pick, button');
+  const note = h('p', { className: 'row-problem', role: 'alert' }, icon('warning'), text);
+  note.clear = () => (note.remove(), control?.removeAttribute('aria-invalid'));
+  row.append(note);
+  control?.setAttribute('aria-invalid', 'true');
+  control?.focus();
+  row.addEventListener('input', note.clear, { once: true });
+  return true;
+}
+
 /** What an entry is called: what its title field says, or its number. */
 export function entryTitle(field, item, index) {
   const { titleKey, prefix = '' } = field;
@@ -100,7 +116,7 @@ export function drawForm(fields, values, context, parent = {}) {
     const { extras } = sections.at(-1);
     const entry = { key, field, extras };
     const draw = () => {
-      const row = drawField(key, field, values[key], set, context, values);
+      const row = drawField(key, field, values[key], set, context, values, fields);
       row.dataset.setting = key;
       if (field.half) row.classList.add(field.type === 'toggle' ? 'side-by-side' : 'half');
       if (field.extra && field.type !== 'list') {
@@ -127,7 +143,7 @@ export function drawForm(fields, values, context, parent = {}) {
   return sections;
 }
 
-function drawField(key, field, value, set, context, values) {
+function drawField(key, field, value, set, context, values, fields) {
   const id = `f${++count}`;
   const help = field.help && h('p', { className: 'help', id: `${id}-help` }, words(field.help));
   const describe = help ? { 'aria-describedby': `${id}-help` } : {};
@@ -144,11 +160,16 @@ function drawField(key, field, value, set, context, values) {
     if (field.options.length <= 4 && letters <= 30) return inline(heading, segments({ options: field.options, value, label: field.label, onchange: set }));
     return block(heading, picker({ id, field, set, get: () => values[key], options: field.options }));
   };
+  /** The choice of a unit that is a part of this number. */
+  const unitOf = () => {
+    const [own, unit] = Object.entries(fields).find(([, f]) => f.partOf === key && f.type === 'choice') ?? [];
+    return unit && { ...unit, get: () => values[own], set: (v) => ((values[own] = v), context.changed()) };
+  };
   switch (field.type) {
     case 'toggle':
       return h('label', { className: 'row inline tappable' }, h('div', { className: 'words' }, h('span', { className: 'label' }, field.label), help), toggle({ checked: value, id, label: field.label, onchange: set }));
     case 'number':
-      return inline(name, stepper(id, field, value, set, describe));
+      return inline(name, stepper(id, field, value, set, describe, unitOf()));
     case 'color':
       return inline(name, colorButton({ id, label: field.label, value, usual: field.default, auto: field.embed && server.embedColor, set }));
     case 'curve':
@@ -281,15 +302,26 @@ async function crop(file, width, height) {
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 }
 
-function stepper(id, field, value, set, describe) {
-  const input = h('input', { id, type: 'number', inputMode: 'numeric', min: field.min, max: field.max, value, ...describe, oninput: () => set(input.valueAsNumber) });
+function stepper(id, field, value, set, describe, unit) {
+  const input = h('input', { id, type: 'number', inputMode: 'numeric', min: field.min, max: field.max, value, ...describe, oninput: () => changed() });
+  const changed = () => (set(input.valueAsNumber), say());
   const by = (n) => {
     input.valueAsNumber = Math.min(field.max ?? Infinity, Math.max(field.min ?? 0, (input.valueAsNumber || 0) + n));
-    set(input.valueAsNumber);
+    changed();
     if (!isQuiet()) input.animate([{ transform: `translateY(${n > 0 ? 8 : -8}px)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: SPRING.pop[0] });
   };
+  // "1 Hour", but "2 Hours".
+  const nameOf = (o) => (input.valueAsNumber === 1 ? o.label.replace(/s$/, '') : o.label);
+  const word = h('span', {});
+  const pick = unit && h('button', { type: 'button', className: 'pick-unit', 'aria-haspopup': 'listbox', onclick: () => openMenu({ anchor: pick, title: unit.label, search: false, options: unit.options.map((o) => ({ ...o, label: nameOf(o) })), selected: [unit.get()], onpick: (v) => (unit.set(v), say()) }) }, word, icon('down'));
+  function say() {
+    if (!unit) return;
+    word.textContent = nameOf(unit.options.find((o) => o.value === unit.get()));
+    pick.setAttribute('aria-label', `${unit.label}: ${word.textContent}`);
+  }
+  say();
   return h('span', { className: 'stepper' },
-    h('button', { type: 'button', 'aria-label': `Less, ${field.label}`, onclick: () => by(-1) }, icon('minus')), input, field.unit && h('span', { className: 'unit' }, field.unit),
+    h('button', { type: 'button', 'aria-label': `Less, ${field.label}`, onclick: () => by(-1) }, icon('minus')), input, pick ?? (field.unit && h('span', { className: 'unit' }, field.unit)),
     h('button', { type: 'button', 'aria-label': `More, ${field.label}`, onclick: () => by(1) }, icon('plus')));
 }
 
@@ -386,6 +418,8 @@ function openEntries(key, field, items, set, context) {
 
 const ENTRY = 72;
 /** Entries as rows. Each opens a page, can be switched, and is moved by its grip or the arrow keys. */
+/** In the middle of a sentence. What is all capitals stays so, such as XP. */
+const lower = (name) => name.replace(/\S+/g, (w) => (w.length > 1 && w === w.toUpperCase() ? w : w.toLowerCase()));
 function entries(key, field, items, set, context) {
   const switchKey = Object.keys(field.fields).find((k) => field.fields[k].entry);
   const box = h('div', { className: 'entries' });
@@ -436,14 +470,18 @@ function entries(key, field, items, set, context) {
           h('span', { className: 'go' }, icon('next')));
         return row;
       }),
-      ...(items.length ? [] : [h('p', { className: 'nothing' }, `No ${field.label} yet.`)]),
-      h('button', { type: 'button', className: 'button plain wide', disabled: items.length >= field.max, onclick: () => {
-        change([...items, newItem(field.fields)]);
-        location.hash = path(items.length - 1);
-      } }, icon('plus'), `Add ${field.item}`),
+      ...(items.length ? [] : [h('div', { className: 'empty' }, icon(context.module.id), h('strong', {}, `No ${lower(field.label)} yet`))]),
     );
+    status.textContent = `${items.length} ${lower(items.length === 1 ? field.item : field.label)}`;
+    add.disabled = items.length >= field.max;
   }
+  // The same line as above the lists of tickets, giveaways and the like.
+  const status = h('p', { className: 'soft', role: 'status' });
+  const add = h('button', { type: 'button', className: 'button', onclick: () => {
+    change([...items, newItem(field.fields)]);
+    location.hash = path(items.length - 1);
+  } }, icon('plus'), `Add ${field.item}`);
   draw();
   sortable(box, { move });
-  return box;
+  return [h('div', { className: 'kept-head' }, status, add), box];
 }

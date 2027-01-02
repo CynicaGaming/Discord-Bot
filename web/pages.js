@@ -3,7 +3,7 @@ import { account, dock, drawNav, moduleActions, refresh } from './app.js';
 import { ask, features, groupsOf, iconOf, isAdmin, isProfile, link, moduleOf, nameOf, server, settingsPage } from './data.js';
 import { clamp, h, mine, own, pickSize, rectOf, sizePicked, words } from './dom.js';
 import { dayChart, reportView } from './chart.js';
-import { drawForm, entryTitle } from './form.js';
+import { drawForm, entryTitle, markProblem } from './form.js';
 import { icon } from './icons.js';
 import { previewPanel } from './message.js';
 import { enter, exit, flip, isQuiet, stagger } from './motion.js';
@@ -34,7 +34,7 @@ const accountTabs = (current) => {
 };
 /** What everyone picks for themselves. It counts at once and stays in this browser, so there is nothing to save. */
 export const accountPage = () => page('Account Settings', 'module', h('div', { className: 'column' },
-  h('header', { className: 'head', 'data-in': '' }, h('div', {}, title('Account Settings'), h('p', { className: 'soft' }, 'Saved in this browser only.'))),
+  h('header', { className: 'head', 'data-in': '' }, h('span', { className: 'chip big' }, icon('user')), h('div', {}, title('Account Settings'), h('p', { className: 'soft' }, 'Saved in this browser only.'))),
   accountTabs('General'),
   h('div', { className: 'form', 'data-in': '' }, h('section', { className: 'group' }, h('div', { className: 'body' },
     h('label', { className: 'row inline tappable' }, h('div', { className: 'words' }, h('span', { className: 'label' }, 'Animations')), toggle({ checked: !isQuiet(), id: 'animations', label: 'Animations', onchange: switchMotion })),
@@ -93,7 +93,7 @@ export function overviewPage() {
   const failed = (error) => h('p', { className: 'nothing' }, `${error.message} `);
   if (isMine) {
     ask('log?take=7').then(({ entries }) => {
-      feed.replaceChildren(...(entries.length ? entries.map(event) : [h('li', { className: 'nothing' }, 'No activity yet.')]));
+      feed.replaceChildren(...(entries.length ? entries.map(event) : [h('li', { className: 'nothing' }, 'No activity yet')]));
       stagger(feed.children, { y: 16, kind: 'soft' });
     }).catch((error) => feed.replaceChildren(h('li', {}, failed(error))));
     const times = lastDays();
@@ -171,7 +171,7 @@ export function libraryPage(only) {
   draw();
   return page('Module Library', 'library-page',
     h('nav', { className: 'crumbs only-phone', 'aria-label': 'Breadcrumb' }, h('a', { className: 'back', href: link('modules') }, icon('back'), h('span', {}, 'Modules'))),
-    h('header', { className: 'head', 'data-in': '' }, h('div', {}, title('Module Library'), h('p', { className: 'soft' }, 'Uninstalled modules keep their settings.'))),
+    h('header', { className: 'head', 'data-in': '' }, h('span', { className: 'chip big' }, icon('modules')), h('div', {}, title('Module Library'), h('p', { className: 'soft' }, 'Uninstalled modules keep their settings.'))),
     h('div', { className: 'tools', 'data-in': '' }, h('span', { className: 'search-box' }, icon('search'), input), kinds, groups),
     h('div', { 'data-in': '' }, list));
 }
@@ -279,6 +279,8 @@ export function modulePage(module, path, base) {
       part?.draw?.();
       say(warning ? 'Saved, But' : 'Changes Saved', { detail: warning ?? (isProfile() ? `${module.name}, in every server` : `${nameOf(module)} in ${server.name}`), bad: !!warning });
     } catch (error) {
+      form.inert = false;
+      markProblem(form, error.message);
       if (error.status !== 401) say('Not Saved Yet', { detail: error.message, bad: true });
     }
     form.inert = false;
@@ -376,7 +378,7 @@ export function modulePage(module, path, base) {
   grid.append(...[
     h('div', { className: 'column' },
       back && h('nav', { className: `crumbs${isEntry ? '' : ' only-phone'}`, 'aria-label': 'Breadcrumb' }, isEntry && crumbs.length > 2 && h('ol', {}, crumbs.slice(0, -2).map((c) => h('li', {}, h('a', { href: c.href }, c.name)))), h('a', { className: 'back', href: back.href }, icon('back'), h('span', {}, back.name))),
-      h('header', { className: 'head', 'data-in': '' }, !isEntry && !isProfile() && sign, h('div', {}, heading, !isEntry && h('p', { className: 'soft' }, words(module.description))), h('div', { className: 'head-tools' }, isSettings && h('a', { className: 'button plain small only-phone', href: link('bot') }, icon('bot'), 'Customize Bot'), module.canPreview && h('button', { type: 'button', className: 'button plain small preview-button', onclick: showPreview }, icon('eye'), 'Preview'), power && h('label', { className: 'power' }, word, power))),
+      h('header', { className: 'head', 'data-in': '' }, !isEntry && (isProfile() ? h('span', { className: 'chip big' }, icon('user')) : sign), h('div', {}, heading, !isEntry && h('p', { className: 'soft' }, words(module.description))), h('div', { className: 'head-tools' }, isSettings && h('a', { className: 'button plain small only-phone', href: link('bot') }, icon('bot'), 'Customize Bot'), module.canPreview && h('button', { type: 'button', className: 'button plain small preview-button', onclick: showPreview }, icon('eye'), 'Preview'), power && h('label', { className: 'power' }, word, power))),
       module.missing && !isEntry && h('div', { className: 'alert', 'data-in': '' }, icon('warning'), h('div', {}, h('strong', {}, 'Missing permissions'), h('p', {}, module.missing)), grant('Grant Permissions')),
       isProfile() && !isEntry && accountTabs(module.name),
       tabBar && h('div', { className: 'tabs-row', 'data-in': '' }, tabBar),

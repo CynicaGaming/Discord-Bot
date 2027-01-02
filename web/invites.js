@@ -5,6 +5,7 @@ import { drawForm } from './form.js';
 import { icon } from './icons.js';
 import { enter } from './motion.js';
 import { picker } from './picking.js';
+import { formSheet } from './sheetform.js';
 import { outside, title } from './start.js';
 import { openMenu, openSheet, say, segments } from './ui.js';
 
@@ -74,19 +75,7 @@ function view(path, first, isManager = true) {
       age: { type: 'choice', label: 'Expires After', options: AGES.map(([value, label]) => ({ value, label })) },
       uses: { type: 'number', label: 'Maximum Uses', help: '0 for no limit.', min: 0, max: 100 },
     }, values, { changed() {} }).map((s) => s.element);
-    const button = h('button', { type: 'button', className: 'button', onclick: async () => {
-      button.disabled = true;
-      try {
-        const { code } = await api(`${path}/links`, 'POST', values);
-        close();
-        say('Invite Created', { detail: `discord.gg/${code}`, action: ['Copy Link', () => copy(code)] });
-        load();
-      } catch (error) {
-        say('Not Created', { detail: error.message, bad: true });
-      }
-      button.disabled = false;
-    } }, 'Create Invite');
-    const close = openSheet({ title: 'New Invite', middle: !isPhone(), content: form, foot: button });
+    formSheet({ title: 'New Invite', yes: 'Create Invite', middle: !isPhone(), content: form, read: () => values, submit: () => api(`${path}/links`, 'POST', values), done: ({ code }) => (say('Invite Created', { detail: `discord.gg/${code}`, action: ['Copy Link', () => copy(code)] }), load()) });
   }
   async function showPeople(e) {
     try {

@@ -310,7 +310,7 @@ export function logsPage() {
   new ResizeObserver(lay).observe(table);
   queueMicrotask(() => (lay(), start()));
   return page('Logs', 'logs-page',
-    h('header', { className: 'head', 'data-in': '' }, h('div', {}, title('Logs'), status)),
+    h('header', { className: 'head', 'data-in': '' }, h('span', { className: 'chip big' }, icon('logs')), h('div', {}, title('Logs'), status)),
     h('div', { className: 'tools', 'data-in': '' }, h('span', { className: 'search-box' }, icon('search'), input, hints), byLevel, byModule, byTime, order, h('span', { className: 'push' }), arrange, h('button', { type: 'button', className: 'icon-button', 'aria-label': 'Refresh', 'data-tip': 'Refresh', onclick: start }, icon('refresh'))),
     chips,
     h('div', { className: 'logs-body', 'data-in': '' }, table, detail));

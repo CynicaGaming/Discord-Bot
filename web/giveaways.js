@@ -6,12 +6,13 @@ import { icon } from './icons.js';
 import { message } from './message.js';
 import { enter } from './motion.js';
 import { farewell, picker } from './picking.js';
+import { formSheet } from './sheetform.js';
 import { outside, title } from './start.js';
 import { ask, openSheet, say } from './ui.js';
 
 const STATUS = { open: 'Open', closed: 'Entries Closed', done: 'Ended', cancelled: 'Cancelled' };
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const badge = (status) => h('span', { className: `badge${status === 'open' ? ' counted' : status === 'closed' ? ' open' : ''}` }, STATUS[status]);
+const badge = (status) => h('span', { className: `badge${status === 'open' ? ' counted' : status === 'closed' ? ' waiting' : ''}` }, STATUS[status]);
 
 /** Asks the bot, and returns what draws the page. */
 export async function openPage(address) {
@@ -106,19 +107,7 @@ function view(path, first) {
     }
     const form = drawForm(first.fields, values, { changed: () => (clearTimeout(timer), (timer = setTimeout(preview, 300))) }).map((s) => s.element);
     preview();
-    const button = h('button', { type: 'button', className: 'button', onclick: async () => {
-      button.disabled = true;
-      try {
-        await api(path, 'POST', values);
-        close();
-        say('Giveaway Started');
-        load();
-      } catch (error) {
-        say('Not Started', { detail: error.message, bad: true });
-      }
-      button.disabled = false;
-    } }, 'Start Giveaway');
-    const close = openSheet({ title: 'New Giveaway', className: 'new-giveaway', content: [...form, h('h3', {}, 'Preview'), h('div', { className: 'discord' }, feed)], foot: button });
+    formSheet({ yes: 'Start Giveaway', title: 'New Giveaway', className: 'new-giveaway', content: [...form, h('h3', {}, 'Preview'), h('div', { className: 'discord' }, feed)], read: () => values, submit: () => api(path, 'POST', values), done: () => (say('Giveaway Started'), load()) });
   }
 
   draw(first);
