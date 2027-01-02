@@ -93,7 +93,7 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
   }
   if (first === 'delete' && method === 'POST') {
     if (!isAdmin(member)) throw new HttpError(403, 'Only administrators can delete tickets.');
-    return deleteAll(desk, member, (await request.body()).numbers);
+    return deleteAll(desk, member, (await request.body()).ids);
   }
   const isChange = ['reply', 'note', 'do'].includes(action);
   if (method !== (isChange ? 'POST' : 'GET')) throw new HttpError(404, 'Not found.');

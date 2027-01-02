@@ -6,7 +6,7 @@ import { SHIELD } from '../../core/module.ts';
 import { isStaff } from '../../core/staff.ts';
 import { inWords, MINUTE, parseLength } from '../../core/time.ts';
 import { minuteIn, zoneOf } from '../../core/zone.ts';
-import { cancel, create, lineup, signUp, urlOf } from './actions.ts';
+import { cancel, create, lineup, remove, signUp, urlOf } from './actions.ts';
 import { events, type Answer } from './data.ts';
 import { goingTo, type Desk } from './post.ts';
 import { eventFields, REPEATS } from './settings.ts';
@@ -29,6 +29,7 @@ export const data = new SlashCommandBuilder()
   )
   .addSubcommand((s) => which(s.setName('skip').setDescription(`${SHIELD}Cancel the next date of an event that repeats`)))
   .addSubcommand((s) => which(s.setName('cancel').setDescription(`${SHIELD}Cancel an event for good`)))
+  .addSubcommand((s) => which(s.setName('delete').setDescription(`${SHIELD}Delete an event and its sign-ups`)))
   .addSubcommand((s) => s.setName('list').setDescription('View upcoming events'))
   .toJSON();
 
@@ -51,9 +52,9 @@ export async function autocomplete(interaction: AutocompleteInteraction<'cached'
     return interaction.respond(choices.flatMap((text) => { const ms = parseLength(text); return ms ? [{ name: ms % (60 * MINUTE) ? `${Math.round(ms / MINUTE)} minutes` : inWords(ms), value: text }] : []; }));
   }
   const all = isStaff(store, interaction.member) ? events(store).list(interaction.guildId, 200) : [];
-  const isSkip = interaction.options.getSubcommand() === 'skip';
+  const command = interaction.options.getSubcommand();
   const short = new Intl.DateTimeFormat('en-US', { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' });
-  await interaction.respond(all.filter((e) => e.status === 'open' && (!isSkip || e.repeats !== 'never') && e.name.toLowerCase().includes(typed.toLowerCase())).slice(0, 25).map((e) => ({ name: `${e.name.slice(0, 70)} (${short.format(e.starts_at)})`, value: e.number })));
+  await interaction.respond(all.filter((e) => (command === 'delete' || e.status === 'open') && (command !== 'skip' || e.repeats !== 'never') && e.name.toLowerCase().includes(typed.toLowerCase())).slice(0, 25).map((e) => ({ name: `${e.name.slice(0, 70)} (${short.format(e.starts_at)})`, value: e.number })));
 }
 
 export async function run(interaction: ChatInputCommandInteraction<'cached'>, desk: Desk) {
@@ -86,6 +87,10 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>, de
     return interaction.editReply(success('Event Created', `[View the event](${urlOf(e)})`));
   }
   await interaction.deferReply(quietly);
+  if (command === 'delete') {
+    await remove(desk, options.getInteger('event', true), member);
+    return interaction.editReply(success('Event Deleted', 'Its sign-ups were deleted too.'));
+  }
   const e = await cancel(desk, options.getInteger('event', true), member, command === 'cancel');
   return interaction.editReply(command === 'cancel' ? success('Event Cancelled', `**${e.name}** was cancelled.`) : success('Date Skipped', `**${e.name}** is next on <t:${Math.floor(e.starts_at / 1000)}:F>.`));
 }

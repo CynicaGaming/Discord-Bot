@@ -26,7 +26,7 @@ export async function answer(desk: Desk, { member, method, path: [id = '', what]
       // The choices are in the message already, so the menu stays closed.
       return { content: message.content, embed: embed && 'toJSON' in embed ? embed.toJSON() : null, buttons: describeButtons(message).map(({ options, ...b }) => b) };
     }
-    if (id === 'delete') return removeAll(desk, input.numbers, member);
+    if (id === 'delete') return removeAll(desk, input.ids, member);
     if (!id) return { number: (await start(desk, member, input)).number };
     if (what === 'end') await end(desk, Number(id), member);
     else if (what === 'delete') await remove(desk, Number(id), member);

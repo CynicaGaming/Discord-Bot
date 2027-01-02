@@ -5,7 +5,7 @@ import type { PageRequest } from '../../core/module.ts';
 import { nameOf, namesOf } from '../../core/people.ts';
 import { HOUR } from '../../core/time.ts';
 import { minuteIn, nameOfZone, zoneOf } from '../../core/zone.ts';
-import { asInput, cancel, create, edit, find, lineup, readEvent, remove, urlOf } from './actions.ts';
+import { asInput, cancel, create, edit, find, lineup, readEvent, remove, removeAll, urlOf } from './actions.ts';
 import { events } from './data.ts';
 import { announcement, goingTo, lineupOf, type Desk } from './post.ts';
 import { eventFields, repeatOf } from './settings.ts';
@@ -27,6 +27,7 @@ export async function answer(desk: Desk, { member, method, path: [id = '', what]
       const message = announcement(desk, e, before ? lineup(desk, before) : lineupOf(e, []));
       return { content: message.content, embed: message.embeds[0] && 'toJSON' in message.embeds[0] ? message.embeds[0].toJSON() : null, buttons: describeButtons(message).map(({ options, ...b }) => b) };
     }
+    if (id === 'delete') return removeAll(desk, input.ids, member);
     if (!id) return { number: (await create(desk, member, input)).number };
     if (what === 'edit') await edit(desk, Number(id), member, input);
     else if (what === 'skip' || what === 'cancel') await cancel(desk, Number(id), member, what === 'cancel');

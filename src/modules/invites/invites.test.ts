@@ -180,6 +180,7 @@ test('members read the leaderboard, those with dashboard access the rest, and on
   const channel = t.guild.channels.cache.get('21');
   const asked: any[] = [];
   channel.createInvite = async (options: any) => (asked.push(options), { code: 'fresh' });
+  const wipe = async (who: string, ids: any) => { const r = await site.call(who, 'POST', 'page/1/invites/links/delete', { ids }); return [r.status, ((await r.json()) as any).deleted]; };
   const make = (who: string, body: any) => site.call(who, 'POST', 'page/1/invites/links', { channel: '21', age: 3600, uses: 5, ...body });
   for (const bad of [{ channel: '404' }, { age: -1 }, { age: 604_801 }, { uses: 1.5 }]) assert.equal((await make(admin, bad)).status, 400);
   t.guild.channels.cache.get('22').createInvite = channel.createInvite;
@@ -193,6 +194,6 @@ test('members read the leaderboard, those with dashboard access the rest, and on
   assert.equal((await t.score())[ADMIN][0], 1);
 
   site.store.save('1', { id: 'dashboard' }, { enabled: true, settings: { ...site.store.get('1', { id: 'dashboard', settings: {} } as any).settings, members: [MEMBER] } as any });
-  assert.deepEqual([(await get(member))[0], (await get(member, '/links'))[1].canManage, (await get(member, '/links/help', 'DELETE'))[0], (await make(member, {})).status], [200, false, 403, 403]);
-  assert.deepEqual([(await get(admin, '/links/a%2Fb', 'DELETE'))[0], (await get(admin, '/links/help', 'DELETE'))[0], t.guild.invites.deleted], [404, 200, ['help']]);
+  assert.deepEqual([(await get(member))[0], (await get(member, '/links'))[1].canManage, (await wipe(member, ['help']))[0], (await make(member, {})).status], [200, false, 403, 403]);
+  assert.deepEqual([(await wipe(admin, ['a/b']))[0], (await wipe(admin, [7]))[0], await wipe(admin, ['help', 'robot', 'help']), t.guild.invites.deleted], [400, 400, [200, 2], ['help', 'robot']]);
 });

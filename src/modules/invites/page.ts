@@ -1,4 +1,5 @@
 import type { Guild, GuildMember } from 'discord.js';
+import { deleteEach } from '../../core/bulk.ts';
 import { hasAccess, isAdmin } from '../../core/dashboard.ts';
 import { HttpError } from '../../core/http.ts';
 import { log } from '../../core/log.ts';
@@ -43,6 +44,18 @@ async function create({ guild, store }: Desk & { guild: Guild }, member: GuildMe
   return { code };
 }
 
+async function remove({ guild, store }: Desk & { guild: Guild }, member: GuildMember, ids: unknown) {
+  const gone = await deleteEach({ guild, store }, 'invites', ids, async (code: string) => {
+    await guild.invites.delete(code, `Deleted by ${member.user.username}`).catch((error) => {
+      // It ran out or someone else was faster, which is just as well.
+      if (error?.code !== 10006) throw error;
+    });
+    return code;
+  }, (code) => typeof code === 'string' && /^[\w-]{2,32}$/.test(code));
+  if (gone.length) log(store, guild, 'invites', { title: gone.length === 1 ? 'Invite Deleted' : 'Invites Deleted', action: gone.map((code) => `Invite ${code}`).join('\n').slice(0, 1000), who: member });
+  return { deleted: gone.length };
+}
+
 /** The Invites page: the leaderboard, whom someone invited, and every invite there is. */
 export async function answer(desk: Desk & { guild: Guild }, { member, method, path: [what, id = ''], query, body }: PageRequest) {
   const { guild, store, settings } = desk;
@@ -50,18 +63,9 @@ export async function answer(desk: Desk & { guild: Guild }, { member, method, pa
   const isManager = hasAccess(store, member);
   if (what && !isManager) throw new HttpError(404, 'Not found.');
   if (method === 'POST' && what === 'links') {
-    if (!isAdmin(member)) throw new HttpError(403, 'Only administrators can create invites.');
+    if (!isAdmin(member)) throw new HttpError(403, `Only administrators can ${id === 'delete' ? 'delete' : 'create'} invites.`);
+    if (id === 'delete') return remove(desk, member, (await body()).ids);
     return create(desk, member, await body());
-  }
-  if (method === 'DELETE' && what === 'links') {
-    if (!isAdmin(member)) throw new HttpError(403, 'Only administrators can delete invites.');
-    if (!/^[\w-]{2,32}$/.test(id)) throw new HttpError(404, 'Not found.');
-    await guild.invites.delete(id, `Deleted by ${member.user.username}`).catch((error) => {
-      // It ran out or someone else was faster, which is just as well.
-      if (error?.code !== 10006) throw new HttpError(403, "Discord didn't allow it. The bot needs the Manage Server permission.");
-    });
-    log(store, guild, 'invites', { title: 'Invite Deleted', action: `Invite ${id}`, who: member });
-    return {};
   }
   if (method !== 'GET') throw new HttpError(404, 'Not found.');
   if (what === 'links') return { links: await linksOf(desk), canManage: isAdmin(member) };

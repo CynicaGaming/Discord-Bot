@@ -26,7 +26,7 @@ export async function answer(desk: Desk, { member, method, path: [id = '', what]
       const typed = readNew(desk, member, { ...input, prize: String(input.prize ?? '').trim() || 'Prize', image: /^https?:\/\/./i.test(String(input.image)) ? input.image : '' }, false);
       return described(announcement(desk, { ...typed, number: 0, host_id: member.id, status: 'open', ends_at: endOf(typed) }, 0));
     }
-    if (id === 'delete') return removeAll(desk, input.numbers, member);
+    if (id === 'delete') return removeAll(desk, input.ids, member);
     if (!id) return { number: (await start(desk, member, input)).number };
     if (what === 'pick') await pick(desk, Number(id), member, typeof input.instead === 'string' ? input.instead : null);
     else if (what === 'end') await end(desk, Number(id), member);

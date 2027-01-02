@@ -12,6 +12,7 @@ import {
   type MessageComponentInteraction,
   type ModalSubmitInteraction,
 } from 'discord.js';
+import { deleteEach } from '../../core/bulk.ts';
 import { notice } from '../../core/embed.ts';
 import { FormError } from '../../core/form.ts';
 import { success } from '../../core/interactions.ts';
@@ -84,6 +85,19 @@ export async function manage(desk: Desk, interaction: ChatInputCommandInteractio
   const number = interaction.options.getInteger('number');
   if (number && task === 'edit') return interaction.showModal(await editForm(desk, guild, number));
   return interaction.reply({ ...(number ? await confirm(desk, guild, number) : list(desk, guild, task)), flags: MessageFlags.Ephemeral });
+}
+
+/** What was selected on the website, as one entry in the log. */
+export async function dropAll(desk: Desk, member: GuildMember, ids: unknown) {
+  const { guild } = member;
+  requireStaff(desk, member);
+  const gone = await deleteEach({ store: desk.store, guild }, 'quotes', ids, async (number) => {
+    const quote = find(desk, guild, number);
+    quotes(desk.store).drop(guild.id, number);
+    return quote;
+  });
+  if (gone.length) log(desk.store, guild, 'quotes', { title: gone.length === 1 ? 'Quote Deleted' : 'Quotes Deleted', action: gone.map((q) => `Quote ${q.number}, said by ${q.author_name}`).join('\n').slice(0, 1000), who: member, text: gone.map((q) => q.text).join('\n\n').slice(0, 4000) });
+  return { deleted: gone.length };
 }
 
 export function drop(desk: Desk, member: GuildMember, wanted: number) {

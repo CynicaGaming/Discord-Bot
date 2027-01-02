@@ -81,7 +81,7 @@ function listOf(home, address, query, first) {
 
   function draw({ total, entries }, skip) {
     shown = skip + entries.length;
-    status.textContent = `${total.toLocaleString()} ${total === 1 ? 'ticket' : 'tickets'} in ${first.server.name}`;
+    status.textContent = `${total.toLocaleString()} ${total === 1 ? 'ticket' : 'tickets'}`;
     if (picks && !skip) picks.clear();
     const fresh = entries.map(line);
     if (skip) rows.append(...fresh);

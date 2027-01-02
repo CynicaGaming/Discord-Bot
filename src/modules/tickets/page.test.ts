@@ -403,7 +403,7 @@ test('messages come with the picture of whoever wrote them, as it is today', asy
 test('administrators delete closed tickets, and their numbers are free again', async () => {
   const t = await setup();
   const { db, files } = t.store;
-  const remove = (who: string, numbers: any) => t.get(who, '/delete', 'POST', { numbers });
+  const remove = (who: string, numbers: any) => t.get(who, '/delete', 'POST', { ids: numbers });
   t.members[MEMBER].roles.cache.set('11', {});
   assert.equal((await remove(t.member, [1])).status, 403);
   for (const numbers of [undefined, [], ['1'], [1.5], Array(501).fill(1)]) assert.equal((await remove(t.admin, numbers)).status, 400);

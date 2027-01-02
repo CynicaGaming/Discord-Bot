@@ -190,7 +190,7 @@ test('deleting takes the message and the entries along, one or several at once',
   const site = await website();
   const t = setUp({}, site, site.store);
   const [admin, member] = [await site.logIn('100'), await site.logIn('102')];
-  const post = async (who: string, numbers: any) => { const r = await site.call(who, 'POST', 'page/1/giveaways/delete', { numbers }); return [r.status, ((await r.json()) as any).deleted]; };
+  const post = async (who: string, numbers: any) => { const r = await site.call(who, 'POST', 'page/1/giveaways/delete', { ids: numbers }); return [r.status, ((await r.json()) as any).deleted]; };
   for (const prize of ['A', 'B', 'C', 'D']) await start(t.desk, t.host, { ...NEW, prize });
   for (const n of [1, 2, 3, 4]) join(t.desk, t.person('201'), n);
   assert.equal((await post(member, [1]))[0], 404);

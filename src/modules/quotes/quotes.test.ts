@@ -375,4 +375,7 @@ test('quotes can be added on the website like in Discord, and administrators edi
   assert.equal((await ask(member, 'GET', '/sources?q=n'))[0], 404);
   assert.equal((await ask(admin, 'DELETE', '/1'))[0], 200);
   assert.deepEqual((await ask(admin, 'GET'))[1].entries.map((e: any) => e.number), [3, 2]);
+  assert.equal((await ask(member, 'POST', '/delete', { ids: [2] }))[0], 400);
+  assert.partialDeepStrictEqual(await ask(admin, 'POST', '/delete', { ids: [2, 3, 9] }), [200, { deleted: 2 }]);
+  assert.deepEqual((await ask(admin, 'GET'))[1].entries, []);
 });

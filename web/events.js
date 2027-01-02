@@ -5,6 +5,7 @@ import { drawForm } from './form.js';
 import { icon } from './icons.js';
 import { format, message } from './message.js';
 import { enter } from './motion.js';
+import { farewell, picker } from './picking.js';
 import { outside, title } from './start.js';
 import { ask, openSheet, say } from './ui.js';
 
@@ -34,14 +35,26 @@ function view(path, first) {
   const status = h('p', { className: 'soft', role: 'status' });
   const box = h('div', { className: 'invite-list' });
   const cell = (name, label, value) => h('span', { className: name }, value && h('span', { className: 'unseen' }, `${label}: `), value);
+  let shown = [];
+  const sayFirst = (count, planned) => farewell('sign-ups', count, planned, 'still planned');
+  const picks = picker({
+    path, box, names: ['Event', 'Events'], load: () => load(), why: 'Check the logs, then try again.', title: () => 'Delete the Event?',
+    text: (ids) => sayFirst(ids.length, shown.filter((e) => ids.includes(e.number) && e.status === 'open').length),
+  });
   function draw({ entries }) {
+    shown = entries;
+    picks.clear();
     const open = entries.filter((e) => e.status === 'open').length;
     status.textContent = `${entries.length.toLocaleString()} ${entries.length === 1 ? 'event' : 'events'}${open ? `, ${open} planned` : ''}`;
-    if (!entries.length) return box.replaceChildren(h('div', { className: 'tickets' }, h('div', { className: 'empty' }, icon('events'), h('strong', {}, 'No events yet'))));
+    if (!entries.length) {
+      picks.count();
+      return box.replaceChildren(h('div', { className: 'tickets' }, h('div', { className: 'empty' }, icon('events'), h('strong', {}, 'No events yet'))));
+    }
     box.replaceChildren(h('div', { className: 'tickets giveaway-list' },
-      h('div', { className: 'ticket-row ticket-head', 'aria-hidden': 'true' }, ['Name', 'Status', 'Going', 'Repeats', 'Starts'].map((n) => h('span', {}, n))),
-      entries.map((e) => h('button', { type: 'button', className: 'ticket-row', 'aria-haspopup': 'dialog', onclick: () => openOne(e.number) },
-        h('strong', { className: 'i-name' }, e.name), badge(e.status), cell('i-uses', 'Going', ofLimit(e.count, e.limit)), cell('i-more', 'Repeats', e.repeats), cell('i-more', 'Starts', when.format(e.startsAt))))));
+      picks.top(h('div', { className: 'ticket-row ticket-head', 'aria-hidden': 'true' }, ['Name', 'Status', 'Going', 'Repeats', 'Starts'].map((n) => h('span', {}, n)))),
+      entries.map((e) => picks.line(e.number, e.name, h('button', { type: 'button', className: 'ticket-row', 'aria-haspopup': 'dialog', onclick: () => openOne(e.number) },
+        h('strong', { className: 'i-name' }, e.name), badge(e.status), cell('i-uses', 'Going', ofLimit(e.count, e.limit)), cell('i-more', 'Repeats', e.repeats), cell('i-more', 'Starts', when.format(e.startsAt)))))));
+    picks.count();
   }
   const load = () => api(path).then(draw, (error) => say('Failed to Load', { detail: error.message, bad: true }));
 
@@ -68,8 +81,8 @@ function view(path, first) {
           isOpen && isInside && h('button', { type: 'button', className: 'button', onclick: () => (close(), openForm(e)) }, 'Edit'),
           e.url && h('a', { className: 'button plain', href: e.url, target: '_blank', rel: 'noreferrer' }, 'Open in Discord'),
           isOpen && e.repeats && h('button', { type: 'button', className: 'button plain', onclick: () => ask({ title: 'Skip This Date?', text: `${when.format(e.startsAt)} is cancelled, and the next date is posted. Everyone who is going is notified.`, yes: 'Skip Date', onyes: act('skip', 'Date Skipped') }) }, 'Skip This Date'),
-          isOpen && h('button', { type: 'button', className: 'button danger', onclick: () => ask({ title: 'Cancel the Event?', text: `Everyone who is going is notified.${e.repeats ? ' It no longer repeats.' : ''} This can't be undone.`, yes: 'Cancel Event', onyes: act('cancel', 'Event Cancelled') }) }, 'Cancel Event'),
-          !isOpen && h('button', { type: 'button', className: 'button danger', onclick: () => ask({ title: 'Delete the Event?', text: "Its message and sign-ups are deleted too. This can't be undone.", yes: 'Delete', onyes: act('delete', 'Event Deleted') }) }, 'Delete')),
+          isOpen && h('button', { type: 'button', className: 'button plain', onclick: () => ask({ title: 'Cancel the Event?', text: `Everyone who is going is notified.${e.repeats ? ' It no longer repeats.' : ''} This can't be undone.`, yes: 'Cancel Event', onyes: act('cancel', 'Event Cancelled') }) }, 'Cancel Event'),
+          h('button', { type: 'button', className: 'button danger', onclick: () => ask({ title: 'Delete the Event?', text: sayFirst(1, isOpen ? 1 : 0), yes: 'Delete', onyes: act('delete', 'Event Deleted') }) }, 'Delete')),
         ...e.lists.flatMap((list) => [h('h3', {}, `${list.name} (${ofLimit(list.people.length, list.limit)})`), list.people.length ? people(list.people) : h('p', { className: 'soft' }, 'Nobody yet')]),
       ].filter(Boolean));
       return e;
@@ -113,5 +126,5 @@ function view(path, first) {
 
   draw(first);
   enter(box, { y: 0 });
-  return { status, tools: isInside && h('button', { type: 'button', className: 'button', 'aria-haspopup': 'dialog', onclick: () => openForm() }, icon('plus'), 'New Event'), body: h('div', { className: 'tickets-view' }, box) };
+  return { status, tools: h('div', { className: 'link-buttons' }, picks.button, isInside && h('button', { type: 'button', className: 'button', 'aria-haspopup': 'dialog', onclick: () => openForm() }, icon('plus'), 'New Event')), body: h('div', { className: 'tickets-view' }, box) };
 }

@@ -4,6 +4,7 @@ import { h, isPhone } from './dom.js';
 import { icon } from './icons.js';
 import { format } from './message.js';
 import { stagger } from './motion.js';
+import { picker } from './picking.js';
 import { outside, title } from './start.js';
 import { ask, openSheet, say } from './ui.js';
 
@@ -30,17 +31,23 @@ function view(path, first) {
   const status = h('p', { className: 'soft', role: 'status' });
   const rows = h('div', {});
   const cell = (name, label, value) => h('span', { className: name }, h('span', { className: 'unseen' }, `${label}: `), value);
+  const picks = first.canManage && picker({
+    path, box: rows, names: ['Quote', 'Quotes'], load: () => load(), why: 'Check the logs, then try again.', title: (number) => `Delete Quote ${number}?`, text: () => "This can't be undone.",
+  });
+  const line = (q) => (picks ? picks.line(q.number, `Quote ${q.number}`, row(q)) : row(q));
   const row = (q) => h('button', { type: 'button', className: 'ticket-row', 'aria-haspopup': 'dialog', onclick: () => openOne(q) },
     h('span', { className: 'i-rank' }, q.number), h('span', { className: 'q-text' }, q.text), cell('q-source', 'Source', q.source), cell('i-more', 'Quoted By', q.by), cell('i-more', 'Date', day.format(new Date(q.day))));
   const more = h('button', { type: 'button', className: 'button plain', onclick: () => load(shown) }, 'Show More');
   function draw({ total, entries }, skip = 0) {
     shown = skip + entries.length;
     status.textContent = `${total.toLocaleString()} ${total === 1 ? 'quote' : 'quotes'}`;
-    const fresh = entries.map(row);
+    const fresh = entries.map(line);
+    if (picks && !skip) picks.clear();
     if (skip) rows.append(...fresh);
     else rows.replaceChildren(...(total ? fresh : [h('div', { className: 'empty' }, icon(search ? 'search' : 'quotes'), h('strong', {}, search ? 'No results' : 'No quotes yet'))]));
     if (skip) stagger(fresh, { y: 16, kind: 'soft' });
     more.hidden = !entries.length || shown >= total;
+    if (picks) picks.count();
   }
   async function load(skip = 0) {
     const id = ++run;
@@ -56,7 +63,7 @@ function view(path, first) {
     const close = openSheet({ title: `Quote ${q.number}`, middle: !isPhone(), content: h('div', { className: 'quote-open' }, h('div', { className: 'q-full' }, format(q.text, {})),
       h('dl', { className: 'facts' }, [['Source', q.source], ['Quoted By', q.by], ['Date', day.format(new Date(q.day))]].map(([name, value]) => h('div', {}, h('dt', {}, name), h('dd', {}, value))))),
     foot: first.canManage && [
-      h('button', { type: 'button', className: 'button danger', onclick: () => ask({ title: `Delete Quote ${q.number}?`, text: "It can't be restored.", yes: 'Delete', sign: 'trash', onyes: () => api(`${path}/${q.number}`, 'DELETE').then(() => (close(), say('Quote Deleted'), load()), (error) => say('Not Deleted', { detail: error.message, bad: true })) }) }, icon('trash'), 'Delete'),
+      h('button', { type: 'button', className: 'button danger', onclick: () => ask({ title: `Delete Quote ${q.number}?`, text: "This can't be undone.", yes: 'Delete', sign: 'trash', onyes: () => api(`${path}/${q.number}`, 'DELETE').then(() => (close(), say('Quote Deleted'), load()), (error) => say('Not Deleted', { detail: error.message, bad: true })) }) }, icon('trash'), 'Delete'),
       h('button', { type: 'button', className: 'button', onclick: () => (close(), openForm(q)) }, 'Edit')] });
   }
 
@@ -93,8 +100,9 @@ function view(path, first) {
   }
 
   const input = h('input', { type: 'search', placeholder: 'Search text and sources', 'aria-label': 'Search Quotes', oninput: () => ((search = input.value.trim()), clearTimeout(timer), (timer = setTimeout(load, 300))) });
+  const head = h('div', { className: 'ticket-row ticket-head', 'aria-hidden': 'true' }, ['Number', 'Quote', 'Source', 'Quoted By', 'Date'].map((n) => h('span', {}, n)));
   draw(first);
-  return { status, tools: first.canAdd && h('button', { type: 'button', className: 'button', 'aria-haspopup': 'dialog', onclick: () => openForm() }, icon('plus'), 'New Quote'),
+  return { status, tools: h('div', { className: 'link-buttons' }, picks && picks.button, first.canAdd && h('button', { type: 'button', className: 'button', 'aria-haspopup': 'dialog', onclick: () => openForm() }, icon('plus'), 'New Quote')),
     body: h('div', { className: 'tickets-view' }, h('div', { className: 'tools' }, h('span', { className: 'search-box' }, icon('search'), input)),
-      h('div', { className: 'invite-list' }, h('div', { className: 'tickets quote-list' }, h('div', { className: 'ticket-row ticket-head', 'aria-hidden': 'true' }, ['Number', 'Quote', 'Source', 'Quoted By', 'Date'].map((n) => h('span', {}, n))), rows), more)) };
+      h('div', { className: 'invite-list' }, h('div', { className: 'tickets quote-list' }, picks ? picks.top(head) : head, rows), more)) };
 }

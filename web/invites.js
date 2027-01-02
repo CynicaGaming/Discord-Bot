@@ -4,8 +4,9 @@ import { h, isPhone } from './dom.js';
 import { drawForm } from './form.js';
 import { icon } from './icons.js';
 import { enter } from './motion.js';
+import { picker } from './picking.js';
 import { outside, title } from './start.js';
-import { ask, openMenu, openSheet, say, segments } from './ui.js';
+import { openMenu, openSheet, say, segments } from './ui.js';
 
 const DAYS = [[0, 'All Time'], [7, 'Last 7 Days'], [30, 'Last 30 Days'], [90, 'Last 90 Days'], [365, 'Last Year']];
 const AGES = [[1800, '30 Minutes'], [3600, '1 Hour'], [21600, '6 Hours'], [43200, '12 Hours'], [86400, '1 Day'], [604800, '7 Days'], [0, 'Never']];
@@ -36,7 +37,11 @@ function view(path, first, isManager = true) {
   const box = h('div', { className: 'invite-list' });
   const period = h('button', { type: 'button', className: 'filter', 'aria-haspopup': 'listbox', onclick: () => openMenu({ anchor: period, title: 'Period', options: DAYS.map(([value, label]) => ({ value, label })), selected: [days], onpick: (v) => ((days = v), load()) }) }, h('span', {}, DAYS[0][1]), icon('down'));
   const which = segments({ label: 'Show', value: 'links', options: [{ value: 'links', label: 'Active Invites' }, { value: 'top', label: 'Leaderboard' }], onchange: (v) => ((isLinks = v === 'links'), load()) });
-  const table = (name, names, rows) => h('div', { className: `tickets ${name}` }, h('div', { className: 'ticket-row ticket-head', 'aria-hidden': 'true' }, names.map((n) => h('span', {}, n))), rows);
+  const picks = first.canManage && picker({
+    path: `${path}/links`, box, names: ['Invite', 'Invites'], load: () => load(), hint: "The server's custom link can't be deleted", why: 'The bot needs the Manage Server permission.', title: (code) => `Delete ${code}?`,
+    text: ({ length }) => `The ${length === 1 ? 'link stops' : 'links stop'} working. Members who joined with ${length === 1 ? 'it' : 'them'} still count. This can't be undone.`,
+  });
+  const table = (name, names, rows, top = (head) => head) => h('div', { className: `tickets ${name}` }, top(h('div', { className: 'ticket-row ticket-head', 'aria-hidden': 'true' }, names.map((n) => h('span', {}, n)))), rows);
   const cell = (name, label, value) => h('span', { className: name }, value != null && h('span', { className: 'unseen' }, `${label}: `), value);
   const nothing = (sign, text, detail) => h('div', { className: 'tickets' }, h('div', { className: 'empty' }, icon(sign), h('strong', {}, text), detail && h('p', { className: 'soft' }, detail)));
 
@@ -47,16 +52,20 @@ function view(path, first, isManager = true) {
       h('span', { className: 'i-rank' }, i + 1), h('strong', { className: 'i-name' }, e.name), cell('i-counted', 'Counted', e.counted.toLocaleString()), cell('i-more', 'Waiting', e.waiting.toLocaleString()), cell('i-more', 'Left', e.left.toLocaleString()), cell('i-more', 'Account Too New', e.young.toLocaleString())))));
     if (total > entries.length) box.append(h('p', { className: 'soft' }, `The first ${entries.length} are shown.`));
   }
-  function drawLinks({ links, canManage }) {
+  function drawLinks({ links }) {
+    fillLinks(links);
+    if (picks) picks.count();
+  }
+  function fillLinks(links) {
     status.textContent = links ? `${links.length.toLocaleString()} ${links.length === 1 ? 'invite' : 'invites'}` : '';
     if (!links) return box.replaceChildren(nothing('warning', 'Invites unavailable', 'The bot needs the Manage Server permission.'));
     if (!links.length) return box.replaceChildren(nothing('link', 'No active invites'));
-    box.replaceChildren(table('invite-links', ['Invite', 'Created By', 'Channel', 'Uses', 'Active', 'Expires', ''], links.map((l) => h('div', { className: 'ticket-row' },
+    box.replaceChildren(table('invite-links', ['Invite', 'Created By', 'Channel', 'Uses', 'Active', 'Expires'], links.map((l) => line(l, h('div', { className: 'ticket-row' },
       h('button', { type: 'button', className: 'i-code', 'data-tip': 'Copy Link', onclick: () => copy(l.code) }, l.code),
       cell('i-by', 'Created By', l.isCustom ? 'Custom Link' : l.by), cell('i-more', 'Channel', l.channel && `#${l.channel}`), cell('i-uses', 'Uses', `${l.uses.toLocaleString()}${l.maxUses ? ` / ${l.maxUses}` : ''}`), cell('i-more', 'Active', l.stayed.toLocaleString()),
-      h('span', { className: 'i-more i-until' }, l.expiresAt ? until.format(l.expiresAt) : 'Never'),
-      canManage && !l.isCustom ? h('button', { type: 'button', className: 'icon-button', 'aria-label': `Delete ${l.code}`, 'data-tip': 'Delete', onclick: () => remove(l) }, icon('trash')) : h('span', {})))));
+      h('span', { className: 'i-more i-until' }, l.expiresAt ? until.format(l.expiresAt) : 'Never')))), picks ? picks.top : undefined));
   }
+  const line = (l, row) => (picks ? picks.line(l.code, l.code, row, l.isCustom) : row);
   const copy = (code) => navigator.clipboard.writeText(`https://discord.gg/${code}`).then(() => say('Link Copied'));
   function openNew() {
     const values = { channel: null, age: 604800, uses: 0 };
@@ -79,7 +88,6 @@ function view(path, first, isManager = true) {
     } }, 'Create Invite');
     const close = openSheet({ title: 'New Invite', middle: !isPhone(), content: form, foot: button });
   }
-  const remove = (l) => ask({ title: `Delete ${l.code}?`, text: "The link stops working, and can't be restored. Members who joined with it still count.", yes: 'Delete', sign: 'trash', onyes: () => api(`${path}/links/${l.code}`, 'DELETE').then(() => (say('Invite Deleted'), load()), (error) => say('Not Deleted', { detail: error.message, bad: true })) });
   async function showPeople(e) {
     try {
       const { people } = await api(`${path}/by/${e.id}`);
@@ -90,6 +98,8 @@ function view(path, first, isManager = true) {
   }
   async function load() {
     const id = ++run;
+    // What is selected is no longer shown after this.
+    if (picks) picks.clear();
     period.hidden = isLinks;
     adding.hidden = !isLinks;
     period.firstChild.textContent = DAYS.find(([d]) => d === days)[1];
@@ -104,7 +114,7 @@ function view(path, first, isManager = true) {
     }
   }
   // The form offers the server's channels, which are only known inside its dashboard.
-  const adding = h('span', {}, first.canManage && server?.id === path.split('/')[1] && h('button', { type: 'button', className: 'button', 'aria-haspopup': 'dialog', onclick: openNew }, icon('plus'), 'New Invite'));
+  const adding = h('div', { className: 'link-buttons' }, picks && picks.button, first.canManage && server?.id === path.split('/')[1] && h('button', { type: 'button', className: 'button', 'aria-haspopup': 'dialog', onclick: openNew }, icon('plus'), 'New Invite'));
   period.hidden = isManager;
   (isManager ? drawLinks : drawTop)(first);
   return { status, tools: adding, body: h('div', { className: 'tickets-view' }, h('div', { className: 'tools' }, isManager && which, period), box) };

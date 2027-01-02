@@ -1,5 +1,6 @@
 // Everything that can happen to an event, for Discord and the website alike.
 import { GuildScheduledEventEntityType, GuildScheduledEventPrivacyLevel, type GuildMember, type MessageCreateOptions } from 'discord.js';
+import { deleteEach } from '../../core/bulk.ts';
 import { isLink } from '../../core/fill.ts';
 import { denied, FormError, readSettings } from '../../core/form.ts';
 import { log, logFailure } from '../../core/log.ts';
@@ -205,7 +206,7 @@ export async function cancel(desk: Desk, number: number, by: GuildMember, isAll:
   return find(desk, number);
 }
 
-export async function remove(desk: Desk, number: number, by: GuildMember) {
+const erase = async (desk: Desk, number: number) => {
   const { store, guild } = desk;
   const e = find(desk, number);
   await turn(desk, number, async () => {
@@ -213,7 +214,16 @@ export async function remove(desk: Desk, number: number, by: GuildMember) {
     if (e.native_id) await guild.scheduledEvents.delete(e.native_id).catch(failed(desk, e));
     events(store).drop(guild.id, number);
   });
-  log(store, guild, 'events', { ...told(e, 'Event Deleted', by), url: undefined });
+  return e;
+};
+export async function remove(desk: Desk, number: number, by: GuildMember) {
+  log(desk.store, desk.guild, 'events', { ...told(await erase(desk, number), 'Event Deleted', by), url: undefined });
+}
+/** What was selected on the website, as one entry in the log. */
+export async function removeAll(desk: Desk, ids: unknown, by: GuildMember) {
+  const gone = await deleteEach(desk, 'events', ids, (number) => erase(desk, number));
+  if (gone.length) log(desk.store, desk.guild, 'events', { title: gone.length === 1 ? 'Event Deleted' : 'Events Deleted', action: `${gone.map((e) => e.name).join('\n').slice(0, 1000)}\nBy <@${by.id}>`, who: by });
+  return { deleted: gone.length };
 }
 
 /** position: its place in the list, for an event that has them. Returns what to tell them. */

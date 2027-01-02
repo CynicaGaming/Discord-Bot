@@ -336,7 +336,7 @@ An invited member counts once they stayed long enough, and only the first time t
 - **Minimum Account Age:** 7 days unless you change it. Newer accounts never count.
 - **Ignored Roles:** left off the leaderboard, without rewards.
 - **Rewards:** roles for a number of invites, all kept or only the highest. A reward that is no longer earned is removed, unless you turn that off.
-- **Invites**, a tab on the website, has every active invite with its creator, uses and how many who used it are still in the server, and the leaderboard with whom each member invited. Administrators can create and delete invites there. One they create counts for them. Other members can only read the leaderboard.
+- **Invites**, a tab on the website, has every active invite with its creator, uses and how many who used it are still in the server, and the leaderboard with whom each member invited. Administrators can create and delete invites there, also several at once. One they create counts for them. Other members can only read the leaderboard.
 - **Announcements** can name the inviter of a new member, and how many they invited.
 
 The bot needs the **Manage Server** and **View Audit Log** permissions, and **Create Invite** to create invites from the website. Members who joined before the module was installed aren't on the leaderboard. When it can't
@@ -403,6 +403,7 @@ Administrators create an event with `/event create` or on the website, which sho
 | `/event create` 🛡️ `<name> <starts> [length] [repeats] [limit] [positions] [location] [description]` | Create an event |
 | `/event skip` 🛡️ `<event>` | Cancel the next date of an event that repeats |
 | `/event cancel` 🛡️ `<event>` | Cancel an event for good |
+| `/event delete` 🛡️ `<event>` | Delete an event and its sign-ups |
 | `/event list` | View upcoming events |
 
 - **Time:** typed as `friday 8pm`, `tomorrow 20:00`, `2026-12-31 20:00` or `2h`, in the server's **Time Zone**. Everyone sees it in their own.
@@ -413,7 +414,7 @@ Administrators create an event with `/event create` or on the website, which sho
 - **Changes:** everyone who is going is mentioned when an event moves to another time or is cancelled.
 - **List in Discord's Events:** also shows them at the top of the server. This needs **Create Events** and **Manage Events**.
 - **Allowed Roles** and **Ignored Roles** say who can sign up.
-- **Events**, a tab on the website, has every event with its sign-ups, and is where you edit one.
+- **Events**, a tab on the website, has every event with its sign-ups, and is where you edit one. Select several to delete them together.
 
 ## Quotes
 
@@ -434,7 +435,7 @@ Every quote gets the lowest free number, so new quotes take the place of deleted
 
 - **Source:** a member, or any other name.
 - **Quote Channel:** where new quotes are posted. Without one, they appear where they are added.
-- **Quotes**, a tab on the website, has every quote in a table with a search. Every member of the server can read it, and add quotes if they may in Discord. Administrators can edit and delete them there.
+- **Quotes**, a tab on the website, has every quote in a table with a search. Every member of the server can read it, and add quotes if they may in Discord. Administrators can edit and delete them there, also several at once.
 
 > [!NOTE]
 > That list has every quote, also those that came from a private channel.

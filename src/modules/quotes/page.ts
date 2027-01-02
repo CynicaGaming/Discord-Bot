@@ -8,7 +8,7 @@ import { isStaff } from '../../core/staff.ts';
 import { dayIn, zoneOf } from '../../core/zone.ts';
 import { LONGEST, LONGEST_NAME, save, searchMembers, sourceOf, timeOf, type Desk } from './actions.ts';
 import { quotes, type Quote } from './data.ts';
-import { change, drop } from './manage.ts';
+import { change, drop, dropAll } from './manage.ts';
 
 /** What someone typed in the form on the website. Nothing in it is trusted. */
 async function filled(guild: Guild, input: Record<string, unknown>) {
@@ -28,6 +28,7 @@ export async function answer({ guild, ...desk }: Desk & { guild: Guild }, { memb
     const found = await searchMembers(guild, query.get('q')?.trim().slice(0, LONGEST_NAME) ?? '');
     return { sources: found.map((m: GuildMember) => ({ name: m.displayName, username: m.user.username })) };
   }
+  if (method === 'POST' && id === 'delete') return dropAll(desk, member, (await body()).ids);
   if (method === 'POST' && !id) {
     const { text, author, date } = await filled(guild, await body());
     const { quote, problem } = await save(desk, member, text, author, timeOf(zone, date, Date.now()), settings.channel);

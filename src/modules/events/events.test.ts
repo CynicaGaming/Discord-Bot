@@ -244,5 +244,9 @@ test('the website creates, edits and cancels events, for those with access', asy
   assert.equal((await get(admin, 'POST', '/1/cancel', {}))[0], 200);
   assert.equal((await get(admin, 'POST', '/1/edit', one.values))[0], 400);
   assert.equal((await get(admin, 'POST', '/1/delete', {}))[0], 200);
+  for (const name of ['A', 'B']) await get(admin, 'POST', '', { ...NEW, name });
+  assert.equal((await get(member, 'POST', '/delete', { ids: [1] }))[0], 404);
+  assert.partialDeepStrictEqual(await get(admin, 'POST', '/delete', { ids: [1, 2, 9] }), [200, { deleted: 2 }]);
+  assert.equal(readLog(t.store, '1', {}).entries[0].title, 'Events Deleted');
   await sleep(20);
 });

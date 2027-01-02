@@ -65,7 +65,7 @@ function view(path, first) {
     h('strong', { className: 'i-name' }, a.user), h('span', { className: 'a-text' }, a.text), badge(a.status), h('span', { className: 'i-more' }, day.format(a.at)));
   function draw({ total, open, entries }, skip = 0) {
     shown = skip + entries.length;
-    status.textContent = total ? `${open.toLocaleString()} waiting` : '';
+    status.textContent = `${total.toLocaleString()} ${total === 1 ? 'appeal' : 'appeals'}${open ? `, ${open.toLocaleString()} waiting` : ''}`;
     if (skip) rows.append(...entries.map(row));
     else rows.replaceChildren(...(total ? entries.map(row) : [h('div', { className: 'empty' }, icon('user'), h('strong', {}, 'No appeals yet'))]));
     more.hidden = shown >= total || !entries.length;
