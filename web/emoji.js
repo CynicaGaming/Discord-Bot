@@ -17,8 +17,14 @@ let panel = null;
 // ---------- The button ----------
 
 const face = h('span', { className: 'emoji-face' }, emojiMark(FACES[0]));
-const button = h('button', { type: 'button', className: 'emoji-key', hidden: true, 'aria-label': 'Emoji', 'data-tip': 'Emoji', 'data-key': 'Ctrl .', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onpointerdown: (e) => e.preventDefault(), onclick: () => (panel ? close() : open(button)) }, face);
-document.body.append(button);
+const button = h('button', { type: 'button', className: 'emoji-key', popover: 'manual', hidden: true, 'aria-label': 'Emoji', 'data-tip': 'Emoji', 'data-key': 'Ctrl .', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onpointerdown: (e) => e.preventDefault(), onclick: () => (panel ? close() : open(button)) }, face);
+
+/** While a sheet is open, nothing outside of it can be seen or clicked. So it goes in there with the field, and on top as a popover. */
+function lift(element) {
+  const home = field?.closest('dialog') ?? document.body;
+  if (element.parentNode !== home) home.append(element);
+  if (!element.matches(':popover-open')) element.showPopover();
+}
 
 let turn = 0;
 /** The next face, to be noticed. It waits while the window is open, and for those who don't want things to move. */
@@ -30,6 +36,7 @@ setInterval(() => {
 }, 1400);
 
 function show(isThere) {
+  if (isThere) lift(button);
   if (button.hidden !== isThere) return;
   button.hidden = !isThere;
   if (isThere) enter(button, { y: 24, scale: 0.6, kind: 'pop' });
@@ -96,7 +103,7 @@ export function open(from, into = field) {
   } });
   const jumps = h('div', { className: 'emoji-jumps' });
   const list = h('div', { className: 'emoji-list', onpointerover: ({ target }) => tell(target.closest('button')), onfocusin: ({ target }) => tell(target), onkeydown: step });
-  const box = h('div', { className: `emoji-panel${isPhone() ? ' low' : ''}`, role: 'dialog', 'aria-label': 'Emoji' }, h('div', { className: 'menu-top' }, icon('search'), input, toneButton(() => load())), jumps, list, h('div', { className: 'emoji-foot' }, name));
+  const box = h('div', { className: `emoji-panel${isPhone() ? ' low' : ''}`, popover: 'manual', role: 'dialog', 'aria-label': 'Emoji' }, h('div', { className: 'menu-top' }, icon('search'), input, toneButton(() => load())), jumps, list, h('div', { className: 'emoji-foot' }, name));
 
   const tell = (key) => key?.dataset.name && name.replaceChildren(emojiMark(key.dataset.value), h('span', {}, key.dataset.name));
   const key = (o) => h('button', { type: 'button', 'data-value': o.value, 'data-name': o.label, 'aria-label': o.label, onpointerdown: (e) => e.preventDefault(), onclick: (e) => {
@@ -139,7 +146,7 @@ export function open(from, into = field) {
 
   let timer;
   panel = { box, refill: draw, say(text) { name.textContent = text; clearTimeout(timer); timer = setTimeout(() => name.replaceChildren(), 2500); } };
-  document.body.append(box);
+  lift(box);
   overlays.add(close);
   button.setAttribute('aria-expanded', String(from === button));
   if (isPhone()) {

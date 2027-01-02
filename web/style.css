@@ -525,6 +525,8 @@ input:focus-visible, .quote-form textarea:focus-visible, .lines:focus-visible, .
 .editor { position: relative; padding: 0; min-width: 0; }
 .editor.tall { border-radius: var(--r-control); }
 .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 1px; padding: 6px 8px 0; }
+/* A sheet is narrow: the buttons move closer together instead of onto a second line. */
+.sheet .toolbar { flex-wrap: nowrap; } .sheet .toolbar > .tool:not(.wide) { flex: 0 1 auto; min-width: 24px; } .sheet .toolbar > i { margin: 0 3px; }
 .toolbar > i { width: 1px; height: 18px; margin: 0 6px; background: var(--line); }
 .tool { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 32px; height: 32px; border-radius: var(--r-small); color: var(--soft); font-size: 0.875rem; font-weight: 640; transition: background-color 0.2s, scale 0.27s var(--pop); }
 .tool:hover { background: var(--hover); color: var(--text); }
@@ -808,8 +810,9 @@ dialog.closing::backdrop { opacity: 0; }
 .picked .tick { background: var(--accent); color: var(--on-accent); box-shadow: none; }
 .tick .icon { width: 0.875rem; height: 0.875rem; }
 .row { scroll-margin-top: 24px; }
+.emoji-key, .emoji-panel { inset: auto; margin: 0; padding: 0; border: 0; overflow: visible; color: inherit; }
 .emoji-key { position: fixed; z-index: 7; right: 22px; bottom: 22px; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--glass); backdrop-filter: var(--blur); box-shadow: var(--shadow); transition: scale 0.21s var(--pop); }
-.emoji-key[hidden] { display: none; } .emoji-key:hover, .emoji-key[aria-expanded='true'] { scale: 1.1; }
+.sheet > .emoji-key { bottom: 92px; } .emoji-key[hidden] { display: none; } .emoji-key:hover, .emoji-key[aria-expanded='true'] { scale: 1.1; }
 .emoji-face { display: grid; } .emoji-face .emoji { display: block; font-size: 1.75rem; }
 body:has(.emoji-key:not([hidden])) #toast { bottom: 88px; } .emoji-panel, .emoji-key { user-select: none; }
 .emoji-panel { position: fixed; z-index: 8; display: flex; flex-direction: column; width: 372px; height: min(430px, 100 * var(--dvh) - 24px); padding: 8px; border-radius: var(--r-card); background: var(--solid); box-shadow: var(--shadow); }
@@ -1111,7 +1114,7 @@ a.talk-file:hover { background: var(--hover); } .talk-file span { overflow-wrap:
   .stepper button { width: 44px; height: 44px; margin: 1px; }
   .token button { width: 44px; height: 44px; margin: 1px -4px 1px -4px; }
   .tool { min-width: 0; height: 44px; } .editor-line > .tool.wide { height: 44px; margin-right: 1px; }
-  .toolbar { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); } .toolbar .push, .toolbar > i { display: none; } .toolbar .tool.wide { grid-column: span 3; order: -1; }
+  .toolbar { display: grid; grid-template-columns: repeat(auto-fill, minmax(24px, 1fr)); } .toolbar .push, .toolbar > i { display: none; } .toolbar .tool.wide { grid-column: span 3; order: -1; }
   .color-numbers input[type], .chips .token { min-height: 44px; }
   .swatches button { width: 36px; height: 36px; }
   .table-head button { min-height: 44px; }
