@@ -2,6 +2,7 @@
 import { randomInt } from 'node:crypto';
 import type { GuildMember } from 'discord.js';
 import { isLink } from '../../core/fill.ts';
+import { deleteEach } from '../../core/bulk.ts';
 import { denied, FormError, readSettings } from '../../core/form.ts';
 import { log, logFailure } from '../../core/log.ts';
 import { lengthOf } from '../../core/messages.ts';
@@ -54,9 +55,10 @@ export const urlOf = (g: Giveaway) => `https://discord.com/channels/${g.guild_id
 async function show(desk: Desk, number: number) {
   const { store, guild } = desk;
   const data = giveaways(store);
-  const g = find(desk, number);
+  const g = data.get(guild.id, number);
+  if (!g?.message_id) return;
   const message = announcement(desk, g, data.count(guild.id, number), data.winners(guild.id, number));
-  await textChannel(guild, g.channel_id)?.messages.edit(g.message_id!, message).catch(unlessGone);
+  await textChannel(guild, g.channel_id)?.messages.edit(g.message_id, message).catch(unlessGone);
 }
 const turn = <T>({ guild }: Desk, number: number, work: () => Promise<T>) => inTurn(`giveaway ${guild.id} ${number}`, work);
 /** What is saved counts, even if Discord doesn't take the message. */
@@ -200,6 +202,25 @@ export const cancel = (desk: Desk, number: number, by: GuildMember) =>
     log(store, guild, 'giveaways', { title: 'Giveaway Cancelled', action: [g.prize, byWhom(by)].join('\n'), who: by, channelId: g.channel_id, url: urlOf(g) });
     await showOrLog(desk, g);
   });
+
+const erase = (desk: Desk, number: number) =>
+  turn(desk, number, async () => {
+    const { store, guild } = desk;
+    const g = find(desk, number);
+    await textChannel(guild, g.channel_id)?.messages.delete(g.message_id!).catch(unlessGone);
+    giveaways(store).drop(guild.id, number);
+    return g;
+  });
+export async function remove(desk: Desk, number: number, by: GuildMember) {
+  const g = await erase(desk, number);
+  log(desk.store, desk.guild, 'giveaways', { title: 'Giveaway Deleted', action: `${g.prize}\nBy <@${by.id}>`, who: by, channelId: g.channel_id });
+}
+/** What was selected on the website, as one entry in the log. */
+export async function removeAll(desk: Desk, numbers: unknown, by: GuildMember) {
+  const gone = await deleteEach(desk, 'giveaways', numbers, (number) => erase(desk, number));
+  if (gone.length) log(desk.store, desk.guild, 'giveaways', { title: gone.length === 1 ? 'Giveaway Deleted' : 'Giveaways Deleted', action: `${gone.map((g) => g.prize).join('\n').slice(0, 1000)}\nBy <@${by.id}>`, who: by });
+  return { deleted: gone.length };
+}
 
 /** Ends those whose time is up, also if that was while the bot was off. */
 export function endDue(desk: Desk, now = Date.now()) {

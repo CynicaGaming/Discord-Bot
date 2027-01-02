@@ -3,6 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { Guild, GuildMember } from 'discord.js';
 import { isAdmin } from '../../core/dashboard.ts';
 import { Download, isDialect, links, toCsv, toSql, type Column, type Row, type Table } from '../../core/export.ts';
+import { deleteEach } from '../../core/bulk.ts';
 import { HttpError } from '../../core/http.ts';
 import { log } from '../../core/log.ts';
 import { fail } from '../../core/output.ts';
@@ -23,7 +24,6 @@ import { savedTranscript } from './transcript.ts';
 const TAKE = 50;
 /** How long the website waits for a ticket to close. */
 const PATIENCE = 8000;
-const MOST_AT_ONCE = 500;
 const NAMES = { status: { open: 'Open', closed: 'Closed' }, priority: { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent' }, decision: { approved: 'Approved', denied: 'Rejected' } } as const;
 
 /** The types whose tickets someone handles. null: all of them, and those of types that are gone. */
@@ -174,18 +174,12 @@ export async function answer(desk: Desk, request: PageRequest): Promise<unknown>
 
 /** Closed ones only, so that nobody is cut off in the middle of a conversation. */
 async function deleteAll(desk: Desk, member: GuildMember, numbers: unknown) {
-  if (!Array.isArray(numbers) || !numbers.length || numbers.length > MOST_AT_ONCE || !numbers.every(Number.isSafeInteger)) throw new HttpError(400, `Select up to ${MOST_AT_ONCE} tickets.`);
-  const done: number[] = [];
-  for (const number of new Set<number>(numbers)) {
+  const done = await deleteEach(desk, 'tickets', numbers, async (number) => {
     const ticket = tickets(desk.store).get(desk.guild.id, number);
-    if (ticket?.status !== 'closed') continue;
-    try {
-      await erase(desk, ticket);
-      done.push(number);
-    } catch (error) {
-      fail('tickets', `Couldn't delete ticket #${number} in ${desk.guild.name}`, error);
-    }
-  }
+    if (ticket?.status !== 'closed') return null;
+    await erase(desk, ticket);
+    return number;
+  });
   if (done.length) log(desk.store, desk.guild, 'tickets', { title: done.length === 1 ? 'Ticket Deleted' : 'Tickets Deleted', action: done.map((number) => `#${number}`).join(', ').slice(0, 1000), who: member });
   return { deleted: done.length };
 }

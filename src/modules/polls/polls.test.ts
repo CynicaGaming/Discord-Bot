@@ -183,4 +183,8 @@ test('the website starts, shows and ends polls, for those with access', async ()
   assert.equal((await get(admin, 'POST', '/1/end', {}))[0], 400);
   assert.equal((await get(admin, 'POST', '/1/delete', {}))[0], 200);
   assert.deepEqual((await get(admin))[1].entries.map((e: any) => [e.number, e.status, e.leading]), [[2, 'open', ['🍕 Pizza Party']]]);
+  await get(admin, 'POST', '', NEW);
+  assert.partialDeepStrictEqual(await get(admin, 'POST', '/delete', { numbers: [2, 3, 9] }), [200, { deleted: 2 }]);
+  assert.deepEqual((await get(admin))[1].entries, []);
+  assert.equal((await get(member, 'POST', '/delete', { numbers: [1] }))[0], 404);
 });

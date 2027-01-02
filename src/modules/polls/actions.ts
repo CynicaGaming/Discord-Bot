@@ -1,5 +1,6 @@
 // Everything that can happen to a poll, for Discord and the website alike.
 import type { GuildMember } from 'discord.js';
+import { deleteEach } from '../../core/bulk.ts';
 import { denied, FormError, readSettings } from '../../core/form.ts';
 import { log, logFailure } from '../../core/log.ts';
 import { lengthOf } from '../../core/messages.ts';
@@ -115,14 +116,24 @@ export async function end(desk: Desk, number: number, by: GuildMember | null) {
   return resultOf(p, tally);
 }
 
-export const remove = (desk: Desk, number: number, by: GuildMember) =>
+const erase = (desk: Desk, number: number) =>
   turn(desk, number, async () => {
     const { store, guild } = desk;
     const p = find(desk, number);
     await textChannel(guild, p.channel_id)?.messages.delete(p.message_id!).catch(unlessGone);
     polls(store).drop(guild.id, number);
-    log(store, guild, 'polls', { title: 'Poll Deleted', action: `${p.question}\nBy <@${by.id}>`, who: by, channelId: p.channel_id });
+    return p;
   });
+export async function remove(desk: Desk, number: number, by: GuildMember) {
+  const p = await erase(desk, number);
+  log(desk.store, desk.guild, 'polls', { title: 'Poll Deleted', action: `${p.question}\nBy <@${by.id}>`, who: by, channelId: p.channel_id });
+}
+/** What was selected on the website, as one entry in the log. */
+export async function removeAll(desk: Desk, numbers: unknown, by: GuildMember) {
+  const gone = await deleteEach(desk, 'polls', numbers, (number) => erase(desk, number));
+  if (gone.length) log(desk.store, desk.guild, 'polls', { title: gone.length === 1 ? 'Poll Deleted' : 'Polls Deleted', action: `${gone.map((p) => p.question).join('\n').slice(0, 1000)}\nBy <@${by.id}>`, who: by });
+  return { deleted: gone.length };
+}
 
 /** Ends those whose time is up, also if that was while the bot was off. */
 export function endDue(desk: Desk, now = Date.now()) {

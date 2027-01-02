@@ -7,6 +7,7 @@ import { icon } from './icons.js';
 import { format } from './message.js';
 import { isQuiet, stagger } from './motion.js';
 import { page } from './pages.js';
+import { picker } from './picking.js';
 import { outside, title } from './start.js';
 import { openTabs } from './state.js';
 import { ask, avatar, openMenu, openSheet, say, segments, toggle } from './ui.js';
@@ -66,40 +67,12 @@ function listOf(home, address, query, first) {
   const rows = h('div', { className: 'ticket-rows' });
   const more = h('button', { type: 'button', className: 'button plain', onclick: () => load(shown) }, 'Show More');
   const cell = (name, label, value) => h('span', { className: `t-${name}` }, value && h('span', { className: 'unseen' }, `${label}: `), value);
-  /** The numbers of those that are selected. Only what is shown can be, so nothing is deleted unseen. */
-  const chosen = new Set();
-  const boxes = () => [...rows.querySelectorAll('input:not(:disabled)')];
-  const tick = (label, props) => h('label', { className: 'ticket-tick', ...(props.disabled && { 'data-tip': 'Only closed tickets can be deleted' }) }, h('input', { type: 'checkbox', 'aria-label': label, ...props }));
-  const everyone = first.canDelete && tick('Select All', { onchange: (e) => {
-    for (const box of boxes()) (box.checked = e.target.checked, chosen[box.checked ? 'add' : 'delete'](Number(box.value)));
-    count();
-  } });
-  const deleting = first.canDelete && h('button', { type: 'button', className: 'button danger', hidden: true, onclick: askDelete }, icon('trash'), 'Delete');
-  function count() {
-    if (!deleting) return;
-    const [all, box] = [boxes(), everyone.firstChild];
-    deleting.hidden = !chosen.size;
-    Object.assign(box, { checked: chosen.size > 0 && chosen.size === all.length, indeterminate: chosen.size > 0 && chosen.size < all.length, disabled: !all.length });
-  }
-  function askDelete() {
-    const numbers = [...chosen];
-    const isOne = numbers.length === 1;
-    ask({ title: isOne ? `Delete Ticket ${numberOf({ number: numbers[0] })}?` : `Delete ${numbers.length} Tickets?`, yes: 'Delete', sign: 'trash',
-      text: `This deletes ${isOne ? 'its' : 'their'} answers, conversation, files and rating, and the channel in Discord if it is still there. This can't be undone.`,
-      onyes: async () => {
-        deleting.disabled = true;
-        try {
-          const { deleted } = await api(`${home}/delete`, 'POST', { numbers });
-          const left = numbers.length - deleted;
-          say(isOne && deleted ? 'Ticket Deleted' : `${deleted} ${deleted === 1 ? 'Ticket' : 'Tickets'} Deleted`, left ? { detail: `${left} couldn't be deleted. They may have been reopened.`, bad: true } : undefined);
-        } catch (error) {
-          say('Not Deleted', { detail: error.message, bad: true });
-        }
-        deleting.disabled = false;
-        load();
-      } });
-  }
-  const line = (t) => first.canDelete ? h('div', { className: 'ticket-pick' }, tick(`Select ${numberOf(t)}`, { value: t.number, disabled: t.status === 'open', onchange: (e) => (chosen[e.target.checked ? 'add' : 'delete'](t.number), count()) }), row(t)) : row(t);
+  const picks = first.canDelete && picker({
+    path: home, box: rows, names: ['Ticket', 'Tickets'], load: () => load(), hint: 'Only closed tickets can be deleted', why: 'They may have been reopened.',
+    title: (number) => `Delete Ticket ${numberOf({ number })}?`,
+    text: ({ length }) => `This deletes ${length === 1 ? 'its' : 'their'} answers, conversation, files and rating, and the channel in Discord if it is still there. This can't be undone.`,
+  });
+  const line = (t) => (picks ? picks.line(t.number, numberOf(t), row(t), t.status === 'open') : row(t));
   const row = (t) => h('a', { className: 'ticket-row', href: `${address}/${t.number}` },
     h('strong', { className: 't-number' }, numberOf(t)), h('span', { className: 't-type' }, t.type), h('span', { className: 't-channel' }, t.channelName && `#${t.channelName}`), h('span', { className: 't-member' }, t.member), badge(t),
     cell('priority', 'Priority', PRIORITY[t.priority] ?? t.priority), cell('assigned', 'Assigned To', t.assigned), cell('rating', 'Rating', t.rating && `${t.rating} / 5`),
@@ -109,13 +82,13 @@ function listOf(home, address, query, first) {
   function draw({ total, entries }, skip) {
     shown = skip + entries.length;
     status.textContent = `${total.toLocaleString()} ${total === 1 ? 'ticket' : 'tickets'} in ${first.server.name}`;
-    if (!skip) chosen.clear();
+    if (picks && !skip) picks.clear();
     const fresh = entries.map(line);
     if (skip) rows.append(...fresh);
     else rows.replaceChildren(...(total ? fresh : [h('div', { className: 'empty' }, icon(isFiltered() ? 'search' : 'tickets'), h('strong', {}, isFiltered() ? 'No results' : 'No tickets yet'), isFiltered() && h('button', { type: 'button', className: 'button plain small', onclick: clear }, 'Clear Filters'))]));
     if (skip) stagger(fresh, { y: 16, kind: 'soft' });
     more.hidden = shown >= total;
-    count();
+    if (picks) picks.count();
   }
   async function load(skip = 0) {
     const id = ++run;
@@ -176,10 +149,10 @@ function listOf(home, address, query, first) {
     h('a', { href: `/api/${home}/export?${v}&${wanted}`, download: '' }).click();
   } }) }, 'Export', icon('down'));
   draw(first, 0);
-  return { status, tools: (deleting || exporting) && h('div', { className: 'link-buttons' }, deleting, exporting), body: h('div', { className: 'tickets-view' },
+  return { status, tools: (picks || exporting) && h('div', { className: 'link-buttons' }, picks && picks.button, exporting), body: h('div', { className: 'tickets-view' },
     h('div', { className: 'tools ticket-tools' }, h('span', { className: 'search-box' }, icon('search'), input), filters),
     h('div', { className: 'tickets' },
-      h('div', { className: 'ticket-pick ticket-top' }, everyone, head), rows), more) };
+      picks ? picks.top(head) : h('div', { className: 'ticket-pick ticket-top' }, head), rows), more) };
 }
 
 // ---------- The link for Google Sheets ----------

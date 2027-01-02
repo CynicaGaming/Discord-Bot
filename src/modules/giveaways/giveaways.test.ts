@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { readLog } from '../../core/log.ts';
 import { defaults, fakeServer, feature, openStore, staffIs, website, plain } from '../../../test/fake.ts';
-import { cancel, end, endDue, entriesOf, find, join, leave, patience, pick, start } from './actions.ts';
+import { cancel, end, endDue, entriesOf, find, join, leave, patience, pick, remove, start } from './actions.ts';
 import { autocomplete, press, run } from './command.ts';
 import { giveaways } from './data.ts';
 import { announcement } from './post.ts';
@@ -19,7 +19,8 @@ function setUp(changes: any = {}, site: any = fakeServer(), store = openStore())
   store.save('1', feature('giveaways'), { enabled: true, settings });
   const channel = guild.channels.cache.get('21');
   const edits: any[] = [];
-  channel.messages = { edit: async (id: string, message: any) => void edits.push({ id, ...message }) };
+  const deleted: string[] = [];
+  channel.messages = { edit: async (id: string, message: any) => void edits.push({ id, ...message }), delete: async (id: string) => void deleted.push(id) };
   channel.send = async (message: any) => (channel.sent.push(message), { id: `m${channel.sent.length}`, url: 'https://discord.com/x' });
   const dms: string[] = [];
   /** Someone who can join. */
@@ -28,7 +29,7 @@ function setUp(changes: any = {}, site: any = fakeServer(), store = openStore())
   guild.members.fetch = async ({ user }: any) => members[user] ?? gone();
   guild.client ??= { users: { cache: new Map(), fetch: async (id: string) => members[id]?.user } };
   const desk = { settings, store, guild };
-  return { desk, guild, members, store, settings, channel, edits, dms, person, data: giveaways(store), host: members[100] };
+  return { desk, guild, members, store, settings, channel, edits, deleted, dms, person, data: giveaways(store), host: members[100] };
 }
 
 test('members join once, can leave, and need to be allowed', async () => {
@@ -181,6 +182,33 @@ test('the website starts and manages giveaways, for those with access', async ()
   assert.partialDeepStrictEqual((await get(admin, 'GET', '/1'))[1], { status: 'done', host: 'name100', winners: [{ id: '201', name: 'name201' }], entrants: ['name201'] });
   assert.equal((await get(admin, 'POST', '/1/cancel', {}))[0], 400);
   assert.equal((await get(admin, 'GET', '/9'))[0], 400);
+  assert.equal((await get(admin, 'POST', '/1/delete', {}))[0], 200);
+  assert.deepEqual((await get(admin))[1].entries, []);
+});
+
+test('deleting takes the message and the entries along, one or several at once', async () => {
+  const site = await website();
+  const t = setUp({}, site, site.store);
+  const [admin, member] = [await site.logIn('100'), await site.logIn('102')];
+  const post = async (who: string, numbers: any) => { const r = await site.call(who, 'POST', 'page/1/giveaways/delete', { numbers }); return [r.status, ((await r.json()) as any).deleted]; };
+  for (const prize of ['A', 'B', 'C', 'D']) await start(t.desk, t.host, { ...NEW, prize });
+  for (const n of [1, 2, 3, 4]) join(t.desk, t.person('201'), n);
+  assert.equal((await post(member, [1]))[0], 404);
+  for (const bad of [undefined, [], ['1'], [1.5]]) assert.equal((await post(admin, bad))[0], 400);
+  const drop = t.channel.messages.delete;
+  // One whose message was deleted by hand, and one that Discord refuses.
+  t.channel.messages.delete = async (id: string) => (id === 'm1' ? Promise.reject(Object.assign(new Error('gone'), { code: 10008 })) : id === 'm3' ? Promise.reject(new Error('no')) : drop(id));
+  assert.deepEqual(await post(admin, [1, 2, 3, 99, 2]), [200, 2]);
+  assert.deepEqual([t.deleted, t.data.list('1', 10).map((g) => g.number), t.data.count('1', 1), t.data.count('1', 3)], [['m2'], [4, 3], 0, 1]);
+  assert.partialDeepStrictEqual(readLog(t.store, '1', {}).entries.find((e) => e.title === 'Giveaways Deleted'), { action: 'A\nB\nBy @100' });
+  await remove(t.desk, 4, t.host);
+  await assert.rejects(remove(t.desk, 4, t.host), /was deleted/);
+  // The number is free again, and a private button of the old one must not reach the new one.
+  const { number } = await start(t.desk, t.host, NEW);
+  assert.equal(number, 4);
+  const old = { isMessageComponent: () => true, isStringSelectMenu: () => false, member: t.host, message: { createdTimestamp: Date.now() - 120_000 } } as any;
+  await assert.rejects(press(t.desk, old, 'draw', '4'), /was deleted/);
+  await sleep(20);
 });
 
 test('joining can need a level and activity, which other modules know', async () => {

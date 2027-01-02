@@ -3,7 +3,7 @@ import { describeButtons } from '../../core/embed.ts';
 import { HttpError } from '../../core/http.ts';
 import type { PageRequest } from '../../core/module.ts';
 import { nameOf, namesOf } from '../../core/people.ts';
-import { end, find, readNew, remove, start, urlOf } from './actions.ts';
+import { end, find, readNew, remove, removeAll, start, urlOf } from './actions.ts';
 import { polls } from './data.ts';
 import { announcement, shareOf, type Desk } from './post.ts';
 import { newFields, rulesOf } from './settings.ts';
@@ -26,6 +26,7 @@ export async function answer(desk: Desk, { member, method, path: [id = '', what]
       // The choices are in the message already, so the menu stays closed.
       return { content: message.content, embed: embed && 'toJSON' in embed ? embed.toJSON() : null, buttons: describeButtons(message).map(({ options, ...b }) => b) };
     }
+    if (id === 'delete') return removeAll(desk, input.numbers, member);
     if (!id) return { number: (await start(desk, member, input)).number };
     if (what === 'end') await end(desk, Number(id), member);
     else if (what === 'delete') await remove(desk, Number(id), member);

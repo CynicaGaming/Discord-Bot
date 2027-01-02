@@ -2,7 +2,7 @@ import type { GuildMember } from 'discord.js';
 import { HttpError } from '../../core/http.ts';
 import type { PageRequest } from '../../core/module.ts';
 import { nameOf, namesOf } from '../../core/people.ts';
-import { cancel, end, endOf, find, pick, readNew, start, urlOf } from './actions.ts';
+import { cancel, end, endOf, find, pick, readNew, remove, removeAll, start, urlOf } from './actions.ts';
 import { giveaways } from './data.ts';
 import { announcement, type Desk } from './post.ts';
 import { newFields } from './settings.ts';
@@ -26,10 +26,12 @@ export async function answer(desk: Desk, { member, method, path: [id = '', what]
       const typed = readNew(desk, member, { ...input, prize: String(input.prize ?? '').trim() || 'Prize', image: /^https?:\/\/./i.test(String(input.image)) ? input.image : '' }, false);
       return described(announcement(desk, { ...typed, number: 0, host_id: member.id, status: 'open', ends_at: endOf(typed) }, 0));
     }
+    if (id === 'delete') return removeAll(desk, input.numbers, member);
     if (!id) return { number: (await start(desk, member, input)).number };
     if (what === 'pick') await pick(desk, Number(id), member, typeof input.instead === 'string' ? input.instead : null);
     else if (what === 'end') await end(desk, Number(id), member);
     else if (what === 'cancel') await cancel(desk, Number(id), member);
+    else if (what === 'delete') await remove(desk, Number(id), member);
     else throw new HttpError(404, 'Not found.');
     return {};
   }

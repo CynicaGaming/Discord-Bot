@@ -356,6 +356,7 @@ Administrators start a giveaway with `/giveaway start` or on the website, which 
 | `/giveaway pick` 🛡️ `<giveaway>` | Pick the winners at random. The **Pick Winner** button does the same |
 | `/giveaway end` 🛡️ `<giveaway>` | Close entries |
 | `/giveaway cancel` 🛡️ `<giveaway>` | Cancel a giveaway without a winner |
+| `/giveaway delete` 🛡️ `<giveaway>` | Delete a giveaway and its entries |
 
 - **End time:** closes entries. An administrator then picks the winners, unless **Pick Winners Automatically** is on.
 - **Pick Again:** replaces a winner with someone else. Nobody is picked twice in the same giveaway.
@@ -364,7 +365,7 @@ Administrators start a giveaway with `/giveaway start` or on the website, which 
   [Server Stats](#server-stats).
 - **Bonus Entries:** more entries for members with certain roles.
 - **Messages:** the announcement, the winners and a private message to each winner can all be changed.
-- **Giveaways**, a tab on the website, has every giveaway with its entries and winners, and the same actions as in Discord.
+- **Giveaways**, a tab on the website, has every giveaway with its entries and winners, and the same actions as in Discord. Select several to delete them together.
 
 ## Polls
 
@@ -387,7 +388,7 @@ Administrators start a poll with `/poll start` or on the website, which shows a 
 - **Allowed Roles** and **Ignored Roles** say who can vote.
 - **Defaults for New Polls:** what each poll starts with. A poll keeps the options it was started with when the defaults change.
 - **Messages:** the announcement and the results can be changed.
-- **Polls**, a tab on the website, has every poll with its results.
+- **Polls**, a tab on the website, has every poll with its results. Select several to delete them together.
 
 ## Events
 

@@ -989,12 +989,12 @@ body:has(.saver:not([inert])) #toast { bottom: calc(92px + env(safe-area-inset-b
 .servers .tools { margin-top: 24px; }
 .server-lists { margin-top: 34px; } .server-lists > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 10px; }
 .tickets-view { container: tickets / inline-size; }
-.kept-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding-left: 6px; } .kept-head + div .tools { margin-top: 12px; }
+.kept-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding-left: 6px; } .kept-head + div .tools { margin-top: 12px; }
 .tickets { margin-bottom: 18px; border-radius: var(--r-card); background: var(--panel); box-shadow: var(--lift); overflow: hidden; }
 .ticket-row { position: relative; display: grid; grid-template-columns: 74px minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1fr) 90px 68px minmax(0, 1fr) 62px 98px; gap: 14px; align-items: center; min-height: 56px; padding: 8px 22px; color: inherit; transition: background-color 0.15s; }
 a.ticket-row:hover { background: var(--raised); }
 .ticket-pick { display: flex; align-items: stretch; transition: background-color 0.15s; } .ticket-pick + .ticket-pick { border-top: 1px solid var(--line); } .ticket-pick > .ticket-row { flex: 1; min-width: 0; }
-.ticket-pick:has(> .ticket-tick) > .ticket-row { padding-left: 4px; } .ticket-pick:hover:not(.ticket-top) { background: var(--raised); } .ticket-pick:has(> .ticket-tick) > a.ticket-row:hover { background: none; } .ticket-pick:has(input:checked):not(.ticket-top) { background: color-mix(in oklab, transparent, var(--accent) 14%); }
+.ticket-pick:has(> .ticket-tick) > .ticket-row { padding-left: 4px; } .ticket-pick:hover:not(.ticket-top) { background: var(--raised); } .ticket-pick:has(> .ticket-tick) > .ticket-row:hover { background: none; } .ticket-pick:has(input:checked):not(.ticket-top) { background: color-mix(in oklab, transparent, var(--accent) 14%); }
 .ticket-top { background: var(--line); } .ticket-top > .ticket-head { background: none; } .ticket-top .ticket-head > div { overflow: visible; } .ticket-sort { display: none; }
 .ticket-tick { flex: none; display: grid; place-items: center; width: 54px; cursor: pointer; } .ticket-tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: inherit; } .ticket-tick:has(:disabled) { cursor: default; } .ticket-tick :disabled { opacity: 0.4; }
 a.ticket-row:focus-visible { outline-offset: -3px; border-radius: var(--r-control); }

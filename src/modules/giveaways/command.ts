@@ -9,7 +9,7 @@ import { SHIELD } from '../../core/module.ts';
 import { nameOf, namesOf } from '../../core/people.ts';
 import { isStaff } from '../../core/staff.ts';
 import { inWords, MINUTE, parseLength } from '../../core/time.ts';
-import { cancel, end, entriesOf, find, join, leave, pick, start, urlOf } from './actions.ts';
+import { cancel, end, entriesOf, find, join, leave, pick, remove, start, urlOf } from './actions.ts';
 import { giveaways } from './data.ts';
 import { button, mentions, row, type Desk } from './post.ts';
 import { newFields } from './settings.ts';
@@ -29,6 +29,7 @@ export const data = new SlashCommandBuilder()
   .addSubcommand((s) => which(s.setName('pick').setDescription(`${SHIELD}Pick the winners at random`)))
   .addSubcommand((s) => which(s.setName('end').setDescription(`${SHIELD}Close entries`)))
   .addSubcommand((s) => which(s.setName('cancel').setDescription(`${SHIELD}Cancel a giveaway without a winner`)))
+  .addSubcommand((s) => which(s.setName('delete').setDescription(`${SHIELD}Delete a giveaway and its entries`)))
   .toJSON();
 
 function requireStaff({ store }: Desk, member: GuildMember) {
@@ -44,10 +45,11 @@ export async function autocomplete(interaction: AutocompleteInteraction<'cached'
     const choices = parseLength(typed) ? [typed] : /^\d{1,3}$/.test(typed) ? ['m', 'h', 'd', 'w'].map((unit) => typed + unit) : ['1h', '12h', '1d', '3d', '7d', '14d'];
     return interaction.respond(choices.map((text) => ({ name: inWords(parseLength(text)!), value: text })));
   }
+  const command = interaction.options.getSubcommand();
   // Titles only, which everyone in the channel can read, but not to members who can't use them.
   const all = isStaff(store, interaction.member) ? giveaways(store).list(interaction.guildId, 200) : [];
   await interaction.respond(
-    all.filter((g) => (g.status === 'open' || (g.status === 'closed' && interaction.options.getSubcommand() !== 'end')) && g.prize.toLowerCase().includes(typed)).slice(0, 25).map((g) => ({ name: g.prize.slice(0, 100), value: g.number })),
+    all.filter((g) => (command === 'delete' || g.status === 'open' || (g.status === 'closed' && command !== 'end')) && g.prize.toLowerCase().includes(typed)).slice(0, 25).map((g) => ({ name: g.prize.slice(0, 100), value: g.number })),
   );
 }
 
@@ -69,6 +71,7 @@ export async function run(interaction: ChatInputCommandInteraction<'cached'>, de
   const number = options.getInteger('giveaway', true);
   if (command === 'pick') return interaction.editReply(picked(await pick(desk, number, member)));
   if (command === 'cancel') return cancel(desk, number, member).then(() => interaction.editReply(success('Giveaway Cancelled', 'No winner will be picked.')));
+  if (command === 'delete') return remove(desk, number, member).then(() => interaction.editReply(success('Giveaway Deleted', 'Its entries were deleted too.')));
   const winners = await end(desk, number, member);
   return interaction.editReply(winners.length ? picked(winners) : success('Entries Closed', 'Pick a winner when you are ready.'));
 }
@@ -79,6 +82,9 @@ export async function press(desk: Desk, interaction: MessageComponentInteraction
   const { store, guild } = desk;
   const { member } = interaction;
   const number = Number(id);
+  // A private reply outlives a deleted giveaway, and another one may have its number by now. A minute: clocks differ.
+  const made = giveaways(store).get(guild.id, number)?.created_at ?? 0;
+  if (interaction.message?.createdTimestamp < made - 60_000) throw new FormError('This giveaway was deleted.', 'No Longer Available');
   if (action === 'join') {
     const isNew = join(desk, member, number);
     const entries = entriesOf(desk, member);

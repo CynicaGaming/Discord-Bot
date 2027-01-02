@@ -63,6 +63,7 @@ it is, and the website is plain JavaScript.
 | `pages.js`, `start.js`, `logs.js` | The pages: a server's, those before one is open, and the logs |
 | `tickets.js`, `invites.js`, `giveaways.js`, `polls.js`, `events.js`, `levels.js`, `quotes.js`, `appeals.js` | The Tickets, Invites, Giveaways, Polls, Events, Leaderboard, Quotes and Appeals pages |
 | `sso.js` | The page where a member logs in to another app, and what administrators enter there |
+| `picking.js` | The checkboxes in front of a list, and deleting what is selected |
 | `chart.js` | The chart on the overview, and a module's `report` |
 | `form.js`, `editor.js`, `curve.js`, `card.js`, `color.js` | The controls for settings |
 | `emoji.js` | The emoji button and its window |

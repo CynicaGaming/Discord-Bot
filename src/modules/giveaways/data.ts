@@ -53,7 +53,9 @@ export const giveaways = ({ db }: Store) => {
         INSERT INTO giveaway (guild_id, number, prize, description, image, winners, host_id, channel_id, created_at, ends_at)
         SELECT ?1, COALESCE(MAX(number), 0) + 1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9 FROM giveaway WHERE guild_id = ?1 RETURNING *`)
         .get(g.guild_id, g.prize, g.description, g.image, g.winners, g.host_id, g.channel_id, g.created_at, g.ends_at) as unknown as Giveaway,
-    drop: (guildId: string, number: number) => void db.prepare('DELETE FROM giveaway WHERE guild_id = ? AND number = ?').run(guildId, number),
+    drop(guildId: string, number: number) {
+      for (const table of ['giveaway_entry', 'giveaway']) db.prepare(`DELETE FROM ${table} WHERE guild_id = ? AND number = ?`).run(guildId, number);
+    },
     posted: (guildId: string, number: number, messageId: string) => void db.prepare('UPDATE giveaway SET message_id = ? WHERE guild_id = ? AND number = ?').run(messageId, guildId, number),
     get: (guildId: string, number: number) => db.prepare('SELECT * FROM giveaway WHERE guild_id = ? AND number = ?').get(guildId, number) as unknown as Giveaway | undefined,
     /** The newest first. */
