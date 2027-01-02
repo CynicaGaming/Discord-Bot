@@ -1,7 +1,7 @@
-// How the bot will look in the open server, in its profile and in the list of members.
+// How the bot will look in the open server: in its messages, the list of members and its profile.
 import { server } from './data.js';
 import { h } from './dom.js';
-import { format } from './message.js';
+import { format, message } from './message.js';
 
 /** values: the settings of Customize Bot while they are being changed. Returns what gives the preview its pictures: [{ label, element }]. */
 export function botLook(values) {
@@ -24,6 +24,7 @@ export function botLook(values) {
     const about = values.botBio.trim() || bot.bio;
     bio.hidden = !about;
     bio.replaceChildren(...format(about, {}));
-    return [{ label: 'Profile', element: profile }, { label: 'Member List', element: row }];
+    const sent = message({ content: `Hello, ${server.name}!`, as: { name: values.botName.trim() || bot.name, picture: picture('botAvatar', bot.avatar) } }, {});
+    return [{ label: 'Message', element: sent }, { label: 'Member List', element: row }, { label: 'Profile', element: profile }];
   };
 }

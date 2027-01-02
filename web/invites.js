@@ -117,5 +117,5 @@ function view(path, first, isManager = true) {
   const adding = h('div', { className: 'link-buttons' }, picks && picks.button, first.canManage && server?.id === path.split('/')[1] && h('button', { type: 'button', className: 'button', 'aria-haspopup': 'dialog', onclick: openNew }, icon('plus'), 'New Invite'));
   period.hidden = isManager;
   (isManager ? drawLinks : drawTop)(first);
-  return { status, tools: adding, body: h('div', { className: 'tickets-view' }, h('div', { className: 'tools' }, isManager && which, period), box) };
+  return { status, tools: h('div', { className: 'tools' }, isManager && which, period, adding), body: h('div', { className: 'tickets-view' }, box) };
 }

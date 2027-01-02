@@ -34,6 +34,8 @@ export type Field = {
   relabel?: { parent: string; is: string[]; label: string };
   /** The setting next to it that the website draws this one as a part of, instead of on a row of its own. */
   partOf?: string;
+  /** A part of the bot's profile. The website shows what the bot usually has there while it is empty, and draws the pictures in their place. */
+  profile?: 'name' | 'avatar' | 'banner' | 'bio';
   /** Starts a new tab on the website. */
   tab?: string;
   /** Starts a new titled group on the website. */

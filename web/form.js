@@ -133,6 +133,8 @@ function drawField(key, field, value, set, context, values) {
   const describe = help ? { 'aria-describedby': `${id}-help` } : {};
   const name = h('label', { htmlFor: id }, field.label);
   const heading = h('span', { className: 'label', id: `${id}-label` }, field.label);
+  // What is used while it is empty.
+  if (field.profile && field.type === 'text') describe.placeholder = server.bot[field.profile];
   const inline = (label, control) => h('div', { className: 'row inline' }, h('div', { className: 'words' }, label, help), control);
   const block = (label, ...control) => h('div', { className: 'row' }, h('div', { className: 'words' }, label, help), ...control);
 
@@ -197,7 +199,7 @@ function drawField(key, field, value, set, context, values) {
         } });
       } }, field.button));
     case 'image':
-      return block(heading, imagePicker(key, field, value, set, context.module));
+      return field.profile ? h('div', { className: 'row on-profile' }, imagePicker(key, field, value, set, context.module)) : block(heading, imagePicker(key, field, value, set, context.module));
     case 'list':
       if (field.open) return h('div', { className: 'row list' }, openEntries(key, field, value, set, context));
       return h('div', { className: 'row list' }, field.label !== field.section && heading, help, entries(key, field, value, set, context));
@@ -223,13 +225,23 @@ document.addEventListener('paste', (e) => {
 /** Takes a picture that is picked, dropped or pasted, and cuts it to size. */
 function imagePicker(key, field, value, set, module) {
   const input = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => upload(input.files[0]) });
-  const box = h('div', { className: 'upload', ondragover: (e) => (e.preventDefault(), box.classList.add('over')), ondragleave: () => box.classList.remove('over'), ondrop: (e) => (e.preventDefault(), box.classList.remove('over'), upload(e.dataTransfer.files[0])) });
+  const box = h('div', { className: field.profile ? `upload profile-${field.profile}` : 'upload', ondragover: (e) => (e.preventDefault(), box.classList.add('over')), ondragleave: () => box.classList.remove('over'), ondrop: (e) => (e.preventDefault(), box.classList.remove('over'), upload(e.dataTransfer.files[0])) });
+  const choose = () => ((input.value = ''), input.click());
+  const remove = () => ((value = null), set(value), draw());
+  const source = () => (value ? `/api/servers/${server.id}/modules/${module.id}/images/${value}` : server.bot[field.profile]);
+  /** In its place on the profile, where a click on the picture changes it too. */
+  function drawProfile(note) {
+    box.replaceChildren(input, h('button', { type: 'button', className: 'shot', tabIndex: -1, 'aria-hidden': 'true', disabled: !!note, onclick: choose }, source() && h('img', { src: source(), alt: '' }), h('span', {}, icon('pencil'))),
+      h('div', { className: 'shot-tools' }, h('button', { type: 'button', className: 'button plain small', disabled: !!note, 'data-tip': `Click, drop or paste an image, ${field.width} × ${field.height}`, onclick: choose }, note ?? `Change ${field.label}`),
+        value && !note && h('button', { type: 'button', className: 'icon-button', 'aria-label': `Remove ${field.label}`, 'data-tip': 'Use the Default', onclick: remove }, icon('trash'))));
+  }
   function draw(note) {
-    box.replaceChildren(input, h('button', { type: 'button', className: 'drop', disabled: !!note, onclick: () => ((input.value = ''), input.click()) },
-      value ? h('img', { src: `/api/servers/${server.id}/modules/${module.id}/images/${value}`, alt: '' }) : icon('image'),
+    if (field.profile) return drawProfile(note);
+    box.replaceChildren(input, h('button', { type: 'button', className: 'drop', disabled: !!note, onclick: choose },
+      value ? h('img', { src: source(), alt: '' }) : icon('image'),
       h('span', {}, h('strong', {}, note ?? (value ? 'Replace Image' : 'Upload Image')), h('small', {}, 'Drag and drop, paste, or click to upload'), h('small', {}, `Recommended size: ${field.width} × ${field.height}`))),
       navigator.clipboard?.read && !note ? h('button', { type: 'button', className: 'icon-button', 'aria-label': `Paste ${field.label}`, 'data-tip': 'Paste', onclick: paste }, icon('copy')) : '',
-      value && !note ? h('button', { type: 'button', className: 'icon-button', 'aria-label': `Remove ${field.label}`, 'data-tip': 'Remove', onclick: () => ((value = null), set(value), draw()) }, icon('trash')) : '');
+      value && !note ? h('button', { type: 'button', className: 'icon-button', 'aria-label': `Remove ${field.label}`, 'data-tip': 'Remove', onclick: remove }, icon('trash')) : '');
   }
   async function paste() {
     try {

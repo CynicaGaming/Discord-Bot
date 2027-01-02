@@ -11,10 +11,10 @@ export const customize = defineModule({
   description: "The bot's appearance in this server.",
   look: { icon: ['M12 8V4H8', 'M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z', 'M2 14h2', 'M20 14h2', 'M15 13v2', 'M9 13v2'] },
   settings: {
-    botName: { type: 'text', emoji: 'standard', optional: true, label: 'Bot Name', help: "Empty fields use the bot's default profile.", default: '', maxLength: 32 },
-    botAvatar: { type: 'image', label: 'Bot Avatar', width: 512, height: 512 },
-    botBanner: { type: 'image', label: 'Bot Banner', width: 1020, height: 360 },
-    botBio: { type: 'text', optional: true, multiline: true, label: 'Bot Bio', default: '', maxLength: 190 },
+    botBanner: { type: 'image', profile: 'banner', label: 'Banner', width: 1020, height: 360 },
+    botAvatar: { type: 'image', profile: 'avatar', label: 'Avatar', width: 512, height: 512 },
+    botName: { type: 'text', profile: 'name', emoji: 'standard', optional: true, label: 'Name', default: '', maxLength: 32 },
+    botBio: { type: 'text', profile: 'bio', optional: true, multiline: true, label: 'Bio', default: '', maxLength: 190 },
   },
 });
 

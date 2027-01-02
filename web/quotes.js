@@ -102,7 +102,7 @@ function view(path, first) {
   const input = h('input', { type: 'search', placeholder: 'Search text and sources', 'aria-label': 'Search Quotes', oninput: () => ((search = input.value.trim()), clearTimeout(timer), (timer = setTimeout(load, 300))) });
   const head = h('div', { className: 'ticket-row ticket-head', 'aria-hidden': 'true' }, ['Number', 'Quote', 'Source', 'Quoted By', 'Date'].map((n) => h('span', {}, n)));
   draw(first);
-  return { status, tools: h('div', { className: 'link-buttons' }, picks && picks.button, first.canAdd && h('button', { type: 'button', className: 'button', 'aria-haspopup': 'dialog', onclick: () => openForm() }, icon('plus'), 'New Quote')),
-    body: h('div', { className: 'tickets-view' }, h('div', { className: 'tools' }, h('span', { className: 'search-box' }, icon('search'), input)),
+  return { status, tools: h('div', { className: 'tools' }, h('span', { className: 'search-box' }, icon('search'), input), picks && picks.button, first.canAdd && h('button', { type: 'button', className: 'button', 'aria-haspopup': 'dialog', onclick: () => openForm() }, icon('plus'), 'New Quote')),
+    body: h('div', { className: 'tickets-view' },
       h('div', { className: 'invite-list' }, h('div', { className: 'tickets quote-list' }, picks ? picks.top(head) : head, rows), more)) };
 }

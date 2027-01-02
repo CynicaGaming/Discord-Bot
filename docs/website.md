@@ -78,7 +78,8 @@ offered where Discord can show them: in messages and titles, but not in names, b
 
 ### Customize Bot
 
-The bot's name, avatar, banner and bio in this server. Only administrators can change them. The bot's status is the same everywhere,
+The bot's banner, avatar, name and bio in this server, on a page that looks like its profile. Click a picture to change it, or drop or paste
+one on it. What you leave empty stays as it is by default. Only administrators can change them. The bot's status is the same everywhere,
 because Discord has only one for each bot.
 
 ![Customizing the bot](images/customize-bot.webp)
